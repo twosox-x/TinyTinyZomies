@@ -56,7 +56,7 @@ V3 SoldierAI::formationSlot(const GameContext& ctx, SquadId squad, int slot, V3 
     V3 d = dest, out;
     if (!ctx.nav->walkable(d.x, d.z) && !ctx.nav->nearestWalkable(dest, 6.f, d)) d = dest;
     const uint32_t isl = ctx.nav->island(d.x, d.z);
-    if (ctx.nav->roofIsland(isl)) return roofInset(ctx, ctx.nav->nearestWalkable(p, 4.f, out, isl) ? out : d, isl, 5.f);   // 14e
+    if (ctx.nav->roofIsland(isl)) return roofInset(ctx, ctx.nav->nearestWalkable(p, 4.f, out, isl) ? out : d, isl, 5.f, true);   // 14e
     if (ctx.nav->nearestWalkable(p, 4.f, out, isl)) return out;
     return isl ? d : p;
 }
@@ -209,20 +209,27 @@ bool SoldierAI::roofAccess(const GameContext& ctx, V3 p, uint32_t fromIsland) {
     return stairRoute(ctx, p, hatchPt, doorPt, floors) && ctx.nav->island(doorPt.x, doorPt.z) == fromIsland;
 }
 
-V3 SoldierAI::roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR) const {
+V3 SoldierAI::roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR, bool nearFirst) const {
     const NavGrid& nav = *ctx.nav;
     V3 o;
     if (nav.cellEdge(p.x, p.z) >= nav.roofEdgeInset && nav.cellObstacle(p.x, p.z) >= tuning.roofObstacleMargin && nav.island(p.x, p.z) == isl) return p;
     // inset 1.2 m, else 1.0 m; a narrow roof (a ring around a tower core): the most inset cells it has
     static const float tiers[4][2] = {{1.f, 1.f}, {1.0f, 1.f}, {0.75f, 0.7f}, {0.4f, 0.f}};
-    // nearest radius first, the inset tiers within it: a squad ordered onto a narrow strip of a cluttered roof holds a
-    // spot 1.0 / 0.75 m in from the rim right there instead of walking back 5-10 m to a fully inset spot elsewhere on
-    // the roof (b5_roof_paths: the west strip beside the stair housing); the bare-rim tier only as the last resort
-    // best tier first, nearest radius within it (the order before 418828a: b1_sniper's roof snipers settle on fully inset
-    // vantage spots; nearest-radius-first cost 19 -> 6 kills). Narrow strips: the anchor guard in the idle re-home.
-    for (int t = 0; t < 4; ++t)
+    auto at = [&](float r, int t) { return nav.insetSpot(p, r, t == 0 ? nav.roofEdgeInset : tiers[t][0], tuning.roofObstacleMargin * tiers[t][1], isl, o); };
+    if (nearFirst) {
+        // nearest radius first, the inset tiers within it: a squad ordered onto a narrow strip of a cluttered roof holds a
+        // spot 1.0 / 0.75 m in from the rim right there (b5_roof_paths); the bare-rim tier only as the last resort
         for (float r : {maxR * 0.5f, maxR, maxR * 2.f})
-            if (nav.insetSpot(p, r, t == 0 ? nav.roofEdgeInset : tiers[t][0], tuning.roofObstacleMargin * tiers[t][1], isl, o)) return o;
+            for (int t = 0; t < 3; ++t)
+                if (at(r, t)) return o;
+        for (float r : {maxR * 0.5f, maxR, maxR * 2.f})
+            if (at(r, 3)) return o;
+    } else {
+        // best tier first (vantage spots, landing: b1_sniper lost 19 -> 6 kills with nearest-radius-first)
+        for (int t = 0; t < 4; ++t)
+            for (float r : {maxR * 0.5f, maxR, maxR * 2.f})
+                if (at(r, t)) return o;
+    }
     return p;   // a roof without any inset cell (a narrow ledge): stay where planned
 }
 
@@ -1344,7 +1351,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
                         ctx.nav->cellObstacle(P.home[i].x, P.home[i].z) < tuning.roofObstacleMargin) && dist2D(P.home[i], P.pos[i]) < 12.f)
         {   // never away from the squad's post (a member stuck short of a narrow-strip slot re-homed step by step round a
             // roof object, b5_roof_paths MG #2 8.3 m from the click): at most 0.5 m further from the anchor than now
-            const V3 h = roofInset(ctx, ctx.nav->island(P.home[i].x, P.home[i].z) == roofIsl ? P.home[i] : P.pos[i], roofIsl, 3.f);
+            const V3 h = roofInset(ctx, ctx.nav->island(P.home[i].x, P.home[i].z) == roofIsl ? P.home[i] : P.pos[i], roofIsl, 3.f, true);
             const Squad* sa = ctx.squads ? ctx.squads->get(P.squad[i]) : nullptr;
             if (!sa || !sa->hasAnchor || dist2D(h, sa->anchor) <= dist2D(P.home[i], sa->anchor) + 0.5f || ctx.nav->island(P.home[i].x, P.home[i].z) != roofIsl)
                 P.home[i] = h;

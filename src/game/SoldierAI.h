@@ -195,7 +195,9 @@ private:
     uint64_t recoveries_ = 0;                // 14e getDown steps
     std::vector<float> edgeT_, edgeStepT_;   // per soldier: s away from home with nothing shootable / until the next search
     bool roofEdgeStep(GameContext& ctx, uint32_t i, const Cand* cands, int n, float range);
-    V3 roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR) const;   // nearest inset idle spot on that roof
+    // nearFirst: nearest radius first (formation slots / idle re-home: a squad holds the narrow strip it was ordered onto,
+    // b5_roof_paths); else the best inset tier first (sniper vantage spots, landing: b1_sniper)
+    V3 roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR, bool nearFirst = false) const;   // nearest inset idle spot on that roof
     uint64_t lockTracked_ = 0;
     // Candidates of soldier i: its exact nearest list (every tick) + (withField) the nearest coarse-field samples out to
     // fieldRadius (snipers: their own isolated-target search); scored, best first in [0]. Returns the count.
