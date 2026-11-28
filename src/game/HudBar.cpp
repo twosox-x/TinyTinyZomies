@@ -135,6 +135,53 @@ void tipEnd() {
 }
 ImVec4 v4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
 
+// Owner R16 day counter: the day the game is on (1 = the first). No world day count exists yet, so midnights the
+// clock crosses are counted here (reset when game time runs backwards: a new game). A later GameWorld::day() drops in.
+int hudDay(const AppState& app, const GameContext& ctx) {
+    static float lastHours = -1.f; static int day = 1; static double lastT = -1.0;
+    const float hours = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
+    if (ctx.time + 1e-6 < lastT) { day = 1; lastHours = -1.f; }   // new game
+    lastT = ctx.time;
+    if (lastHours >= 0.f && hours + 12.f < lastHours) ++day;   // the clock wrapped past midnight
+    lastHours = hours;
+    return day;
+}
+
+// Owner R16 #16: squad ammo read from the soldiers themselves (alive, equipped members).
+// state: 0 fine, 1 reloading (someone reloads, reserve left), 2 low (< ~25 % of a full load), 3 out (every member dry).
+struct SquadAmmo { int state = 0; int rounds = 0, full = 0, members = 0; float frac = 0.f; };
+SquadAmmo squadAmmo(const Squad& s, const SoldierPool& P, const BalanceConfig& cfg) {
+    SquadAmmo r;
+    int reserve = 0; bool reloading = false; float low = 0.f;
+    for (const SoldierId& m : s.members) {
+        if (!P.valid(m) || !P.alive(m.index) || !P.equipped[m.index]) continue;
+        const uint32_t i = m.index;
+        const size_t c = (size_t)P.cls[i];
+        const int full = std::max(1, cfg.weapon[c].magazine + cfg.weapon[c].reserve);
+        r.rounds += P.mag[i] + P.reserve[i]; r.full += full; reserve += P.reserve[i];
+        low += cfg.soldier[c].lowAmmoFraction * (float)full;
+        reloading |= P.state[i] == SoldierState::Reloading;
+        ++r.members;
+    }
+    if (!r.members) return r;
+    r.frac = std::clamp((float)r.rounds / (float)r.full, 0.f, 1.f);
+    r.state = r.rounds == 0 ? 3 : (float)r.rounds < low ? 2 : (reloading && reserve > 0) ? 1 : 0;
+    return r;
+}
+
+// a line of text where *starred* words are gold (tip strip / hints)
+float richText(ImDrawList* dl, float x, float y, float px, const char* t, ImU32 base, ImU32 key, bool draw = true) {
+    std::string seg; bool gold = false;
+    auto flush = [&]() {
+        if (seg.empty()) return;
+        if (draw) text(dl, x, y, gold ? key : base, px, seg.c_str());
+        x += tsize(px, seg.c_str()).x; seg.clear();
+    };
+    for (const char* p = t; *p; ++p) { if (*p == '*') { flush(); gold = !gold; } else seg += *p; }
+    flush();
+    return x;
+}
+
 } // namespace
 
 const char* uiCategoryName(UiCategory c) {
@@ -498,16 +545,16 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     };
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
     // ---- top-left resources ------------------------------------------------------------------------------------
-    struct Seg { const char* ic; ImU32 icol; std::string v; ImU32 vcol; std::string s; ImU32 scol; const char* tip; };
+    struct Seg { const char* ic; ImU32 icol; std::string v; ImU32 vcol; std::string s; ImU32 scol; const char* tip; int kind = 0; };   // kind: 0 funds 1 troops 2 territory 3 kills
     std::vector<Seg> segs;
     const float inc = eco.incomePerMinute();
     char b[64];
     std::snprintf(b, sizeof(b), inc < 0 ? "\xE2\x88\x92%.0f" : "+%.0f", std::fabs(inc));
     segs.push_back({"funds", kKhaki, money((int)fundShown_), mix(kKhaki, fundFlashDir_ > 0 ? kSand : kBad, flash), b, inc < 0 ? kBad : kOk,
-                    "Funds and income per minute"});
+                    "Funds and income per minute", 0});
     int alive = 0, total = 0;
     if (ctx.soldiers) for (uint32_t i = 0; i < (uint32_t)ctx.soldiers->capacity(); ++i) if (ctx.soldiers->used[i]) { ++total; alive += ctx.soldiers->alive(i) ? 1 : 0; }
-    segs.push_back({"troops", kSand, std::to_string(alive), kSand, total > alive ? "\xE2\x88\x92" + std::to_string(total - alive) : std::string(), kBad, "Troops alive"});
+    segs.push_back({"troops", kSand, std::to_string(alive), kSand, total > alive ? "\xE2\x88\x92" + std::to_string(total - alive) : std::string(), kBad, "Troops alive", 1});
     if (ctx.territory) {
         const float area = ctx.territory->controlledArea();
         std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
@@ -517,9 +564,51 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         if (threatened) std::snprintf(x, sizeof(x), "%d threatened", threatened);
         else if (uncleared) std::snprintf(x, sizeof(x), "%d to clear", uncleared);
         const ImU32 nc = threatened ? kBad : kAmber;
-        segs.push_back({"territory", x[0] ? nc : kOk, b, kSand, x, nc, "Territory held"});
+        segs.push_back({"territory", x[0] ? nc : kOk, b, kSand, x, nc, "Territory held", 2});
     }
-    segs.push_back({"kills", kSand, group((long long)eco.kills()), kSand, "", kDim, "Zombies killed"});
+    segs.push_back({"kills", kSand, group((long long)eco.kills()), kSand, "", kDim, "Zombies killed", 3});
+    // owner R16 #9: where the money comes from, in plain words
+    const IncomeBreakdown br = eco.incomeBreakdown();
+    const double cfgBounty = ctx.cfg ? ctx.cfg->economy.killReward[0] : 0.0, cfgIncomeHa = ctx.cfg ? ctx.cfg->fort.incomePerHectarePerMin : 0.0;
+    const float heldHa = ctx.territory ? ctx.territory->controlledArea() / 10000.f : 0.f;
+    auto signedRate = [](double v) {
+        char t[32]; std::snprintf(t, sizeof(t), "%s%s/min", v < 0 ? "-" : "+", money((int)std::lround(std::fabs(v))).c_str()); return std::string(t);
+    };
+    auto resourceTip = [&](int kind) {
+        ImFont* tf = hudFontBold() ? hudFontBold() : F;
+        if (kind == 0) {
+            ImGui::PushFont(tf, 14.f);
+            ImGui::TextColored(v4(kKhaki), "Income %s", signedRate(br.totalPerMin).c_str());
+            ImGui::PopFont();
+            ImGui::TextColored(v4(kSand), "Base %s", signedRate(br.basePerMin).c_str());
+            ImGui::TextColored(v4(br.territoryPerMin > 0 ? kOk : kDim), "Territory %s (%.1f ha held)", signedRate(br.territoryPerMin).c_str(), heldHa);
+            ImGui::TextColored(v4(br.killsPerMin > 0 ? kOk : kDim), "Kills %s (%llu in the last minute)", signedRate(br.killsPerMin).c_str(),
+                               (unsigned long long)br.killsLastMinute);
+            ImGui::Spacing();
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300 * S);
+            ImGui::TextColored(v4(kDim), "How to earn more: wall off an area (walls, gates, containers, buildings) and clear it of zombies to hold "
+                                         "territory; every zombie killed pays a bounty.");
+            ImGui::TextColored(v4(kFaint), "Held ground pays %s per hectare per minute. Each kill pays %s.", money((int)cfgIncomeHa).c_str(),
+                               money((int)cfgBounty).c_str());
+            ImGui::PopTextWrapPos();
+        } else if (kind == 1) {
+            ImGui::TextColored(v4(kSand), "Troops alive: %d", alive);
+            if (total > alive) ImGui::TextColored(v4(kBad), "%d lost", total - alive);
+            ImGui::TextColored(v4(kDim), "Deploy more squads from Units in the bar below (keys 1-7).");
+        } else if (kind == 2) {
+            int thr = 0, unc = 0;
+            for (const Region& r : ctx.territory->regions()) { thr += r.state == RegionState::Threatened; unc += r.state == RegionState::Uncleared; }
+            ImGui::TextColored(v4(kSand), "Territory held: %.1f ha", heldHa);
+            ImGui::TextColored(v4(kOk), "Pays %s", signedRate(br.territoryPerMin).c_str());
+            if (thr) ImGui::TextColored(v4(kBad), "%d area%s threatened: zombies inside, no income until they are cleared.", thr, thr > 1 ? "s" : "");
+            if (unc) ImGui::TextColored(v4(kAmber), "%d enclosed area%s still to clear of zombies.", unc, unc > 1 ? "s" : "");
+            ImGui::TextColored(v4(kDim), "Wall off an area and clear it of zombies to hold it.\nHeld ground pays %s per hectare per minute.",
+                               money((int)cfgIncomeHa).c_str());
+        } else {
+            ImGui::TextColored(v4(kSand), "Zombies killed: %s", group((long long)eco.kills()).c_str());
+            ImGui::TextColored(v4(kDim), "Each kill pays %s (%s right now).", money((int)cfgBounty).c_str(), signedRate(br.killsPerMin).c_str());
+        }
+    };
     bg->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(520 * S, 70 * S), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tl
     {
         ImDrawList* dl = ImGui::GetBackgroundDrawList();
@@ -540,21 +629,49 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
                 px += ss.x;
             }
             if (ImGui::IsMouseHoveringRect(ImVec2(x0, cy - 11 * S), ImVec2(px, cy + 11 * S), false) && !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)) {
-                tipBegin(); ImGui::TextUnformatted(s.tip); tipEnd();
+                tipBegin(); resourceTip(s.kind); tipEnd();
             }
             px += 18 * S;
         }
         hudRects_.insert(hudRects_.end(), {0.f, 0.f, px, 30 * S});
+        // owner R16 #9: low-funds hint when the cheapest squad is out of reach
+        int cheapest = -1;
+        {
+            CommandQueue scratch;
+            const UiCtx u{app, ctx, *this, scratch};
+            for (const UiAction& A : actions_)
+                if (A.category == UiCategory::Units && !A.comingLater && A.cost) {
+                    const int c = A.cost(u);
+                    if (c > 0 && (cheapest < 0 || c < cheapest)) cheapest = c;
+                }
+        }
+        if (cheapest > 0 && !eco.canAfford(cheapest)) {
+            const char* hint = "Low on funds: hold territory or kill zombies to earn more";
+            const float hy = 31 * S, hx = 12 * S;
+            hs::icon(dl, "funds", ImVec2(hx + 7 * S, hy + 7 * S), 13 * S, kAmber, true);
+            const ImVec2 hsz = tsize(12.f, hint);
+            ftext(dl, F, 12.f, hx + 18 * S, hy, kAmber, hint);
+            const ImVec2 ha(hx, hy - 2 * S), hb(hx + 18 * S + hsz.x, hy + hsz.y + 2 * S);
+            hudRects_.insert(hudRects_.end(), {ha.x, ha.y, hb.x, hb.y});
+            if (ImGui::IsMouseHoveringRect(ha, hb, false) && !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)) {
+                tipBegin();
+                ImGui::TextColored(v4(kAmber), "The cheapest squad costs %s; you have %s.", money(cheapest).c_str(), money((int)funds).c_str());
+                ImGui::TextColored(v4(kSand), "How to earn more:");
+                ImGui::TextColored(v4(kDim), "- Wall off an area (Structures: walls, gates, containers) and clear it of zombies.\n"
+                                             "  Held ground pays %s per hectare every minute.", money((int)cfgIncomeHa).c_str());
+                ImGui::TextColored(v4(kDim), "- Every zombie killed pays %s.", money((int)cfgBounty).c_str());
+                ImGui::TextColored(v4(kDim), "- Base income keeps coming: +%s/min.", money((int)std::lround(br.basePerMin)).c_str());
+                tipEnd();
+            }
+        }
     }
     // ---- top-right clock + speed -------------------------------------------------------------------------------
     const float hours = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
     const bool night = hours < 6.f || hours >= 18.f;
-    static float lastHours = -1.f; static int day = 1;
-    if (lastHours >= 0.f && hours + 12.f < lastHours) ++day;   // the clock wrapped past midnight
-    lastHours = hours;
+    const int day = hudDay(app, ctx);
     char tb[16], db[24];
     std::snprintf(tb, sizeof(tb), "%02d:%02d", (int)hours % 24, (int)((hours - std::floor(hours)) * 60.f));
-    std::snprintf(db, sizeof(db), "day %d", day);
+    std::snprintf(db, sizeof(db), "Day %d", day);
     const ImVec2 ts = FB->CalcTextSizeA(16.f * S, FLT_MAX, 0.f, tb), ds = tsize(11.f, db);
     const float tokS = 22 * S, gap = 8 * S;
     const float cw = tokS + gap + ts.x + gap + ds.x + gap + 4 * S + 3 * tokS + 6 * S;
@@ -573,7 +690,10 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         hs::ring(dl, dcen, tokS * 0.5f, 3 * S, std::clamp(frac, 0.f, 1.f), dc);
         if (!hs::icon(dl, night ? "moon" : "sun", dcen, 14 * S, dc, false)) dl->AddCircleFilled(dcen, 4 * S, dc, 12);
         if (ImGui::IsMouseHoveringRect(ImVec2(px, ca.y), ImVec2(px + tokS, cb.y))) {
-            tipBegin(); ImGui::TextUnformatted(night ? "Night until 06:00" : "Day until 18:00"); tipEnd();
+            tipBegin();
+            ImGui::TextColored(v4(kSand), "Day %d, %s", day, tb);
+            ImGui::TextColored(v4(kDim), "%s", night ? "Night until 06:00" : "Day until 18:00");
+            tipEnd();
         }
         px += tokS + gap;
         ftext(dl, FB, 16.f, px, cy - ts.y * 0.5f, kSand, tb);
@@ -582,7 +702,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         px += ds.x + gap + 4 * S;
         const bool fast = !app.paused && app.simSpeed > 1.01f;
         const char* sic[3] = {"pause", "play", "fast"};
-        const char* stip[3] = {"Pause (Space)", "Normal speed", "Fast"};
+        const char* stip[3] = {"Pause / resume  [Space]", "Normal speed", "Fast: double speed  [+ / - adjust]"};
         const bool son[3] = {app.paused, !app.paused && !fast, fast};
         for (int k = 0; k < 3; ++k) {
             char id[16]; std::snprintf(id, sizeof(id), "##spd%d", k);
@@ -605,9 +725,65 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
                 if (k == 0) { dl->AddRectFilled(ImVec2(cc.x - r, cc.y - r), ImVec2(cc.x - r * 0.3f, cc.y + r), gc); dl->AddRectFilled(ImVec2(cc.x + r * 0.3f, cc.y - r), ImVec2(cc.x + r, cc.y + r), gc); }
                 else for (int j = 0; j < k; ++j) { const float o = (k == 2 ? (j ? r * 0.5f : -r * 0.9f) : -r * 0.4f); dl->AddTriangleFilled(ImVec2(cc.x + o, cc.y - r), ImVec2(cc.x + o + r, cc.y), ImVec2(cc.x + o, cc.y + r), gc); }
             }
-            if (hov) { tipBegin(); ImGui::TextUnformatted(stip[k]); tipEnd(); }
+            if (hov) {
+                tipBegin();
+                ImGui::TextUnformatted(stip[k]);
+                if (son[k]) ImGui::TextColored(v4(kDim), "%s", k == 0 ? "Paused now: click to resume" : "On now");
+                tipEnd();
+            }
             px += tokS + 3 * S;
         }
+    }
+    ImGui::End();
+    // ---- owner R16 #9 first-play tip strip: top centre under the clock line, clear of the alert column; cycles every
+    // 12 s for the first 3 minutes of game time or until dismissed. Never in headless runs (captures unchanged).
+    if (!app.window) return;
+    static bool tipsDismissed = false; static double tipsLastT = -1.0;
+    if (ctx.time + 1e-6 < tipsLastT) tipsDismissed = false;   // new game: tips again
+    tipsLastT = ctx.time;
+    const double tipsFor = 180.0, tipEvery = 12.0;
+    if (tipsDismissed || ctx.time >= tipsFor || tool_ != Tool::Select) return;   // the placement banner owns this spot
+    static const char* const kTips[3] = {
+        "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street.",
+        "*Earn money:* build walls (*Structures*, engineers) to enclose an area; cleared, enclosed ground pays *income* every minute.",
+        "Kills pay a *bounty*. Keep squads supplied: *ammo containers* and *drops* in *Supplies*.",
+    };
+    const int tipIdx = (int)(ctx.time / tipEvery) % 3;
+    const float phase = (float)std::fmod(ctx.time, tipEvery);
+    const float tipA = std::clamp(std::min(phase, (float)tipEvery - phase) / 0.4f, 0.f, 1.f) * std::clamp((float)(tipsFor - ctx.time) / 1.f, 0.f, 1.f);
+    const float alertX0 = W - 12 * S - std::min(hudsz::noticeW * S, W * 0.42f) - 8 * S;
+    const float stripH = 26 * S, padX = 10 * S, icW = 18 * S, closeW = 20 * S;
+    float tpx = 12.5f;
+    float textW = richText(nullptr, 0, 0, tpx, kTips[tipIdx], 0, 0, false);
+    const float room = alertX0 - 2 * 12 * S;   // the strip may slide left of centre, never under the alerts
+    while (padX * 2 + icW + textW + closeW > room && tpx > 10.f) { tpx -= 0.5f; textW = richText(nullptr, 0, 0, tpx, kTips[tipIdx], 0, 0, false); }
+    const float stripW = padX * 2 + icW + textW + closeW;
+    if (stripW > room) return;
+    const float sy = layout_.topBarBottom + 14 * S;   // below the low-funds line on the left
+    float sx = (W - stripW) * 0.5f;
+    sx = std::max(12 * S, std::min(sx, alertX0 - stripW));
+    const ImVec2 sa(sx, sy), sb(sx + stripW, sy + stripH);
+    hudRects_.insert(hudRects_.end(), {sa.x, sa.y, sb.x, sb.y});
+    if (beginPane("##hud_tips", sa, sb)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        panel(dl, sa, sb, 0.95f, 5.f);
+        const float cy = sy + stripH * 0.5f;
+        hs::icon(dl, "info", ImVec2(sx + padX + 7 * S, cy), 14 * S, withA(kKhaki, tipA), true);
+        const ImVec2 th = tsize(tpx, "Ag");
+        richText(dl, sx + padX + icW, cy - th.y * 0.5f, tpx, kTips[tipIdx], withA(kSand, tipA), withA(kKhaki, tipA));
+        // three dots: which tip of the three
+        for (int k = 0; k < 3; ++k)
+            dl->AddCircleFilled(ImVec2(sx + padX + 3 * S + k * 4.5f * S, sb.y - 3 * S), 1.3f * S, k == tipIdx ? kKhaki : kFaint, 8);
+        const ImVec2 xa(sb.x - closeW - 4 * S, sa.y), xb(sb.x, sb.y);
+        bool xh = false;
+        if (hit("##tips_close", xa, xb, &xh)) { tipsDismissed = true; audio::ui("ui_select"); }   // [UI SOUND via D's audio::ui]
+        hoverSound(ImGui::GetID("##tips_close"), xh);
+        const ImVec2 xc((xa.x + xb.x) * 0.5f, cy);
+        const float r = 3.5f * S;
+        const ImU32 xcol = xh ? kSand : kDim;
+        dl->AddLine(ImVec2(xc.x - r, xc.y - r), ImVec2(xc.x + r, xc.y + r), xcol, 1.6f * S);
+        dl->AddLine(ImVec2(xc.x - r, xc.y + r), ImVec2(xc.x + r, xc.y - r), xcol, 1.6f * S);
+        if (xh) { tipBegin(); ImGui::TextUnformatted("Hide tips"); ImGui::TextColored(v4(kDim), "They also go away after the first few minutes."); tipEnd(); }
     }
     ImGui::End();
 }
@@ -764,7 +940,14 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             const ImVec2 ic(ta.x + 8 * S + 8 * S, ta.y + tabH * 0.5f);
             if (!hs::icon(dl, kTabIc[k], ic, 16 * S, col, !sel)) dl->AddCircle(ic, 5 * S, col, 12, 1.5f * S);
             if (sel) { const ImVec2 ls = tsize(12.f, kTabNm[k]); text(dl, ic.x + 8 * S + 5 * S, ta.y + (tabH - ls.y) * 0.5f, kSand, 12.f, kTabNm[k], false); }
-            if (hov && !sel) { tipBegin(); ImGui::TextUnformatted(kTabNm[k]); if (later) ImGui::TextColored(v4(kDim), "Coming later"); tipEnd(); }
+            if (hov) {
+                tipBegin();
+                ImGui::TextColored(v4(kSand), "%s", kTabNm[k]);
+                ImGui::SameLine(); ImGui::TextColored(v4(kKhaki), "[Tab / Shift+Tab]");
+                ImGui::TextColored(v4(kDim), "%s", sel ? "Open now" : "Click: show these cards");
+                if (later) ImGui::TextColored(v4(kBad), "Coming later");
+                tipEnd();
+            }
             hoverSound(ImGui::GetID(id), hov && !sel);
             tx += tabW[k] + 2 * S;
         }
@@ -851,7 +1034,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
                                        keys.empty() ? "" : (keys + "]").c_str());
                 }
                 if (A.tooltip) { const std::string t = A.tooltip(u); ImGui::PushStyleColor(ImGuiCol_Text, v4(kDim)); ImGui::TextUnformatted(t.c_str()); ImGui::PopStyleColor(); }
-                if (!why.empty() && !A.comingLater) ImGui::TextColored(v4(kBad), "%s", why.c_str());
+                if (!en && !A.comingLater) ImGui::TextColored(v4(kBad), "%s", why.empty() ? "Not available right now" : why.c_str());
                 tipEnd();
             }
         }
@@ -982,8 +1165,21 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             ImU32 sc;
             const char* st = stateOf(s, sc);
             float wx = iconWord(dl, sx, a.y + 3 * S, glyphOf(s), sc, wordOf(st).c_str());
-            if (s.flags & SQ_OUT_OF_AMMO) wx = iconWord(dl, wx - 2 * S, a.y + 3 * S, "bullets", kBad, "No ammo");
-            else if (s.flags & SQ_LOW_AMMO) wx = iconWord(dl, wx - 2 * S, a.y + 3 * S, "bullets", kAmber, "Low ammo");
+            // owner R16 #16: read from the members' magazines / reserves, not the squad flags
+            const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
+            const char* ammoWord = sa.state == 3 ? "Out of ammo" : sa.state == 2 ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
+            if (ammoWord) {
+                const float ax0 = wx - 2 * S;
+                wx = iconWord(dl, ax0, a.y + 3 * S, sa.state == 1 ? "reload" : "bullets", sa.state == 3 ? kBad : sa.state == 2 ? kAmber : kDim, ammoWord);
+                if (ImGui::IsMouseHoveringRect(ImVec2(ax0, a.y), ImVec2(wx - 8 * S, a.y + 18 * S))) {
+                    tipBegin();
+                    ImGui::TextColored(v4(kSand), "Squad ammo %d of %d rounds (%d%%)", sa.rounds, sa.full, (int)std::lround(sa.frac * 100.f));
+                    ImGui::TextColored(v4(kDim), "%s", sa.state == 3 ? "Every soldier is empty. Place an ammo container or call a drop (Supplies)."
+                                                     : sa.state == 2 ? "Running low. Soldiers fetch rounds from ammo containers and drops (Supplies)."
+                                                                     : "Reloading from their reserve.");
+                    tipEnd();
+                }
+            }
             if (s.flags & SQ_GAS) iconWord(dl, wx - 2 * S, a.y + 3 * S, "gas", hs::kToxic, "Gas");
             // ---- members: small round counters with a health ring and an ammo line; scrolls by rows past the fixed area
             const float tokS = 26 * S, pitchX = 33 * S, pitchY = 33 * S;   // .sel .mem: left 64, top 22, gap 7
@@ -1036,7 +1232,10 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                     else {
                         ImGui::SameLine();
                         ImGui::TextColored(v4(kDim), "%s%s%s", stateName(P.state[i]), P.runner[i] ? " (runner)" : "", P.wounded[i] ? " (wounded)" : "");
-                        ImGui::TextColored(v4(am < cfg.soldier[k].lowAmmoFraction ? kAmber : kSand), "Ammo %d | %d", P.mag[i], P.reserve[i]);
+                        const bool dry = P.mag[i] + P.reserve[i] == 0;
+                        ImGui::TextColored(v4(dry ? kBad : am < cfg.soldier[k].lowAmmoFraction ? kAmber : kSand), "Ammo %d | %d   (magazine | reserve)%s",
+                                           P.mag[i], P.reserve[i], dry ? "   empty" : P.state[i] == SoldierState::Reloading ? "   reloading" : "");
+                        if (P.carry[i] > 0) ImGui::TextColored(v4(kDim), "Carrying %d rounds for the squad", P.carry[i]);
                         ImGui::TextColored(v4(P.tired[i] ? kAmber : kDim), "Health %d%%   Stamina %d%%", (int)std::lround(hp * 100.f),
                                            (int)std::lround(std::clamp(P.stamina[i] / std::max(1.f, cfg.stamina.max), 0.f, 1.f) * 100.f));
                     }
@@ -1093,8 +1292,9 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 hs::icon(dl, glyphOf(s), bc, 10 * S, sc);
                 {   // ammo line
                     const float aly = ly + tokS * 0.5f + 6 * S, lw = tokS - 8 * S;
-                    const ImU32 ac = (s.flags & SQ_OUT_OF_AMMO) ? kBad : (s.flags & SQ_LOW_AMMO) ? kAmber : kDim;
-                    bar(dl, tc.x - lw * 0.5f, aly, lw, 2.5f * S, am, ac);
+                    const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);   // owner R16 #16: real rounds
+                    const ImU32 ac = sa.state == 3 ? kBad : sa.state == 2 ? kAmber : kDim;
+                    bar(dl, tc.x - lw * 0.5f, aly, lw, 2.5f * S, sa.members ? sa.frac : am, ac);
                 }
                 if (hov) {
                     tipBegin();
@@ -1176,11 +1376,12 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 tx += tsize(11.5f, A.label.c_str()).x + 5 * S;
                 if (!compactActs && !A.hotkeyLabel.empty()) text(dl, tx, y + (abH - 10 * S) * 0.5f + S, kFaint, 10.f, A.hotkeyLabel.c_str());
             }
-            if (hov && (A.tooltip || !why.empty() || iconOnly)) {
+            if (hov) {
                 tipBegin();
-                if (iconOnly) ImGui::TextColored(v4(kSand), "%s%s%s", A.label.c_str(), A.hotkeyLabel.empty() ? "" : "  ", A.hotkeyLabel.c_str());
+                ImGui::TextColored(v4(kSand), "%s", A.label.c_str());
+                if (!A.hotkeyLabel.empty()) { ImGui::SameLine(); ImGui::TextColored(v4(kKhaki), "[%s]", A.hotkeyLabel.c_str()); }
                 if (A.tooltip) ImGui::TextUnformatted(A.tooltip(u).c_str());
-                if (!why.empty()) ImGui::TextColored(v4(kBad), "%s", why.c_str());
+                if (!en) ImGui::TextColored(v4(kBad), "%s", why.empty() ? "Not available right now" : why.c_str());
                 tipEnd();
             }
             x += w + abGap;

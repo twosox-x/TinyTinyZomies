@@ -167,6 +167,11 @@ private:
     int digitOf(const UiAction& a) const;        // its number key 1-9 (0: none)
     std::vector<float> hudRects_;   // x0 y0 x1 y1 of this frame's HUD panels (labels never cover them)
     void flushWorldLabels(AppState& app);
+    // R16 squad pins (preview screens_b TTZ.marker "squad"): collected in drawMarkers, drawn after the HUD panels are
+    // known (drawSquadPins, background list, pushed out of hudRects_); x, y = the stem foot on screen.
+    struct SquadPin { float x, y, hp; const char* icon; uint32_t number; bool sel, hit; uint8_t ammo; bool gas; std::string name; };
+    std::vector<SquadPin> pins_;
+    void drawSquadPins(AppState& app);
     std::vector<UiAction> actions_;
     std::vector<UiSelectionAction> selActions_;
     std::vector<std::pair<std::string, UiHoverProvider>> hover_;

@@ -44,7 +44,7 @@ public:
     // ---- UI hooks (WS-D)
     void setSelection(const std::vector<SquadId>& squads) { selected_ = squads; }   // rings under their soldiers
     std::vector<WorldMarker>& markers() { return markers_; }   // drawn every frame until the caller changes them
-    bool classIcons = true;            // class icon above every squad
+    bool classIcons = false;           // 3D class icon above every squad (off: the HUD draws the v2 token pin instead)
     bool soldierRings = false;         // faint ring under every soldier (not only the selected squads)
     // B2 (walls, gates, rubble, containers with their cargo canopies, wall previews): drawn by Fortifications
     // through this hook between beginFrame and endFrame (frame dt).

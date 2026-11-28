@@ -38,6 +38,34 @@ bool hasType(const UiCtx& u, SquadType t) {
     return false;
 }
 bool hasShooters(const UiCtx& u) { return hasType(u, SquadType::Sniper) || hasType(u, SquadType::Rifle) || hasType(u, SquadType::MachineGun); }
+// owner R16 #4: who holds a tower, for the hover card title: " · Sniper 1 · 2/2 · Ammo ok" (one ammo word per member
+// when someone runs low: " · Rifle squad 2 · 2/2 · Low ammo, ok"). Empty when nobody is on the deck.
+std::string towerCrew(const GameContext& ctx, const Structure& T, int occupants, int capacity) {
+    if (!ctx.soldiers || !ctx.squads || !ctx.cfg || occupants <= 0) return {};
+    const SoldierPool& P = *ctx.soldiers;
+    std::string names, ammo;
+    bool anyLow = false;
+    for (const SoldierId& m : T.occ) {
+        if (!P.valid(m) || !P.alive(m.index)) continue;
+        const uint32_t i = m.index;
+        const size_t k = (size_t)P.cls[i];
+        if (const Squad* s = ctx.squads->get(P.squad[i])) {
+            const char* tn = s->type == SquadType::Rifle ? "Rifle squad" : s->type == SquadType::MachineGun ? "MG squad"
+                           : s->type == SquadType::Sniper ? "Sniper" : s->type == SquadType::Flamethrower ? "Flamethrower squad" : "Engineers";
+            char nm[48];
+            std::snprintf(nm, sizeof(nm), "%s %u", tn, s->number);
+            if (names.find(nm) == std::string::npos) names += (names.empty() ? "" : ", ") + std::string(nm);
+        }
+        const int total = P.mag[i] + P.reserve[i];
+        const float full = (float)std::max(1, ctx.cfg->weapon[k].magazine + ctx.cfg->weapon[k].reserve);
+        const char* st = total <= 0 ? "Out of ammo" : (float)total / full < ctx.cfg->soldier[k].lowAmmoFraction ? "Low ammo" : "ok";
+        anyLow |= total <= 0 || std::strcmp(st, "ok") != 0;
+        ammo += (ammo.empty() ? "" : ", ") + std::string(st);
+    }
+    char t[48];
+    std::snprintf(t, sizeof(t), " · %d/%d · ", occupants, capacity);
+    return (names.empty() ? std::string() : " · " + names) + t + (anyLow ? ammo : std::string("Ammo ok"));
+}
 
 // ---- props (resolved once per renderer)
 struct StructProps {
@@ -202,7 +230,7 @@ void installStructures(GameWorld& w, AppState& app) {
         }
         if (t < 0) return false;
         const Structure& T = w.structures().all()[(size_t)t];
-        if (!m.key) { m.title = "Defense tower"; m.anchor = {T.pos.x, T.pos.y + u.ctx.cfg->structures.deckHeight + 1.5f, T.pos.z}; m.key = 0x200000000ull | (uint64_t)t; }
+        if (!m.key) { m.title = "Defense tower" + towerCrew(u.ctx, T, w.structures().occupants(t), u.ctx.cfg->structures.towerCapacity); m.anchor = {T.pos.x, T.pos.y + u.ctx.cfg->structures.deckHeight + 1.5f, T.pos.z}; m.key = 0x200000000ull | (uint64_t)t; }
         UiHoverEntry e;
         e.label = "Occupy tower"; e.icon = UiIcon::Tower;
         e.enabled = T.solid() && w.structures().occupants(t) < u.ctx.cfg->structures.towerCapacity;
@@ -249,6 +277,14 @@ void installStructureHover(GameWorld& w) {
             std::snprintf(t, sizeof(t), "Fuel store · %.0f / %.0f l", T.fuel, sc.fuelStoreCapacity); break;
         }
         m.title = t;
+        if (T.kind == StructureKind::Tower && T.build >= 1.f) {   // owner R16 #4: the squad inside, its members' ammo
+            const std::string crew = towerCrew(u.ctx, T, w.structures().occupants(best), sc.towerCapacity);
+            if (!crew.empty()) {
+                char hpTxt[16];
+                std::snprintf(hpTxt, sizeof(hpTxt), " · %d%%", (int)std::lround(100.f * T.health / std::max(1.f, sc.towerHealth)));
+                m.title = "Defense tower" + crew + hpTxt;
+            }
+        }
         m.anchor = {T.pos.x, T.pos.y + (T.kind == StructureKind::Tower ? sc.deckHeight + 1.5f : 2.2f), T.pos.z};
         m.key = 0x300000000ull | (uint64_t)best;
         return true;

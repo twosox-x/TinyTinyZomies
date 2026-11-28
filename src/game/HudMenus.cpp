@@ -422,7 +422,7 @@ void GameUI::drawMenus(AppState& app) {
         }
     }
     if (mainMenu_ && pausePage_ == 0) {
-        char ver[48]; std::snprintf(ver, sizeof(ver), "v%s", "0.1");
+        char ver[48]; std::snprintf(ver, sizeof(ver), "v%s", "0.15");
         mtext(dl, mFB, 14 * mS, D.y - 10 * mS - msize(mFB, 11.f, ver).y, alphaOf(hs::kBone, 0.4f), 11.f, ver);
     }
 
