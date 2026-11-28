@@ -218,15 +218,11 @@ V3 SoldierAI::roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR) 
     // nearest radius first, the inset tiers within it: a squad ordered onto a narrow strip of a cluttered roof holds a
     // spot 1.0 / 0.75 m in from the rim right there instead of walking back 5-10 m to a fully inset spot elsewhere on
     // the roof (b5_roof_paths: the west strip beside the stair housing); the bare-rim tier only as the last resort
-    // within maxR first (all tiers, the bare rim last), only then up to 2 maxR: a spot beside the strip never loses to a
-    // fully inset one across a roof object (b5_roof_paths MG #2 re-homed 4.4 m east, round the stair housing)
-    for (const float rmax : {maxR, maxR * 2.f}) {
-        for (float r : {rmax * 0.5f, rmax})
-            for (int t = 0; t < 3; ++t)
-                if (nav.insetSpot(p, r, t == 0 ? nav.roofEdgeInset : tiers[t][0], tuning.roofObstacleMargin * tiers[t][1], isl, o)) return o;
-        for (float r : {rmax * 0.5f, rmax})
-            if (nav.insetSpot(p, r, tiers[3][0], tuning.roofObstacleMargin * tiers[3][1], isl, o)) return o;
-    }
+    // best tier first, nearest radius within it (the order before 418828a: b1_sniper's roof snipers settle on fully inset
+    // vantage spots; nearest-radius-first cost 19 -> 6 kills). Narrow strips: the anchor guard in the idle re-home.
+    for (int t = 0; t < 4; ++t)
+        for (float r : {maxR * 0.5f, maxR, maxR * 2.f})
+            if (nav.insetSpot(p, r, t == 0 ? nav.roofEdgeInset : tiers[t][0], tuning.roofObstacleMargin * tiers[t][1], isl, o)) return o;
     return p;   // a roof without any inset cell (a narrow ledge): stay where planned
 }
 
