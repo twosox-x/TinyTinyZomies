@@ -8,7 +8,13 @@ const say = s => { statusEl.textContent = s; };
 
 // ---------------------------------------------------------------- models
 const HUMVEE = [0, 1, 2].map(d => { const m = buildHumvee({ damage: d }); m.kind = m.kind || "vehicle"; m.label = ["Humvee", "Humvee (damaged)", "Humvee (wreck)"][d]; m.sockets = m.sockets || []; return m; });
-HUMVEE.forEach((m, d) => { ALL["humvee_" + d] = Object.assign({}, m, { name: "humvee_" + d }); });
+// The vehicle library stores part sets relative to their pivot (cells) with pivots in metres (docs/MILITARY_ASSETS.md
+// transform convention). The lab's instantiate() takes pivots in cells and subtracts them from model-space sets, so:
+// pivot -> cells, and weaponSpace = true (the lab's existing "set already relative to the pivot" path).
+HUMVEE.forEach((m, d) => {
+  const parts = m.parts.map(p => Object.assign({}, p, { pivot: p.pivot.map(v => v / p.unitM), weaponSpace: true }));
+  ALL["humvee_" + d] = Object.assign({}, m, { name: "humvee_" + d, parts });
+});
 const CHUTES = humveeChuteModels();
 const GEO = HUMVEE[0];
 const partOf = (m, n) => m.parts.find(p => p.name === n);
