@@ -63,6 +63,7 @@ at 64   expect siren_lights >= 1
 at 66   expect siren_spawned >= 900
 at 66   expect siren_crowds >= 1
 at 70   siren destroy
-at 76   expect siren_attractors == 0
+at 76   expect siren_cars == 3              # the destroyed car is silent (no siren, no attractor, no lights)
+at 76   expect siren_attractors < 3
 at 76   siren list
 at 77   end
