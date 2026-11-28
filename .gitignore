@@ -12,3 +12,7 @@ assets/city/
 .tools/
 assets/city/
 !assets/ui/icons.png
+
+# python bytecode
+__pycache__/
+*.pyc
