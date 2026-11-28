@@ -228,18 +228,21 @@ void spatialise(Voice& v) {
     v.lpA = 1.f - std::exp(-2.f * kPi * std::min(cutoff, 20000.f) / kRate);
 }
 
+// Voice allocation. Loops are never stolen. Important voices (prio >= 4: explosions, UI, alerts, collapses) are never
+// stolen by less important ones: a victim must have a lower priority, and among those the quietest goes first.
 int allocVoice(int prio, float loud) {
-    int freeI = -1, worst = -1; float worstScore = 1e9f; int n = 0;
+    int freeI = -1, worst = -1; float worstScore = 1e9f;
     for (int i = 0; i < kMaxVoices; ++i) {
         Voice& v = S->voices[i];
         if (!v.alive) { if (freeI < 0) freeI = i; continue; }
-        ++n;
-        if (v.loop) continue;
+        if (v.loop || v.prio >= std::max(prio, 4)) continue;
+        if (v.prio > prio || (v.prio == prio && v.tl + v.tr >= loud)) continue;
         const float score = v.prio * 10.f + (v.tl + v.tr);
         if (score < worstScore) { worstScore = score; worst = i; }
     }
     if (freeI >= 0) return freeI;
-    if (worst >= 0 && worstScore < prio * 10.f + loud) { ++S->st.stolen; return worst; }
+    if (worst >= 0) { ++S->st.stolen; if (S->voices[worst].prio >= 4) ++S->st.stolenImportant; return worst; }
+    if (prio >= 4) ++S->st.droppedImportant;
     return -1;
 }
 
@@ -486,10 +489,10 @@ void shutdown() {
     for (size_t i = 0; i < (size_t)Ev::Count; ++i)
         if (s.emitted[i]) { line += kEvNames[i]; line += '='; line += std::to_string(s.emitted[i]); line += ' '; }
     SDL_Log("audio: stats enabled=%d driver=%s device=%d sounds=%d clips=%d started=%llu ui=%llu rateLimited=%llu culledFar=%llu "
-            "stolen=%llu dropped=%llu missing=%llu peakVoices=%d mixedSec=%.1f", (int)s.enabled, s.driver.c_str(), (int)s.deviceOpen,
+            "stolen=%llu dropped=%llu missing=%llu peakVoices=%d mixedSec=%.1f stolenImportant=%llu droppedImportant=%llu", (int)s.enabled, s.driver.c_str(), (int)s.deviceOpen,
             s.sounds, s.clips, (unsigned long long)s.started, (unsigned long long)s.uiPlayed, (unsigned long long)s.rateLimited,
             (unsigned long long)s.culledFar, (unsigned long long)s.stolen, (unsigned long long)s.dropped, (unsigned long long)s.missing,
-            s.peakVoices, s.framesMixed / (double)kRate);
+            s.peakVoices, s.framesMixed / (double)kRate, (unsigned long long)s.stolenImportant, (unsigned long long)s.droppedImportant);
     SDL_Log("audio: events %s", line.empty() ? "(none)" : line.c_str());
     if (S->music.loaded()) {
         std::string m;
