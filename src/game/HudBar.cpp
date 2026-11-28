@@ -759,7 +759,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     while (padX * 2 + icW + textW + closeW > room && tpx > 10.f) { tpx -= 0.5f; textW = richText(nullptr, 0, 0, tpx, kTips[tipIdx], 0, 0, false); }
     const float stripW = padX * 2 + icW + textW + closeW;
     if (stripW > room) return;
-    const float sy = layout_.topBarBottom + 8 * S;
+    const float sy = layout_.topBarBottom + 14 * S;   // below the low-funds line on the left
     float sx = (W - stripW) * 0.5f;
     sx = std::max(12 * S, std::min(sx, alertX0 - stripW));
     const ImVec2 sa(sx, sy), sb(sx + stripW, sy + stripH);
