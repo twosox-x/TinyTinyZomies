@@ -134,12 +134,12 @@ void BuildingRegistry::readGlass(const TileCPU& t) {
     const CityMesh& m = t.lod[0];
     if (glassMat_.empty() || !m.idx.empty() || m.verts.size() < 4) return;
     const size_t nq = m.verts.size() / 4;
-    std::vector<std::vector<FacadeGlass>> raw(b_.size()), rawDoor(b_.size());
+    std::vector<std::vector<FacadeGlass>> raw(b_.size()), rawDoor(b_.size()), rawWall(b_.size());
     for (size_t q = 0; q < nq; ++q) {
         const CityVertex* v = &m.verts[q * 4];
         const bool glass = v[0].mat < glassMat_.size() && glassMat_[v[0].mat];
         const bool door = !glass && v[0].mat < doorMat_.size() && doorMat_[v[0].mat];
-        if (!glass && !door) continue;
+        const bool wall = !glass && !door;   // any other facade quad: kept on the ground floor only (depth probe)
         const float nx = v[0].nx / 127.f, ny = v[0].ny / 127.f, nz = v[0].nz / 127.f;
         if (std::fabs(ny) > 0.3f) continue;
         V3 p[4], c{0, 0, 0};
@@ -151,6 +151,7 @@ void BuildingRegistry::readGlass(const TileCPU& t) {
         if (!id.valid() || b_[id.v].prepared) continue;
         const Building& B = b_[id.v];
         if (door && c.y > B.y0 + 3.6f) continue;   // doors: ground floor only
+        if (wall && (c.y > B.y0 + B.floorHeight || c.y < B.y0)) continue;
         const float dots[4] = {-(nx * B.e2x + nz * B.e2z), nx * B.e1x + nz * B.e1z, nx * B.e2x + nz * B.e2z, -(nx * B.e1x + nz * B.e1z)};
         int side = 0;
         for (int k = 1; k < 4; ++k) if (dots[k] > dots[side]) side = k;
@@ -170,6 +171,7 @@ void BuildingRegistry::readGlass(const TileCPU& t) {
         }
         g.inset = ins;
         const float L = (side & 1) ? B.d : B.w;
+        if (wall) { if (ins > -0.6f && ins < 3.0f && g.s1 > 0.f && g.s0 < L && g.y1 - g.y0 > 0.02f) rawWall[id.v].push_back(g); continue; }
         if (ins < -0.6f || ins > (door ? 3.0f : 1.6f) || g.s1 - g.s0 < 0.05f || g.y1 - g.y0 < 0.2f || g.s1 < 0.f || g.s0 > L) continue;
         (door ? rawDoor : raw)[id.v].push_back(g);
     }
@@ -201,6 +203,7 @@ void BuildingRegistry::readGlass(const TileCPU& t) {
         std::vector<FacadeGlass>& r = raw[b];
         merge(r);
         b_[b].glass.insert(b_[b].glass.end(), r.begin(), r.end());
+        b_[b].groundFaces.insert(b_[b].groundFaces.end(), rawWall[b].begin(), rawWall[b].end());
         std::vector<FacadeGlass>& d = rawDoor[b];
         merge(d);
         for (const FacadeGlass& g : d)   // a door leaf: from the ground floor, door sized
@@ -565,9 +568,22 @@ void BuildingRegistry::prepare(const std::function<float(float, float)>& heightA
                     for (const Cand& c : cands)
                         if (c.fp.kind == FiringKind::Window && c.side == side && c.fp.floor == 0 && c.s + c.hw > p0 - 0.05f && c.s - c.hw < p1 + 0.05f) skip = true;
                     if (skip) continue;
+                    // facade depth probe (the tile mesh's ground-floor quads at mid height): the bay must be covered
+                    // (>= 90 %) by facade within 0.1 m of the footprint plane and must not cross a recess or a
+                    // pilaster step (any quad deeper than that) - else it is skipped, never floated
+                    const float ym = 0.5f * (a + b);
+                    float cov = 0.f, depth = 0.f, wsum = 0.f;
+                    for (const FacadeGlass& f : B.groundFaces) {
+                        if (f.side != side || f.y0 > ym || f.y1 < ym) continue;
+                        const float ov = std::min(f.s1, p1) - std::max(f.s0, p0);
+                        if (ov <= 0.f) continue;
+                        if (f.inset > 0.1f || f.inset < -0.1f) { if (ov > 0.05f) { skip = true; break; } continue; }
+                        cov += ov; depth += f.inset * ov; wsum += ov;
+                    }
+                    if (skip || cov < 0.9f * seg) continue;
                     WindowCover wc;
                     wc.floor = 0; wc.side = (uint8_t)side;
-                    wc.c = facadeAt(side, 0.5f * (p0 + p1), 0.f, a);
+                    wc.c = facadeAt(side, 0.5f * (p0 + p1), depth / std::max(1e-4f, wsum), a);
                     wc.nx = outX[side]; wc.nz = outZ[side];
                     wc.halfW = 0.5f * seg - 0.05f; wc.h = b - a;
                     B.covers.push_back(wc);

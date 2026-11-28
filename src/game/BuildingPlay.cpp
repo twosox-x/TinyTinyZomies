@@ -231,6 +231,15 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         return Box{p.pos.x + s * oz, p.pos.z + c * oz, p.hx, p.hz, c, s};
     };
     auto ground = [&](float x, float z, float def) { return ctx.nav && ctx.nav->ready() ? ctx.nav->surface(x, z) : def; };
+    std::vector<std::array<float, 5>> props;
+    if (propBoxes) {
+        float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
+        for (int k = 0; k < 4; ++k) {
+            const V3 p = B.toWorld((k & 1) ? B.w + 10.f : -10.f, (k & 2) ? B.d + 10.f : -10.f, B.y0);
+            x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z);
+        }
+        propBoxes(x0, z0, x1, z1, props);
+    }
     std::vector<const Building*> nearB;
     const V3 bc0 = B.centre();
     for (uint32_t k = 0; k < (uint32_t)reg_.size(); ++k) {
@@ -255,6 +264,16 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                     if (out > -0.5f && out < 1.8f && std::fabs(dx * o.nz - dz * o.nx) < 0.5f * o.width + 0.3f) return false;
                 }
             }
+        auto sepBox = [&](const Box& o) {   // separated by >= 0.15 m (separating axes)
+            const float ax[4][2] = {{b.c, -b.s}, {b.s, b.c}, {o.c, -o.s}, {o.s, o.c}};
+            for (const auto& a : ax) {
+                auto rad = [&](const Box& k) { return k.hx * std::fabs(a[0] * k.c - a[1] * k.s) + k.hz * std::fabs(a[0] * k.s + a[1] * k.c); };
+                if (std::fabs((o.cx - b.cx) * a[0] + (o.cz - b.cz) * a[1]) > rad(b) + rad(o) + 0.15f) return true;
+            }
+            return false;
+        };
+        for (const auto& pb : props)   // street furniture (lamps, signal poles, bins, boxes) from the baked prop list
+            if (!sepBox(Box{pb[0], pb[1], pb[2], pb[3], std::cos(pb[4]), std::sin(pb[4])})) return false;
         for (const Building::FortPiece& q : B.fortPieces) {   // >= 0.15 m from every placed piece (separating axes)
             const Box o = boxOf(q);
             const float ax[4][2] = {{b.c, -b.s}, {b.s, b.c}, {o.c, -o.s}, {o.s, o.c}};

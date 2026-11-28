@@ -129,6 +129,7 @@ struct Building {
     std::vector<FiringPosition> firing;
     std::vector<FacadeGlass> glass;  // windows of the facade art (from the tile mesh; empty: positions derived)
     std::vector<FacadeGlass> doorArt;// door rects of the facade art (door materials touching the ground floor)
+    std::vector<FacadeGlass> groundFaces;   // other outward ground-floor facade quads (storefront depth probe: plane per bay)
     std::vector<WindowCover> covers; // closed lower-floor windows (prepare): fortification covers them
     // ---- support (GAME_DESIGN 14b: unsupported buildings are documented)
     bool prepared = false;           // openings / firing positions derived (BuildingRegistry::prepare)

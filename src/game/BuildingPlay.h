@@ -15,6 +15,7 @@
 #include "game/Buildings.h"
 #include "game/GameContext.h"
 
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
@@ -56,7 +57,8 @@ public:
     std::function<uint32_t(float cx, float cz, float hx, float hz, float yaw, float top)> addObstacle;
     std::function<bool(float x, float z, float r)> carNear;
     std::function<bool(float x0, float z0, float x1, float z1)> resident;   // baked height grid streamed over the rect
-    std::function<float(float x, float z)> bakedTop;   // baked HGT0 top (m): props, walls, curbs (no vehicles)
+    std::function<float(float x, float z)> bakedTop;
+    std::function<void(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out)> propBoxes;   // street furniture ground boxes   // baked HGT0 top (m): props, walls, curbs (no vehicles)
 
     // UI / script requests, applied at the start of the next tick (input never mutates game state directly)
     enum class Act : uint8_t { Role, Garrison, BarricadeDoors, BarricadeWindows, Nest, Release, Fortify };

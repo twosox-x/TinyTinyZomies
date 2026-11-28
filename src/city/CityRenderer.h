@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 // Streams baked city tiles to the GPU and draws them inside the scene pass.
 //  - residency: tiles under the camera's ground footprint (+1 tile ring) are requested nearest-first from the
 //    CityAsset decode thread; decoded tiles are uploaded on the main thread within a per-frame byte budget;
@@ -100,6 +101,9 @@ public:
     uint32_t lampCount() const { return lampCount_; }
     // Street-lamp point lights nearest to (x, z) among visible tiles.
     void nearestLamps(float x, float z, int maxCount, std::vector<PointLight>& out) const;
+    // Ground boxes of the resident street-furniture instances (props: lamps, signals, bins, boxes) whose centre lies in
+    // the rect: {cx, cz, hx, hz, yaw} (yaw: local X = (cos, -sin)), from the prop model bounds.
+    void propBoxes(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out) const;
     // Blocks until every wanted tile is resident (benchmarks / headless screenshots).
     void flush(const Camera& cam, float aspect);
 

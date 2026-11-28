@@ -726,6 +726,20 @@ float CityRenderer::heightAt(float x, float z) const {
     return g.coarse[cz * 32 + cx];
 }
 
+void CityRenderer::propBoxes(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out) const {
+    out.clear();
+    for (const auto& [k, g] : tiles_)
+        for (const CityInstance& v : g.instances) {
+            if (v.kind != 1 || v.variant >= asset_->props.size() || v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1) continue;
+            const CityMesh& m = asset_->props[v.variant].lod0;
+            const float yaw = 2.f * std::atan2(v.q[1], v.q[3]);
+            const float lx = 0.5f * (m.bmin[0] + m.bmax[0]), lz = 0.5f * (m.bmin[2] + m.bmax[2]);
+            const float c = std::cos(yaw), s = std::sin(yaw);
+            out.push_back({v.x + lx * c + lz * s, v.z - lx * s + lz * c, std::max(0.05f, 0.5f * (m.bmax[0] - m.bmin[0])),
+                           std::max(0.05f, 0.5f * (m.bmax[2] - m.bmin[2])), yaw});
+        }
+}
+
 void CityRenderer::nearestLamps(float x, float z, int maxCount, std::vector<PointLight>& out) const {
     out.clear();
     if (asset_->lampProp < 0) return;

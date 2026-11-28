@@ -40,7 +40,7 @@ void main() {
             vDissolve = I.pos.w > 3.5 ? 0.0 : clamp((I.pos.w - 2.0) / 0.9, 0.0, 1.0);
             if (I.pos.w > 3.5) {
                 int ti = int(I.pos.w + 0.01) - 4;
-                vPaint = vec4(ti == 1 ? vec3(0.86, 0.72, 0.50) : ti == 2 ? vec3(0.50, 0.53, 0.56) : vec3(0.30, 0.31, 0.30), 2.0);
+                vPaint = vec4(ti == 1 ? vec3(0.86, 0.72, 0.50) : ti == 2 ? vec3(0.62, 0.65, 0.68) : vec3(0.46, 0.47, 0.48), 2.0);   // 1 tan planks, 2 plate grey, 3 steel
             }
             vCell = vec3(inPos.xyz) * 0.5 - n * 0.25 + 0.5;
             vec2 sh = unpackHalf2x16(floatBitsToUint(I.paint.z));   // shear x, z (collapse drift), proportional to height

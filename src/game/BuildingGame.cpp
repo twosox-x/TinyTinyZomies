@@ -536,7 +536,7 @@ void shutdownBuildingRender(AppState& app) {
 namespace {
 // Approved prop scaled to fit an opening (kind 2 deformed-prop instances: xz scale sxz, height scale sy; the prop's
 // local +z points out of the facade, its back face at z = 0 sits on the given plane point).
-// tint: 0 none, 1 light tan (planks), 2 steel grey (plates) - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
+// tint: 0 none, 1 light tan (planks), 2 plate grey, 3 heavy steel - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
 void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, float sy, int tint = 0) {
     const MilitaryLibrary& lib = mil.library();
     if (prop < 0 || prop >= (int)lib.props.size()) return;
@@ -613,7 +613,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 const float sx = (2.f * c.halfW + 0.03f) / pw, sy = (c.h + 0.03f) / ph;
                 const float pr = t == 0 && !steel ? 0.04f : 0.015f;
                 putScaled(mil, steel ? P.steel : P.barricade[1][t], {c.c.x + c.nx * pr, c.c.y - 0.015f, c.c.z + c.nz * pr}, yaw, sx, sy,
-                          steel ? 2 : t == 0 ? 1 : t == 1 ? 2 : 0);
+                          steel ? 3 : t == 0 ? 1 : t == 1 ? 2 : 0);
             }
         }
         // entrance sandbags / L3 perimeter: placed (clearance checked, re-placed) and stamped by BuildingPlay::fortify
