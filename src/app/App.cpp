@@ -552,6 +552,7 @@ void App::frame(double dt) {
     }
     pr.vehTotal = (float)(nowMs() - tv);
     double ts = nowMs();
+    double tps = nowMs();
     if (s.game) s.game->preSim(s, cmd, dt);   // game ticks (30 Hz) + horde inputs, before the simulation steps
     if (!s.paused) {
         s.simAccumulator += dt * s.simSpeed;
@@ -567,7 +568,10 @@ void App::frame(double dt) {
         }
     }
     s.stepsLastFrame = steps;
+    pr.preSim = (float)(nowMs() - tps);
+    double tpo = nowMs();
     if (s.game) s.game->postSim(s, cmd);       // horde queries + async readback, after the last step
+    pr.postSim = (float)(nowMs() - tpo);
     s.sim.writeDrawArgs(cmd, s.renderer.zombieIndexCount());
     s.sim.recordStatsReadback(cmd);
     s.cpuSim.add(nowMs() - t1);
@@ -584,7 +588,10 @@ void App::frame(double dt) {
     s.renderer.update((float)dt);
     s.renderSettings.tod.advance((float)dt);
     if (s.lab) s.lab->update(s, (float)dt);
+    double tgr = nowMs();
     if (s.game) s.game->render(s, (float)dt);
+    pr.gameRender = (float)(nowMs() - tgr);
+    pr.camDist = s.camera.distance();
     audio::frame(s.camera.target(), s.camera.distance() * std::sin(s.camera.pitch()), s.camera.yaw(), (float)dt);   // [SOUND HOOK]
     SDL_GPUTexture* swap = nullptr;
     uint32_t w = (uint32_t)s.opt.width, h = (uint32_t)s.opt.height;
@@ -598,7 +605,7 @@ void App::frame(double dt) {
     }
     // headless --game-script: only frames that take a screenshot are rendered (the scripts test gameplay; rendering a
     // lavapipe frame costs ~100x a game tick)
-    const bool skipRender = !s.window && s.game && !s.opt.gameScript.empty() && !s.game->shotPending();
+    const bool skipRender = !s.window && s.game && !s.opt.gameScript.empty() && !s.game->shotPending() && !perf;   // --perf-report: render every frame
     if (s.cityMode && !skipRender) {   // streaming, LOD, uploads (copy passes before the scene pass), street-lamp lights
         if (!s.window && s.game && !s.opt.gameScript.empty())   // script screenshot after skipped frames: stream the view in
             s.cityRenderer.flush(s.camera, (float)w / (float)std::max(1u, h));
@@ -607,7 +614,9 @@ void App::frame(double dt) {
             const bool sm = s.renderer.shadowView(s.camera, (float)w / (float)std::max(1u, h), s.renderSettings, lightVP);
             s.cityRenderer.setShadowCaster(sm ? lightVP.m : nullptr);
         }
+        const double tcu = nowMs();
         s.cityRenderer.update(cmd, s.camera, (float)w / (float)std::max(1u, h), s.frameIndex);
+        pr.cityUpdate = (float)(nowMs() - tcu);
         // street lamps are lit by the city's lamp grid (all resident lamps, CityRenderer::lampGrid); the dynamic point
         // lights are left to burning vehicles (+ lab lights); explosions have their own flash / fire lights
         std::vector<PointLight> lamps;
@@ -628,7 +637,9 @@ void App::frame(double dt) {
     }
     if ((!s.window || swap) && !skipRender) {
         s.renderTime += dt;
+        const double tsr = nowMs();
         s.renderer.render(cmd, swap, w, h, s.camera, s.sim, s.renderTime, s.renderSettings, &s.chars, outW, outH);
+        pr.sceneRender = (float)(nowMs() - tsr);
     }
     s.cpuRender.add(nowMs() - t2);
     pr.renderRec = (float)(nowMs() - t2);
@@ -799,12 +810,12 @@ void App::printPerf() {
     const AppOptions& o = s_.opt;
     if (!o.perfCsv.empty()) {
         if (FILE* fp = std::fopen(o.perfCsv.c_str(), "w")) {
-            std::fprintf(fp, "frame,ms,veh,vehBlast,vehFuse,vehIntegrate,vehGrid,simRec,gpuSim,renderRec,gpuRender,vehActive,uploadBytes,fxVolumes,particles,gibs,blasts,explosions\n");
+            std::fprintf(fp, "frame,ms,veh,vehBlast,vehFuse,vehIntegrate,vehGrid,simRec,gpuSim,renderRec,gpuRender,vehActive,uploadBytes,fxVolumes,particles,gibs,blasts,explosions,camDist,gameRender,cityUpdate,sceneRender,preSim,postSim\n");
             for (size_t i = 0; i < perf_.size(); ++i) {
                 const PerfRow& r = perf_[i];
-                std::fprintf(fp, "%zu,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u\n", i, r.frame, r.vehTotal, r.vehBlast,
+                std::fprintf(fp, "%zu,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f\n", i, r.frame, r.vehTotal, r.vehBlast,
                              r.vehFuse, r.vehIntegrate, r.vehGrid, r.simRec, r.gpuSim, r.renderRec, r.gpuRender, r.vehActive, r.uploadBytes,
-                             r.fxVolumes, r.particles, r.gibs, r.blasts, r.explosions);
+                             r.fxVolumes, r.particles, r.gibs, r.blasts, r.explosions, r.camDist, r.gameRender, r.cityUpdate, r.sceneRender, r.preSim, r.postSim);
             }
             std::fclose(fp);
         }
@@ -959,6 +970,7 @@ int App::run(const AppOptions& opt) {
             break;
         }
     }
+    if (s_.game && s_.opt.frames <= 0) printPerf();   // --game-script --perf-report: the table / CSV at script end
     shutdown();
     return s_.exitCode;
 }
