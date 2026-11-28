@@ -131,13 +131,15 @@ public:
     };
     SquadStatus status(const GameContext& ctx, SquadId id) const;
     uint64_t hunts() const { return hunts_; }
-    uint64_t deadLockDrops() const { return deadLockDrops_; }   // locks dropped because their zombie was reported killed   // trips toward zombies left inside an enclosed uncleared region
+    uint64_t deadLockDrops() const { return deadLockDrops_; }
+    uint64_t topUps() const { return topUps_; }   // r16 #14: top-up trips started by an order onto a supply point   // locks dropped because their zombie was reported killed   // trips toward zombies left inside an enclosed uncleared region
     uint64_t lockTracked() const { return lockTracked_; }   // ticks a long-range lock followed the exact zombie (GPU lock query)
     uint8_t threats(uint32_t i) const { return i < threats_.size() ? threats_[i] : 0; }   // visible zombies within threatRadius (debug overlay)
 
 private:
     LogisticsSupply logisticsSupply_;
-    uint64_t deadLockDrops_ = 0;
+    uint64_t deadLockDrops_ = 0, topUps_ = 0;
+    std::vector<uint8_t> topUp_;         // per squad slot: the last order was onto a supply point (r16 #14: top up to full)
     std::vector<uint8_t> deadDropped_;   // per soldier slot: lock ended by a kill report (next lock is no switch)
     struct Cell { uint32_t key, idx; };
     std::vector<Cell> hash_;          // separation: soldiers sorted by 2 m cell
