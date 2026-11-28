@@ -161,7 +161,7 @@ void installStructures(GameWorld& w, AppState& app) {
         };
         a.tooltip = [tip](const UiCtx&) { return tip; };
         a.onSelect = [k, label](const UiCtx& u) {
-            u.ui.beginTargeting(label, "LMB: place (engineers build it)  |  RMB / Esc: cancel", [k](const UiCtx& v, V3 p) {
+            u.ui.beginTargeting(label, "LMB: place  |  RMB / Esc: cancel", [k](const UiCtx& v, V3 p) {
                 Command cmd; cmd.type = CommandType::BuildStructure; cmd.structure = (uint8_t)k; cmd.pos = p; cmd.facing = 0.f; v.out.push(cmd);
             });
         };
@@ -172,11 +172,11 @@ void installStructures(GameWorld& w, AppState& app) {
     occ.visible = [](const UiCtx& u) { return hasShooters(u); };
     occ.enabled = [&w](const UiCtx&, std::string* why) {
         for (const Structure& s : w.structures().all()) if (s.kind == StructureKind::Tower && s.solid()) return true;
-        if (why) *why = "no defense tower built";
+        if (why) *why = "No defense tower built";
         return false;
     };
     occ.onSelect = [](const UiCtx& u) {
-        u.ui.beginTargeting("Occupy tower", "LMB: a defense tower (the squad climbs it)  |  RMB / Esc: cancel", [](const UiCtx& v, V3 p) {
+        u.ui.beginTargeting("Occupy tower", "LMB: pick a defense tower  |  RMB / Esc: cancel", [](const UiCtx& v, V3 p) {
             Command cmd; cmd.type = CommandType::OccupyTower; cmd.pos = p; cmd.squads = v.ui.selectionConst().squads; v.out.push(cmd);
         });
     };
@@ -206,7 +206,7 @@ void installStructures(GameWorld& w, AppState& app) {
         UiHoverEntry e;
         e.label = "Occupy tower"; e.icon = UiIcon::Tower;
         e.enabled = T.solid() && w.structures().occupants(t) < u.ctx.cfg->structures.towerCapacity;
-        if (!e.enabled) e.why = T.solid() ? "full" : "not built yet";
+        if (!e.enabled) e.why = T.solid() ? "Tower full" : "Not built yet";
         const V3 at = T.pos;
         e.onClick = [at](const UiCtx& v) { Command c; c.type = CommandType::OccupyTower; c.pos = at; c.squads = v.ui.selectionConst().squads; v.out.push(c); };
         if (m.primary < 0) m.primary = (int)m.entries.size();   // LMB / RMB on the tower itself = occupy
@@ -233,19 +233,20 @@ void installStructureHover(GameWorld& w) {
         const Structure& T = all[(size_t)best];
         const auto& sc = u.ctx.cfg->structures;
         char t[128];
-        if (T.build < 1.f) std::snprintf(t, sizeof(t), "%s  building %d%%", structureName(T.kind), (int)(T.build * 100.f));
+        if (T.build < 1.f) std::snprintf(t, sizeof(t), "%s · building %d%%", structureName(T.kind), (int)(T.build * 100.f));
         else switch (T.kind) {
         case StructureKind::Tower:
-            std::snprintf(t, sizeof(t), "Defense tower  %d/%d  %d%%", w.structures().occupants(best), sc.towerCapacity, (int)std::lround(100.f * T.health / std::max(1.f, sc.towerHealth))); break;
+            std::snprintf(t, sizeof(t), "Defense tower · %d/%d · %d%%", w.structures().occupants(best), sc.towerCapacity, (int)std::lround(100.f * T.health / std::max(1.f, sc.towerHealth))); break;
         case StructureKind::Generator: {
             const float burn = sc.generatorBurn + sc.burnPerLight * (float)T.powered;
-            std::snprintf(t, sizeof(t), "Generator  %.0f l  %.0f min  %d lights%s", T.tank, burn > 0.f ? T.tank / burn / 60.f : 0.f, T.powered, T.running ? "" : "  off");
+            if (!T.running) std::snprintf(t, sizeof(t), "Generator · off");
+            else std::snprintf(t, sizeof(t), "Generator · %.0f l · %.0f min · %d light%s", T.tank, burn > 0.f ? T.tank / burn / 60.f : 0.f, T.powered, T.powered == 1 ? "" : "s");
             break;
         }
         case StructureKind::Light:
-            std::snprintf(t, sizeof(t), "%s", T.lit ? "Floodlight  powered" : "Floodlight  no power: no generator in range"); break;
+            std::snprintf(t, sizeof(t), "%s", T.lit ? "Floodlight · on" : "Floodlight · no power"); break;
         default:
-            std::snprintf(t, sizeof(t), "Fuel store  %.0f l", T.fuel); break;
+            std::snprintf(t, sizeof(t), "Fuel store · %.0f / %.0f l", T.fuel, sc.fuelStoreCapacity); break;
         }
         m.title = t;
         m.anchor = {T.pos.x, T.pos.y + (T.kind == StructureKind::Tower ? sc.deckHeight + 1.5f : 2.2f), T.pos.z};
@@ -264,16 +265,16 @@ void installStructureHover(GameWorld& w) {
         const V3 at{cx, g.y, cz};
         UiHoverEntry s;
         char lb[64];
-        std::snprintf(lb, sizeof(lb), "Siphon fuel (%.0f l to base)", litres);
+        std::snprintf(lb, sizeof(lb), "Siphon fuel · %.0f l", litres);
         s.label = lb; s.icon = UiIcon::Siphon; s.cost = u.ctx.cfg->structures.siphonPrice > 0 ? u.ctx.cfg->structures.siphonPrice : -1;
         s.enabled = litres > 0.f && inRange && !w.fuel().siphonOrdered(v) && w.structures().storeFor(at) >= 0;
-        s.why = litres <= 0.f ? "no fuel in it" : !inRange ? "outside engineer range" : w.fuel().siphonOrdered(v) ? "already being siphoned" : "no fuel store (build one)";
+        s.why = litres <= 0.f ? "No fuel left" : !inRange ? "Engineers too far away" : w.fuel().siphonOrdered(v) ? "Already being siphoned" : "Needs a fuel store";
         s.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::SiphonCar; c.pos = at; x.out.push(c); };
         m.entries.push_back(s);
         UiHoverEntry d;
-        d.label = litres > 0.f ? "Disassemble (+ fuel)" : "Disassemble"; d.icon = UiIcon::Disassemble; d.cost = u.ctx.cfg->engineer.carPrice;
+        d.label = litres > 0.f ? "Disassemble · + fuel" : "Disassemble"; d.icon = UiIcon::Disassemble; d.cost = u.ctx.cfg->engineer.carPrice;
         d.enabled = !(u.ctx.engineers && u.ctx.engineers->carOrdered(v)) && inRange;
-        d.why = !inRange ? "outside engineer range" : "already being cleared";
+        d.why = !inRange ? "Engineers too far away" : "Already being cleared";
         d.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::ClearCar; c.pos = at; x.out.push(c); };
         m.entries.push_back(d);
         return true;
@@ -292,7 +293,7 @@ bool structureCommand(GameWorld& w, AppState& app, const Command& c) {
         V3 p = c.pos;
         if (ctx.nav && ctx.nav->ready()) p.y = ctx.nav->surface(p.x, p.z);
         const char* why = nullptr;
-        if (!st.canPlace(ctx, k, p, c.facing, &why)) { ui.notify(std::string(structureName(k)) + " refused: " + (why ? why : "?"), true, ctx.time); return false; }
+        if (!st.canPlace(ctx, k, p, c.facing, &why)) { ui.notify(std::string(structureName(k)) + ": " + (why ? why : "can't build here"), true, ctx.time); return false; }
         if (!w.economyMut().spend(st.price(cfg, k), structureName(k), ctx.time)) { ui.notify("Not enough funding", true, ctx.time); return false; }
         st.place(ctx, k, p, c.facing);
         ui.notify(std::string(structureName(k)) + ": engineers on the way", false, ctx.time);
@@ -301,19 +302,20 @@ bool structureCommand(GameWorld& w, AppState& app, const Command& c) {
     case CommandType::OccupyTower: {
         const int t = st.nearest(StructureKind::Tower, c.pos.x, c.pos.z, cfg.structures.towerHalf + 3.f);
         bool any = false;
-        std::string msg = "no defense tower there";
+        std::string msg = "No defense tower there";
         for (const SquadId& id : c.squads) if (t >= 0) any |= st.occupy(ctx, id, t, msg);
-        ui.notify(any ? msg : "Tower: " + msg, !any, ctx.time);
+        if (!msg.empty() && msg[0] >= 'a' && msg[0] <= 'z') msg[0] = (char)(msg[0] - 'a' + 'A');
+        ui.notify(msg, !any, ctx.time);
         return any;
     }
     case CommandType::SiphonCar: {
         const uint32_t v = app.vehicles.parkedAt(c.pos.x, c.pos.z, cfg.engineer.carSearch);
         Obb b;
         if (v != UINT32_MAX) { app.vehicles.groundBox(v, b.cx, b.cz, b.hx, b.hz, b.yaw); b.top = 2.f; }
-        const char* why = v == UINT32_MAX ? "no parked vehicle there" : nullptr;
+        const char* why = v == UINT32_MAX ? "No parked car there" : nullptr;
         if (!why && !w.fuel().orderSiphon(ctx, st, v, b, &why)) {}
-        else if (!why && cfg.structures.siphonPrice > 0 && !w.economyMut().spend(cfg.structures.siphonPrice, "siphon", ctx.time)) why = "not enough funding";
-        if (why) { ui.notify(std::string("Siphoning refused: ") + why, true, ctx.time); return false; }
+        else if (!why && cfg.structures.siphonPrice > 0 && !w.economyMut().spend(cfg.structures.siphonPrice, "siphon", ctx.time)) why = "Not enough funding";
+        if (why) { ui.notify(std::string("Can't siphon: ") + why, true, ctx.time); return false; }
         ui.notify("Engineers: siphoning the fuel", false, ctx.time);
         return true;
     }

@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace ttz::game {
 
@@ -77,6 +79,29 @@ V3 squadCentre(const Squad& s, const SoldierPool& P, int* alive = nullptr) {
         if (P.valid(m) && P.alive(m.index)) { c = c + P.pos[m.index]; ++n; }
     if (alive) *alive = n;
     return n ? c * (1.f / (float)n) : c;
+}
+
+// placement refusals (Deploy / Logistics / FortUI reasons) as short player hints: no internal wording on screen
+std::string playerReason(const char* why) {
+    static const char* const map[][2] = {
+        {"no navigation grid", "Can't place here yet"},
+        {"outside the simulated area", "Outside the play area"},
+        {"blocked: inside geometry, a vehicle or an edge", "Blocked: pick open ground"},
+        {"blocked: on a vehicle, wall or obstacle", "Blocked by an obstacle"},
+        {"enclosed: courtyard or gap between buildings", "Too enclosed: pick open ground"},
+        {"blocked: needs a flat 6 x 2.5 m spot (no wall, vehicle or edge)", "Needs flat, open ground"},
+        {"too close to another supply point", "Too close to another supply point"},
+        {"no access to the container doors", "Container doors are blocked"},
+        {"click a parked vehicle", "Click a parked car"},
+        {"outside engineer range", "Engineers too far away"},
+        {"no engineers in range", "Engineers too far away"},
+        {"no engineers: buy engineers first [U]", "Needs engineers: buy engineers first [U]"},
+    };
+    if (!why || !*why) return "Can't place here";
+    for (const auto& m : map) if (!std::strcmp(why, m[0])) return m[1];
+    std::string s = why;
+    if (s[0] >= 'a' && s[0] <= 'z') s[0] = (char)(s[0] - 'a' + 'A');
+    return s;
 }
 
 bool shiftHeld() { return (SDL_GetModState() & SDL_KMOD_SHIFT) != 0; }
@@ -228,7 +253,7 @@ void GameUI::placeAt(AppState& app, const GameContext& ctx, V3 p, CommandQueue& 
         return;
     default: return;
     }
-    if (!ok) { notify(std::string("Refused: ") + why, true, now_); return; }
+    if (!ok) { notify(playerReason(why), true, now_); return; }
     if (!ctx.economy->canAfford(price)) { notify("Not enough funding", true, now_); return; }
     out.push(c);
     if (!shiftHeld()) tool_ = Tool::Select;
@@ -237,6 +262,11 @@ void GameUI::placeAt(AppState& app, const GameContext& ctx, V3 p, CommandQueue& 
 bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event& e, CommandQueue& out) {
     if (!ctx.soldiers || !ctx.squads) return false;
     registerBuiltinActions();
+    if ((mainMenu_ || pauseMenu_) && e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE && (pausePage_ || menuConfirm_)) {
+        pausePage_ = 0; menuConfirm_ = 0; return true;   // [UI MENU HOOK] Esc on a sub-page / confirm steps back to the words
+    }
+    if (mainMenu_ && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                      e.type == SDL_EVENT_MOUSE_BUTTON_UP || e.type == SDL_EVENT_MOUSE_WHEEL)) return true;   // [UI MENU HOOK] main menu: no game input or hotkeys
     if (constructionKey(app, ctx, e, out)) return true;   // 14d engineers / gate / car clearing / Ctrl+Z (FortUI.cpp)
     if (tool_ == Tool::BuildWall && wallEvent(app, ctx, e, out)) return true;   // B2 wall tool (FortUI.cpp)
     if (tool_ == Tool::PlaceContainer && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {   // B2: rotate 15 deg
@@ -392,6 +422,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_ButtonActive] = ImVec4(0.46f, 0.48f, 0.28f, 1.f);
     st.Colors[ImGuiCol_PlotHistogram] = ImVec4(0.49f, 0.77f, 0.36f, 1.f);
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
+    if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
     drawTopBar(app, ctx);
@@ -529,7 +560,7 @@ void GameUI::drawPreview(AppState& app, const GameContext& ctx) {
                 dl->AddLine(a0, a1, withAlpha(col, 0.6f), 1.f);
         }
         else groundCircle(dl, app, p, 2.0f, col, 2.f);
-        std::snprintf(label, sizeof(label), "%s  $%d%s", squadName(t), price, ok && plan.rooftop ? "  (rooftop)" : "");
+        std::snprintf(label, sizeof(label), "%s  $%d%s", squadName(t), price, ok && plan.rooftop ? "  Rooftop" : "");
     } else if (tool_ == Tool::PlaceContainer) {
         ok = ctx.logistics->canPlaceContainer(ctx, p, containerYaw_, &why);
         price = ctx.cfg->economy.containerPrice;
@@ -557,9 +588,9 @@ void GameUI::drawPreview(AppState& app, const GameContext& ctx) {
     ImVec2 sp;
     if (!project(app, p, sp)) return;
     const ImU32 col = ok && afford ? kOk : kBad;
-    const char* reason = !ok ? why : !afford ? "not enough funding" : "click to confirm";
+    const std::string reason = !ok ? playerReason(why) : !afford ? std::string("Not enough funding") : std::string("Click to place");
     worldLabel(sp.x + 14, sp.y - 24, label, kSand, kLabelCursor);   // decluttered (HudBar.cpp); hints: placement banner
-    worldLabel(sp.x + 14, sp.y - 6, reason, col, kLabelCursor);
+    worldLabel(sp.x + 14, sp.y - 6, reason.c_str(), col, kLabelCursor);
 }
 
 void GameUI::drawAiDebug(AppState& app, const GameContext& ctx) {

@@ -398,7 +398,8 @@ bool GameScript::tick(GameWorld& world, double time) {
                 ui.setCategory((UiCategory)c);
             } else if (a[0] == "tip" && a.size() >= 2) ui.forceTip = a[1] == "off" ? std::string() : a[1];
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
-                ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
+                if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
+                else ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
             } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
                 V3 p{f(a, 1), 0, f(a, 2)};

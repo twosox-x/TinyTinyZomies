@@ -21,6 +21,31 @@
 namespace ttz::game {
 
 namespace {
+// placement refusal reasons (Walls / EngineerAI wording) as short player text
+const char* nice(const char* why) {
+    static const char* const map[][2] = {
+        {"outside engineer range", "Engineers too far away"},
+        {"outside the simulated area", "Outside the play area"},
+        {"segment too short (min 0.5 m)", "Too short"},
+        {"kerb or step too high", "Kerb or step too high"},
+        {"a vehicle is in the way (engineers can clear it)", "A car is in the way: clear it first"},
+        {"a supply container is in the way", "A supply container is in the way"},
+        {"a wall is already there", "A wall is already there"},
+        {"joint angle too sharp", "Angle too sharp"},
+        {"overlaps a wall", "Overlaps a wall"},
+        {"overlaps a wall joint", "Overlaps a wall"},
+        {"overlaps itself", "Overlaps itself"},
+        {"no access to this roof", "No access to this roof"},
+        {"must be inside controlled territory", "Must be inside your territory"},
+        {"empty", "Click to start"},
+    };
+    if (!why || !*why) return "Can't build here";
+    for (const auto& m : map) if (!std::strcmp(why, m[0])) return m[1];
+    static std::string buf;
+    buf = why;
+    if (buf[0] >= 'a' && buf[0] <= 'z') buf[0] = (char)(buf[0] - 'a' + 'A');
+    return buf.c_str();
+}
 const ImU32 kSand = IM_COL32(232, 224, 190, 255), kDim = IM_COL32(170, 166, 140, 255), kOk = IM_COL32(126, 196, 92, 255),
             kBad = IM_COL32(226, 86, 64, 255), kAmber = IM_COL32(232, 178, 64, 255), kShadow = IM_COL32(0, 0, 0, 150);
 
@@ -52,7 +77,7 @@ void GameUI::forceWallPreview(const std::vector<V3>& pts, uint8_t type, bool gat
 void GameUI::confirmWall(const AppState& app, const GameContext& ctx, CommandQueue& out) {
     if (wallPts_.size() < 2 || !ctx.walls) { wallPts_.clear(); return; }
     const WallPlan plan = ctx.walls->plan(wallPts_, (WallType)wallType_, wallGate_, makeWallEnv(app, ctx));
-    if (!plan.valid) { notify(std::string("Refused: ") + plan.reason, true, now_); return; }   // keep the points: fix / undo
+    if (!plan.valid) { notify(nice(plan.reason), true, now_); return; }   // keep the points: fix / undo
     if (!ctx.economy->canAfford(plan.price)) { notify("Not enough funding", true, now_); return; }
     Command c;
     c.type = CommandType::BuildWall;
@@ -178,7 +203,7 @@ bool GameUI::constructionKey(AppState& app, const GameContext& ctx, const SDL_Ev
         V3 p;
         if (!pickGround(app, ctx, e.button.x, e.button.y, p)) return true;
         const WallPlan plan = ctx.walls->planGate(p, gateYaw_, (WallType)wallType_, makeWallEnv(app, ctx));
-        if (!plan.valid) { notify(std::string("Refused: ") + plan.reason, true, now_); return true; }
+        if (!plan.valid) { notify(nice(plan.reason), true, now_); return true; }
         if (!ctx.economy->canAfford(plan.price)) { notify("Not enough funding", true, now_); return true; }
         Command c;
         c.type = CommandType::BuildGate;
@@ -193,11 +218,11 @@ bool GameUI::constructionKey(AppState& app, const GameContext& ctx, const SDL_Ev
 
 bool GameUI::clearCarCheck(const AppState& app, const GameContext& ctx, V3 p, const char** why) const {
     const uint32_t v = app.vehicles.parkedAt(p.x, p.z, ctx.cfg->engineer.carSearch);
-    if (v == UINT32_MAX) { *why = "click a parked vehicle"; return false; }
-    if (ctx.engineers && ctx.engineers->carOrdered(v)) { *why = "already being cleared"; return false; }
+    if (v == UINT32_MAX) { *why = "Click a parked car"; return false; }
+    if (ctx.engineers && ctx.engineers->carOrdered(v)) { *why = "Already being cleared"; return false; }
     float cx, cz, hx, hz, yaw;
     app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
-    if (ctx.engineers && !ctx.engineers->inRange(ctx, cx, cz)) { *why = ctx.engineers->anyEngineers(ctx) ? "outside engineer range" : "no engineers: buy engineers first [U]"; return false; }
+    if (ctx.engineers && !ctx.engineers->inRange(ctx, cx, cz)) { *why = ctx.engineers->anyEngineers(ctx) ? "Engineers too far away" : "Needs engineers: buy them in Units"; return false; }
     return true;
 }
 
@@ -269,7 +294,7 @@ void GameUI::drawEngineerZones(AppState& app, const GameContext& ctx) {
             dl->AddCircle(s, 4.f, alpha(kAmber, 0.7f), 16, 1.5f);   // each squad's post
             if (!labelled) {
                 labelled = true;
-                worldLabel(s.x + 7, s.y + 1, "build radius", alpha(kAmber, 0.8f), kLabelInfo);
+                worldLabel(s.x + 7, s.y + 1, "Build radius", alpha(kAmber, 0.8f), kLabelInfo);
             }
         }
     }
@@ -290,11 +315,11 @@ void GameUI::drawConstruction(AppState& app, const GameContext& ctx) {
         dl->AddRectFilled(ImVec2(s.x - bw * 0.5f - 1, s.y - 3), ImVec2(s.x + bw * 0.5f + 1, s.y + 3), kShadow);
         dl->AddRectFilled(ImVec2(s.x - bw * 0.5f, s.y - 2), ImVec2(s.x - bw * 0.5f + bw * f, s.y + 2), col);
         if (!close) continue;
-        const char* t = !j.inRange ? "no engineers in range" : j.blocked ? "waits for the car" : j.workers > 0 ? nullptr
-                      : j.kind == EngineerAI::JobKind::Car ? "car: waiting" : "queued";
-        if (j.kind == EngineerAI::JobKind::Car && j.workers > 0) t = "clearing car";
-        if (j.kind == EngineerAI::JobKind::GateConvert && j.workers > 0) t = "fitting gate";
-        if (j.kind == EngineerAI::JobKind::External && j.workers > 0) t = "working";   // 14e structures / siphoning
+        const char* t = !j.inRange ? "Engineers too far away" : j.blocked ? "Waiting for engineers" : j.workers > 0 ? nullptr
+                      : j.kind == EngineerAI::JobKind::Car ? "Waiting for engineers" : "Queued";
+        if (j.kind == EngineerAI::JobKind::Car && j.workers > 0) t = "Clearing car";
+        if (j.kind == EngineerAI::JobKind::GateConvert && j.workers > 0) t = "Fitting gate";
+        if (j.kind == EngineerAI::JobKind::External && j.workers > 0) t = "Working";   // 14e structures / siphoning
         if (t) worldLabel(s.x + bw * 0.5f + 4, s.y - 8, t, alpha(col, 0.9f), kLabelStatus);
     }
 }
@@ -321,8 +346,8 @@ void GameUI::drawClearPreview(AppState& app, const GameContext& ctx) {
     ImVec2 sp;
     if (!proj(app, p, sp)) return;
     char top[96];
-    std::snprintf(top, sizeof(top), "Clear vehicle  $%d  (engineers tow it away)", price);
-    label2(*this, sp, top, kSand, !ok ? why : !afford ? "not enough funding" : "click: order  |  Shift: keep the tool", ok && afford ? kOk : kBad);
+    std::snprintf(top, sizeof(top), "Clear vehicle · $%d", price);
+    label2(*this, sp, top, kSand, !ok ? why : !afford ? "Not enough funding" : "Click: order  |  Shift: keep the tool", ok && afford ? kOk : kBad);
 }
 
 void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
@@ -362,10 +387,10 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
         ImVec2 sp;
         if (!proj(app, cur, sp)) return;
         char top[128];
-        std::snprintf(top, sizeof(top), "%s  $%d%s", plan.type == WallType::Reinforced ? "Reinforced gate" : "Gate", plan.price,
-                      plan.replacePiece >= 0 ? "  (replaces this wall part)" : "");
+        std::snprintf(top, sizeof(top), "%s · $%d%s", plan.type == WallType::Reinforced ? "Reinforced gate" : "Gate", plan.price,
+                      plan.replacePiece >= 0 ? " · replaces this wall part" : "");
         const bool afford = ctx.economy->canAfford(plan.price);
-        label2(*this, sp, top, kSand, !plan.valid ? plan.reason : !afford ? "not enough funding" : "click: place  |  Q / E / wheel: rotate 15 deg, T: 90  |  Ctrl+Z: undo",
+        label2(*this, sp, top, kSand, !plan.valid ? nice(plan.reason) : !afford ? "Not enough funding" : "Click: place  |  Q / E / wheel: rotate 15°, T: 90°  |  Ctrl+Z: undo",
                plan.valid && afford ? kOk : kBad);
         return;
     }
@@ -396,7 +421,7 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
                 ImVec2 m;
                 if (proj(app, {a.x + dx * 0.5f, y, a.z + dz * 0.5f}, m)) {
                     char t[48];
-                    std::snprintf(t, sizeof(t), "%.1f m  %.0f deg", L, ang < 0 ? ang + 360.f : ang);
+                    std::snprintf(t, sizeof(t), "%.1f m · %.0f°", L, ang < 0 ? ang + 360.f : ang);
                     worldLabel(m.x, m.y + 8, t, alpha(kSand, 0.95f), kLabelCursor - 5, true);
                 }
             }
@@ -423,7 +448,7 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
         if (q.closesLoop && q.ok) dl->AddQuad(c[0], c[1], c[2], c[3], alpha(IM_COL32(110, 200, 230, 255), 0.95f), 2.5f);
         ImVec2 m;
         if (!proj(app, {0.5f * (q.ax + q.bx), y + 0.3f, 0.5f * (q.az + q.bz)}, m)) continue;
-        const char* t = !q.ok ? q.why : q.clearing ? "after the car is cleared" : q.closesLoop && !loopShown ? "closes the loop" : q.fill ? "fill piece" : nullptr;
+        const char* t = !q.ok ? nice(q.why) : q.clearing ? "After the car is cleared" : q.closesLoop && !loopShown ? "Closes the loop" : q.fill ? "Fill piece" : nullptr;
         if (q.closesLoop && q.ok) loopShown = true;
         if (t) {
             const ImVec2 ts = ImGui::CalcTextSize(t);
@@ -447,13 +472,13 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
     const int pieces = (int)plan.pieces.size();
     int fills = 0;
     for (const WallPlanPiece& q : plan.pieces) fills += q.fill ? 1 : 0;
-    if (pieces) std::snprintf(label, sizeof(label), "%s  %.0f m, %d piece%s%s  $%d%s%s", wallName(wallType_, wallGate_), plan.length, pieces, pieces == 1 ? "" : "s",
-                              fills ? " (incl. fill)" : "", plan.price, plan.closesLoop ? "  - closes a loop" : "", plan.trimmed ? "  - butts on the facade" : "");
-    else std::snprintf(label, sizeof(label), "%s  $%d per 4 m%s", wallName(wallType_, wallGate_), W.piecePrice((WallType)wallType_, wallGate_),
-                       onPiece >= 0 ? "  - T junction on this wall" : node >= 0 ? "  - joins this joint" : "");
+    if (pieces) std::snprintf(label, sizeof(label), "%s · %.0f m · %d piece%s%s · $%d%s%s", wallName(wallType_, wallGate_), plan.length, pieces, pieces == 1 ? "" : "s",
+                              fills ? " incl. fill" : "", plan.price, plan.closesLoop ? " · closes a loop" : "", plan.trimmed ? " · meets the facade" : "");
+    else std::snprintf(label, sizeof(label), "%s · $%d per 4 m%s", wallName(wallType_, wallGate_), W.piecePrice((WallType)wallType_, wallGate_),
+                       onPiece >= 0 ? " · T junction" : node >= 0 ? " · joins here" : "");
     const bool afford = ctx.economy->canAfford(plan.price);
-    const char* reason = pts.size() < 2 ? "click: start  |  drag: straight run (Ctrl: 1 m)  |  Shift: 15 deg" : !plan.valid ? plan.reason : !afford ? "not enough funding"
-                       : "click: add point  |  Enter / double-click: build  |  Backspace: point  |  Ctrl+Z: undo placement";
+    const char* reason = pts.size() < 2 ? "Click: start  |  Drag: straight run (Ctrl: 1 m)  |  Shift: 15°" : !plan.valid ? nice(plan.reason) : !afford ? "Not enough funding"
+                       : "Click: add point  |  Enter / double-click: build  |  Backspace: point  |  Ctrl+Z: undo";
     label2(*this, sp, label, kSand, reason, pts.size() < 2 ? kSand : plan.valid && afford ? kOk : kBad);
 }
 
@@ -490,10 +515,10 @@ void GameUI::drawTerritory(AppState& app, const GameContext& ctx) {
             ImVec2 s;
             if (!proj(app, {r.cx, groundY(ctx, r.cx, r.cz) + 0.3f, r.cz}, s)) continue;
             char t[96];
-            if (r.state == RegionState::Controlled) std::snprintf(t, sizeof(t), "%.0f m2  %s", r.area, r.underAttack ? "walls under attack" : "controlled");
-            else if (r.state == RegionState::Threatened) std::snprintf(t, sizeof(t), "%d zombie%s inside: income paused", r.zombies, r.zombies == 1 ? "" : "s");
-            else if (r.zombies > 0) std::snprintf(t, sizeof(t), "enclosed, %d zombie%s to clear", r.zombies, r.zombies == 1 ? "" : "s");
-            else std::snprintf(t, sizeof(t), "enclosed, securing...");
+            if (r.state == RegionState::Controlled) std::snprintf(t, sizeof(t), "%.0f m² · %s", r.area, r.underAttack ? "Walls under attack" : "Secured");
+            else if (r.state == RegionState::Threatened) std::snprintf(t, sizeof(t), "%d zombie%s inside · income paused", r.zombies, r.zombies == 1 ? "" : "s");
+            else if (r.zombies > 0) std::snprintf(t, sizeof(t), "Enclosed · %d zombie%s to clear", r.zombies, r.zombies == 1 ? "" : "s");
+            else std::snprintf(t, sizeof(t), "Enclosed · securing…");
             const ImVec2 ts = ImGui::CalcTextSize(t);
             const ImU32 col = stateColor(r.state);
             (void)ts;
@@ -507,7 +532,7 @@ void GameUI::drawTerritory(AppState& app, const GameContext& ctx) {
         if (!proj(app, {rb.box.cx, rb.y + 2.2f, rb.box.cz}, s)) continue;
         const float a = std::clamp(1.f - (rb.t - 7.f) / 3.f, 0.f, 1.f);
         dl->AddCircle(s, 7.f + 3.f * pulse, alpha(kBad, a * (0.5f + 0.5f * pulse)), 16, 2.f);
-        worldLabel(s.x + 11, s.y - 7, "BREACH", alpha(kBad, a), kLabelAlert);
+        worldLabel(s.x + 11, s.y - 7, "Breach", alpha(kBad, a), kLabelAlert);
     }
     // damaged walls: small health bars (close range only)
     if (dist < 180.f)
@@ -535,7 +560,7 @@ void GameUI::registerFortActions() {
         {"struct.wall2", "Wall 2.4 m", 1, false, SDLK_M, UiIcon::WallTall, 20,
          "Reinforced gabion wall (2.4 m, more health). Stops most climbing.\nSame controls as the 1.6 m wall. Price per 4 m piece."},
         {"struct.gate", "Gate", 0, true, SDLK_J, UiIcon::Gate, 30,
-         "Gate (PROPOSED): soldiers pass, zombies do not; counts as closed for territory.\nOne 4 m gate per click. Over a wall it replaces that part;\n"
+         "Gate: soldiers pass, zombies do not; counts as closed for territory.\nOne 4 m gate per click. Over a wall it replaces that part;\n"
          "next to a wall end it continues the wall. Engineers fit it."},
     };
     for (const Wd& w : walls) {
@@ -555,11 +580,11 @@ void GameUI::registerFortActions() {
         const std::string tip = w.tip;
         a.tooltip = [tip](const UiCtx&) { return tip; };
         a.placementHint = [gate](const UiCtx& u) {
-            if (gate && u.ui.wallPts_.empty()) return std::string("LMB: place  |  Q / E / wheel: rotate 15 deg, T: 90  |  Ctrl+Z: undo  |  Esc: cancel");
-            return std::string("LMB: add point  |  drag: straight run (Ctrl: 1 m)  |  Shift: 15 deg  |  Enter: build  |  Backspace: point  |  Esc: cancel");
+            if (gate && u.ui.wallPts_.empty()) return std::string("LMB: place  |  Q / E / wheel: rotate 15°, T: 90°  |  Ctrl+Z: undo  |  Esc: cancel");
+            return std::string("LMB: add point  |  drag: straight run (Ctrl: 1 m)  |  Shift: 15°  |  Enter: build  |  Backspace: point  |  Esc: cancel");
         };
         a.enabled = [](const UiCtx& u, std::string* why) {
-            if (u.ctx.engineers && !u.ctx.engineers->instantBuild && !u.ctx.engineers->anyEngineers(u.ctx)) { if (why) *why = "Needs engineers: buy engineers first [U]"; }
+            if (u.ctx.engineers && !u.ctx.engineers->instantBuild && !u.ctx.engineers->anyEngineers(u.ctx)) { if (why) *why = "Needs engineers: buy them in Units"; }
             return true;   // the tool still opens (the preview shows the engineer radius / refusal)
         };
         registerAction(std::move(a));

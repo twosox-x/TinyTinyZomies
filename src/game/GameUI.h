@@ -110,7 +110,7 @@ public:
     bool pauseMenuOpen() const { return pauseMenu_; }
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
     // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
-    void openMenu(int page) { menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
+    void openMenu(int page) { mainMenu_ = false; mainMenuDone_ = true; menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
     float gateYaw() const { return gateYaw_; }
     void setWallMode(uint8_t type, bool gate) { tool_ = Tool::BuildWall; wallType_ = type; wallGate_ = gate; wallPts_.clear(); forced_ = false; }
     void forceWallPreview(const std::vector<V3>& pts, uint8_t type, bool gate);   // scripts / captures
@@ -148,7 +148,11 @@ private:
     int pausePage_ = 0;             // 0 words, 1 settings, 2 key bindings
     int menuConfirm_ = 0;           // 1: inline "quit?" confirm open
     bool pauseWasOpen_ = false;     // open / close sounds on transitions (Esc toggles pauseMenu_ in GameUI.cpp)
-    bool mainMenu_ = false, mainMenuDone_ = false;   // main menu once at start (never headless)
+    bool mainMenu_ = false, mainMenuDone_ = false;   // main menu once at start (windowed, unless --skip-menu; headless only via 'ui menu main')
+public:
+    // script / capture hook (GameScript 'ui menu main'): the main menu without pausing the simulation clock
+    void openMainMenu() { mainMenu_ = true; mainMenuDone_ = true; menuForced_ = true; pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0; }
+private:
     float busVol_[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}, uiScaleDrag_ = -1.f;   // pause settings: master + 5 audio buses
     bool busMute_[6] = {false, false, false, false, false, false};
     bool menuForced_ = false;       // opened by a script (stays open while the sim runs)

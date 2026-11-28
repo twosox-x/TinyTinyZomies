@@ -82,6 +82,7 @@ struct AppOptions {
     std::string perfCsv;
     // --game: gameplay mode on the baked city (src/game/GameWorld.h; docs/GAMEPLAY_ARCHITECTURE.md)
     bool game = false;
+    bool skipMenu = false;         // --skip-menu: windowed --game starts straight into play (no main menu)  // [UI MENU HOOK]
     float uiScale = 0.f;           // --ui-scale F: HUD scale (0 = the display's content scale; headless 1)
     std::string gameScript;        // --game-script FILE: headless scenario (exit code = failed expectations)
     bool gameSync = false;         // --game-sync: wait for each horde readback (deterministic tests)
@@ -121,6 +122,7 @@ struct AppState {
     AppOptions opt;
 
     bool paused = false, showUI = true, quit = false;
+    bool menuDrift = false;        // main menu up: no camera input, slow yaw drift (set by GameUI)  // [UI MENU HOOK]
     float simSpeed = 1.0f;
     double simAccumulator = 0.0;
     double renderTime = 0.0;
