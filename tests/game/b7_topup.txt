@@ -1,0 +1,14 @@
+# Owner round 16 #14: squad selected + click on an ammo crate / container -> the squad walks there and reloads to MAX,
+# even when half full (no automatic trip would start: above the low-ammo line). Container at (-29 117).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_topup.txt
+at 0.1  camera -20 117 0.7 0.95 45
+at 0.1  buy rifle -11 117
+at 22   expect landed == 5
+at 22   container -29 117 1.57
+at 23   setammo 1 20 100                   # TEST HOOK: 120 of 210 each: half full, above the low-ammo line
+at 33   expect supply 1 delivered == 0     # nobody goes on his own
+at 33.5 move 1 -29 117                     # the click on the container
+at 70   log
+at 70   expect supply 1 delivered >= 400   # 5 x 90 missing rounds fetched
+at 70   expect squad 1 ammo >= 1000        # topped up to (nearly) full: 5 x 210
+at 71   end

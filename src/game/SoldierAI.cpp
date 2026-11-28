@@ -294,6 +294,11 @@ void SoldierAI::squadOrders(GameContext& ctx, SupplyAccess& sup) {
                 V3 d = s.order.dest;
                 if (ctx.nav && ctx.nav->ready()) d.y = ctx.nav->surface(d.x, d.z);
                 assignSlots(ctx, s, d, facing);
+                // owner r16 #14: an order onto an ammo crate / container = go there and top everyone up to full
+                if (topUp_.size() <= s.id.index) topUp_.resize(s.id.index + 1, 0);
+                topUp_[s.id.index] = 0;
+                for (const SoldierId& m : s.members)
+                    if (P.valid(m) && P.alive(m.index) && sup.findNearest(ctx, d, ammoOf(P.cls[m.index]), 3.5f).valid()) { topUp_[s.id.index] = 1; break; }
             } else {   // Stop: hold where everyone stands
                 s.anchor = n ? c : s.anchor; s.hasAnchor = true; s.stuck = false;
                 for (const SoldierId& m : s.members)
@@ -1436,6 +1441,12 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             // fighting or far away); before that he waits for the runner's delivery
             selfTrip = total == 0 && ((!runnerAlive && sq->runnerGrace <= 0.f) || others == 0 || P.stateTime[i] > 6.f);
             if (others == 0) selfTrip = low;
+        }
+        // owner r16 #14: ordered onto a crate / container: every member not full fetches there (to full load)
+        if (!selfTrip && sq && sq->id.index < topUp_.size() && topUp_[sq->id.index] && total < P.fullLoad(i, cfg) && sq->hasAnchor &&
+            dist2D(P.pos[i], sq->anchor) < 8.f && P.retry[i] <= 0.f) {
+            selfTrip = true;
+            ++topUps_;
         }
         if (selfTrip && P.retry[i] <= 0.f) { tryResupply(ctx, sup, i); if (P.state[i] != SoldierState::Idle) break; }
         if (P.wounded[i] && medicalSeek && medicalSeek(ctx, i)) break;
