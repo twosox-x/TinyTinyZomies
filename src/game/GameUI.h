@@ -110,7 +110,7 @@ public:
     bool pauseMenuOpen() const { return pauseMenu_; }
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
     // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
-    void openMenu(int page) { menuForced_ = page >= 0; pauseMenu_ = page >= 0; pausePage_ = page < 0 ? 0 : page; }
+    void openMenu(int page) { menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
     float gateYaw() const { return gateYaw_; }
     void setWallMode(uint8_t type, bool gate) { tool_ = Tool::BuildWall; wallType_ = type; wallGate_ = gate; wallPts_.clear(); forced_ = false; }
     void forceWallPreview(const std::vector<V3>& pts, uint8_t type, bool gate);   // scripts / captures
