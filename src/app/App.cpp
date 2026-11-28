@@ -693,7 +693,17 @@ void App::frame(double dt) {
             SDL_EndGPURenderPass(rp);
         }
     }
+    if (perf && !s.window && headlessImGui_ && s.game && gameShot.empty()) {   // --perf-report headless: time the HUD's CPU work too
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2((float)outW, (float)outH);
+        io.DeltaTime = (float)std::max(1e-3, dt);
+        ImGui_ImplSDLGPU3_NewFrame();
+        ImGui::NewFrame();
+        s.game->drawUI(s);
+        ImGui::EndFrame();
+    }
     s.cpuUI.add(nowMs() - t3);
+    pr.ui = (float)s.cpuUI.last;
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     s.sim.onFrameSubmitted(fence);
     if (s.game) {
@@ -811,12 +821,12 @@ void App::printPerf() {
     const AppOptions& o = s_.opt;
     if (!o.perfCsv.empty()) {
         if (FILE* fp = std::fopen(o.perfCsv.c_str(), "w")) {
-            std::fprintf(fp, "frame,ms,veh,vehBlast,vehFuse,vehIntegrate,vehGrid,simRec,gpuSim,renderRec,gpuRender,vehActive,uploadBytes,fxVolumes,particles,gibs,blasts,explosions,camDist,gameRender,cityUpdate,sceneRender,preSim,postSim\n");
+            std::fprintf(fp, "frame,ms,veh,vehBlast,vehFuse,vehIntegrate,vehGrid,simRec,gpuSim,renderRec,gpuRender,vehActive,uploadBytes,fxVolumes,particles,gibs,blasts,explosions,camDist,gameRender,cityUpdate,sceneRender,preSim,postSim,ui\n");
             for (size_t i = 0; i < perf_.size(); ++i) {
                 const PerfRow& r = perf_[i];
-                std::fprintf(fp, "%zu,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f\n", i, r.frame, r.vehTotal, r.vehBlast,
+                std::fprintf(fp, "%zu,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%u,%u,%u,%u,%u,%u,%u,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", i, r.frame, r.vehTotal, r.vehBlast,
                              r.vehFuse, r.vehIntegrate, r.vehGrid, r.simRec, r.gpuSim, r.renderRec, r.gpuRender, r.vehActive, r.uploadBytes,
-                             r.fxVolumes, r.particles, r.gibs, r.blasts, r.explosions, r.camDist, r.gameRender, r.cityUpdate, r.sceneRender, r.preSim, r.postSim);
+                             r.fxVolumes, r.particles, r.gibs, r.blasts, r.explosions, r.camDist, r.gameRender, r.cityUpdate, r.sceneRender, r.preSim, r.postSim, r.ui);
             }
             std::fclose(fp);
         }
@@ -971,7 +981,7 @@ int App::run(const AppOptions& opt) {
             break;
         }
     }
-    if (s_.game && s_.opt.frames <= 0) printPerf();   // --game-script --perf-report: the table / CSV at script end
+    if (s_.game && (s_.opt.frames <= 0 || (int)s_.frameIndex < s_.opt.frames)) printPerf();   // --game-script --perf-report: table / CSV at script end
     shutdown();
     return s_.exitCode;
 }

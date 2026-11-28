@@ -172,7 +172,7 @@ private:
     // --spam-blasts / --perf-report
     struct PerfRow {
         float frame, vehTotal, vehBlast, vehFuse, vehIntegrate, vehGrid, simRec, gpuSim, renderRec, gpuRender;
-        float camDist, gameRender, cityUpdate, sceneRender, preSim, postSim;   // zoom profiling (--perf-report)
+        float camDist, gameRender, cityUpdate, sceneRender, preSim, postSim, ui;   // zoom profiling (--perf-report)
         uint32_t vehActive, uploadBytes, fxVolumes, particles, gibs, blasts, explosions;
     };
     std::vector<PerfRow> perf_;

@@ -1277,3 +1277,25 @@ properly and do not sit on the edge; they must understand the supply crate on th
   structures / walls need `cheat build` or engineers already on that roof; wall pieces on roofs were not verified as
   nav obstacles for roof zombies / soldiers.
 * **Tests:** `b6_roof_reanim`, `b6_roof_descend`, `b6_roof_fall`, `b6_roof_place`.
+
+### Owner R16 #9 / #10 / #15: economy breakdown, progression director, siren cars (values UNAPPROVED)
+
+- **Economy (#9).** Income = base `economy.baseIncomePerMin` (300) + territory `fort.incomePerHectarePerMin` x
+  controlled ha (raised 1000 -> 4000: a walled 40 x 40 m block pays +640 $/min, 100 x 100 m +4000 $/min) + kill
+  rewards (soldier 5 -> 8, explosion 5 -> 6, other 0 -> 3). `economy.territoryIncomePerKm2PerMin` is legacy and
+  unused. Read-only API for the HUD: `IncomeBreakdown Economy::incomeBreakdown() const` (`basePerMin`,
+  `territoryPerMin`, `killsPerMin` over the last 60 s, `totalPerMin`, `killsLastMinute`).
+- **Progression director (#10, `src/game/Progression.*`, config `"progression"`).** Day 1 starts at the player's first
+  shot; each night start (18:00) adds one night: horde size = 180 x 1.05^nights (cap 4000), hordes per night =
+  1 + nights / 5. Night 10: 3 x 293 (~880); night 50: 11 x 2065 (~22700, live budget 24000 of the 65536 GPU agents,
+  the rest waits off screen). Hordes form 420 m from the noise hot spot (peak of a decaying heat map of every player
+  NoiseEvent, 32 m cells, half-life 600 s) as off-screen aggregates, creep toward it (0.35 m/s day, 0.6 m/s night),
+  and materialize as agents when they reach the simulated window (at most one spawn per 2 s, within capacity), with
+  a 25 s pull toward the hot spot (director attractors, `HordeBridge::setDirectorAttractors`). Night: run speed x1.25
+  (`SimParams::baseSpeed`), alert radius x1.4 (`HordeBridge::setAwarenessRadius`), contact damage x1.3.
+- **Siren cars (#15).** `CityVehicles::isSiren / sirenCars / sirenLights` (30 % of police / ambulances, stable hash;
+  off when burning / wrecked / removed). Flashing red / blue point lights (App, 6 nearest). Each siren car within
+  260 m of the play area gets a crowd of 1000 (one every 20 s, at most 3 alive) and a persistent 45 m attractor while
+  the siren runs; GameWorld passes the live siren positions to `audio::setSirens` each tick.
+- Active in the density-populated game only (no `--count`), or via the script verb `director on`. Test:
+  `tests/game/b7_progression.txt` (verbs `director`, `tod`, `siren`; metrics `prog_*`, `siren_*`, `eco_*`).
