@@ -78,6 +78,7 @@ struct AppOptions {
     // fx volumes), --render-scale X (3D resolution x window pixels), --perf-hud (on-screen frame / pass timings)
     std::string perfOff;
     bool fxFullRes = false, perfHud = false;
+    bool gasFullRes = false;   // --gas-full-res: corpse gas fog marched at full resolution (A/B of RenderSettings::gasHalfRes)
     float renderScale = 1.f;
     std::string perfCsv;
     // --game: gameplay mode on the baked city (src/game/GameWorld.h; docs/GAMEPLAY_ARCHITECTURE.md)

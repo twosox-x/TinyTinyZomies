@@ -183,6 +183,7 @@ void drawDebugUI(AppState& s) {
         ImGui::Checkbox("fx volumes (voxel fireballs / smoke / wreck fires)", &rs.drawFxVolumes);
         ImGui::Checkbox("fx at reduced resolution", &rs.fxHalfRes);
         if (rs.fxHalfRes) { ImGui::SameLine(); ImGui::RadioButton("1/2", &rs.fxResDiv, 2); ImGui::SameLine(); ImGui::RadioButton("1/4", &rs.fxResDiv, 4); }
+        ImGui::Checkbox("corpse gas at half resolution", &rs.gasHalfRes);
         ImGui::SliderFloat("fx min px per voxel (LOD)", &rs.fxVoxelPx, 0.5f, 4.f);
         ImGui::SliderFloat("fx full-quality coverage budget", &rs.fxBudget, 0.05f, 3.f);
         ImGui::Checkbox("particles (blood, fire, smoke, debris)", &rs.drawParticles);

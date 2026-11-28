@@ -113,6 +113,7 @@ bool App::init() {
         if (off("clouds")) rs.clouds = false;          // voxel cloud shadows
         if (off("dofzoom")) rs.dofZoomAdapt = false;   // the fixed (pre zoom-adaptive) DOF at every zoom
         if (o.fxFullRes) rs.fxHalfRes = false;
+        if (o.gasFullRes) rs.gasHalfRes = false;
         if (off("legacy")) { rs.perfLegacy = true; rs.chars.gibShadows = true; }   // A/B: the pre-budget explosion path
         rs.renderScale = std::clamp(o.renderScale, 0.25f, 1.f);
         s_.perfHud = o.perfHud;
