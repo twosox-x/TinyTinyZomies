@@ -258,8 +258,9 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             for (int j = -1; j <= 1; ++j) {
                 const float lx = (float)i * (b.hx + 0.15f), lz = (float)j * (b.hz + 0.15f);
                 const float x = b.cx + lx * b.c + lz * b.s, z = b.cz - lx * b.s + lz * b.c;
-                if (wallMode && j < 0 && bakedTop) {   // wall pieces: the facade-side row sits inside the NavGrid's clearance
-                    if (std::fabs(bakedTop(x, z) - p.pos.y) > 0.35f) { ++why[0]; return false; }   // band: plain ground there
+                if (wallMode && bakedTop) {   // wall pieces: the NavGrid's soldier clearance band hugs facades and parked cars;
+                    // plain ground at the base height instead (cars: carNear, buildings / furniture / kerbs: the tests below)
+                    if (std::fabs(bakedTop(x, z) - p.pos.y) > 0.35f) { ++why[0]; return false; }
                 } else if (ctx.nav && ctx.nav->ready() && (!ctx.nav->walkable(x, z) || std::fabs(ctx.nav->surface(x, z) - p.pos.y) > 0.35f)) { ++why[0]; return false; }
                 if (B.contains(x, z)) { ++why[1]; return false; }
                 for (const Building* o : nearB) if (o->contains(x, z)) { ++why[1]; return false; }
@@ -316,7 +317,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         for (int k = 0; k < 4; ++k) { const float dd = nx * ax[k][0] + nz * ax[k][1]; if (dd > bd) { bd = dd; best = k; } }
         return best;
     };
-    constexpr float kPitch = 2.02f;
+    constexpr float kPitch = 2.02f, kL3Height = 1.5f, kRow2 = 0.52f;   // L3 wall height scale: 1.8 m sandbag walls
     static const float kOffs[4] = {1.0f, 1.6f, 2.2f, 2.8f};   // run offsets from the footprint edge (awnings, stoops, planters)
     float kWallOff = 1.0f;   // the current run's offset
     float sideOff[4] = {1.0f, 1.0f, 1.0f, 1.0f};   // offset chosen per side (baffles go 1.6 m beyond it)
@@ -336,15 +337,22 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         return k == 0 ? u : k == 2 ? B.w - u : k == 1 ? v : B.d - v;
     };
     // a wall piece of width wdt (m) centred at s on side k, out-offset extra (baffles); true when placed
-    auto wallPiece = [&](int k, float s, float wdt, float extra, bool dry = false) {
+    // turn != 0: a return piece square to the run (entrance bunkers), its back face at s, extending towards s + turn * depth
+    auto wallPiece = [&](int k, float s, float wdt, float extra, bool dry = false, int turn = 0) {
         const float sc = std::clamp(wdt / 2.0f, 0.2f, 1.0f);
         float u, v;
         localAt(k, s, u, v);
         const V3 at = B.toWorld(u, v, B.y0);
         Building::FortPiece p;
-        p.kind = 1; p.scale = sc; p.sy = 1.f;
+        p.kind = 1; p.scale = sc; p.sy = B.defence >= 3 ? kL3Height : 1.f;   // L3: taller walls (read at 110 m)
         p.yaw = std::atan2(ax[k][0], ax[k][1]);
-        p.hx = 1.0f * sc; p.hz = 0.25f * sc; p.top = 1.2f;
+        if (turn != 0) {   // tangent of increasing s in world
+            float u1, v1;
+            localAt(k, s + 1.f, u1, v1);
+            const V3 a1 = B.toWorld(u1, v1, B.y0);
+            p.yaw = std::atan2((a1.x - at.x) * (float)turn, (a1.z - at.z) * (float)turn);
+        }
+        p.hx = 1.0f * sc; p.hz = 0.25f * sc; p.top = 1.2f * p.sy;
         const float x = at.x + ax[k][0] * extra, z = at.z + ax[k][1] * extra;
         p.pos = {x, ground(x, z, B.y0), z};
         // pieces of the wall touch their neighbours (2 cm joints): the inter-piece test uses a box shrunk by 0.1 m
@@ -386,11 +394,13 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         doorSides |= 1u << k;
     }
     for (int k = 0; k < 4; ++k) std::sort(gaps[k].begin(), gaps[k].end(), [](const Gap& a, const Gap& b) { return a.s0 < b.s0; });
-    auto runSide = [&](int k, bool flanksOnly) {
+    // rowX > 0: the outer row of a double wall (L3), rowX m further out on the side's chosen offset
+    auto runSide = [&](int k, bool flanksOnly, float rowX = 0.f) {
         // the run's offset: the one with the most clear full slots (dry run; ties: the closest to the facade)
-        int bestN = -1;
-        float bestO = kOffs[0];
+        int bestN = rowX > 0.f ? 1 << 30 : -1;
+        float bestO = rowX > 0.f ? sideOff[k] : kOffs[0];
         for (float o : kOffs) {
+            if (rowX > 0.f) break;
             kWallOff = o;
             float q0, q1;
             runLen(k, q0, q1);
@@ -416,8 +426,8 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             if (len < 0.8f) continue;
             if (flanksOnly) {   // L1: one piece against each door gap
                 const float wdt = std::min(2.0f, len);
-                if (gapLo) slot(k, f.s0 + 0.5f * wdt, wdt, 0.f);
-                if (gapHi && (!gapLo || len >= 2.f * wdt + 0.02f)) slot(k, f.s1 - 0.5f * wdt, wdt, 0.f);
+                if (gapLo) slot(k, f.s0 + 0.5f * wdt, wdt, rowX);
+                if (gapHi && (!gapLo || len >= 2.f * wdt + 0.02f)) slot(k, f.s1 - 0.5f * wdt, wdt, rowX);
                 continue;
             }
             const int n = (int)std::floor((len + 0.02f) / kPitch);
@@ -425,9 +435,9 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             // full pieces from the corner end; the shortened remainder against the door gap (or the far end)
             const bool remFirst = gapLo && !gapHi;
             float s = f.s0;
-            if (remFirst && rem >= 0.8f) { slot(k, s + 0.5f * (rem - 0.02f), rem - 0.02f, 0.f); s += rem; }
-            for (int i = 0; i < n; ++i) { slot(k, s + 1.0f, 2.0f, 0.f); s += kPitch; }
-            if (!remFirst && rem >= 0.8f) slot(k, s + 0.5f * (rem - 0.02f), rem - 0.02f, 0.f);
+            if (remFirst && rem >= 0.8f) { slot(k, s + 0.5f * (rem - 0.02f), rem - 0.02f, rowX); s += rem; }
+            for (int i = 0; i < n; ++i) { slot(k, s + 1.0f, 2.0f, rowX); s += kPitch; }
+            if (!remFirst && rem >= 0.8f) slot(k, s + 0.5f * (rem - 0.02f), rem - 0.02f, rowX);
         }
     };
     if (B.defence >= 1 && B.fortLevel < 1)
@@ -439,8 +449,27 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         for (int k = 0; k < 4; ++k) if (doorSides & (1u << k)) runSide(k, false);
     }
     if (B.defence >= 3 && B.fortLevel < 3) {
+        for (Building::FortPiece& p : B.fortPieces)   // the L1 / L2 walls are raised to the L3 height (same footprint)
+            if (p.kind == 1) { p.sy = kL3Height; p.top = 1.2f * kL3Height; }
+        // the L2 runs' offsets (placed in an earlier call): the run piece count per offset, most common wins
+        for (int k = 0; k < 4; ++k) {
+            if (!(doorSides & (1u << k)) || B.fortLevel < 2) continue;
+            int cnt[4] = {0, 0, 0, 0};
+            for (const Building::FortPiece& p : B.fortPieces) {
+                if (p.kind != 1 || std::sin(p.yaw) * ax[k][0] + std::cos(p.yaw) * ax[k][1] < 0.99f) continue;
+                float u, v;
+                B.toLocal(p.pos.x, p.pos.z, u, v);
+                const float dist = k == 0 ? -v : k == 2 ? v - B.d : k == 1 ? u - B.w : -u;
+                for (int q = 0; q < 4; ++q) if (std::fabs(dist - kOffs[q]) < 0.05f) ++cnt[q];
+            }
+            int bq = 0;
+            for (int q = 1; q < 4; ++q) if (cnt[q] > cnt[bq]) bq = q;
+            sideOff[k] = kOffs[bq];
+        }
         for (int k = 0; k < 4; ++k) if (!(doorSides & (1u << k))) runSide(k, false);
-        // blast baffle 1.6 m in front of each door gap (soldiers pass round both ends)
+        for (int k = 0; k < 4; ++k) runSide(k, false, kRow2);   // double wall: a second row 2 cm outside the first
+        // entrance bunker: blast baffle 2.2 m in front of each door gap and a return from the wall to the baffle on the
+        // low-s side (soldiers go in round the high-s end); the return is 2 cm clear of both
         for (int k = 0; k < 4; ++k)
             for (const Gap& g : gaps[k]) {
                 kWallOff = sideOff[k];
@@ -448,9 +477,10 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 const int n = std::max(1, (int)std::ceil(wdt / kPitch));
                 const float pw = std::min(2.0f, wdt / (float)n - 0.02f);
                 const float sc = 0.5f * (g.s0 + g.s1);
-                for (int i = 0; i < n; ++i) wallPiece(k, sc + ((float)i - 0.5f * (float)(n - 1)) * (pw + 0.02f), pw, 1.6f);
+                for (int i = 0; i < n; ++i) wallPiece(k, sc + ((float)i - 0.5f * (float)(n - 1)) * (pw + 0.02f), pw, 2.2f);
+                wallPiece(k, g.s0, 1.14f, 1.04f + 0.57f, false, -1);   // from the outer row's front (1.02) to the baffle (2.2)
             }
-        // work light: a small warm lamp on the wall piece nearest the main door (not an obstacle, never a collider)
+        // work lights: a small warm lamp on the wall piece nearest each entrance (not an obstacle, never a collider)
         for (const Opening& o : B.openings) {
             if (o.type != OpeningType::Door) continue;
             const Building::FortPiece* best = nullptr;
@@ -471,12 +501,12 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                         flat = std::fabs(bakedTop(x + ((q & 1) ? 0.3f : -0.3f), z + ((q & 2) ? 0.3f : -0.3f)) - y) < 0.1f;
                     if (B.contains(x, z) || !flat) continue;
                     Building::FortPiece L;
-                    L.kind = 2; L.scale = 0.45f; L.sy = 0.45f; L.yaw = std::atan2(o.nx, o.nz);
+                    L.kind = 2; L.scale = 0.55f; L.sy = 0.55f; L.yaw = std::atan2(o.nx, o.nz);
                     L.pos = {x, y, z};
                     B.fortPieces.push_back(L);
                     break;
                 }
-                break;
+                continue;
             }
             const float c = std::cos(best->yaw), sn = std::sin(best->yaw);
             // the end of the piece nearest the door, 0.25 m in from the end, centred on its depth
@@ -484,10 +514,9 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             const float side = (o.pos.x - best->pos.x) * ex + (o.pos.z - best->pos.z) * ez > 0.f ? 1.f : -1.f;
             const float lx = side * (best->hx - 0.3f), lz = 0.25f * best->scale;
             Building::FortPiece L;
-            L.kind = 2; L.scale = 0.32f; L.sy = 0.32f; L.yaw = best->yaw;
+            L.kind = 2; L.scale = 0.45f; L.sy = 0.45f; L.yaw = best->yaw;
             L.pos = {best->pos.x + lx * c + lz * sn, best->pos.y + best->top, best->pos.z - lx * sn + lz * c};
             B.fortPieces.push_back(L);
-            break;
         }
     }
     if (std::getenv("TTZ_FORT_DEBUG"))

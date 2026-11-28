@@ -85,7 +85,7 @@ float3 qrot(thread const float4& q, thread const float3& v)
     return v + (cross(q.xyz, cross(q.xyz, v) + (v * q.w)) * 2.0);
 }
 
-vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _414 [[buffer(0)]], constant CityDraw& _41 [[buffer(1)]], const device Insts& _103 [[buffer(2)]], uint gl_InstanceIndex [[instance_id]])
+vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _424 [[buffer(0)]], constant CityDraw& _41 [[buffer(1)]], const device Insts& _103 [[buffer(2)]], uint gl_InstanceIndex [[instance_id]])
 {
     main0_out out = {};
     float3 p = _41.origin.xyz + (float3(in.inPos.xyz) * _41.qscale.xyx);
@@ -138,7 +138,16 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _414 [[buffer(0
                         }
                         else
                         {
-                            _177 = select(float3(0.4600000083446502685546875, 0.4699999988079071044921875, 0.4799999892711639404296875), float3(1.0, 0.86000001430511474609375, 0.550000011920928955078125), bool3(ti == 5));
+                            float3 _188;
+                            if (ti == 5)
+                            {
+                                _188 = float3(1.0, 0.86000001430511474609375, 0.550000011920928955078125);
+                            }
+                            else
+                            {
+                                _188 = select(float3(0.4600000083446502685546875, 0.4699999988079071044921875, 0.4799999892711639404296875), float3(0.17000000178813934326171875, 0.1500000059604644775390625, 0.07999999821186065673828125), bool3(ti == 6));
+                            }
+                            _177 = _188;
                         }
                         _167 = _177;
                     }
@@ -154,44 +163,44 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _414 [[buffer(0
             float g = I.paint.w;
             if ((_41.clampH.w > 0.5) && (g > (-1000.0)))
             {
-                bool _281 = p.x >= _41.clampRect.x;
-                bool _289;
-                if (_281)
+                bool _292 = p.x >= _41.clampRect.x;
+                bool _300;
+                if (_292)
                 {
-                    _289 = p.x <= _41.clampRect.z;
+                    _300 = p.x <= _41.clampRect.z;
                 }
                 else
                 {
-                    _289 = _281;
+                    _300 = _292;
                 }
-                bool _297;
-                if (_289)
+                bool _308;
+                if (_300)
                 {
-                    _297 = p.z >= _41.clampRect.y;
+                    _308 = p.z >= _41.clampRect.y;
                 }
                 else
                 {
-                    _297 = _289;
+                    _308 = _300;
                 }
-                bool _305;
-                if (_297)
+                bool _316;
+                if (_308)
                 {
-                    _305 = p.z <= _41.clampRect.w;
+                    _316 = p.z <= _41.clampRect.w;
                 }
                 else
                 {
-                    _305 = _297;
+                    _316 = _308;
                 }
-                float _306;
-                if (_305)
+                float _317;
+                if (_316)
                 {
-                    _306 = _41.clampH.x;
+                    _317 = _41.clampH.x;
                 }
                 else
                 {
-                    _306 = _41.clampH.y;
+                    _317 = _41.clampH.y;
                 }
-                g = _306;
+                g = _317;
             }
             float x = (p.y - g) / 0.07999999821186065673828125;
             if ((g > (-1000.0)) && (x < 20.0))
@@ -216,17 +225,17 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _414 [[buffer(0
         {
             if (I.pos.w < 0.5)
             {
-                bool _376 = (in.inPos.w & 1) != 0;
-                bool _382;
-                if (_376)
+                bool _386 = (in.inPos.w & 1) != 0;
+                bool _392;
+                if (_386)
                 {
-                    _382 = I.paint.w > 0.5;
+                    _392 = I.paint.w > 0.5;
                 }
                 else
                 {
-                    _382 = _376;
+                    _392 = _386;
                 }
-                if (_382)
+                if (_392)
                 {
                     out.vPaint = float4(I.paint.xyz, 1.0);
                 }
@@ -239,7 +248,7 @@ vertex main0_out main0(main0_in in [[stage_in]], constant Frame& _414 [[buffer(0
     }
     out.vWorld = p;
     out.vNormal = n;
-    out.gl_Position = _414.viewProj * float4(p, 1.0);
+    out.gl_Position = _424.viewProj * float4(p, 1.0);
     return out;
 }
 

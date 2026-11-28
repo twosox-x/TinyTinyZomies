@@ -318,6 +318,7 @@ void main() {
         }
         col += m.albedo.rgb * e;
     }
-    if (vPaint.w > 2.5) col += vec3(1.0, 0.72, 0.40) * (0.15 + 2.6 * todP.x);   // fortification work light (tint 5): warm glow, bright at night
+    if (vPaint.w > 2.5) col += vec3(1.0, 0.72, 0.40) * (0.4 + 6.0 * todP.x);   // fortification work light (tint 5): warm glow, bright at night
+    else if (vPaint.w > 1.5) col += albedo * (0.10 * todP.x);   // tinted fort props: lifted slightly at night (readable silhouettes)
     outColor = finishA(col, vWorld);
 }

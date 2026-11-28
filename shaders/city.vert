@@ -41,7 +41,7 @@ void main() {
             if (I.pos.w > 3.5) {
                 int ti = int(I.pos.w + 0.01) - 4;
                 vPaint = vec4(ti == 1 ? vec3(0.86, 0.72, 0.50) : ti == 2 ? vec3(0.62, 0.65, 0.68) : ti == 4 ? vec3(0.20, 0.15, 0.10)
-                            : ti == 5 ? vec3(1.0, 0.86, 0.55) : vec3(0.46, 0.47, 0.48), ti == 5 ? 3.0 : 2.0);   // 1 tan planks, 2 plate grey, 3 steel, 4 dark backing, 5 work light (w 3: emissive)
+                            : ti == 5 ? vec3(1.0, 0.86, 0.55) : ti == 6 ? vec3(0.17, 0.15, 0.08) : vec3(0.46, 0.47, 0.48), ti == 5 ? 3.0 : 2.0);   // 1 tan planks, 2 plate grey, 3 steel, 4 dark backing, 5 work light (w 3: emissive), 6 khaki sandbags
             }
             vCell = vec3(inPos.xyz) * 0.5 - n * 0.25 + 0.5;
             vec2 sh = unpackHalf2x16(floatBitsToUint(I.paint.z));   // shear x, z (collapse drift), proportional to height

@@ -760,11 +760,19 @@ composition only; the approved prop files are unchanged.
   cars, baked HGT0 tops; deferral while not streamed) is jogged to another offset, else trimmed to two half pieces,
   each kept only where clear. The facade-side row of a wall piece is checked against the baked ground height instead of
   the NavGrid (whose soldier clearance band hugs every facade). L1: one piece each side of every door gap; L2: the full
-  run on every facade with an entrance (the L1 pieces are replaced); L3: every facade (blocked stretches drop out), a
-  blast baffle 1.6 m in front of each door gap (soldiers pass round both ends), and a small warm work light.
-- *Work light* (L3): the approved `crate_ammo` scaled to 0.32 on the wall piece nearest the main door, draw-time tint 5
-  (shaders/city.vert: `pos.w = 9`, emissive flag `vPaint.w = 3`; city.frag adds a warm glow, strong at night) plus a
-  7 m warm point light at night through the garrison-room light list (nearest 4 to the camera).
+  run on every facade with an entrance (the L1 pieces are replaced); L3: every facade (blocked stretches drop out), all
+  walls raised to 1.5x height (1.8 m, same footprint: one scaled piece, not a stacked second course, so no coplanar
+  faces), and an entrance bunker per door: a blast baffle 1.6 m in front of the gap plus a return piece square to the
+  run joining wall and baffle on one side (2 cm clear of both; soldiers go in round the other end). L3 walls are double:
+  a second row 2 cm outside the first on every side (same offset, same trimming), the baffle 2.2 m out. All wall pieces
+  and the roof rings / roof positions get draw-time tint 6 (dark khaki) so they stand out from the pale pavement at
+  110 m. Wall pieces check the baked ground height (HGT0 top within 0.35 m of the base) instead of NavGrid walkability
+  (whose soldier clearance band hugs facades and parked cars); cars, buildings, furniture, kerbs keep their tests.
+- *Work lights* (L3): per entrance, the approved `crate_ammo` scaled to 0.45 on the wall piece nearest the door (else
+  0.55 on flat ground beside the doorway), draw-time tint 5 (shaders/city.vert: `pos.w = 9`, emissive flag
+  `vPaint.w = 3`; include/city_frag.glsl adds a warm glow, strong at night) plus a 10 m warm point light; per roof post
+  a 7 m warm point light above the ring (light only). Night lights go through the garrison-room light list (nearest 6
+  to the camera). Tinted fort props get a small night fill (albedo x 0.1 x night) so they never go black.
 - *Door barricades* stay in the opening plane: art leaf, else the lobby glass plane, else (new) the front-most
   ground-floor facade face across the doorway (frame / reveal), never the footprint edge out on the pavement.
 - *Ring marker* removed: the selected building draws its door circle only on open doors (BuildingGame.cpp `drawPanel`).

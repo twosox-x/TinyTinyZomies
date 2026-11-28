@@ -624,7 +624,7 @@ void updateRooms(AppState& app, const GameContext& ctx, const BuildingPlay& bp, 
             std::sort(l.begin(), l.end(), [&](const PointLight& a, const PointLight& b) {
                 return (a.x - eye.x) * (a.x - eye.x) + (a.z - eye.z) * (a.z - eye.z) < (b.x - eye.x) * (b.x - eye.x) + (b.z - eye.z) * (b.z - eye.z);
             });
-            for (size_t k = 0; k < l.size() && k < 4; ++k) { l[k].intensity *= night; out.push_back(l[k]); }
+            for (size_t k = 0; k < l.size() && k < 6; ++k) { l[k].intensity *= night; out.push_back(l[k]); }
         };
         S.ext = app.renderer.addExtension(e);
     }
@@ -642,7 +642,7 @@ void shutdownBuildingRender(AppState& app) {
 namespace {
 // Approved prop scaled to fit an opening (kind 2 deformed-prop instances: xz scale sxz, height scale sy; the prop's
 // local +z points out of the facade, its back face at z = 0 sits on the given plane point).
-// tint: 0 none, 1 light tan (planks), 2 plate grey, 3 heavy steel, 4 dark backing board, 5 warm work light (emissive) - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
+// tint: 0 none, 1 light tan (planks), 2 plate grey, 3 heavy steel, 4 dark backing board, 5 warm work light (emissive), 6 khaki sandbags - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
 void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, float sy, int tint = 0) {
     const MilitaryLibrary& lib = mil.library();
     if (prop < 0 || prop >= (int)lib.props.size()) return;
@@ -732,13 +732,12 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         for (const Building::FortPiece& p : B.fortPieces) {
             if (p.kind == 2) {   // work light: a small warm lamp housing (approved crate scaled down, emissive tint 5)
                 putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy, 5);
-                if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.6f, p.pos.z, 7.f, 1.f, 0.74f, 0.42f, 1.6f});
+                if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 10.f, 1.f, 0.74f, 0.42f, 3.0f});
                 continue;
             }
             const int prop = p.kind == 0 ? P.roofPos : P.slit;
             const float sy = p.kind == 0 ? p.scale : p.sy;
-            if (p.scale == 1.f && sy == 1.f) mil.addProp(prop, p.pos, p.yaw);
-            else putScaled(mil, prop, p.pos, p.yaw, p.scale, sy);
+            putScaled(mil, prop, p.pos, p.yaw, p.scale, sy, 6);   // khaki draw-time tint: the walls stand out from the pavement
         }
         // nests / roof rings at firing positions; occupied roof edges get the approved sandbag roof position. Window
         // nests stand on the room floor behind the reveal (front course against the wall, the soldier inside the U);
@@ -747,8 +746,10 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
             const float c = std::sin(f.yaw), s = std::cos(f.yaw);
             if (f.kind == FiringKind::Window) {
                 if (f.nest) mil.addProp(P.nest, {f.win.x - c * 0.6f, f.roomFloor, f.win.z - s * 0.6f}, f.yaw);
-            } else if (f.nest && f.ringFits) mil.addProp(P.ring, {f.pos.x - c * 0.9f, f.pos.y, f.pos.z - s * 0.9f}, f.yaw);
-            else if (f.nest || f.occupant.valid() || B.defence >= 2) mil.addProp(P.roofPos, {f.pos.x - c * 0.3f, f.pos.y, f.pos.z - s * 0.3f}, f.yaw);
+            } else if (f.nest && f.ringFits) putScaled(mil, P.ring, {f.pos.x - c * 0.9f, f.pos.y, f.pos.z - s * 0.9f}, f.yaw, 1.f, 1.f, 6);
+            else if (f.nest || f.occupant.valid() || B.defence >= 2) putScaled(mil, P.roofPos, {f.pos.x - c * 0.3f, f.pos.y, f.pos.z - s * 0.3f}, f.yaw, 1.f, 1.f, 6);
+            if (f.kind == FiringKind::RoofEdge && B.defence >= 3 && app)   // L3 roof post work light (light only, no lamp mesh)
+                g_rooms.lights.push_back({f.pos.x - c * 0.9f, f.pos.y + 1.6f, f.pos.z - s * 0.9f, 7.f, 1.f, 0.74f, 0.42f, 2.2f});
         }
         if (B.role == BuildingRole::None) continue;
         const int r = B.role == BuildingRole::Garrison ? 0 : 1;
