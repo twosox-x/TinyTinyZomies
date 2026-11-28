@@ -1,0 +1,328 @@
+// GAME_DESIGN 14f vehicles, App side: obstacles, HUD card + selection actions, commands, drawing (approved Humvee
+// props from assets/military/vehicles.*, parts posed by the VehicleSim body / wheels / doors), script verbs / metrics.
+#include "app/App.h"
+#include "game/GameScript.h"
+#include "game/GameUI.h"
+#include "game/GameWorld.h"
+#include "game/NavGrid.h"
+#include "game/Vehicles.h"
+#include "lab/MilitaryRenderer.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace ttz::game {
+namespace {
+constexpr float kPi = 3.14159265f;
+float fa(const std::vector<std::string>& a, size_t k, float def = 0.f) { return k < a.size() ? (float)std::atof(a[k].c_str()) : def; }
+const Squad* squadNo(const GameContext& ctx, int n) {
+    if (!ctx.squads || n < 1 || n > (int)ctx.squads->squads.size()) return nullptr;
+    return &ctx.squads->squads[(size_t)n - 1];
+}
+V3 ground(GameWorld& w, float x, float z) {
+    const NavGrid* nav = w.context().nav;
+    return {x, nav && nav->ready() ? nav->surface(x, z) : 0.f, z};
+}
+
+// ---- quaternions (x, y, z, w)
+struct Q { float x = 0, y = 0, z = 0, w = 1; };
+Q qmul(Q a, Q b) { return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+                           a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z}; }
+Q qaxis(float ax, float ay, float az, float ang) { const float s = std::sin(0.5f * ang); return {ax * s, ay * s, az * s, std::cos(0.5f * ang)}; }
+V3 qrot(Q q, V3 v) {
+    const V3 u{q.x, q.y, q.z};
+    const V3 t{2.f * (u.y * v.z - u.z * v.y), 2.f * (u.z * v.x - u.x * v.z), 2.f * (u.x * v.y - u.y * v.x)};
+    return {v.x + q.w * t.x + (u.y * t.z - u.z * t.y), v.y + q.w * t.y + (u.z * t.x - u.x * t.z), v.z + q.w * t.z + (u.x * t.y - u.y * t.x)};
+}
+Q qeulerXYZ(float x, float y, float z) { return qmul(qmul(qaxis(1, 0, 0, x), qaxis(0, 1, 0, y)), qaxis(0, 0, 1, z)); }   // R = Rx Ry Rz
+uint16_t toHalf(float f) {
+    uint32_t b; std::memcpy(&b, &f, 4);
+    const uint32_t s = (b >> 16) & 0x8000u; int e = (int)((b >> 23) & 0xFF) - 127 + 15; uint32_t m = b & 0x7FFFFFu;
+    if (e <= 0) return (uint16_t)s;
+    if (e >= 31) return (uint16_t)(s | 0x7C00u);
+    return (uint16_t)(s | ((uint32_t)e << 10) | (m >> 13));
+}
+
+struct HumveeProps {
+    bool init = false;
+    int variant[3] = {-1, -1, -1}, chute[4] = {-1, -1, -1, -1};
+    struct Part { int model = -1; V3 pivot; int role = 0; int index = 0; };   // role 0 body, 1 door, 2 wheel, 3 hatch, 4 arm
+    std::vector<Part> parts[3];
+};
+HumveeProps g_hv;
+
+std::string partName(const MilitaryLibrary& lib, int m) {
+    if (m < 0 || m >= (int)lib.models.size()) return {};
+    const std::string& n = lib.models[(size_t)m].name;
+    const size_t s = n.rfind('/');
+    return s == std::string::npos ? n : n.substr(s + 1);
+}
+void resolve(MilitaryRenderer& mil) {
+    if (g_hv.init) return;
+    g_hv.init = true;
+    const char* names[3] = {"humvee_clean", "humvee_damaged", "humvee_wreck"};
+    const MilitaryLibrary& lib = mil.library();
+    for (int d = 0; d < 3; ++d) {
+        g_hv.variant[d] = mil.findProp(names[d]);
+        if (g_hv.variant[d] < 0) continue;
+        for (const auto& [m, pv] : lib.props[(size_t)g_hv.variant[d]].parts) {
+            HumveeProps::Part p; p.model = m; p.pivot = {pv[0], pv[1], pv[2]};
+            const std::string n = partName(lib, m);
+            static const char* doors[4] = {"doorFL", "doorFR", "doorRL", "doorRR"};
+            static const char* wheels[4] = {"wheelFL", "wheelFR", "wheelRL", "wheelRR"};
+            for (int k = 0; k < 4; ++k) { if (n == doors[k]) { p.role = 1; p.index = k; } if (n == wheels[k]) { p.role = 2; p.index = k; } }
+            if (n == "hatch") p.role = 3;
+            if (n.rfind("arm", 0) == 0) p.role = 4;
+            g_hv.parts[d].push_back(p);
+        }
+    }
+    for (int k = 0; k < 4; ++k) { char b[32]; std::snprintf(b, sizeof(b), "humvee_chute%d", k); g_hv.chute[k] = mil.findProp(b); }
+    SDL_Log("vehicles: humvee props %d/%d/%d, chutes %d", g_hv.variant[0], g_hv.variant[1], g_hv.variant[2], g_hv.chute[0]);
+}
+
+void putModel(MilitaryRenderer& mil, int model, V3 p, Q q, float dissolve = 0.f, const float* paint = nullptr) {
+    MilitaryRenderer::Inst gi{};
+    gi.pos[0] = p.x; gi.pos[1] = p.y; gi.pos[2] = p.z; gi.pos[3] = 2.f + 0.9f * std::clamp(dissolve, 0.f, 1.f);
+    gi.quat[0] = q.x; gi.quat[1] = q.y; gi.quat[2] = q.z; gi.quat[3] = q.w;
+    if (paint) std::memcpy(gi.paint, paint, sizeof(gi.paint));
+    else { gi.paint[0] = 1.f; gi.paint[1] = 1.f; gi.paint[2] = 0.f; gi.paint[3] = -1e4f; }
+    mil.addInstance(model, gi);
+}
+constexpr float kCgY = 0.85f;   // body rig pivot height (Vehicle Lab CG_Y)
+
+bool selectionAboard(const UiCtx& u, bool wantAboard) {
+    const GameWorld* w = u.app.game;
+    if (!w || !u.ctx.soldiers) return false;
+    for (const SquadId& id : u.ui.selectionConst().squads)
+        if (const Squad* s = u.ctx.squads ? u.ctx.squads->get(id) : nullptr)
+            for (const SoldierId& m : s->members)
+                if (u.ctx.soldiers->valid(m) && u.ctx.soldiers->alive(m.index) && vehiclePost(u.ctx.soldiers->building[m.index]) == wantAboard) return true;
+    return false;
+}
+} // namespace
+
+// ---------------------------------------------------------------------------------------------------------------------
+void installVehicles(GameWorld& w, AppState& app) {
+    Vehicles& vs = w.vehicles();
+    vs.addObstacle = [&app, &vs](const GameVehicle& v) {
+        return app.vehicles.addObstacle(v.pos.x, v.pos.z, 0.5f * vs.def.width, 0.5f * vs.def.length, v.yaw, v.pos.y + vs.def.height);
+    };
+    vs.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
+    vs.blockedAt = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
+
+    GameUI& ui = w.ui();
+    UiAction a;
+    a.id = "veh.humvee"; a.category = UiCategory::Vehicles; a.label = "Humvee"; a.icon = UiIcon::Vehicle; a.order = 10;
+    a.cost = [&w](const UiCtx&) { return w.vehicles().cfg.price; };
+    a.tooltip = [](const UiCtx&) { return std::string("Humvee (transport): airdropped under four canopies.\nCarries a driver and one squad (6 aboard, safe inside).\n"
+                                                      "Fast: quick and loud. Quiet: slow, low noise.\nSelect the squad aboard and right-click to drive."); };
+    a.onSelect = [](const UiCtx& u) {
+        u.ui.beginTargeting("Humvee", "LMB: drop zone  |  RMB / Esc: cancel", [](const UiCtx& v, V3 p) {
+            Command c; c.type = CommandType::BuyVehicle; c.pos = p; v.out.push(c);
+        });
+    };
+    ui.registerAction(std::move(a));
+
+    UiSelectionAction board;
+    board.id = "sel.veh.board"; board.label = "Board vehicle"; board.icon = UiIcon::Vehicle; board.order = 50;
+    board.visible = [&w](const UiCtx& u) { return !w.vehicles().all().empty() && selectionAboard(u, false); };
+    board.tooltip = [](const UiCtx&) { return std::string("Click a Humvee: the squad walks to the doors and climbs in (6 seats)."); };
+    board.onSelect = [](const UiCtx& u) {
+        const std::vector<SquadId> sel = u.ui.selectionConst().squads;
+        u.ui.beginTargeting("Board vehicle", "LMB: click the Humvee  |  RMB / Esc: cancel", [sel](const UiCtx& v, V3 p) {
+            Command c; c.type = CommandType::BoardVehicle; c.squads = sel; c.pos = p; v.out.push(c);
+        });
+    };
+    ui.registerSelectionAction(std::move(board));
+
+    UiSelectionAction unload;
+    unload.id = "sel.veh.unload"; unload.label = "Unload"; unload.icon = UiIcon::Vehicle; unload.order = 51;
+    unload.visible = [](const UiCtx& u) { return selectionAboard(u, true); };
+    unload.tooltip = [](const UiCtx&) { return std::string("Everyone out: soldiers step out at the doors."); };
+    unload.onSelect = [](const UiCtx& u) { Command c; c.type = CommandType::UnloadVehicle; c.squads = u.ui.selectionConst().squads; u.out.push(c); };
+    ui.registerSelectionAction(std::move(unload));
+
+    UiSelectionAction mode;
+    mode.id = "sel.veh.mode"; mode.label = "Fast / Quiet"; mode.icon = UiIcon::Run; mode.order = 52;
+    mode.visible = [](const UiCtx& u) { return selectionAboard(u, true); };
+    mode.active = [&w](const UiCtx& u) {
+        for (const SquadId& id : u.ui.selectionConst().squads) { const int v = w.vehicles().vehicleOf(id); for (const GameVehicle& g : w.vehicles().all()) if (g.id == v) return g.mode == DriveMode::Fast; }
+        return false;
+    };
+    mode.tooltip = [](const UiCtx&) { return std::string("Fast: quick, loud (the horde hears it). Quiet: slow, low noise."); };
+    mode.onSelect = [&w](const UiCtx& u) {
+        for (const SquadId& id : u.ui.selectionConst().squads) {
+            const int v = w.vehicles().vehicleOf(id);
+            for (const GameVehicle& g : w.vehicles().all()) if (g.id == v) { Command c; c.type = CommandType::VehicleMode; c.squads = {id}; c.count = g.mode == DriveMode::Fast ? 1 : 0; u.out.push(c); }
+        }
+    };
+    ui.registerSelectionAction(std::move(mode));
+}
+
+bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
+    Vehicles& vs = w.vehicles();
+    GameContext& ctx = w.context();
+    GameUI& ui = w.ui();
+    switch (c.type) {
+    case CommandType::BuyVehicle: {
+        const char* why = "";
+        if (!vs.canDrop(ctx, c.pos, &why)) { ui.notify(std::string("Humvee drop refused: ") + why, true, ctx.time); return false; }
+        if (!w.economyMut().spend(vs.cfg.price, "humvee", ctx.time)) { ui.notify("Not enough funding", true, ctx.time); return false; }
+        vs.airdrop(ctx, c.pos, c.facing);
+        ui.notify("Humvee inbound", false, ctx.time);
+        return true;
+    }
+    case CommandType::BoardVehicle: {
+        const int v = vs.at(c.pos.x, c.pos.z, 2.5f);
+        if (v < 0) { ui.notify("No Humvee there", true, ctx.time); return false; }
+        bool ok = false;
+        for (const SquadId& s : c.squads) { std::string msg; const bool b = vs.board(ctx, s, v, msg); ui.notify(msg, !b, ctx.time); ok = ok || b; }
+        return ok;
+    }
+    case CommandType::UnloadVehicle: {
+        bool ok = false;
+        for (const SquadId& s : c.squads) { const int v = vs.vehicleOf(s); std::string msg; if (v >= 0) ok = vs.unload(ctx, v, msg) || ok; }
+        return ok;
+    }
+    case CommandType::VehicleMode:
+        for (const SquadId& s : c.squads) { const int v = vs.vehicleOf(s); if (v >= 0) vs.setMode(v, c.count ? DriveMode::Quiet : DriveMode::Fast); }
+        return true;
+    default: return false;
+    }
+}
+
+void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
+    resolve(mil);
+    const Vehicles& vs = w.vehicles();
+    for (const GameVehicle& v : vs.all()) {
+        const int dmg = std::clamp(v.damageState(), 0, 2);
+        const int var = g_hv.variant[dmg] >= 0 ? dmg : 0;
+        if (g_hv.variant[var] < 0) continue;
+        const Q qy = qaxis(0, 1, 0, v.yaw);
+        const bool air = v.phase == VehiclePhase::Airdrop && v.drop.phase < 2;
+        const float heave = air ? 0.f : v.sim.heave, pitch = air ? v.drop.bodyPitch : v.sim.pitch, roll = air ? v.drop.bodyRoll : v.sim.roll;
+        const Q qb = qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll));   // Lab: rig.rotation(-pitch, 0, roll, "YXZ")
+        const V3 base = v.pos;
+        for (const HumveeProps::Part& p : g_hv.parts[var]) {
+            if (p.role == 2) {   // wheel: follows the road (sim) or hangs (airdrop); spins about X, front wheels steer
+                const WheelState& ws = v.sim.wheels[p.index];
+                const float wy = air ? p.pivot.y + std::min(0.f, v.drop.wheelTravel) : (v.phase == VehiclePhase::Airdrop && v.sim.time == 0.f ? p.pivot.y : ws.centerY - v.pos.y);
+                const V3 local{p.pivot.x, wy, p.pivot.z};
+                const V3 wp = qrot(qy, local);
+                const Q q = qmul(qy, qmul(qaxis(0, 1, 0, ws.steer), qaxis(1, 0, 0, ws.spin)));
+                putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
+                continue;
+            }
+            // body rig: rotate about the centre of mass, heave on the springs
+            const V3 rel{p.pivot.x, p.pivot.y - kCgY, p.pivot.z};
+            const V3 rb = qrot(qb, rel);
+            const V3 local{rb.x, rb.y + kCgY + heave, rb.z};
+            const V3 wp = qrot(qy, local);
+            Q q = qmul(qy, qb);
+            if (p.role == 1 && p.index < (int)vs.def.doors.size()) {
+                const VehicleDoorDef& d = vs.def.doors[(size_t)p.index];
+                const float a = d.jammed || d.missing ? 0.f : doorAngle(v.doorSince[(size_t)p.index], v.doorOpen[(size_t)p.index], std::fabs(d.openAngle));
+                q = qmul(q, qaxis(0, 1, 0, (d.openAngle < 0 ? -1.f : 1.f) * a));
+            }
+            putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
+        }
+        // four airdrop canopies: canopy-track frames (deformed prop instances: radial / height scale, shear, ground
+        // clamp, voxel dissolve), the same instance kind the approved crate / infantry canopies use
+        if (v.phase == VehiclePhase::Airdrop) {
+            const MilitaryLibrary& lib = mil.library();
+            for (int k = 0; k < 4; ++k) {
+                const int prop = g_hv.chute[k];
+                const AirdropChute& c = v.drop.chutes[k];
+                if (prop < 0 || c.canopy[9] < 0.5f || c.dissolve >= 1.f) continue;
+                const V3 off = qrot(qy, {c.canopy[0], c.canopy[1], c.canopy[2]});
+                const V3 pivot{v.dropAt.x + off.x, v.dropAt.y + off.y, v.dropAt.z + off.z};
+                const Q q = qmul(qy, qeulerXYZ(c.canopy[3], c.canopy[4], c.canopy[5]));
+                const uint32_t sh = (uint32_t)toHalf(c.canopy[10]) | ((uint32_t)toHalf(c.canopy[11]) << 16);
+                float shf; std::memcpy(&shf, &sh, 4);
+                const float paint[4] = {c.canopy[6], c.canopy[7], shf, c.canopy[8] > 0.5f ? v.dropAt.y : -1e4f};
+                for (const auto& [m, pv] : lib.props[(size_t)prop].parts) { (void)pv; putModel(mil, m, pivot, q, c.dissolve, paint); }
+            }
+        }
+    }
+}
+
+// ---- script verbs / metrics (GameScript.h)
+//   humvee X Z [YAW_DEG]      buy + airdrop a Humvee (BuyVehicle command, charged)
+//   board N X Z               squad N boards the Humvee at (X, Z)
+//   unload N                  the vehicle of squad N unloads
+//   drivemode N fast|quiet    driving mode of squad N's vehicle
+// (driving: `move N X Z` for a squad that is aboard drives its vehicle)
+bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
+    const std::vector<std::string>& a = L.args;
+    GameContext& ctx = w.context();
+    if (L.verb == "humvee") {
+        if (a.size() < 2) { err = "humvee X Z [YAW]"; return true; }
+        Command c; c.type = CommandType::BuyVehicle; c.pos = ground(w, fa(a, 0), fa(a, 1)); c.facing = fa(a, 2) * kPi / 180.f;
+        w.commands().push(c);
+        return true;
+    }
+    if (L.verb == "board") {
+        const Squad* s = squadNo(ctx, (int)fa(a, 0));
+        if (!s || a.size() < 3) { err = "board SQUAD X Z"; return true; }
+        Command c; c.type = CommandType::BoardVehicle; c.squads = {s->id}; c.pos = ground(w, fa(a, 1), fa(a, 2));
+        w.commands().push(c);
+        return true;
+    }
+    if (L.verb == "unload" || L.verb == "drivemode") {
+        const Squad* s = squadNo(ctx, (int)fa(a, 0));
+        if (!s) { err = L.verb + " SQUAD"; return true; }
+        Command c; c.type = L.verb == "unload" ? CommandType::UnloadVehicle : CommandType::VehicleMode; c.squads = {s->id};
+        c.count = (a.size() > 1 && a[1] == "quiet") ? 1 : 0;
+        w.commands().push(c);
+        return true;
+    }
+    return false;
+}
+
+// metrics: vehicles vehicles_landed vehicles_boarded vehicles_unloaded vehicles_arrived vehicles_blocked
+//          vehicle K aboard|phase|x|z|speed|hp|mode|obstacle|pitch|roll|dist X Z   (K = 1-based)
+//          squad_aboard N   (members of squad N inside a vehicle)
+bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) {
+    const Vehicles& vs = w.vehicles();
+    const Vehicles::Stats& st = vs.stats();
+    if (m == "vehicles") { out = (double)vs.all().size(); return true; }
+    if (m == "vehicles_landed") { out = st.landed; return true; }
+    if (m == "vehicles_boarded") { out = st.boarded; return true; }
+    if (m == "vehicles_unloaded") { out = st.unloaded; return true; }
+    if (m == "vehicles_arrived") { out = st.arrived; return true; }
+    if (m == "vehicles_blocked") { out = st.blocked; return true; }
+    if (m == "vehicles_driven") { out = st.driven; return true; }
+    if (m == "squad_aboard") {
+        const Squad* s = k < a.size() ? squadNo(w.context(), std::atoi(a[k].c_str())) : nullptr;
+        if (!s) { err = "squad_aboard N"; return true; }
+        ++k; out = 0;
+        for (const SoldierId& id : s->members) if (w.context().soldiers->valid(id) && vehiclePost(w.context().soldiers->building[id.index])) out += 1;
+        return true;
+    }
+    if (m == "vehicle") {
+        const int n = k < a.size() ? std::atoi(a[k].c_str()) : 0;
+        if (n < 1 || n > (int)vs.all().size() || k + 1 >= a.size()) { err = "vehicle K aboard|phase|x|z|speed|hp|mode|obstacle|pitch|roll|dist X Z"; return true; }
+        const GameVehicle& v = vs.all()[(size_t)n - 1];
+        const std::string f = a[k + 1];
+        k += 2;
+        if (f == "aboard") out = (double)v.crew.size();
+        else if (f == "phase") out = (double)v.phase;
+        else if (f == "x") out = v.pos.x;
+        else if (f == "z") out = v.pos.z;
+        else if (f == "speed") out = v.sim.speed;
+        else if (f == "hp") out = v.hp;
+        else if (f == "mode") out = v.mode == DriveMode::Fast ? 0 : 1;
+        else if (f == "obstacle") out = v.obstacle != ~0u ? 1 : 0;
+        else if (f == "pitch") out = v.sim.pitch * 180.0 / kPi;
+        else if (f == "roll") out = v.sim.roll * 180.0 / kPi;
+        else if (f == "dist") {
+            if (k + 1 >= a.size() + 1 || k + 1 > a.size()) { err = "vehicle K dist X Z"; return true; }
+            const float x = (float)std::atof(a[k].c_str()), z = (float)std::atof(a[k + 1].c_str());
+            k += 2; out = std::hypot(v.pos.x - x, v.pos.z - z);
+        } else err = "field aboard|phase|x|z|speed|hp|mode|obstacle|pitch|roll|dist";
+        return true;
+    }
+    return false;
+}
+
+} // namespace ttz::game

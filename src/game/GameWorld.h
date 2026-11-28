@@ -44,6 +44,7 @@
 #include "game/Fortify.h"
 #include "game/FuelLogistics.h"
 #include "game/Structures.h"
+#include "game/Vehicles.h"   // [VEHICLES HOOK] 14f
 #include "game/GameEvents.h"
 #include "game/GameRender.h"
 #include "game/GameScript.h"
@@ -115,6 +116,7 @@ public:
     HordeVertical& vertical() { return vertical_; }
     BuildingHorde& buildingHorde() { return bhorde_; }          // R16 #13 infested buildings
     Structures& structures() { return structures_; }            // 14e towers, generators, floodlights, fuel stores
+    Vehicles& vehicles() { return vehicles_; }                  // [VEHICLES HOOK] 14f Humvee (VehiclesGame.cpp)
     const Structures& structures() const { return structures_; }
     FuelLogistics& fuel() { return fuel_; }                      // 14e fuel from cars (siphon / disassemble)
     const FuelLogistics& fuel() const { return fuel_; }
@@ -164,6 +166,7 @@ private:
     CorpseGasRender gasRender_;      // 14d: haze / flies / ground fire draw (Renderer extension)
     FlameAI flame_;                  // 14d: flamethrower squads (corpse burning, flame rounds)
     Structures structures_;          // 14e: towers, generators, floodlights, fuel stores (StructuresGame.cpp: App side)
+    Vehicles vehicles_;              // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp: App side)
     FuelLogistics fuel_;             // 14e: siphon / disassemble -> jerrycans carried to the fuel store
     bool structUi_ = false;          // 14e hover menus installed after GameUI's built-ins
     uint64_t gasWarned_ = 0;         // squads (bit per squad index < 64) already warned about gas

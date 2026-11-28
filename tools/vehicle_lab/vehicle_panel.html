@@ -1,0 +1,31 @@
+<div id="stage" aria-label="3D preview: drag to rotate, scroll to zoom"></div>
+<div id="labels"></div>
+<aside class="panel" aria-label="Humvee preview controls">
+  <div class="brand"><h1>Tiny Tiny <b>Vehicle</b> Lab</h1><span>v1 · Humvee preview</span></div>
+  <div class="sec"><div class="label">Scene</div>
+    <div class="seg" data-group="scene"><button data-v="show" aria-pressed="true">Viewer</button><button data-v="drop" aria-pressed="false">Airdrop</button><button data-v="drive" aria-pressed="false">Drive</button><button data-v="board" aria-pressed="false">Boarding</button></div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="row"><button class="btn" id="restart">Restart scene</button><button class="btn" id="pause">Pause</button></div>
+  </div>
+  <div class="sec"><div class="label">Driving mode</div>
+    <div class="seg" data-group="mode"><button data-v="fast" aria-pressed="true">Fast</button><button data-v="quiet" aria-pressed="false">Quiet</button></div></div>
+  <div class="sec"><div class="label">Doors</div>
+    <div class="seg" data-group="doors"><button data-v="closed" aria-pressed="true">Closed</button><button data-v="open" aria-pressed="false">Open</button></div>
+    <div class="chips" id="doorChips"></div></div>
+  <div class="sec"><div class="label">Boarding <em id="boardInfo">0 / 6 aboard</em></div>
+    <div class="seg" data-group="count"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button><button data-v="5" aria-pressed="false">5</button><button data-v="6" aria-pressed="true">6</button></div>
+    <div class="row"><button class="btn" id="getIn">Get in</button><button class="btn" id="getOut">Get out</button></div></div>
+  <div class="sec"><div class="label">Condition</div>
+    <div class="seg" data-group="damage"><button data-v="0" aria-pressed="true">Clean</button><button data-v="1" aria-pressed="false">Damaged</button><button data-v="2" aria-pressed="false">Wreck</button></div></div>
+  <div class="sec"><div class="label">Lighting</div>
+    <div class="seg" data-group="light"><button data-v="neutral" aria-pressed="true">Day</button><button data-v="night" aria-pressed="false">Night</button></div></div>
+  <div class="sec">
+    <label class="check"><input type="checkbox" id="spin" checked> Turntable (viewer)</label>
+    <label class="check"><input type="checkbox" id="refs" checked> Scale: soldiers + parked city car</label>
+    <label class="check"><input type="checkbox" id="slow"> Slow motion (0.25×)</label>
+  </div>
+  <div class="sec"><div class="label">Info</div><dl class="kv" id="info"></dl></div>
+  <details class="sec" open><summary><div class="label">Questions for you</div></summary>
+    <div class="notes"><ol id="notes"></ol></div></details>
+</aside>
+<div class="hint">drag rotate · scroll zoom · right-drag pan</div>

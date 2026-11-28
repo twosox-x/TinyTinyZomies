@@ -99,6 +99,9 @@ set(TTZ_GAME_CORE
   src/game/BuildingPlay.cpp
   src/game/CorpseGas.cpp
   src/game/CorpseGasTest.cpp
+  src/game/VehicleSim.cpp
+  src/game/VehicleSimTest.cpp
+  src/game/Vehicles.cpp
   src/game/FlameAI.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
@@ -147,6 +150,7 @@ add_executable(ttz
   src/game/HudStyle.cpp   # [UI STYLE HOOK]
   src/game/HudMenus.cpp   # [UI STYLE HOOK]
   src/game/StructuresGame.cpp
+  src/game/VehiclesGame.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/FortScript.cpp

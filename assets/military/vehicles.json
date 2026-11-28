@@ -1,0 +1,2415 @@
+{
+ "format": "TTZM",
+ "version": 1,
+ "source": "tools/military_lab/military_lab_v1.html",
+ "labVersion": 1,
+ "note": "positions in metres, model space, rest pose; Y up, front +Z, left +X. See docs/MILITARY_ASSETS.md",
+ "palette": [
+  {
+   "name": "olive",
+   "rgb": "#5b5f3a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "oliveDark",
+   "rgb": "#3f4229",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "oliveLight",
+   "rgb": "#767a4d",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyote",
+   "rgb": "#8a7352",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyoteDark",
+   "rgb": "#675539",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyoteLight",
+   "rgb": "#a48b66",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "rangerGreen",
+   "rgb": "#4c5440",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "rangerDark",
+   "rgb": "#363c2e",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcTan",
+   "rgb": "#a08c68",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcGreen",
+   "rgb": "#6b6f4a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcBrown",
+   "rgb": "#6e5a40",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcLight",
+   "rgb": "#bba886",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "webbing",
+   "rgb": "#55513a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "tan",
+   "rgb": "#b59f78",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "khaki",
+   "rgb": "#9c8a62",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "black",
+   "rgb": "#1f2021",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "blackSoft",
+   "rgb": "#2d2e2c",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "bootBrown",
+   "rgb": "#5a4630",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gunBlack",
+   "rgb": "#1a1b1d",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gunMetal",
+   "rgb": "#3b3d40",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "metal",
+   "rgb": "#7d8186",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "brass",
+   "rgb": "#b8913a",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "lens",
+   "rgb": "#2c4a5e",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "lensGlint",
+   "rgb": "#6fa0bd",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "suppressor",
+   "rgb": "#4a4b47",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "fde",
+   "rgb": "#a58f6b",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "eyeDark",
+   "rgb": "#17140f",
+   "flags": 0,
+   "noise": 0
+  },
+  {
+   "name": "lip",
+   "rgb": "#6e4a3a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "scarfTan",
+   "rgb": "#b8a887",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "scarfOlive",
+   "rgb": "#6d6b4c",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "scarfBlack",
+   "rgb": "#2b2b2b",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieA",
+   "rgb": "#6f6a45",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieB",
+   "rgb": "#8c7c55",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieC",
+   "rgb": "#4d5233",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "stencil",
+   "rgb": "#d9cf9e",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "stencilYellow",
+   "rgb": "#c9a930",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "skin0",
+   "rgb": "#e0b294",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin1",
+   "rgb": "#c99a76",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin2",
+   "rgb": "#a5764f",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin3",
+   "rgb": "#7f5538",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin4",
+   "rgb": "#5e3d29",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin5",
+   "rgb": "#d6a47c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark0",
+   "rgb": "#af8b73",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark1",
+   "rgb": "#9d785c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark2",
+   "rgb": "#815c3e",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark3",
+   "rgb": "#63422c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark4",
+   "rgb": "#493020",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark5",
+   "rgb": "#a78061",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair0",
+   "rgb": "#2b241e",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair1",
+   "rgb": "#5a4630",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair2",
+   "rgb": "#1e1e22",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair3",
+   "rgb": "#8c7a5c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "sand",
+   "rgb": "#b9a57a",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "sandDark",
+   "rgb": "#9c8961",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "hescoWire",
+   "rgb": "#6e6c62",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "hescoFabric",
+   "rgb": "#c2b48c",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "sandbag",
+   "rgb": "#a99a70",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "sandbagDark",
+   "rgb": "#8a7c56",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "sandbagOlive",
+   "rgb": "#7b7650",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "wood",
+   "rgb": "#8a6a44",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "woodDark",
+   "rgb": "#6a4f31",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "woodLight",
+   "rgb": "#a88a5e",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "rope",
+   "rgb": "#b9a77f",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "steel",
+   "rgb": "#5d6166",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "steelDark",
+   "rgb": "#43474b",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "rust",
+   "rgb": "#6e4a33",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "containerOlive",
+   "rgb": "#55593a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "containerDark",
+   "rgb": "#3d402b",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyOlive",
+   "rgb": "#6a6d48",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyDark",
+   "rgb": "#53563a",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyTan",
+   "rgb": "#a6956d",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyWhite",
+   "rgb": "#d2d0c2",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "line",
+   "rgb": "#cfc8ae",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "strap",
+   "rgb": "#4b4a36",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canvas",
+   "rgb": "#857a58",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "canvasLight",
+   "rgb": "#a79b77",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "white",
+   "rgb": "#e6e4da",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "medGreen",
+   "rgb": "#2f8a4a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "flagOlive",
+   "rgb": "#5d6440",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "flagWhite",
+   "rgb": "#e2e0d6",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "pole",
+   "rgb": "#6a6c6e",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "concrete",
+   "rgb": "#9a978d",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "radioGreen",
+   "rgb": "#3f4630",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "cotGreen",
+   "rgb": "#5f6646",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "mattress",
+   "rgb": "#7a7d62",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "blanket",
+   "rgb": "#6b5a40",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "hiVis",
+   "rgb": "#e8701e",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "hiVisDark",
+   "rgb": "#b9561a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "reflect",
+   "rgb": "#d9dbd2",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "leather",
+   "rgb": "#7a5636",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "toolSteel",
+   "rgb": "#71757a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "toolHead",
+   "rgb": "#35383b",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "handle",
+   "rgb": "#9a7a4e",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "hoodSilver",
+   "rgb": "#b4b6ae",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "hoodSilverDark",
+   "rgb": "#8c8e87",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "visorGold",
+   "rgb": "#b8902e",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "nomex",
+   "rgb": "#6e6a52",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "nomexDark",
+   "rgb": "#55523f",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "rubber",
+   "rgb": "#242424",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "tankOlive",
+   "rgb": "#4f5536",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "hazardRed",
+   "rgb": "#9a2a20",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "hazardYellow",
+   "rgb": "#c9a62a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "pilotFlame",
+   "rgb": "#ffb040",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "copper",
+   "rgb": "#a8643a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gasRed",
+   "rgb": "#8e2a22",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gasBlack",
+   "rgb": "#2a2c2e",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "lampWarm",
+   "rgb": "#fff0c4",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "lampGlassOff",
+   "rgb": "#4f5654",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "corrugated",
+   "rgb": "#7a7f80",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "corrugatedDark",
+   "rgb": "#5d6264",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "timber",
+   "rgb": "#7b5d3b",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "timberDark",
+   "rgb": "#5a432a",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "drumOlive",
+   "rgb": "#56603a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "drumBand",
+   "rgb": "#c3a43a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "tyre",
+   "rgb": "#232423",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "tyreSide",
+   "rgb": "#2d2e2c",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "vehTan",
+   "rgb": "#b39a6e",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "vehTanDark",
+   "rgb": "#8a7553",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "vehGlass",
+   "rgb": "#3a5560",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "vehGlassCrack",
+   "rgb": "#a7b9bd",
+   "flags": 4,
+   "noise": 0.03
+  },
+  {
+   "name": "headlight",
+   "rgb": "#fff1c8",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "taillight",
+   "rgb": "#b3291d",
+   "flags": 1,
+   "noise": 0.02
+  },
+  {
+   "name": "seatCanvas",
+   "rgb": "#6f6a4a",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "interiorDark",
+   "rgb": "#30332a",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "dashBlack",
+   "rgb": "#232527",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "scuff",
+   "rgb": "#80806a",
+   "flags": 2,
+   "noise": 0.06
+  },
+  {
+   "name": "scorch",
+   "rgb": "#262421",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "mud",
+   "rgb": "#6a5a42",
+   "flags": 0,
+   "noise": 0.1
+  },
+  {
+   "name": "burnt",
+   "rgb": "#2e2a26",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "burntLight",
+   "rgb": "#4c443b",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "wreckRust",
+   "rgb": "#76472b",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "ash",
+   "rgb": "#6a655c",
+   "flags": 0,
+   "noise": 0.08
+  }
+ ],
+ "vertexCount": 984102,
+ "models": [
+  {
+   "name": "humvee_clean",
+   "label": "Humvee",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     1.9,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 0,
+     "count": 46062,
+     "rigid": true,
+     "voxels": 26978
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 46062,
+     "count": 846,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 46908,
+     "count": 840,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 47748,
+     "count": 828,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 48576,
+     "count": 822,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "hatch",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.55
+     ],
+     "unit": 0.05,
+     "first": 49398,
+     "count": 654,
+     "rigid": true,
+     "voxels": 160,
+     "note": "hinge at the rear edge; open = rotate X by hatch.openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 50052,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 50088,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 50124,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 50160,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 50196,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 56010,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 61824,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 67638,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 24484,
+   "footprint": [
+    2.3,
+    4.6
+   ],
+   "height": 1.9,
+   "anchor": "ground",
+   "vehicle": "humvee",
+   "damage": 0
+  },
+  {
+   "name": "humvee_damaged",
+   "label": "Humvee (damaged)",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     1.9,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 73452,
+     "count": 74322,
+     "rigid": true,
+     "voxels": 26957
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 147774,
+     "count": 1620,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 149394,
+     "count": 1632,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 151026,
+     "count": 1608,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 152634,
+     "count": 1614,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "hatch",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.55
+     ],
+     "unit": 0.05,
+     "first": 154248,
+     "count": 858,
+     "rigid": true,
+     "voxels": 160,
+     "note": "hinge at the rear edge; open = rotate X by hatch.openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 155106,
+     "count": 132,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 155238,
+     "count": 126,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 155364,
+     "count": 126,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 155490,
+     "count": 102,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 155592,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 161406,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 167220,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 173034,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 35132,
+   "footprint": [
+    2.3,
+    4.6
+   ],
+   "height": 1.9,
+   "anchor": "ground",
+   "vehicle": "humvee",
+   "damage": 1
+  },
+  {
+   "name": "humvee_wreck",
+   "label": "Humvee (wreck)",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.6,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     1.9,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 178848,
+     "count": 126522,
+     "rigid": true,
+     "voxels": 26465
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 305370,
+     "count": 3366,
+     "rigid": true,
+     "voxels": 570,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 308736,
+     "count": 5904,
+     "rigid": true,
+     "voxels": 569,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 314640,
+     "count": 3420,
+     "rigid": true,
+     "voxels": 574,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "hatch",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.55
+     ],
+     "unit": 0.05,
+     "first": 318060,
+     "count": 1560,
+     "rigid": true,
+     "voxels": 160,
+     "note": "hinge at the rear edge; open = rotate X by hatch.openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 319620,
+     "count": 156,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 319776,
+     "count": 150,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 319926,
+     "count": 168,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 320094,
+     "count": 180,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.35,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 320274,
+     "count": 5466,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.35,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 325740,
+     "count": 5460,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.35,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 331200,
+     "count": 5466,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.35,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 336666,
+     "count": 5460,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 54426,
+   "footprint": [
+    2.75,
+    4.6
+   ],
+   "height": 1.9,
+   "anchor": "ground",
+   "vehicle": "humvee",
+   "damage": 2
+  },
+  {
+   "name": "humvee_chute0",
+   "label": "Humvee airdrop canopy 0",
+   "class": "drop",
+   "bounds": {
+    "min": [
+     -3.2,
+     0,
+     -3.2
+    ],
+    "max": [
+     3.2,
+     8.4,
+     3.2
+    ]
+   },
+   "parts": [
+    {
+     "name": "canopy",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 342126,
+     "count": 85824,
+     "rigid": true,
+     "voxels": 4308
+    },
+    {
+     "name": "lines",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 427950,
+     "count": 74070,
+     "rigid": true,
+     "voxels": 3185
+    }
+   ],
+   "sockets": [
+    {
+     "name": "load",
+     "part": 0,
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "triangles": 53298,
+   "footprint": [
+    6.4,
+    6.4
+   ],
+   "height": 8.4,
+   "anchor": "harness",
+   "rig": 0,
+   "rigPoint": [
+    1.05,
+    1.4,
+    2.025
+   ],
+   "tilt": [
+    0.22,
+    0,
+    -0.4
+   ]
+  },
+  {
+   "name": "humvee_chute1",
+   "label": "Humvee airdrop canopy 1",
+   "class": "drop",
+   "bounds": {
+    "min": [
+     -3.2,
+     0,
+     -3.2
+    ],
+    "max": [
+     3.2,
+     8.4,
+     3.2
+    ]
+   },
+   "parts": [
+    {
+     "name": "canopy",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 502020,
+     "count": 87024,
+     "rigid": true,
+     "voxels": 4308
+    },
+    {
+     "name": "lines",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 589044,
+     "count": 74070,
+     "rigid": true,
+     "voxels": 3185
+    }
+   ],
+   "sockets": [
+    {
+     "name": "load",
+     "part": 0,
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "triangles": 53698,
+   "footprint": [
+    6.4,
+    6.4
+   ],
+   "height": 8.4,
+   "anchor": "harness",
+   "rig": 1,
+   "rigPoint": [
+    -1.05,
+    1.4,
+    2.025
+   ],
+   "tilt": [
+    0.22,
+    0,
+    0.4
+   ]
+  },
+  {
+   "name": "humvee_chute2",
+   "label": "Humvee airdrop canopy 2",
+   "class": "drop",
+   "bounds": {
+    "min": [
+     -3.2,
+     0,
+     -3.2
+    ],
+    "max": [
+     3.2,
+     8.4,
+     3.2
+    ]
+   },
+   "parts": [
+    {
+     "name": "canopy",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 663114,
+     "count": 87024,
+     "rigid": true,
+     "voxels": 4308
+    },
+    {
+     "name": "lines",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 750138,
+     "count": 74070,
+     "rigid": true,
+     "voxels": 3185
+    }
+   ],
+   "sockets": [
+    {
+     "name": "load",
+     "part": 0,
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "triangles": 53698,
+   "footprint": [
+    6.4,
+    6.4
+   ],
+   "height": 8.4,
+   "anchor": "harness",
+   "rig": 2,
+   "rigPoint": [
+    1.05,
+    1.4,
+    -2.175
+   ],
+   "tilt": [
+    -0.22,
+    0,
+    -0.4
+   ]
+  },
+  {
+   "name": "humvee_chute3",
+   "label": "Humvee airdrop canopy 3",
+   "class": "drop",
+   "bounds": {
+    "min": [
+     -3.2,
+     0,
+     -3.2
+    ],
+    "max": [
+     3.2,
+     8.4,
+     3.2
+    ]
+   },
+   "parts": [
+    {
+     "name": "canopy",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 824208,
+     "count": 85824,
+     "rigid": true,
+     "voxels": 4308
+    },
+    {
+     "name": "lines",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 910032,
+     "count": 74070,
+     "rigid": true,
+     "voxels": 3185
+    }
+   ],
+   "sockets": [
+    {
+     "name": "load",
+     "part": 0,
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "dir": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "triangles": 53298,
+   "footprint": [
+    6.4,
+    6.4
+   ],
+   "height": 8.4,
+   "anchor": "harness",
+   "rig": 3,
+   "rigPoint": [
+    -1.05,
+    1.4,
+    -2.175
+   ],
+   "tilt": [
+    -0.22,
+    0,
+    0.4
+   ]
+  }
+ ],
+ "vehicleSource": "tools/vehicle_lab/humvee_model.js",
+ "vehicleColoursFrom": 114,
+ "vehicles": {
+  "humvee": {
+   "label": "Humvee",
+   "unitM": 0.05,
+   "dims": {
+    "L": 4.6,
+    "W": 2.2,
+    "H": 1.85,
+    "wheelBase": 3.3,
+    "track": 1.8,
+    "wheelRadius": 0.45,
+    "groundClearance": 0.4,
+    "Wmirrors": 2.3,
+    "Hturret": 2.1
+   },
+   "seats": [
+    {
+     "name": "driver",
+     "pos": [
+      0.575,
+      0.72,
+      0.3
+     ],
+     "yaw": 0,
+     "door": "doorFL",
+     "pose": "sit"
+    },
+    {
+     "name": "front",
+     "pos": [
+      -0.575,
+      0.72,
+      0.3
+     ],
+     "yaw": 0,
+     "door": "doorFR",
+     "pose": "sit"
+    },
+    {
+     "name": "rearL",
+     "pos": [
+      0.575,
+      0.72,
+      -0.55
+     ],
+     "yaw": 0,
+     "door": "doorRL",
+     "pose": "sit"
+    },
+    {
+     "name": "rearR",
+     "pos": [
+      -0.575,
+      0.72,
+      -0.55
+     ],
+     "yaw": 0,
+     "door": "doorRR",
+     "pose": "sit"
+    }
+   ],
+   "doors": [
+    {
+     "part": "doorFL",
+     "side": 1,
+     "openAngle": -1.3,
+     "entry": [
+      1.6,
+      0,
+      0.345
+     ],
+     "seat": "driver",
+     "hinge": [
+      1.1,
+      0,
+      0.8
+     ]
+    },
+    {
+     "part": "doorFR",
+     "side": -1,
+     "openAngle": 1.3,
+     "entry": [
+      -1.6,
+      0,
+      0.345
+     ],
+     "seat": "front",
+     "hinge": [
+      -1.1,
+      0,
+      0.8
+     ]
+    },
+    {
+     "part": "doorRL",
+     "side": 1,
+     "openAngle": -1.3,
+     "entry": [
+      1.6,
+      0,
+      -0.455
+     ],
+     "seat": "rearL",
+     "hinge": [
+      1.1,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "doorRR",
+     "side": -1,
+     "openAngle": 1.3,
+     "entry": [
+      -1.6,
+      0,
+      -0.455
+     ],
+     "seat": "rearR",
+     "hinge": [
+      -1.1,
+      0,
+      0
+     ]
+    }
+   ],
+   "wheels": [
+    {
+     "part": "wheelFL",
+     "pos": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "radius": 0.45,
+     "steer": true
+    },
+    {
+     "part": "wheelFR",
+     "pos": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "radius": 0.45,
+     "steer": true
+    },
+    {
+     "part": "wheelRL",
+     "pos": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "radius": 0.45,
+     "steer": false
+    },
+    {
+     "part": "wheelRR",
+     "pos": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "radius": 0.45,
+     "steer": false
+    }
+   ],
+   "capacity": 6,
+   "hatch": {
+    "part": "hatch",
+    "axis": [
+     1,
+     0,
+     0
+    ],
+    "openAngle": -1.9
+   },
+   "turretRing": null,
+   "lights": {
+    "head": [
+     [
+      0.875,
+      1,
+      2.25
+     ],
+     [
+      -0.875,
+      1,
+      2.25
+     ]
+    ],
+    "tail": [
+     [
+      1.05,
+      1.075,
+      -2.3
+     ],
+     [
+      -1.05,
+      1.075,
+      -2.3
+     ]
+    ]
+   },
+   "chuteRig": [
+    [
+     1.05,
+     1.4,
+     2.025
+    ],
+    [
+     -1.05,
+     1.4,
+     2.025
+    ],
+    [
+     1.05,
+     1.4,
+     -2.175
+    ],
+    [
+     -1.05,
+     1.4,
+     -2.175
+    ]
+   ],
+   "variants": [
+    "humvee_clean",
+    "humvee_damaged",
+    "humvee_wreck"
+   ],
+   "chutes": [
+    "humvee_chute0",
+    "humvee_chute1",
+    "humvee_chute2",
+    "humvee_chute3"
+   ],
+   "chuteTilt": [
+    [
+     0.22,
+     0,
+     -0.4
+    ],
+    [
+     0.22,
+     0,
+     0.4
+    ],
+    [
+     -0.22,
+     0,
+     -0.4
+    ],
+    [
+     -0.22,
+     0,
+     0.4
+    ]
+   ],
+   "variantInfo": {
+    "humvee_clean": {
+     "damage": 0,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      }
+     ],
+     "wheelsFlat": false,
+     "wheelPos": [
+      [
+       0.9,
+       0.45,
+       1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       1.65
+      ],
+      [
+       0.9,
+       0.45,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [
+       [
+        0.875,
+        1,
+        2.25
+       ],
+       [
+        -0.875,
+        1,
+        2.25
+       ]
+      ],
+      "tail": [
+       [
+        1.05,
+        1.075,
+        -2.3
+       ],
+       [
+        -1.05,
+        1.075,
+        -2.3
+       ]
+      ]
+     }
+    },
+    "humvee_damaged": {
+     "damage": 1,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      }
+     ],
+     "wheelsFlat": false,
+     "wheelPos": [
+      [
+       0.9,
+       0.45,
+       1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       1.65
+      ],
+      [
+       0.9,
+       0.45,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [
+       [
+        0.875,
+        1,
+        2.25
+       ],
+       [
+        -0.875,
+        1,
+        2.25
+       ]
+      ],
+      "tail": [
+       [
+        1.05,
+        1.075,
+        -2.3
+       ],
+       [
+        -1.05,
+        1.075,
+        -2.3
+       ]
+      ]
+     }
+    },
+    "humvee_wreck": {
+     "damage": 2,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 0,
+       "entry": [
+        -1.4,
+        0,
+        -0.05
+       ],
+       "jammed": true,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 0,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": true
+      }
+     ],
+     "wheelsFlat": true,
+     "wheelPos": [
+      [
+       0.9,
+       0.35,
+       1.65
+      ],
+      [
+       -0.9,
+       0.35,
+       1.65
+      ],
+      [
+       0.9,
+       0.35,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.35,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [],
+      "tail": []
+     }
+    }
+   }
+  }
+ }
+}

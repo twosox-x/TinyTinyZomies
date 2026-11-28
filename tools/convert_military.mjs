@@ -22,6 +22,7 @@
  *   assets/military/specialists.ttzm      + specialists.json       (Phase 7b: engineers, flamethrowers, tools, site props)
  *   assets/military/specialist_anims.bin  + specialist_anims.json  (Phase 7b clips; same TTZA format + tool / stow flags)
  *   assets/military/structures.ttzm       + structures.json        (Phase 7b: towers, generator, floodlight, fuel; palette = specialists + PAL_SPEC_COUNT..)
+ *   assets/military/vehicles.ttzm         + vehicles.json          (Humvee variants + 4 airdrop canopies from tools/vehicle_lab/humvee_model.js, evaluated last; palette = full + vehicle colours; json adds a "vehicles" block)
  * The v1 files (infantry, props, anims) are written exactly as before (v1 palette only: PAL_V1_COUNT entries), so they
  * stay byte-identical to the approved assets; the specialists live in their own files.
  */
@@ -121,7 +122,7 @@ function checkModel(model, sub, anchor) {
     comps.push({ n, lowest, at });
   }
   const problems = [];
-  if (anchor === "ground") { for (const c of comps) if (c.lowest !== 0) problems.push(`floating piece of ${c.n} sub-cells (lowest ${c.lowest}, at ${c.at.map(v => (v * sub).toFixed(3))} m)`); }
+  if (anchor === "ground") { for (const c of comps) if (c.lowest !== 0) (c.n <= (model.floatTol || 0) ? (model.warnings = model.warnings || []) : problems).push(`floating piece of ${c.n} sub-cells (lowest ${c.lowest}, at ${c.at.map(v => (v * sub).toFixed(3))} m)`); }
   else if (comps.length !== 1) problems.push(`${comps.length} separate pieces (sizes ${comps.map(c => c.n).join(", ")})`);
   // --- coplanar same-direction faces from different parts
   const faceOwner = new Map();
@@ -147,7 +148,7 @@ function checkModel(model, sub, anchor) {
 }
 
 // ------------------------------------------------------------------ bake one file
-function bake(models, file, isInfAll, palette) {
+function bake(models, file, isInfAll, palette, extraManifest) {
   const verts = [];
   const outModels = [];
   const stats = [];
@@ -176,6 +177,7 @@ function bake(models, file, isInfAll, palette) {
     const sub = isInf ? lib.V_M / 4 : (m.checkSub || lib.PROP_M);
     const problems = checkModel(m, sub, anchor);
     if (problems.length) allProblems.push(`${m.name}: ${problems.join("; ")}`);
+    if (m.warnings) console.warn(`${m.name}: WARNING (tolerated, <= ${m.floatTol} sub-cells): ${m.warnings.join("; ")}`);
     const entry = { name: m.name, label: m.label, class: m.cls || m.cat, bounds: { min: vr(mn), max: vr(mx) }, parts,
                     sockets: (m.sockets || []).map(s => {
                       const pi = s.part ? m.parts.findIndex(q => q.name === s.part) : 0;
@@ -215,6 +217,7 @@ function bake(models, file, isInfAll, palette) {
   const manifest = { format: "TTZM", version: FORMAT_VERSION, source: path.relative(ROOT, SRC), labVersion: lib.MIL_VERSION,
     note: "positions in metres, model space, rest pose; Y up, front +Z, left +X. See docs/MILITARY_ASSETS.md",
     palette: palette.map(p => ({ name: p.name, rgb: p.rgb, flags: p.flags, noise: p.noise })), vertexCount: verts.length / 2, models: outModels };
+  if (extraManifest) Object.assign(manifest, extraManifest);
   fs.writeFileSync(path.join(outDir, file + ".json"), JSON.stringify(manifest, null, 1) + "\n");
   console.log(`\n${file}: ${outModels.length} models, ${verts.length / 6} triangles, ${buf.length} bytes`);
   for (const s of stats) console.log("  " + s);
@@ -229,6 +232,9 @@ bake([...SPEC.soldiers, ...SPEC.tools, ...SPEC.props], "specialists", "auto", li
 // Phase 7b structures (towers, generator, floodlight, fuel; PENDING REVIEW): own file, full palette (specialists + structures)
 bake(lib.buildStructures(), "structures", false, lib.PALETTE);
 bakeSpecialistAnims(SPEC);
+// Vehicles (Vehicle Lab Humvee, APPROVED 2026-11-28): evaluated AFTER every file above is written, because
+// humvee_model.js appends its colours to the shared PALETTE (structures carry the full palette at bake time)
+bakeVehicles();
 
 // ------------------------------------------------------------------ animations (docs/MILITARY_ANIMS.md)
 function bakeAnims(infantry) {
@@ -371,6 +377,43 @@ function checkTools(c) {
     c.stats.toolMinY = +toolMin.toFixed(3);
     if (toolMin < -(c.toolGround || 0.05)) throw new Error(`${c.name}: held tool ${toolMin.toFixed(3)} m below the ground`);
   }
+}
+// ------------------------------------------------------------------ vehicles (tools/vehicle_lab/humvee_model.js)
+// The Vehicle Lab stores each part's set RELATIVE TO ITS PIVOT (cells) and the pivot in METRES; the library props (and
+// bake()) use model-space cells with the pivot in cells. Convert: pivotC = pivot / unitM, cells shifted by +pivotC.
+function bakeVehicles() {
+  const VEH_SRC = path.join(ROOT, "tools/vehicle_lab/humvee_model.js");
+  vm.runInContext(fs.readFileSync(VEH_SRC, "utf8"), sandbox, { filename: "humvee_model.js" });
+  const V = vm.runInContext("({ buildHumvee, buildHumveeChutes, propSet, PAL_VEH_COUNT })", sandbox);
+  const toModelSpace = p => {
+    const pc = p.pivot.map(v => { const c = v / p.unitM, r = Math.round(c); if (Math.abs(c - r) > 1e-6) throw new Error(`vehicle part ${p.name}: pivot off the cell lattice`); return r; });
+    const g = V.propSet(p.set.size);
+    for (const c of p.set.map.values()) g.set(c.x + pc[0], c.y + pc[1], c.z + pc[2], c.m);
+    return Object.assign({}, p, { set: g, pivot: pc });
+  };
+  const VARIANTS = ["humvee_clean", "humvee_damaged", "humvee_wreck"];
+  const builds = [0, 1, 2].map(d => V.buildHumvee({ damage: d }));
+  const models = builds.map((h, d) => ({ name: VARIANTS[d], label: h.label, cat: "vehicle", kind: "prop", anchor: "ground",
+    parts: h.parts.map(toModelSpace), sockets: [], extra: { vehicle: "humvee", damage: d },
+    floatTol: d === 2 ? 8 : 0 }));   // wreck: a few loose glass / debris voxels (<= 8 sub-cells each) are tolerated and reported
+  const chutes = V.buildHumveeChutes();
+  const CHUTES = chutes.map((c, i) => "humvee_chute" + i);
+  chutes.forEach((c, i) => models.push({ name: CHUTES[i], label: `Humvee airdrop canopy ${i}`, cat: "drop", kind: "prop", anchor: "harness",
+    parts: c.parts, sockets: [{ name: "load", pos: [0, 0, 0], dir: [0, -1, 0] }], extra: { rig: c.rig, rigPoint: vr(c.rigPoint), tilt: vr(c.tilt) } }));
+  const h = builds[0], m3 = v => vr(v);
+  const vehicles = { humvee: {
+    label: h.label, unitM: h.unitM, dims: Object.fromEntries(Object.entries(h.dims).map(([k, v]) => [k, r6(v)])),
+    seats: h.seats.map(s => ({ name: s.name, pos: m3(s.pos), yaw: s.yaw, door: s.door, pose: s.pose, ...(s.note ? { note: s.note } : {}) })),
+    doors: h.doors.map(d => ({ part: d.part, side: d.side, openAngle: r6(d.openAngle), entry: m3(d.entry), seat: d.seat, hinge: m3(d.hinge) })),
+    wheels: h.wheels.map(w => ({ part: w.part, pos: m3(w.pos), radius: r6(w.radius), steer: !!w.steer })),
+    capacity: h.capacity !== undefined ? h.capacity : h.seats.length, hatch: h.hatch || null,
+    turretRing: h.turretRing ? Object.assign({}, h.turretRing, { radius: r6(h.turretRing.radius) }) : null, lights: h.lights,
+    chuteRig: h.chuteRig.map(m3), variants: VARIANTS, chutes: CHUTES, chuteTilt: chutes.map(c => vr(c.tilt)),
+    variantInfo: Object.fromEntries(builds.map((b, d) => [VARIANTS[d], { damage: d,
+      doors: b.doors.map(x => ({ part: x.part, openAngle: r6(x.openAngle), entry: m3(x.entry), jammed: !!x.jammed, missing: !!x.missing })),
+      wheelsFlat: b.wheels.some(w => w.flat), wheelPos: b.wheels.map(w => m3(w.pos)), lights: b.lights }])),
+  } };
+  bake(models, "vehicles", false, lib.PALETTE, { vehicleSource: path.relative(ROOT, VEH_SRC), vehicleColoursFrom: V.PAL_VEH_COUNT, vehicles });
 }
 function matEulerJS(m) { const b = Math.asin(Math.max(-1, Math.min(1, m[2]))); let a, c; if (Math.abs(m[2]) < 0.9999999) { a = Math.atan2(-m[5], m[8]); c = Math.atan2(-m[1], m[0]); } else { a = Math.atan2(m[7], m[4]); c = 0; } return [a, b, c]; }
 console.log(`\ndone in ${((Date.now() - t0) / 1000).toFixed(1)} s; all greedy meshes verified lossless; rest-pose float / coplanar checks passed`);

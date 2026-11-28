@@ -23,6 +23,8 @@ bool verticalMetric(GameWorld& w, const std::string& m, const std::vector<std::s
 // 14e structures + fuel (StructuresGame.cpp)
 bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
+bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 // GAME_DESIGN 14e rooftops (RoofScript.cpp)
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
@@ -264,6 +266,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (buildingMetric(w, m, a, k, out, err)) return err.empty();   // B3a metrics (BuildingGame.cpp)
     if (verticalMetric(w, m, a, k, out, err)) return err.empty();   // B3b metrics (VerticalScript.cpp)
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
+    if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
@@ -648,6 +651,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!verr.empty()) bad(verr.c_str());
         } else if (std::string serr; structureVerb(world, L, serr)) {   // 14e verbs (StructuresGame.cpp)
             if (!serr.empty()) bad(serr.c_str());
+        } else if (std::string verr2; vehicleVerb(world, L, verr2)) {   // [VEHICLES HOOK] 14f verbs (VehiclesGame.cpp)
+            if (!verr2.empty()) bad(verr2.c_str());
         } else if (std::string rerr; roofVerb(world, L, rerr)) {      // 14e rooftop verbs (RoofScript.cpp)
             if (!rerr.empty()) bad(rerr.c_str());
         } else if (std::string herr; buildingHordeVerb(world, L, herr)) {   // R16 #13 infested buildings (BuildingHorde.cpp)
