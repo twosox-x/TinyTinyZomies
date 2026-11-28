@@ -1,0 +1,16 @@
+# Owner round 16 #1 (night shot: a sniper on a dark tower roof, zombies standing there, both stuck). Stepped tower top
+# (8 84): levels 147.45 (top), 143.95 (an enclosed pit walled in by the 147.45 block) and 137.45 (a ledge). The drop
+# used to land the sniper in the pit: no firing line to the ledge, no path, both sides stood still. Deploy now never
+# lands on an enclosed pit level; on the top he steps to the rim and fights. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_roof_pit.txt
+at 0.0  camera 8 88 0.6 1.0 40
+at 0.1  buy sniper 8 84
+at 24   expect landed == 1
+at 24   expect squad 1 y >= 147                    # on the top, not in the 143.95 pit
+at 25   roofzombies 6 11.5 86 2                    # zombies on the 137.45 ledge below
+at 60   log
+at 60   expect shots > 0                            # he finds a firing line (was 0 from the pit)
+at 60   expect kills >= 2
+at 60   expect squad 1 alive == 1
+at 60   shot docs/review/ws-d/r16_roof_pit.png
+at 61   end

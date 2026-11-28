@@ -9,6 +9,8 @@
 #include "game/Soldiers.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cmath>
 
 namespace ttz::game {
@@ -94,6 +96,26 @@ static float enclosure(const NavGrid& nav, V3 c, float y) {
             if (nav.surface(c.x + std::cos(a) * r, c.z + std::sin(a) * r) > y + 3.f) { ++blocked; break; }
     }
     return (float)blocked / 16.f;
+}
+
+// owner r16 #1: a roof level walled in by taller parts of its building (stepped tower tops): no cell of it has a drop
+// of >= 3 m within 2.5 m outward (before any wall > 1 m) in any of 8 directions: no rim with sight beyond the building
+bool enclosedPit(const NavGrid& nav, V3 level) {
+    std::vector<V3> cells;
+    nav.islandCells(level, 45.f, 4000, cells);
+    if (cells.empty()) return false;
+    for (const V3& q : cells) {
+        if (nav.cellEdge(q.x, q.z) > 1.5f) continue;   // rim cells only
+        for (int k = 0; k < 8; ++k) {
+            const float a = (float)k * 0.7853982f;
+            for (float r = 0.5f; r <= 2.5f + 1e-3f; r += 0.5f) {   // outward until a wall (taller part) blocks the view
+                const float h = nav.surface(q.x + std::cos(a) * r, q.z + std::sin(a) * r);
+                if (h > level.y + 1.f) break;
+                if (h < level.y - 3.f) return false;
+            }
+        }
+    }
+    return true;
 }
 
 void roofLevels(const GameContext& ctx, V3 click, std::vector<V3>& starts) {
@@ -192,6 +214,9 @@ DropPlan Deploy::plan(const GameContext& ctx, SquadType type, V3 dest) const {
     {
         std::vector<V3> roofs;
         if (known) roofLevels(ctx, dest, roofs);
+        // owner r16 #1: never an enclosed pit level (walled in by taller parts of the building, no sight beyond it):
+        // a squad landed there can neither shoot out nor be reached (stepped tower 8 84: the 143.95 level)
+        roofs.erase(std::remove_if(roofs.begin(), roofs.end(), [&](const V3& r) { return enclosedPit(nav, r); }), roofs.end());
         for (const V3& start : roofs)
             if (planRoof(ctx, type, dest, start, p)) return p;
         // no inset spot on any of these roof levels (a very narrow ledge / ring): the plain surface snap below
