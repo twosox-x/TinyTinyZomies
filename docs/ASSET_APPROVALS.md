@@ -65,3 +65,4 @@ Separate files (`assets/military/structures.*`); every approved file is byte-ide
 
 ## Vehicles
 Humvee (model, 4-canopy airdrop, suspension, doors, boarding clips, damage states), Vehicle Lab preview https://claude.ai/artifact/HKSrCcXk9TRYP7mmtKn4hJ (branch sessionD/vehicles): APPROVED by the owner on 2026-11-28 ("the Humvee it made is amazing, perfect. Let's implement it as the first vehicle in the game"). Approved assets must not be redesigned without owner permission.
+Owner adjustments 2026-11-28: transport only (no turret / gunner), desert tan, 6 aboard hidden, suspension slightly more exaggerated, open cargo bed kept.

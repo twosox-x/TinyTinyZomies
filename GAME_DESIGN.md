@@ -239,6 +239,12 @@ Owner's words, condensed. These are the rules for when the vehicle is implemente
   - **Quiet:** low noise for the horde; does not ram.
 - **Damage:** repaired by engineers. At zero health the Humvee explodes and everyone inside dies.
 - **Boarding:** units open doors to get in and out, with animations. The player picks which units get in and which get out.
+- **Owner answers 2026-11-28 (to the vehicle session):**
+  - This Humvee is TRANSPORT ONLY: no turret weapon, no gunner position. A roof-MG variant comes later.
+  - Colour: desert tan.
+  - Six aboard (driver + a squad of up to 5), all inside the cabin and hidden while aboard.
+  - Suspension: keep it, slightly more exaggerated.
+  - The open cargo bed stays (no change requested).
 - **Status:** model APPROVED 2026-11-28; in-game implementation authorised the same day (session D leads).
 
 ## 15. Progress and known limitations
