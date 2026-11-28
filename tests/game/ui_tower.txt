@@ -19,9 +19,9 @@ at 23.1 select 2
 at 23.2 click right -12 124                            # (b) RMB on the tower: occupy, not a move order
 at 23.4 expect refused == 0
 at 45   structures
-at 45   expect on_tower == 2
+at 45   expect on_tower == 6                           # capacity 6 (R16 #4): sniper + 5 riflemen
 at 45   expect tower_min_y > 4.8
-at 45   expect tower -12 124 occupants == 2
+at 45   expect tower -12 124 occupants == 6
 at 45   shot ui_tower.png
 at 45.5 select 2
 at 45.6 ui action sel.tower.occupy                     # (c) selection button + click on the tower: full -> refused
