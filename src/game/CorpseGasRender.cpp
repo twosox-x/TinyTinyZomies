@@ -110,7 +110,7 @@ void CorpseGasRender::shutdown(AppState& app) {
 // nearest kMaxGasBoxes to the camera are drawn, far to near (translucent "over" compositing).
 void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* corpseH) {
     gasBoxes_ = 0;
-    if (!voxelFog || !pipeVol_ || !gas_->ready() || gas_->stats().maxGas < 0.01f) return;
+    if (!voxelFog || !pipeVol_ || !gas_->ready() || gas_->stats().maxGas < 0.01f) { voxLod_.clear(); return; }
     constexpr float kTile = 16.f, kPad = 3.f, kMin = 0.01f;
     struct Box { int tx, tz; float x0, z0, x1, z1, y0, y1, g, d; };   // g: lowest ground under the gas
     std::vector<Box> boxes;
@@ -144,18 +144,32 @@ void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffe
     std::sort(boxes.begin(), boxes.end(), [](const Box& a, const Box& b) { return a.d < b.d; });
     if ((int)boxes.size() > kMaxGasBoxes) boxes.resize(kMaxGasBoxes);
     std::reverse(boxes.begin(), boxes.end());   // far to near
+    // voxel LOD: ~4 px per voxel at a 720-line reference (0.25 m to ~57 m, 0.5 m to ~115 m, 1 m beyond), chosen here per
+    // box (hi.w) with hysteresis: a box keeps last frame's voxel size while within 10 % of the threshold it would cross
+    const float voxPerM = 2.f * std::tan(app_->camera.settings.fovY * 0.5f) / 720.f * 4.f;
+    std::vector<VoxLod> lods;
+    lods.reserve(boxes.size());
     GasVolumeUniforms u{};
     for (size_t k = 0; k < boxes.size(); ++k) {
         const Box& b = boxes[k];
         u.lo[k][0] = b.x0; u.lo[k][1] = b.y0; u.lo[k][2] = b.z0; u.lo[k][3] = b.g;
         u.hi[k][0] = b.x1; u.hi[k][1] = b.y1; u.hi[k][2] = b.z1;
+        const float cx = 0.5f * (b.x0 + b.x1) - eye.x, cy = 0.5f * (b.y0 + b.y1) - eye.y, cz = 0.5f * (b.z0 + b.z1) - eye.z;
+        const float want = std::sqrt(cx * cx + cy * cy + cz * cz) * voxPerM;   // == gas_volume.frag
+        float v = want <= 0.25f ? 0.25f : (want <= 0.5f ? 0.5f : 1.f);
+        auto prev = std::find_if(voxLod_.begin(), voxLod_.end(), [&](const VoxLod& l) { return l.tx == b.tx && l.tz == b.tz; });
+        if (prev != voxLod_.end()) {
+            const float lo = prev->v * 0.5f * 0.9f, hi = prev->v * 1.1f;   // keep it inside the widened band
+            if ((prev->v <= 0.25f || want > lo) && (prev->v >= 1.f || want <= hi)) v = prev->v;
+        }
+        u.hi[k][3] = v;
+        lods.push_back({b.tx, b.tz, v});
     }
+    voxLod_ = std::move(lods);
     const CrowdSim& sim = app_->sim;
     const SimUniforms su = sim.uniforms();
     u.origin[0] = su.world.x; u.origin[1] = su.world.y; u.origin[2] = gas_->cellSize(); u.origin[3] = su.world.z;
     u.dim[0] = (uint32_t)gas_->width(); u.dim[1] = (uint32_t)gas_->height(); u.dim[2] = su.grid.x; u.dim[3] = su.grid.y;
-    // voxel LOD: ~4 px per voxel at a 720-line reference (0.25 m to ~57 m, 0.5 m to ~115 m, 1 m beyond)
-    const float voxPerM = 2.f * std::tan(app_->camera.settings.fovY * 0.5f) / 720.f * 4.f;
     u.style[0] = hazeAlpha; u.style[1] = (float)app_->renderTime; u.style[2] = voxPerM; u.style[3] = gasMaxAlpha;
     SDL_BindGPUGraphicsPipeline(pass, pipeVol_);
     SDL_GPUBuffer* fb[3] = {gas_->fieldBuffer(), sim.staticHeight(), corpseH ? corpseH : sim.corpseHeight()};

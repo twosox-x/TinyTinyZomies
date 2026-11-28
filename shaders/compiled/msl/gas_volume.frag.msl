@@ -410,6 +410,10 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
         _1352 = _1358;
     }
     float v = _1352;
+    if (_938.gHi[i].w > 0.0)
+    {
+        v = _938.gHi[i].w;
+    }
     if ((((t1 - t0) / v) > 120.31999969482421875) && (v < 1.0))
     {
         v *= 2.0;
@@ -426,19 +430,19 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
     float3 Pfirst = float3(0.0);
     bool any_ = false;
     float night = _115.todP.x;
-    int _1446;
+    int _1455;
     float param_4;
     for (int k = 0; k < 128; k++)
     {
         if (tMax.x < tMax.y)
         {
-            _1446 = (tMax.x < tMax.z) ? 0 : 2;
+            _1455 = (tMax.x < tMax.z) ? 0 : 2;
         }
         else
         {
-            _1446 = (tMax.y < tMax.z) ? 1 : 2;
+            _1455 = (tMax.y < tMax.z) ? 1 : 2;
         }
-        int ax = _1446;
+        int ax = _1455;
         float tExit = fast::min(tMax[ax], t1);
         float3 q = (float3(cell) + float3(0.5)) * v;
         float2 param = q.xz;
@@ -450,9 +454,9 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
         float3 param_1 = q;
         float param_2 = fast::min(ground, _938.gLo[i].w + 0.699999988079071044921875);
         float param_3 = time;
-        float _1502 = gasDensity(param_1, param_2, param_3, param_4, _938, _1012);
+        float _1511 = gasDensity(param_1, param_2, param_3, param_4, _938, _1012);
         float hf = param_4;
-        float d = _1502;
+        float d = _1511;
         if (d > 0.0)
         {
             float seg = fast::max(tExit - tEnter, 0.0);
@@ -496,8 +500,8 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
     float3 col = acc / float3(alpha);
     float3 param_11 = col;
     float3 param_12 = Pfirst;
-    float3 _1665 = finish(param_11, param_12, _115);
-    out.outColor = float4(_1665, fast::min(alpha, _938.gStyle.w));
+    float3 _1674 = finish(param_11, param_12, _115);
+    out.outColor = float4(_1674, fast::min(alpha, _938.gStyle.w));
     return out;
 }
 

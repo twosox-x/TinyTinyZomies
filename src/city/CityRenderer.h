@@ -132,7 +132,7 @@ public:
     void drawExternalShadow(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* insts, const std::vector<ExtDraw>& draws);
 
     // Facade cutouts (GAME_DESIGN 14e garrison window posts): tile fragments inside these oriented boxes are discarded
-    // (city.frag), so an opened window shows the room drawn behind it. 8 floats per box: centre of the opening on the
+    // (city_cut.frag, bound only for tiles overlapping a box), so an opened window shows the room drawn behind it. 8 floats per box: centre of the opening on the
     // glass plane (x, y, z), half width; outward normal (x, z), half height, depth behind the plane. Instances
     // (drawExternal) are never cut. At most kMaxCutouts; set every frame (empty = none).
     static constexpr int kMaxCutouts = 64;
@@ -183,6 +183,10 @@ private:
     GpuContext* gpu_ = nullptr;
     CityAsset* asset_ = nullptr;
     SDL_GPUGraphicsPipeline *pipe_ = nullptr, *pipeNoCull_ = nullptr, *pipeShadow_ = nullptr, *pipeShadowExt_ = nullptr;   // Ext: lab draws (dissolve)
+    // city_cut.frag (discard: dissolve + facade cutouts): only for tiles overlapping a cutout and for external draws;
+    // everything else uses city.frag without discard (keeps hidden-surface removal on tile-based GPUs)
+    SDL_GPUGraphicsPipeline *pipeCut_ = nullptr, *pipeCutNoCull_ = nullptr;
+    bool tileCut(const float* mn, const float* mx) const;   // tile AABB overlaps an active cutout box
     bool boxInPlanes(const float (*planes)[4], int n, const float* mn, const float* mx) const;
     float shadowPlanes_[5][4];                    // light clip box minus its near plane (depth clamped)
     bool shadowCull_ = false;

@@ -43,6 +43,10 @@ private:
     SDL_GPUGraphicsPipeline* pipe_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeVol_ = nullptr;   // gas voxel fog
     int gasBoxes_ = 0;
+    // voxel size per 16 m gas tile last frame (hysteresis on the 0.25 / 0.5 / 1 m LOD thresholds: a box near a threshold
+    // keeps its voxel size until the camera moves 10 % past it, no per-frame flipping of the march cost)
+    struct VoxLod { int tx, tz; float v; };
+    std::vector<VoxLod> voxLod_;
     void drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* corpseH);
     int ext_ = 0;
     struct Stream { uint32_t id = 0; V3 o, d; double start = 0, last = -1e9; float range = 9.f; };

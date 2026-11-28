@@ -33,9 +33,9 @@ bool CityRenderer::init(GpuContext& gpu, CityAsset& asset, SDL_GPUSampleCount sa
     gpu_ = &gpu;
     asset_ = &asset;
     SDL_GPUDevice* d = gpu.device();
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < 4; ++k) {   // 0 / 1: city.frag back-face cull / none; 2 / 3: city_cut.frag (discard)
         SDL_GPUShader* v = gpu.loadShader("city.vert", SDL_GPU_SHADERSTAGE_VERTEX);
-        SDL_GPUShader* f = gpu.loadShader("city.frag", SDL_GPU_SHADERSTAGE_FRAGMENT);
+        SDL_GPUShader* f = gpu.loadShader(k < 2 ? "city.frag" : "city_cut.frag", SDL_GPU_SHADERSTAGE_FRAGMENT);
         if (!v || !f) return false;
         SDL_GPUVertexBufferDescription vbd{0, sizeof(CityVertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
         SDL_GPUVertexAttribute attrs[2]{};
@@ -47,7 +47,7 @@ bool CityRenderer::init(GpuContext& gpu, CityAsset& asset, SDL_GPUSampleCount sa
         ci.fragment_shader = f;
         ci.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         ci.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-        ci.rasterizer_state.cull_mode = k == 0 ? SDL_GPU_CULLMODE_BACK : SDL_GPU_CULLMODE_NONE;
+        ci.rasterizer_state.cull_mode = (k & 1) == 0 ? SDL_GPU_CULLMODE_BACK : SDL_GPU_CULLMODE_NONE;
         ci.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
         ci.multisample_state.sample_count = samples;
         ci.depth_stencil_state.enable_depth_test = true;
@@ -59,12 +59,13 @@ bool CityRenderer::init(GpuContext& gpu, CityAsset& asset, SDL_GPUSampleCount sa
         ci.target_info.num_color_targets = 1;
         ci.target_info.depth_stencil_format = kDepthFormat;
         ci.target_info.has_depth_stencil_target = true;
-        (k == 0 ? pipe_ : pipeNoCull_) = SDL_CreateGPUGraphicsPipeline(d, &ci);
+        SDL_GPUGraphicsPipeline*& target = k == 0 ? pipe_ : k == 1 ? pipeNoCull_ : k == 2 ? pipeCut_ : pipeCutNoCull_;
+        target = SDL_CreateGPUGraphicsPipeline(d, &ci);
         if (k == 0) pipeShadow_ = makeShadowPipeline(gpu, ci);   // same vertex stage, depth only
         if (k == 0) pipeShadowExt_ = makeShadowPipeline(gpu, ci, "city_shadow.frag");   // external draws: + voxel dissolve
         SDL_ReleaseGPUShader(d, v);
         SDL_ReleaseGPUShader(d, f);
-        if (!(k == 0 ? pipe_ : pipeNoCull_)) {
+        if (!target) {
             SDL_Log("city pipeline: %s", SDL_GetError());
             return false;
         }
@@ -217,9 +218,9 @@ void CityRenderer::shutdown() {
     indirectCap_ = 0;
     if (instTB_) SDL_ReleaseGPUTransferBuffer(d, instTB_);
     instTB_ = nullptr;
-    for (auto p : {pipe_, pipeNoCull_, pipeShadow_, pipeShadowExt_})
+    for (auto p : {pipe_, pipeNoCull_, pipeCut_, pipeCutNoCull_, pipeShadow_, pipeShadowExt_})
         if (p) SDL_ReleaseGPUGraphicsPipeline(d, p);
-    pipe_ = pipeNoCull_ = pipeShadow_ = pipeShadowExt_ = nullptr;
+    pipe_ = pipeNoCull_ = pipeCut_ = pipeCutNoCull_ = pipeShadow_ = pipeShadowExt_ = nullptr;
     gpu_ = nullptr;
 }
 
@@ -788,12 +789,20 @@ void CityRenderer::draw(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_
         foliage.draw(pass, cmd, eye, focus, vis, materials_, boxVis);
         water.draw(pass, cmd, quadIB_, boxVis);
     }
-    SDL_BindGPUGraphicsPipeline(pass, settings.backfaceCull ? pipe_ : pipeNoCull_);
+    SDL_GPUGraphicsPipeline* const pNoCut = settings.backfaceCull ? pipe_ : pipeNoCull_;
+    SDL_GPUGraphicsPipeline* const pCut = settings.backfaceCull ? pipeCut_ : pipeCutNoCull_;
     SDL_GPUBuffer* fb[5] = {materials_, decals ? decals : dummy_, shadowH ? shadowH : dummy_, corpseH ? corpseH : dummy_, lampGrid()};
-    SDL_BindGPUFragmentStorageBuffers(pass, 0, fb, 5);
-    bindShadowMap(pass);
-    pushCutouts(cmd, true);
-    SDL_BindGPUVertexStorageBuffers(pass, 0, &instances_, 1);
+    SDL_GPUGraphicsPipeline* bound = nullptr;
+    auto bindTilePipe = [&](SDL_GPUGraphicsPipeline* p) {   // switch city.frag <-> city_cut.frag (resources re-bound)
+        if (p == bound) return;
+        bound = p;
+        SDL_BindGPUGraphicsPipeline(pass, p);
+        SDL_BindGPUFragmentStorageBuffers(pass, 0, fb, 5);
+        bindShadowMap(pass);
+        if (p == pCut) pushCutouts(cmd, true);   // city.frag has no Cutouts block (one fragment uniform buffer)
+        SDL_BindGPUVertexStorageBuffers(pass, 0, &instances_, 1);
+    };
+    bindTilePipe(pNoCut);
     // front to back (early depth rejection)
     std::vector<std::pair<float, const GpuTile*>> order;
     for (auto& [k, g] : tiles_)
@@ -805,6 +814,7 @@ void CityRenderer::draw(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_
     for (auto& [dist, g] : order) {
         const GpuTile::Lod& L = g->lods[g->lod];
         if (!g->vb || g->ranges.empty() || (L.shared ? !quadIB_ : !g->ib)) continue;
+        bindTilePipe(tileCut(g->bmin, g->bmax) ? pCut : pNoCut);
         // chunk ranges use LOD0's vertex offset / quantisation (lods[0] == lods[1] for implicit quad lists)
         const GpuTile::Lod& Q = ((g->lod == 2 && g->hasLod2) || g->chunks.empty()) ? L : g->lods[0];
         DrawU u{{Q.origin[0], Q.origin[1], Q.origin[2], 0}, {Q.scale[0], Q.scale[1], 0, 0}, 0, 0, 0, 0, {}, {}};
@@ -819,6 +829,7 @@ void CityRenderer::draw(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_
         else
             for (auto& r : g->ranges) SDL_DrawGPUIndexedPrimitives(pass, r.second, 1, r.first, (int32_t)Q.vtxOffset, 0);
     }
+    bindTilePipe(pNoCut);   // outskirts, vehicles, props: never cut, never dissolved
     if (skirtVB_ && quadIB_) {   // map outskirts (after the tiles: mostly hidden behind them)
         DrawU u{{skirtOrigin_[0], skirtOrigin_[1], skirtOrigin_[2], 0}, {skirtScale_[0], skirtScale_[1], 0, 0}, 0, 0, 0, 0, {}, {}};
         SDL_PushGPUVertexUniformData(cmd, 1, &u, sizeof(u));
@@ -864,8 +875,8 @@ SDL_GPUBuffer* CityRenderer::createMaterialBuffer(const std::vector<CityMaterial
 
 void CityRenderer::drawExternal(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* materials, SDL_GPUBuffer* insts,
                                 SDL_GPUBuffer* decals, SDL_GPUBuffer* shadowH, SDL_GPUBuffer* corpseH, const std::vector<ExtDraw>& draws) {
-    if (draws.empty() || !insts || !pipe_) return;
-    SDL_BindGPUGraphicsPipeline(pass, settings.backfaceCull ? pipe_ : pipeNoCull_);
+    if (draws.empty() || !insts || !pipeCut_) return;
+    SDL_BindGPUGraphicsPipeline(pass, settings.backfaceCull ? pipeCut_ : pipeCutNoCull_);   // lab canopies dissolve (discard)
     SDL_GPUBuffer* fb[5] = {materials ? materials : materials_, decals ? decals : dummy_, shadowH ? shadowH : dummy_, corpseH ? corpseH : dummy_,
                             lampGrid()};
     SDL_BindGPUFragmentStorageBuffers(pass, 0, fb, 5);
@@ -890,6 +901,19 @@ void CityRenderer::drawExternal(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* c
 void CityRenderer::setCutouts(const float* boxes, uint32_t n) {
     n = std::min(n, (uint32_t)kMaxCutouts);
     cutouts_.assign(boxes, boxes + (size_t)n * 8);
+}
+
+// Conservative world AABB of each cutout box (shaders/include/city_frag.glsl facadeCut: half width a.w along the
+// facade, depth b.w behind / 0.14 m in front of the glass plane, half height b.z) against the tile bounds.
+bool CityRenderer::tileCut(const float* mn, const float* mx) const {
+    constexpr float kPad = 0.05f;
+    for (size_t i = 0; i + 8 <= cutouts_.size(); i += 8) {
+        const float* c = &cutouts_[i];
+        const float r = c[3] + std::max(c[7], 0.14f) + kPad, hy = c[6] + kPad;
+        if (c[0] + r < mn[0] || c[0] - r > mx[0] || c[2] + r < mn[2] || c[2] - r > mx[2] || c[1] + hy < mn[1] || c[1] - hy > mx[1]) continue;
+        return true;
+    }
+    return false;
 }
 
 void CityRenderer::pushCutouts(SDL_GPUCommandBuffer* cmd, bool tiles) const {
