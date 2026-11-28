@@ -5,8 +5,8 @@ at 0.0  camera -3 80 0.6 0.9 60
 at 0.1  buy sniper -3 80
 at 30   expect squad 1 rooftop == 1
 at 30   setammo 1 0 0                          # TEST HOOK: the sniper cannot shoot (the zombies must reach him)
-at 30.5 roofzombies 6 8 80 3
-at 31   expect zombies_above 8 80 6 15 >= 3
+at 30.5 roofzombies 8 -3 80 9
+at 31   expect zombies_above -3 80 12 15 >= 5
 at 31   fieldsamples -3 80 20
 at 36   fieldsamples -3 80 20
 at 41   fieldsamples -3 80 20
