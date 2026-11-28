@@ -383,7 +383,7 @@ void GameUI::drawMenus(AppState& app) {
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim)) { audio::ui("ui_select"); pausePage_ = 2; }
     } else if (pausePage_ == 2) {   // ---- key bindings (static reference) -----------------------------------------
         const auto& G = keyGroups();
-        const float colW = std::min(300 * mS, (D.x - cx - 16 * mS) / 3.f), keyW = 120 * mS;
+        const float colW = std::min(330 * mS, (D.x - cx - 16 * mS) / 3.f), keyW = std::min(165 * mS, colW * 0.5f);   // widest key run (Ctrl Shift 1 9) fits before the text
         float colY[3] = {top + 4 * mS, top + 4 * mS, top + 4 * mS};
         const int colOf[5] = {0, 0, 1, 2, 2};
         for (size_t gi = 0; gi < G.size(); ++gi) {
