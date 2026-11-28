@@ -151,7 +151,8 @@ private:
     bool mainMenu_ = false, mainMenuDone_ = false;   // main menu once at start (windowed, unless --skip-menu; headless only via 'ui menu main')
 public:
     // script / capture hook (GameScript 'ui menu main'): the main menu without pausing the simulation clock
-    void openMainMenu() { mainMenu_ = true; mainMenuDone_ = true; menuForced_ = true; pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0; }
+    bool gameRunning_ = false;      // a game was started: the main menu offers Continue
+    void openMainMenu() { gameRunning_ = true; mainMenu_ = true; mainMenuDone_ = true; menuForced_ = true; pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0; }
 private:
     float busVol_[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}, uiScaleDrag_ = -1.f;   // pause settings: master + 5 audio buses
     bool busMute_[6] = {false, false, false, false, false, false};
