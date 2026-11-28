@@ -1432,7 +1432,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             const bool runnerAlive = sq->runner.valid() && P.valid(sq->runner) && P.alive(sq->runner.index);
             int others = 0;
             for (const SoldierId& m : sq->members) others += m.index != i && P.valid(m) && P.alive(m.index) ? 1 : 0;
-            selfTrip = total == 0 && ((!runnerAlive && sq->runnerGrace <= 0.f) || others == 0);
+            // owner r16 #3: a member left dry goes himself after 6 s even while a runner lives (the runner may be busy
+            // fighting or far away); before that he waits for the runner's delivery
+            selfTrip = total == 0 && ((!runnerAlive && sq->runnerGrace <= 0.f) || others == 0 || P.stateTime[i] > 6.f);
             if (others == 0) selfTrip = low;
         }
         if (selfTrip && P.retry[i] <= 0.f) { tryResupply(ctx, sup, i); if (P.state[i] != SoldierState::Idle) break; }

@@ -9,13 +9,13 @@
     "sniper":   { "damage": 1.2, "headshotChance": 0.7, "range": 220, "accuracy": 0.99, "spreadDeg": 0.12, "fireInterval": 1.9,
                   "magazine": 5, "reserve": 40, "reloadTime": 2.4, "noise": 0.1, "noiseRadius": 12, "acquireTime": 1.0, "acquireRange": 230 },
     "flamethrower": { "damage": 0.0, "headshotChance": 0.0, "range": 9, "accuracy": 1.0, "spreadDeg": 0.0, "fireInterval": 0.1,
-                  "magazine": 120, "reserve": 240, "reloadTime": 3.0, "noise": 1.8, "noiseRadius": 110, "acquireTime": 0.3, "acquireRange": 14 }
+                  "magazine": 60, "reserve": 120, "reloadTime": 3.0, "noise": 1.8, "noiseRadius": 110, "acquireTime": 0.3, "acquireRange": 14 }
   },
   "soldiers": {
-    "rifleman": { "health": 100, "walkSpeed": 1.3, "runSpeed": 3.8, "lowAmmoFraction": 0.25, "resupplySearchRadius": 60 },
-    "mg":       { "health": 120, "walkSpeed": 1.2, "runSpeed": 3.2, "lowAmmoFraction": 0.3,  "resupplySearchRadius": 60 },
-    "sniper":   { "health": 80,  "walkSpeed": 1.3, "runSpeed": 3.8, "lowAmmoFraction": 0.3,  "resupplySearchRadius": 80 },
-    "flamethrower": { "health": 110, "walkSpeed": 1.2, "runSpeed": 3.4, "lowAmmoFraction": 0.3, "resupplySearchRadius": 80 }
+    "rifleman": { "health": 100, "walkSpeed": 1.3, "runSpeed": 3.8, "lowAmmoFraction": 0.25, "resupplySearchRadius": 250 },
+    "mg":       { "health": 120, "walkSpeed": 1.2, "runSpeed": 3.2, "lowAmmoFraction": 0.3,  "resupplySearchRadius": 250 },
+    "sniper":   { "health": 80,  "walkSpeed": 1.3, "runSpeed": 3.8, "lowAmmoFraction": 0.3,  "resupplySearchRadius": 250 },
+    "flamethrower": { "health": 110, "walkSpeed": 1.2, "runSpeed": 3.4, "lowAmmoFraction": 0.3, "resupplySearchRadius": 250 }
   },
   "squads": {
     "rifle":  { "size": 5, "price": 1000, "formationSpacing": 2.0 },
