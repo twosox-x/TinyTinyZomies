@@ -677,6 +677,7 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
     FrameUniforms fu{};
     M4 vp = mul(cam.proj((float)w / (float)h), cam.view());
     std::memcpy(fu.viewProj, vp.m, sizeof(fu.viewProj));
+    frameViewProj_ = vp;
     V3 e = cam.eye();
     fu.camPos = {e.x, e.y, e.z, (float)time};
     // time of day (TimeOfDay.h): key light (sun / moon), hemisphere ambient, fog, exposure, night emissives. The .w slots

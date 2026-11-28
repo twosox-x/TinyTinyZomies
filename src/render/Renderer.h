@@ -296,9 +296,11 @@ public:
         std::function<void(SDL_GPUCommandBuffer*, uint32_t, uint32_t)> offscreen;
     };
     int addExtension(Extension e);    // returns an id for removeExtension
+    const M4& frameViewProj() const { return frameViewProj_; }   // this frame's view-projection (valid from offscreen on)
     void removeExtension(int id);
 private:
     std::vector<std::pair<int, Extension>> exts_;
+    M4 frameViewProj_{};
     int nextExt_ = 1;
 public:
     bool skipCharacterPrepare_ = false;   // benchmark: prepare recorded separately for timing
