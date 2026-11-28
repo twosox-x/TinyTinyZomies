@@ -1344,10 +1344,8 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         // rooftops (14e): the home of a roof soldier is an inset spot (>= roofEdgeInset from the edge, clear of roof
         // objects); he steps up to the edge only to fire over it (roofEdgeStep) and back here once nothing is shootable
         const uint32_t roofIsl = P.post[i] == POST_NONE ? roofOf(ctx, P.pos[i]) : 0u;
-        // re-home only below roofInset's narrow-strip tier (0.75 m from the rim, 0.7 x the object margin): a home roofInset
-        // itself returned is kept (no step-by-step drift along a strip, b5_roof_paths MG)
-        if (roofIsl && (ctx.nav->island(P.home[i].x, P.home[i].z) != roofIsl || ctx.nav->cellEdge(P.home[i].x, P.home[i].z) < 0.75f ||
-                        ctx.nav->cellObstacle(P.home[i].x, P.home[i].z) < tuning.roofObstacleMargin * 0.7f) && dist2D(P.home[i], P.pos[i]) < 12.f)
+        if (roofIsl && (ctx.nav->island(P.home[i].x, P.home[i].z) != roofIsl || ctx.nav->cellEdge(P.home[i].x, P.home[i].z) < ctx.nav->roofEdgeInset ||
+                        ctx.nav->cellObstacle(P.home[i].x, P.home[i].z) < tuning.roofObstacleMargin) && dist2D(P.home[i], P.pos[i]) < 12.f)
         {   // never away from the squad's post (a member stuck short of a narrow-strip slot re-homed step by step round a
             // roof object, b5_roof_paths MG #2 8.3 m from the click): at most 0.5 m further from the anchor than now
             const V3 h = roofInset(ctx, ctx.nav->island(P.home[i].x, P.home[i].z) == roofIsl ? P.home[i] : P.pos[i], roofIsl, 3.f);
