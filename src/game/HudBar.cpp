@@ -393,7 +393,7 @@ void GameUI::registerBuiltinActions() {
     toolCard("sup.airdrop", UiCategory::Supplies, UiIcon::Airdrop, "Ammo drop", Tool::Airdrop, SDLK_B, 20,
              [](const UiCtx& u) { return u.ctx.cfg->economy.airdropPrice; },
              "Airdrop crate by parachute near your units (finite stock).\nEmpty crates disappear.", "LMB: drop  |  Shift: keep  |  Esc: cancel");
-    if (!has("veh.coming")) {
+    if (!has("veh.coming") && !has("veh.humvee")) {   // the placeholder only while no real vehicle card exists
         UiAction a;
         a.id = "veh.coming"; a.category = UiCategory::Vehicles; a.icon = UiIcon::Vehicle; a.label = "Vehicles"; a.comingLater = true;
         a.tooltip = [](const UiCtx&) { return std::string("Jeeps, supply trucks and helicopters.\nComing later."); };
