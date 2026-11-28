@@ -20,4 +20,16 @@ at 50   expect zombies_above -3 80 4 15 >= 2
 at 60   fieldsamples -3 80 20
 at 70   fieldsamples -3 80 20
 at 70   expect zombies_above -3 80 20 15 >= 5
-at 71   end
+# C  owner case (session C repro): stepped tower at (8 84), roof levels 147.45 / 143.95 / 137.45. Zombies on the
+#    137.45 ledge (its own island, no hatch, no way up) with a sniper above: they must not idle up there - the flow
+#    takes them over the edge toward the nearest target below (roof-fall rules), they leave the ledge.
+at 71   camera 8 84 0.6 0.9 60
+at 71   buy sniper 8 84
+at 72   buy rifle 30 84
+at 96   roofzombies 6 11.5 86 2
+at 97   expect zombies_above 11.5 86 4 130 >= 4
+at 97   fieldsamples 11.5 86 6
+at 117  fieldsamples 11.5 86 6
+at 117  log
+at 117  expect zombies_above 11.5 86 4 130 <= 1
+at 118  end
