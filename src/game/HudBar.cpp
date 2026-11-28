@@ -3,7 +3,8 @@
 // actions, placement banner, world hover menus, voxel-style icons. Everything scales with the UI scale (DPI /
 // --ui-scale) and is laid out from the window size every frame, so nothing clips or overlaps.
 #include "game/GameUI.h"
-#include "game/HudStyle.h"   // v2 "Counters" style: Archivo, game-icons atlas, tokens, tweens
+#include "game/HudStyle.h"
+#include "game/Progression.h"   // v2 "Counters" style: Archivo, game-icons atlas, tokens, tweens
 #include "audio/Audio.h"   // [SOUND HOOK]
 
 #include "app/App.h"
@@ -138,7 +139,9 @@ ImVec4 v4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
 // Owner R16 day counter: the day the game is on (1 = the first). No world day count exists yet, so midnights the
 // clock crosses are counted here (reset when game time runs backwards: a new game). A later GameWorld::day() drops in.
 int hudDay(const AppState& app, const GameContext& ctx) {
-    static float lastHours = -1.f; static int day = 1; static double lastT = -1.0;
+    // the progression director's day (0 until the first shot = show Day 1, then +1 at each 18:00)
+    if (ctx.progression) return std::max(1, ctx.progression->stats().day);
+    static float lastHours = -1.f; static int day = 1; static double lastT = -1.0;   // fallback: midnights on the clock
     const float hours = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
     if (ctx.time + 1e-6 < lastT) { day = 1; lastHours = -1.f; }   // new game
     lastT = ctx.time;
@@ -671,7 +674,8 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     const int day = hudDay(app, ctx);
     char tb[16], db[24];
     std::snprintf(tb, sizeof(tb), "%02d:%02d", (int)hours % 24, (int)((hours - std::floor(hours)) * 60.f));
-    std::snprintf(db, sizeof(db), "Day %d", day);
+    const bool hordeNight = ctx.progression ? (ctx.progression->stats().started && ctx.progression->stats().night) : false;
+    std::snprintf(db, sizeof(db), hordeNight ? "Night %d" : "Day %d", day);   // R16: nights are dangerous (faster, more hostile zombies)
     const ImVec2 ts = FB->CalcTextSizeA(16.f * S, FLT_MAX, 0.f, tb), ds = tsize(11.f, db);
     const float tokS = 22 * S, gap = 8 * S;
     const float cw = tokS + gap + ts.x + gap + ds.x + gap + 4 * S + 3 * tokS + 6 * S;
@@ -693,12 +697,13 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
             tipBegin();
             ImGui::TextColored(v4(kSand), "Day %d, %s", day, tb);
             ImGui::TextColored(v4(kDim), "%s", night ? "Night until 06:00" : "Day until 18:00");
+            if (hordeNight) ImGui::TextColored(v4(kBad), "At night the dead are faster and more aggressive.");
             tipEnd();
         }
         px += tokS + gap;
         ftext(dl, FB, 16.f, px, cy - ts.y * 0.5f, kSand, tb);
         px += ts.x + gap;
-        ftext(dl, F, 11.f, px, cy - ds.y * 0.5f, kDim, db);
+        ftext(dl, F, 11.f, px, cy - ds.y * 0.5f, hordeNight ? kBad : kDim, db);   // night accent
         px += ds.x + gap + 4 * S;
         const bool fast = !app.paused && app.simSpeed > 1.01f;
         const char* sic[3] = {"pause", "play", "fast"};
