@@ -50,6 +50,7 @@
 #include "game/GameUI.h"
 #include "game/HordeBridge.h"
 #include "game/HordeVertical.h"
+#include "game/BuildingHorde.h"
 #include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/Progression.h"
@@ -112,6 +113,7 @@ public:
     const Reanimation& reanimation() const { return reanim_; }
     const HordeVertical& vertical() const { return vertical_; }   // B3b
     HordeVertical& vertical() { return vertical_; }
+    BuildingHorde& buildingHorde() { return bhorde_; }          // R16 #13 infested buildings
     Structures& structures() { return structures_; }            // 14e towers, generators, floodlights, fuel stores
     const Structures& structures() const { return structures_; }
     FuelLogistics& fuel() { return fuel_; }                      // 14e fuel from cars (siphon / disassemble)
@@ -156,6 +158,7 @@ private:
     EngineerAI engineers_;           // 14d: engineers build walls / gates and clear cars (jobs, radius)
     Reanimation reanim_;
     HordeVertical vertical_;         // B3b: zombies in buildings (entrances, stairs, roofs, barricades)
+    BuildingHorde bhorde_;           // R16 #13: infested buildings, waves on noise
     BuildingPlay buildings_;         // B3a: capture, garrison, hospital, barricades
     CorpseGas gas_;                  // 14d: corpse rot gas, ground fire, flame damage (GPU)
     CorpseGasRender gasRender_;      // 14d: haze / flies / ground fire draw (Renderer extension)

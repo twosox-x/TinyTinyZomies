@@ -154,6 +154,7 @@ add_executable(ttz
   src/game/BuildingGame.cpp
   src/game/VerticalScript.cpp
   src/game/RoofScript.cpp
+  src/game/BuildingHorde.cpp
   src/game/CorpseGasRender.cpp
   src/game/TerritoryGpu.cpp)
 target_include_directories(ttz PRIVATE src ${cgltf_SOURCE_DIR} ${stb_SOURCE_DIR})

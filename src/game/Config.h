@@ -159,6 +159,30 @@ struct VerticalConfig {
     float minReachFraction = 0.8f;
 };
 
+// Owner R16 #13 (UNAPPROVED values): infested buildings hold a horde that leaves in 4 waves on outside noise (BuildingHorde.h).
+struct BuildingHordeConfig {
+    float infestedFraction = 0.5f;   // share of buildings selected (seeded hash of the bake id)
+    uint32_t seed = 1337u;
+    int residentialMax = 1500;       // cap of the largest residential buildings (per event)
+    float residentialRefVolume = 3000.f;   // footprint m2 x floors at which a residential building reaches residentialMax
+    int commercialMax = 600;         // shops / towers / other
+    float commercialRefVolume = 6000.f;
+    int minCap = 8;
+    float regenPerMinute = 0.02f;    // fraction of the cap refilled per minute while dormant (~50 min from empty)
+    float wakeRadius = 60.f;         // m: a noise wakes infested buildings within min(noise radius, wakeRadius)
+    float minWakeFraction = 0.05f;   // a building wakes only with at least this fraction of its cap inside
+    float cooldown = 90.f;           // s after an event before the building can wake again
+    float waveShare[4] = {0.03f, 0.27f, 0.35f, 0.35f};   // entrance / roof / windows / everywhere (fraction of the population)
+    float waveTime[4] = {8.f, 18.f, 14.f, 18.f};         // s per wave (emission spread)
+    int maxEmitters = 4;             // buildings emitting at once (others wait, alerted)
+    float spawnBudgetPerSecond = 600.f;   // all emitters together
+    int maxRequestsPerTick = 2;      // GPU spawn requests (one rect each) per game tick
+    int maxPendingSpawns = 6;        // do not queue more requests than this in CrowdSim
+    float lodNear = 90.f;            // m from the camera target: emit every tick
+    float lodFar = 180.f;            // beyond: paused (still counted); between: batched every lodInterval s
+    float lodInterval = 1.0f;
+};
+
 // GAME_DESIGN 14d (APPROVED mechanic, values UNAPPROVED): corpses rot and give off poisonous gas (CorpseGas.h).
 struct RotConfig {
     bool enabled = true;
@@ -270,6 +294,7 @@ struct BalanceConfig {
     StaminaConfig stamina;
     BuildingConfig buildings;
     VerticalConfig vertical;             // B3b
+    BuildingHordeConfig horde;           // R16 #13 infested buildings (BuildingHorde)
     EngineerConfig engineer;             // GAME_DESIGN 14d engineers (EngineerAI)
     RotConfig rot;                       // GAME_DESIGN 14d corpse rot gas (CorpseGas)
     FlameConfig flame;                   // GAME_DESIGN 14d flamethrower squad (FlameAI / CorpseGas)

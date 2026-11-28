@@ -27,6 +27,7 @@ bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 void roofWatchTick(GameWorld& w);
+// R16 #13 infested buildings (BuildingHorde.cpp): declared in BuildingHorde.h
 
 
 namespace {
@@ -261,6 +262,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (verticalMetric(w, m, a, k, out, err)) return err.empty();   // B3b metrics (VerticalScript.cpp)
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
+    if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
     return false;
 }
@@ -476,6 +478,7 @@ bool GameScript::tick(GameWorld& world, double time) {
             NoiseEvent n;
             n.pos = {f(a, 0), 0.f, f(a, 1)}; n.radius = f(a, 2, 60.f); n.duration = f(a, 3, 10.f); n.intensity = f(a, 4, 1.f);
             world.combat().addNoise(n);
+            world.buildingHorde().noise(n);   // R16 #13
         } else if (L.verb == "shot") {
             if (a.empty()) { bad("shot FILE.png"); continue; }
             shot_ = a[0];
@@ -639,6 +642,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!serr.empty()) bad(serr.c_str());
         } else if (std::string rerr; roofVerb(world, L, rerr)) {      // 14e rooftop verbs (RoofScript.cpp)
             if (!rerr.empty()) bad(rerr.c_str());
+        } else if (std::string herr; buildingHordeVerb(world, L, herr)) {   // R16 #13 infested buildings (BuildingHorde.cpp)
+            if (!herr.empty()) bad(herr.c_str());
         } else bad(("unknown verb " + L.verb).c_str());
     }
     return !ended_;

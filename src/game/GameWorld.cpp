@@ -65,6 +65,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         vertical_.damageBarricade = [&reg](BuildingId b, uint16_t op, float dmg) { reg.damageBarricade(b, op, dmg); };
         vertical_.setZombieCounts = [&reg](BuildingId b, int in, int roof, const int16_t* pf, int n) { reg.setZombieCounts(b, in, roof, pf, n); };
     } else SDL_Log("game: vertical horde unavailable (game_vertical pipeline)");
+    bhorde_.cfg = cfg_.horde; bhorde_.enabled = opt.script.empty(); bhorde_.surface = [this](float x, float z) { return nav_.ready() ? nav_.surface(x, z) : NAN; };   // R16 #13 (scripts: opt-in, `hordes on`)
     fort_.init(app, cfg_);                                     // B2: walls, territory, containers as obstacles
     setWallEnvBuildings(&buildings_.registry());              // 14e: exact facades for wall sealing
     if (gas_.init(app.gpu, app.sim)) {                         // 14d: corpse rot gas + flame fire
@@ -316,7 +317,7 @@ void GameWorld::tick(AppState& app) {
         structures_.night = h >= 18.f || h < 6.f;
         structures_.tick(ctx_);
         fuel_.tick(ctx_, structures_);
-        for (const NoiseEvent& n : structures_.noise()) combat_.addNoise(n);
+        for (const NoiseEvent& n : structures_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }
         structures_.noise().clear();
         std::vector<StructureNotice> sn;
         structures_.takeNotices(sn);
@@ -328,8 +329,10 @@ void GameWorld::tick(AppState& app) {
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
+    for (const NoiseEvent& n : events_.noise) bhorde_.noise(n);   // R16 #13: gunfire wakes infested buildings
+    bhorde_.tick(buildings_.registry(), app.sim, app.camera.target(), (float)ctx_.dt, ctx_.time);
     buildings_.postCombat(ctx_);                               // f' nests: contact damage scaled (defence value)
-    for (const NoiseEvent& n : flame_.noise()) combat_.addNoise(n);   // f3 14d: flamethrower noise, gas damage / warnings
+    for (const NoiseEvent& n : flame_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }   // f3 14d: flamethrower noise, gas damage / warnings
     flame_.noise().clear();
     if (ctx_.gas) {
         gas_.tick(ctx_);

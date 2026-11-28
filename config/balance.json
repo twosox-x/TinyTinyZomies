@@ -75,5 +75,10 @@
   "vertical": { "note": "UNAPPROVED (B3b): zombies in buildings. Interior graph door -> floor per storey (stair core) -> roof hatch; times in s, capacities in zombies; defenderDps = zombie health per s per soldier on that floor; routeWeight = door attractor reach lost per m of interior route. Barricade breach per zombie = buildings.breachDps.",
                 "walkSpeed": 1.1, "climbTimePerFloor": 4.5, "doorTime": 1.0, "hatchTime": 1.5, "doorCapacity": 3, "stairCapacity": 6,
                 "floorCapacity": 60, "hatchCapacity": 2, "captureRadius": 1.2, "defenderDps": 0.6, "attackersPerSoldier": 3,
-                "entranceRadius": 1.5, "routeWeight": 0.5, "minReachFraction": 0.8 }
+                "entranceRadius": 1.5, "routeWeight": 0.5, "minReachFraction": 0.8 },
+  "buildingHorde": { "note": "UNAPPROVED (owner R16 #13): ~half of the buildings (seeded hash) hold a horde, cap residential up to residentialMax scaled by footprint x floors / residentialRefVolume, commercial lower; refill regenPerMinute x cap while dormant; a noise within wakeRadius wakes it: waves entrance / roof (falls) / windows / everywhere with waveShare of the population over waveTime s. Perf: maxEmitters buildings at once, spawnBudgetPerSecond, maxRequestsPerTick GPU spawn rects; LOD by distance to the camera target (lodNear every tick, lodFar batched, beyond paused).",
+                     "infestedFraction": 0.5, "seed": 1337, "residentialMax": 1500, "residentialRefVolume": 3000, "commercialMax": 600,
+                     "commercialRefVolume": 6000, "minCap": 8, "regenPerMinute": 0.02, "wakeRadius": 60, "minWakeFraction": 0.05, "cooldown": 90,
+                     "waveShare": [0.03, 0.27, 0.35, 0.35], "waveTime": [8, 18, 14, 18], "maxEmitters": 4, "spawnBudgetPerSecond": 600,
+                     "maxRequestsPerTick": 2, "maxPendingSpawns": 6, "lodNear": 90, "lodFar": 180, "lodInterval": 1.0 }
 }

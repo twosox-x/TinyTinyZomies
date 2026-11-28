@@ -1,0 +1,64 @@
+# Owner R16 #13: infested buildings (BuildingHorde, values UNAPPROVED in config/balance.json "buildingHorde").
+# ~half of the buildings hold a horde (cap scaled by footprint x floors; residential up to 1500, commercial lower), it
+# regenerates after clearing, and outside noise makes it leave in 4 waves: entrance -> roof (falls) -> windows -> all.
+# Test building = B3a/B3b's 9-floor residential mid-rise (centre 24 93.2, 13 x 35 m, flat roof at 33 m, door 27.8 110.2).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_building_horde.txt
+at 0.0  hordes on                # infested buildings are opt-in under --game-script
+at 0.5  hinfo
+at 0.5  expect hstat infested > 20
+at 0.5  expect hstat infested < 60
+# cap scaling: the 39-floor commercial tower next door is capped lower than the residential mid-rise
+at 0.5  hpick 30 110 200 commercial
+at 0.5  expect hbuilding infested == 1
+at 0.5  expect hbuilding residential == 0
+at 0.5  expect hbuilding cap <= 600
+at 0.5  hpick 30 110 200 residential
+at 0.5  expect hbuilding infested == 1
+at 0.5  expect hbuilding residential == 1
+at 0.5  expect hbuilding volume > 3000
+at 0.5  expect hbuilding cap == 1500
+at 0.5  expect hbuilding pop == 1500
+at 0.5  expect hbuilding state == 0
+at 1    camera 28 112 0.3 0.75 60
+# noise in the street in front of the door wakes it
+at 2    noise 32 120 60 200
+at 6    hinfo
+at 6    expect hbuilding state == 1
+at 6    expect hbuilding wave 1 > 0
+at 6    expect hbuilding wave 2 == 0
+at 6    expect hbuilding wave 3 == 0
+at 6    expect hstat emitting <= 4
+at 18   hinfo
+at 18   expect hbuilding state == 2
+at 18   expect hbuilding order 2 == 2
+at 18   expect hbuilding wave 1 == 45
+at 18   camera 26 112 0.25 0.45 45
+at 24   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/wave2_roof_45m.png
+at 30   expect fall_splats > 0
+at 30   log
+at 34   hinfo
+at 34   expect hbuilding state == 3
+at 34   expect hbuilding order 3 == 3
+at 34   expect hbuilding wave 3 > 0
+at 34   camera 24 105 0.25 1.1 110
+at 38   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/wave3_windows_110m.png
+at 38   expect hbuilding wave 3 > 50
+at 75   hinfo
+at 75   log
+at 75   expect hbuilding order 1 == 1
+at 75   expect hbuilding order 4 == 4
+at 75   expect hbuilding state == 6
+at 75   expect hbuilding wave 2 > 300
+at 75   expect hbuilding wave 3 > 400
+at 75   expect hbuilding wave 4 > 400
+at 75   expect hbuilding emitted <= 1500
+at 75   expect hbuilding emitted >= 1450
+at 75   expect hbuilding pop < 50
+at 75   expect fall_splats > 20
+# regeneration after clearing (TEST HOOK: 300x refill speed = 10 % of the cap per second)
+at 76   hregen 300
+at 86   hinfo
+at 86   expect hbuilding pop > 600
+at 86   expect hbuilding state == 6
+at 87   hregen 1
+at 87   end

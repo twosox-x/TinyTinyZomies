@@ -125,6 +125,21 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         vertical.breachPerZombie = buildings.breachDps;
     }
     {
+        const json::Value& ho = root["buildingHorde"];   // R16 #13 (UNAPPROVED)
+        BuildingHordeConfig& H = horde;
+        num(ho, "infestedFraction", H.infestedFraction); num(ho, "seed", H.seed); num(ho, "residentialMax", H.residentialMax);
+        num(ho, "residentialRefVolume", H.residentialRefVolume); num(ho, "commercialMax", H.commercialMax);
+        num(ho, "commercialRefVolume", H.commercialRefVolume); num(ho, "minCap", H.minCap); num(ho, "regenPerMinute", H.regenPerMinute);
+        num(ho, "wakeRadius", H.wakeRadius); num(ho, "minWakeFraction", H.minWakeFraction); num(ho, "cooldown", H.cooldown);
+        num(ho, "maxEmitters", H.maxEmitters); num(ho, "spawnBudgetPerSecond", H.spawnBudgetPerSecond);
+        num(ho, "maxRequestsPerTick", H.maxRequestsPerTick); num(ho, "maxPendingSpawns", H.maxPendingSpawns);
+        num(ho, "lodNear", H.lodNear); num(ho, "lodFar", H.lodFar); num(ho, "lodInterval", H.lodInterval);
+        for (int k = 0; k < 4; ++k) {
+            if (ho.has("waveShare")) H.waveShare[k] = (float)ho["waveShare"][(size_t)k].n(H.waveShare[k]);
+            if (ho.has("waveTime")) H.waveTime[k] = (float)ho["waveTime"][(size_t)k].n(H.waveTime[k]);
+        }
+    }
+    {
         const json::Value& ro = root["rot"];   // GAME_DESIGN 14d (UNAPPROVED)
         RotConfig& R = rot;
         if (ro.has("enabled")) R.enabled = ro["enabled"].n(1.0) != 0.0;

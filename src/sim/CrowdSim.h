@@ -32,6 +32,7 @@ public:
     void reset(const Sandbox& sb);          // clears agents, corpses, nav; re-uploads static geometry
 
     void requestSpawn(const Rect& r, uint32_t count);
+    size_t pendingSpawnCount() const { return pendingSpawns_.size(); }   // R16 #13 BuildingHorde: spawn queue backpressure
     // spawn on one surface level (a roof at height levelY): cells of other heights in the rect are skipped
     void requestSpawnLevel(const Rect& r, uint32_t count, float levelY);
     // spawn with a fixed appearance (showcase / validation) or as settling corpses (benchmarks / tests)

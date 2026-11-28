@@ -1299,3 +1299,32 @@ properly and do not sit on the edge; they must understand the supply crate on th
   the siren runs; GameWorld passes the live siren positions to `audio::setSirens` each tick.
 - Active in the density-populated game only (no `--count`), or via the script verb `director on`. Test:
   `tests/game/b7_progression.txt` (verbs `director`, `tod`, `siren`; metrics `prog_*`, `siren_*`, `eco_*`).
+
+## 17. Infested buildings: hordes that leave in waves (owner R16 #13; PROPOSED, values UNAPPROVED)
+
+`src/game/BuildingHorde.{h,cpp}`, config `config/balance.json` "buildingHorde" (UNAPPROVED), test `tests/game/b7_building_horde.txt`.
+
+* **Selection.** A building is infested when `hash(bakeId ^ seed) < infestedFraction` (0.5): deterministic per bake,
+  independent of load order. Entries are created when the building is prepared (openings known).
+* **Population.** A CPU number per building (no agents while inside). Cap = `residentialMax` (1500) x
+  min(1, footprint m2 x floors / `residentialRefVolume`) for house / row / mid-rise; `commercialMax` (600) and
+  `commercialRefVolume` for shop / tower / other; at least `minCap`. Starts full; refills `regenPerMinute` x cap per
+  minute while dormant / in cooldown (cleared buildings regenerate).
+* **Wake.** Every noise (shots via `GameEvents::noise`, structures, flamethrowers, the script `noise` verb) wakes the
+  dormant infested buildings within min(noise radius, `wakeRadius`), if at least `minWakeFraction` of the cap is
+  inside. Woken buildings wait (Alerted) until one of `maxEmitters` (4) emitter slots is free, nearest to the camera first.
+* **Waves** (shares `waveShare` of the population at wake time, each spread over `waveTime` s, strictly in order):
+  1 entrance (street side of the doors), 2 roof (CrowdSim level spawn on the walkable roof; the noise below pulls them
+  over the edge -> the existing roof-edge fall / gore path, `fall_splats`; no flat roof: the share goes to wave 3),
+  3 windows (street below every Window opening, round robin), 4 everywhere (ring 2.5 m around the footprint). Then a
+  `cooldown` before the building can wake again.
+* **Cost / perf.** No per-zombie CPU work: spawns are CrowdSim spawn requests (one rect + count, consumed one per sim
+  step) of 12..48 zombies; `spawnBudgetPerSecond` over all emitters, `maxRequestsPerTick`, and backpressure on the
+  CrowdSim spawn queue (`maxPendingSpawns`, `CrowdSim::pendingSpawnCount`). LOD by distance from the camera target:
+  < `lodNear` every tick, < `lodFar` batched every `lodInterval` s, beyond paused (the wave keeps its count and resumes
+  when the camera comes near). Log line `bhorde:` every 5 s while emitting (emitters, batched, paused, alerted, spawn
+  rate, emitted, requests, population).
+* **Script.** Verbs `hpick X Z R [residential|commercial]`, `hwake`, `hclear`, `hregen MULT` (TEST HOOK), `hordes on|off`
+  (ON in normal play, OFF by default under `--game-script` so older scenarios stay isolated; b7 turns it on), `hinfo`; metrics `hstat ...`, `hbuilding ...` (see BuildingHorde.h).
+* **Known limits.** Window zombies appear on the street under the window (agents cannot spawn mid-facade); the far-LOD
+  "reduced visuals" is only batching (no separate render path); populations are not tied to B3b occupants.
