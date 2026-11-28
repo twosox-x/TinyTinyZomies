@@ -329,6 +329,13 @@ void BuildingRegistry::prepare(const std::function<float(float, float)>& heightA
                     const float dk = std::max(0.f, std::max(g.s0 - sd, sd - g.s1));
                     if (dk < bd) { bd = dk; inset = g.inset; }
                 }
+                if (inset < 0.f) {   // no lobby glass either: the front-most ground-floor face across the doorway (frame / reveal)
+                    float dmin = 1e9f;
+                    const float hy = B.y0 + 1.0f;
+                    for (const FacadeGlass& g : B.groundFaces)
+                        if (g.side == side && g.s1 > sd - 0.5f * o.width && g.s0 < sd + 0.5f * o.width && g.y0 <= hy && g.y1 >= hy) dmin = std::min(dmin, g.inset);
+                    if (dmin >= 0.02f && dmin <= 1.5f) inset = dmin;
+                }
                 if (inset > 0.f) { const float y = o.pos.y; o.pos = facadeAt(side, sd, inset, y); }
             }
         }

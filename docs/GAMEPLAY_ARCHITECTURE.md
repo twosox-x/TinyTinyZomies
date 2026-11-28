@@ -749,6 +749,28 @@ support rules above.
   the footprint edge; scaled props stretch the voxel grid a little (scale 0.5-1.5); the entrance sandbags / perimeter
   are not collision for soldiers or zombies and can overlap street furniture.
 
+**Owner round 16, item 2 (WS-C, 2026-11-28): fortification composition.** The owner: the garrison fortifications "look
+like shit and don't look safe at all" (one plank panel with a ring marker in front of a lobby). Placement and
+composition only; the approved prop files are unchanged.
+- *Sandbag walls* (`BuildingPlay::placeFortPieces`): continuous runs of the approved `fort_slit_wall` (2 m) tiled end to
+  end with 2 cm joints along a facade, 1.0 / 1.6 / 2.2 / 2.8 m out from the footprint edge (per side, the offset with the
+  most clear slots; ties: the closest), front / back runs extended past the corners so the side runs close them. A gap
+  at every door (door width + 2 x 0.7 m). The run's remainder is one shortened piece (xz scale, height kept). A blocked
+  slot (same clearance checks as before: NavGrid, buildings, doorway corridor, street furniture, other pieces, parked
+  cars, baked HGT0 tops; deferral while not streamed) is jogged to another offset, else trimmed to two half pieces,
+  each kept only where clear. The facade-side row of a wall piece is checked against the baked ground height instead of
+  the NavGrid (whose soldier clearance band hugs every facade). L1: one piece each side of every door gap; L2: the full
+  run on every facade with an entrance (the L1 pieces are replaced); L3: every facade (blocked stretches drop out), a
+  blast baffle 1.6 m in front of each door gap (soldiers pass round both ends), and a small warm work light.
+- *Work light* (L3): the approved `crate_ammo` scaled to 0.32 on the wall piece nearest the main door, draw-time tint 5
+  (shaders/city.vert: `pos.w = 9`, emissive flag `vPaint.w = 3`; city.frag adds a warm glow, strong at night) plus a
+  7 m warm point light at night through the garrison-room light list (nearest 4 to the camera).
+- *Door barricades* stay in the opening plane: art leaf, else the lobby glass plane, else (new) the front-most
+  ground-floor facade face across the doorway (frame / reveal), never the footprint edge out on the pavement.
+- *Ring marker* removed: the selected building draws its door circle only on open doors (BuildingGame.cpp `drawPanel`).
+- Review screenshots: `tests/game/r16_fort_review.txt` / `r16_fort_review_night.txt` -> `docs/review/r16/`.
+- Debug: `TTZ_FORT_DEBUG=1` prints pieces placed and rejections per reason for each level.
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the

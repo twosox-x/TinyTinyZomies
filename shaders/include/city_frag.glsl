@@ -318,5 +318,6 @@ void main() {
         }
         col += m.albedo.rgb * e;
     }
+    if (vPaint.w > 2.5) col += vec3(1.0, 0.72, 0.40) * (0.15 + 2.6 * todP.x);   // fortification work light (tint 5): warm glow, bright at night
     outColor = finishA(col, vWorld);
 }

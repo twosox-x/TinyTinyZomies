@@ -55,6 +55,7 @@ public:
     // Fort-piece collision hooks (GameWorld): stamp an oriented box like B2 walls (CityVehicles::addObstacle: horde grid
     // + soldier NavGrid patch), and "a parked vehicle within r of (x, z)". Unset: placement still checks the NavGrid.
     std::function<uint32_t(float cx, float cz, float hx, float hz, float yaw, float top)> addObstacle;
+    std::function<void(uint32_t id)> removeObstacle;   // L2 replaces the L1 flank pieces by the whole run
     std::function<bool(float x, float z, float r)> carNear;
     std::function<bool(float x0, float z0, float x1, float z1)> resident;   // baked height grid streamed over the rect
     std::function<float(float x, float z)> bakedTop;
