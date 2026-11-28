@@ -839,7 +839,8 @@ hold a building against a horde (approved props only):
 - *Boards across the frames:* every ground-floor plank cover gets two boards nailed in an X (`putBoard`: one plank of
   the approved `barricade_window_planks`, scaled to 0.2 m, rolled about the facade normal; the second board 1 cm in
   front of the first, both proud of the panel). Props behind the glass: not possible (the facade glass is opaque).
-- Pallets / tyres: no approved props (crates are used).
+- *Clutter:* sealed doors get two crates side by side plus a third (0.5) piled on the left one, turned 14 deg (on its
+  top face, no obstacle); each yard corner has a crate beside its strongpoint. Pallets / tyres: no approved props.
 
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 

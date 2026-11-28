@@ -439,7 +439,13 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             const float tx = o.nz, tz = -o.nx, yaw = std::atan2(o.nx, o.nz);
             for (int sd = -1; sd <= 1; sd += 2) {
                 const float a = 0.33f * (float)sd, out = 0.3f + 0.6f;
-                smallPiece(3, o.pos.x + o.nx * out + tx * a, o.pos.z + o.nz * out + tz * a, yaw, 0.55f);
+                const bool ok = smallPiece(3, o.pos.x + o.nx * out + tx * a, o.pos.z + o.nz * out + tz * a, yaw, 0.55f);
+                if (ok && sd < 0) {   // a third crate piled on the first, turned a little (sits on its top face: no obstacle)
+                    Building::FortPiece top = B.fortPieces.back();
+                    top.pos.y += top.top; top.yaw += 0.25f; top.scale = top.sy = 0.5f; top.obstacle = ~0u;
+                    top.hx = top.hz = 0.f;   // not a footprint (the crate below holds the ground)
+                    B.fortPieces.push_back(top);
+                }
             }
         }
     }
