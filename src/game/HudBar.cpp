@@ -1504,7 +1504,10 @@ void GameUI::flushWorldLabels(AppState& app) {
 // per-frame HUD setup (scale, font, animation step); called by GameUI::draw
 void hudFrameBegin(const AppState& app) {
     const ImGuiStyle& st = ImGui::GetStyle();
-    S = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * ImGui::GetIO().FontGlobalScale);
+    // v2 (preview): the HUD grows with the window like the approved preview: x1 at 720 p, x1.25 at 1080 p, x1.5 at 1440 p
+    // (window height in points, so a Retina Mac is not doubled), on top of the display / user scale
+    const float resF = std::clamp(0.5f + ImGui::GetIO().DisplaySize.y / 1440.f, 1.f, 1.75f);
+    S = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * ImGui::GetIO().FontGlobalScale * resF);
     ImFontAtlas* at = ImGui::GetIO().Fonts;
     F = hudFont() ? hudFont() : at && at->Fonts.Size > 1 ? at->Fonts[1] : ImGui::GetFont();
     dtUi = app.window ? std::clamp(ImGui::GetIO().DeltaTime, 0.f, 0.1f) : 10.f;

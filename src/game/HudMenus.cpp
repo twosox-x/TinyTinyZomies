@@ -278,7 +278,7 @@ void GameUI::drawMenus(AppState& app) {
     }
     const ImGuiStyle& st = ImGui::GetStyle();
     const ImGuiIO& io = ImGui::GetIO();
-    mS = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * io.FontGlobalScale);
+    mS = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * io.FontGlobalScale * std::clamp(0.5f + io.DisplaySize.y / 1440.f, 1.f, 1.75f));   // same resolution factor as the HUD (HudBar.cpp)
     ImFontAtlas* at = io.Fonts;
     mF = hudFont() ? hudFont() : at && at->Fonts.Size > 1 ? at->Fonts[1] : ImGui::GetFont();
     mFB = hudFontBold() ? hudFontBold() : mF;
