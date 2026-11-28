@@ -6,7 +6,7 @@ Nothing is "done" until it is built, tested, and shown in a screenshot. Earlier 
 | # | Owner item (condensed) | WS | Status |
 |---|---|---|---|
 | 1 | Clouds move too fast | orch | wind 3 → 0.8 m/s |
-| 2 | UI must have a fixed size; content scrolls / moves, never resizes the panel | A | done (A): bar = 7 fixed card slots (scrolls), selection panel fixed height (list scrolls, icon buttons when crowded), fixed-width notices; sizes in `hudsz` (HudBar.cpp); shots wsA/ |
+| 2 | UI must have a fixed size; content scrolls / moves, never resizes the panel | A | done (A, restyled by session E v2.1, settings persisted): bar = 7 fixed card slots (scrolls), selection panel fixed height (list scrolls, icon buttons when crowded), fixed-width notices; sizes in `hudsz` (HudBar.cpp); shots wsA/ |
 | 3 | No "Unsupported – too tall" etc.: every building is supported and works | C (session B, branch sessionB/ws-c) | WS-C: all refusal paths removed, entrance added when none is usable (b6_garrison_all; ARCH §8 round 15). zombies now enter towers of any height (HordeVertical 64-node slots, b6_tall_vertical) |
 | 4 | Units on roofs can go down: through a roof entrance if there is one, otherwise parachute (rappel) down | B | done: stairs via roof hatch + door (both ways), else edge jump with the approved parachute (b6_roof_descend 6/6); stair transit not drawn as interior |
 | 5 | Zombies can fall off roofs and smash into gore | B | done: edge falls are free falls, impact > 10.5 m/s = death, limbs off, blood + dust, blood pool, corpse (b6_roof_fall); only crowd pushes send them over (no deliberate chase jumps) |
@@ -32,3 +32,5 @@ Carried-over open items from earlier rounds (must not be forgotten):
 - flamethrower near walls / between cars — D: b5_flame_obstacles 9/0 (50 burned, 0 pools on cars)
 - car windshield glints not visible — E: vehicle glass lighter + sun sparkle (ws-e2), docs/review/ws-e/glass_*
 - cloud drift and night not verified in screenshots — E: verified (ws-e2): 0 / 2.5 / 5 s sequence docs/review/ws-e/clouds_*; at 23:00 clouds on vs off render pixel-identical
+
+Round-15 close-out (17:15 UTC): all items done or owner decisions listed in docs/RELEASE_STATUS.md (known issues).

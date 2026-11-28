@@ -1,3 +1,62 @@
+# Release status — owner build round 15 (branch `phase7b-gameplay`, 2026-11-28)
+
+Built and tested on Linux boxes (lavapipe software Vulkan, 4 cores each, three cloud sessions). Timings are relative only,
+never Mac numbers. Nothing in this round has run on a Mac yet. Item-by-item status: docs/OWNER_FEEDBACK_TRACKER.md.
+Session ownership / branches: docs/SESSION_ROSTER.md.
+
+## What is new in round 15
+- UI: approved v2.1 "Counters" icon HUD (frameless top bar, 7-slot dock, keys 1-7 / Tab / Ctrl+1-9 / . / Esc pause),
+  fixed-size panels, hover menus + info at the object, pause / settings (6 volume sliders + mute, UI scale, DOF, clouds,
+  persisted to the SDL pref dir) / key bindings / main menu, juicy feedback. Tower "Occupy" fixed (LMB/RMB on tower).
+- Rooftops: roofs behave like ground for squads, crates (rim clicks on narrow ledges resolve to the roof above), walls,
+  structures; descent by stairs (roof hatch) or parachute; engineers reach roof jobs via the stair core; zombies fall
+  off roofs and die in gore; soldiers reanimate on their roof level; zombies enter towers of any height (64-node slots).
+- Buildings: every building garrisonable; posts on every unblocked facade; door barricades in the art door leaf;
+  defence L1 tan planks (incl. storefront bays seated between pilasters) + door sandbag, L2 steel plates + entrance
+  sandbags, L3 first-floor covers + perimeter; 0.15 m clearance from props / poles / cars / pieces; placement deferred
+  until the lot is streamed; dark backing behind planks (no window glow at night).
+- Squad AI: engineer + flamethrower autonomy (leashed, any order cancels), 1 worker + 2 cover, dead-lock firing fix
+  (snipers excluded), roof re-home guard.
+- Visuals: voxel gas fog volume, centre-window autofocus, vehicle glass sparkle, voxel cloud shadows (0.8 m/s), parks,
+  map-edge fade, window sun reflections, reviewed structure models (timber tower).
+- Audio: approved CC0 sound set (102 sounds + 25 UI), miniature mix by camera height, horde aggregation, voice priority
+  (explosions / UI / alerts never stolen), all AudioCue producers, music playlist (The Infection, 15 min break),
+  per-bus volume, --no-audio. docs/AUDIO.md "How to test on a Mac".
+
+## Tests (final merged tip unless noted; numbers = passed/failed)
+- ttz_selftest (repo root): PASSED, 0 failures (224 checks) — session C on ef58311.
+- Rooftops: b1_rooftops 15/0, b5_roof_drops 35/0, b5_roof_paths 17/0, b5_roof_supply 16/0, b5_car_gaps 4/0,
+  b6_roof_descend 6/0, b6_roof_engineers 10/0, b6_roof_fall 4/0, b6_roof_place 6/0, b6_roof_reanim 8/0,
+  b6_tall_vertical 9/0, b3_roof_crate 10/0, b3_roof_levels 17/0.
+- Buildings: b6_garrison_all 42/0 (day) + 42/0 (night), b6_fortify_far 6/0, b3a_house 13/0, b3a_garrison 27/0,
+  b3a_hospital 22/0, b3b_vertical 17/0.
+- AI / logistics / structures: b6_engineer_auto 13/0, b6_flamer_auto 10/0, b4_engineers 26/0, b4_gas_flame 14/0,
+  b4_gate_car 16/0, b5_flame_obstacles 9/0, b5_long_range 6/0, b1_sniper 9/0, b5_engineer_cars 10/0, b5_fuel 22/0,
+  b5_power 37/0, b5_tower 23/0, b5_wall_seal 12/0, b1_resupply 23/0, b2_territory 28/0, b1_ai_threat 9/0,
+  b1_combat_loop 26/0, b1_reanimation 12/0, b1_runner 9/0, b1_stamina 11/0, b2_gate 10/0, b3_ai_cars 6/0,
+  b3_ai_gate 11/0, b3_ai_survival 8/0.
+- UI / input: ui_hud 20/0 (720p / 1080p / 1440p), ui_tower 11/0, b1_input 12/0, b2_input 7/0.
+- Gas: e1_gas_volume 3/0 day, 3/0 night. Audio: music_director_test, voice_limit_test, audio_horde_stress PASS.
+
+## Known issues / owner decisions
+- Not run on a Mac: performance (gas volume, autofocus readback, clouds), Retina UI scale, settings persistence (needs a
+  real window), audio device output.
+- L3 ground-floor defences are dark at night (owner's call: lighter tints or a night rim light).
+- A squad at a door also captures the neighbouring building (owner's call).
+- "Ammo!" callout is a radio squelch (no CC0 voice recording found).
+- Balance values (prices, plank cost per building, safe descent 25 m, ...) remain UNAPPROVED.
+- Cities must be re-baked once on the Mac (assets/city is not in git).
+
+## Mac commands
+    cd ~/tinytinyzomies
+    git fetch origin && git checkout phase7b-gameplay && git pull
+    rm -rf assets/city/seed1 && node --max-old-space-size=6000 tools/city_lab/bake/bake.js --seed=1 --scale=5 --out=assets/city/seed1 --jobs=2
+    node tools/city_lab/bake/verify.js assets/city/seed1
+    cmake -S . -B build-city -DCMAKE_BUILD_TYPE=Release && cmake --build build-city -j
+    ./build-city/ttz --map city --game
+
+---
+
 # Release status — owner build (branch `phase7b-gameplay`, 2026-11-27)
 
 Final stabilisation pass before handing the owner a build. Everything below was executed on the Linux box (lavapipe,
