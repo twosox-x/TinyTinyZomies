@@ -99,3 +99,17 @@ zombies, 3 squads, synthetic city): 960 rifle + 586 MG shots, 588 kills, peakVoi
 dropped 0, stolenImportant 0, droppedImportant 0. voice_limit_test (worst case, 48 voices pinned): stolenImportant 0,
 droppedImportant 0. Baked city: b6_roof_fall ZombieFall 123 (4/4), b2_gate ZombieAttackMetal 44 + Sandbag 15 (10/10),
 b4_gate_car 16/16.
+
+## Round 16 fixes (owner Mac play test, 2026-11-28)
+- #8 glitchy music / #5 audio lag: mixing moved from the game thread to SDL's audio-thread callback. The game thread
+  only queues commands and updates a small control block under a mutex (microseconds); frame hitches (zooming, loading)
+  can no longer starve the stream. Work per callback: commands + 256-frame sub-blocks, O(voices).
+- #11 horde: the horde loops follow the zombies in view (renderer readback `visibleAgents`) or within 8 m of soldiers,
+  not the whole simulated population; none -> silence. Horde gains follow the camera within ~0.25 s.
+- #12 / #17 constant voices: callouts now have global spacing (contact 8 s, kill 6 s, orders 4 s, ammo 20 s, hurt 3 s,
+  panic 25 s). Panic uses male yells only (the pleading lines read as a screaming girl). The day ambience no longer
+  contains the distant scream or the car alarm. The squad-march loop needs a crowd (>= 6 steps / s).
+- #18 alerts: under-attack and breach alerts are soft two-note plucks; every alert kind at most once per 25 s and any
+  alert at most once per 10 s; the breach alert only for real breaches (not "income paused"); the radio squelch no
+  longer plays with the ammo callout (and at most once per 30 s).
+- #15 sirens: `audio::setSirens(positions)` each frame; the nearest 4 get positional `siren_loop` voices.
