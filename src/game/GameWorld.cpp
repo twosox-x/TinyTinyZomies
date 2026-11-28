@@ -329,7 +329,7 @@ void GameWorld::tick(AppState& app) {
         std::vector<TerritoryNotice> tn;
         fort_.takeNotices(tn);
         for (const TerritoryNotice& n : tn) ui_.notify(n.text, n.bad, ctx_.time);
-        for (const TerritoryNotice& n : tn) if (n.bad) events_.cues.push_back({AudioCueKind::AlertBreach, {n.x, 0.f, n.z}, 1.f});   // [SOUND HOOK] breach / territory lost
+        for (const TerritoryNotice& n : tn) if (n.bad && n.text.find("reach") != std::string::npos) events_.cues.push_back({AudioCueKind::AlertBreach, {n.x, 0.f, n.z}, 1.f});   // [SOUND HOOK] real breaches only (R16 #18)
     }
     economy_.tick(ctx_);                                       // h
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i

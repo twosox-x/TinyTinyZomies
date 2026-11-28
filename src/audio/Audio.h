@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ttz::audio {
 
@@ -58,7 +59,9 @@ void shutdown();
 void emit(Ev e, V3 pos, float intensity = 1.f);
 void ui(const char* name);
 void uiAction(const std::string& actionId, bool ok);   // HUD card / selection action clicked (ok=false: refused)
-void setHorde(uint32_t live);
+void setHorde(uint32_t live);            // whole simulated population (music input only)
+void setHordeNear(uint32_t n);          // zombies in view / near soldiers: drives the horde loops (0 = silence)
+void setSirens(const std::vector<V3>& positions);   // police cars / ambulances with a running siren (3D loops, nearest 4)
 void setNight(bool night);
 void setMusicVolume(float linear);      // independent music volume (1 = config level)
 void setMusicIntensity(float v);        // manual intensity 0..1 for testing; < 0 = automatic (battlefield data)
