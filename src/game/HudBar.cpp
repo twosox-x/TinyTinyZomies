@@ -1166,7 +1166,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             std::snprintf(nm, sizeof(nm), "%s %u", nameOf(s.type), s.number);
             const float nx = a.x + 62 * S;
             hs::textShadow(dl, FB, 14.f * S, ImVec2(nx, a.y + 2 * S), kSand, nm);
-            const float sx = nx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, nm).x + 10 * S;
+            const float sx = nx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, nm).x + 16 * S;   // R16: clear gap between name and state
             ImU32 sc;
             const char* st = stateOf(s, sc);
             float wx = iconWord(dl, sx, a.y + 3 * S, glyphOf(s), sc, wordOf(st).c_str());
