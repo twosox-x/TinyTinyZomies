@@ -1,0 +1,19 @@
+# Owner round 16 #6 / #7: shots through parked cars give each car ONE 10 % explosion roll (per car, not per shot), the
+# flamethrower cone touching a car ONE 25 % roll; streets do not chain-explode from gunfire. Flamethrowers step out of
+# burning cells. Rifle squad west of the parked block (x -23 .. -15, z 105 .. 121), horde east of it.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_cars.txt
+at 0.1  camera -19 112 0.8 0.95 45
+at 0.1  buy rifle -27 112
+at 0.2  buy flamethrower -12 104
+at 22   expect landed == 7
+at 22.5 spawn 80 -6 113 5
+at 22.5 noise -20 112 50 30 1
+at 50   log
+at 50   expect shots > 40
+at 50   expect cars_rolled_shot >= 1           # cars between the rifles and the horde got their roll ...
+at 50   expect cars_rolled_shot < shots        # ... once per car, not per shot
+at 50   expect cars_ignited_shot <= cars_rolled_shot
+at 50   expect cars_ignited_fire <= cars_rolled_fire
+at 50   expect squad 2 alive == 2
+at 50   shot docs/review/ws-d/r16_cars.png
+at 51   end

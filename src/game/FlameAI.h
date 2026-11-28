@@ -21,6 +21,8 @@
 #include "game/GameEvents.h"
 #include "game/HordeInterface.h"
 
+#include <functional>
+#include <unordered_set>
 #include <vector>
 
 namespace ttz::game {
@@ -49,6 +51,14 @@ public:
     bool burning(SquadId s) const;                        // the squad is on a burn trip / spraying a pile
     // owner round 15 (WS D): autonomy leash (m from the post, also caps flame.seekRadius); squad status for the UI
     static constexpr float autoLeash = 25.f;
+    // owner r16 #6: fire touching a parked car (the spray cone) -> ONE roll per car (carFireChance) to set it burning;
+    // flamethrowers standing in burning cells step out of them
+    std::function<uint32_t(V3, V3)> carOnLine;
+    std::function<bool(uint32_t)> igniteCar;
+    static constexpr float carFireChance = 0.25f;
+    uint64_t carsRolled() const { return carRolled_.size(); }
+    uint64_t carsIgnited() const { return carsIgnited_; }
+    uint64_t fireStepOuts() const { return stepOuts_; }
     const char* status(SquadId s) const;                  // "auto: burning corpses", "auto: defending wall", ""
     uint64_t exposedPicks() const { return exposedPicks_; }   // piles picked because they gassed friendly soldiers
     uint64_t wallTrips() const { return wallTrips_; }         // trips to a wall / gate zombies were breaking
@@ -73,7 +83,9 @@ private:
     std::vector<V3> lastAim_;                       // per soldier slot: aim of the last spray (zombie bursts continue there)
     std::vector<NoiseEvent> noise_;
     std::vector<double> noiseAt_;
-    uint64_t exposedPicks_ = 0, wallTrips_ = 0;
+    uint64_t exposedPicks_ = 0, wallTrips_ = 0, carsIgnited_ = 0, stepOuts_ = 0;
+    std::unordered_set<uint32_t> carRolled_;
+    void stepOutOfFire(GameContext& ctx);
     uint64_t sprays_ = 0, blocked_ = 0, trips_ = 0, fuelUsed_ = 0, repositions_ = 0;
     void ensure(const GameContext& ctx);
     bool pickStand(const GameContext& ctx, V3 pile, V3 from, float standoff, V3& out, float& facing) const;
