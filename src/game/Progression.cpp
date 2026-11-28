@@ -97,7 +97,7 @@ void Progression::sirens(AppState& app, GameContext& ctx, HordeBridge& horde, st
     st_.sirenCrowds = alive;
     for (uint32_t i : sirenScratch_) {
         const Vehicle& v = V.vehicle(i);
-        if (!horde.simulated(v.p[0], v.p[2])) continue;
+        if (!enabled_ || !horde.simulated(v.p[0], v.p[2])) continue;   // exact-count test scenarios: no siren pull
         attr.push_back({{v.p[0], 0.f, v.p[2]}, 1.f, 4.f, c_.sirenAwareness});   // the siren keeps pulling while it runs
         ++nAttr;
         const float d = std::hypot(v.p[0] - cam.x, v.p[2] - cam.z);
