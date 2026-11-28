@@ -38,6 +38,10 @@ public:
     float work(GameContext& ctx, Structures& st, const EngineerAI::ExternalJob& j, float add, uint32_t engineer);
     void tick(GameContext& ctx, Structures& st);         // after SoldierAI: carriers (to the store / back to the car)
     bool busy(uint32_t soldier) const { return soldier < carry_.size() && carry_[soldier].phase != 0; }
+    // owner r16 #15 "Take fuel" (any squad): ONE jerrycan per order, carried by one soldier from the car to the nearest
+    // fuel store; without a store he keeps it (carrying() > 0). false: no fuel in the car / nobody free (why).
+    bool takeFuel(GameContext& ctx, Structures& st, uint32_t vehicle, V3 carPos, const std::vector<uint32_t>& squadMembers, const char** why);
+    double kept() const { return kept_; }
     float carrying(uint32_t soldier) const { return soldier < carry_.size() ? carry_[soldier].litres : 0.f; }
 
     struct Stats { uint32_t ordered = 0, siphoned = 0, disassembled = 0, trips = 0; double delivered = 0, lost = 0; };
@@ -54,6 +58,7 @@ private:
     std::vector<Order> orders_;
     std::vector<Source> sources_;
     std::vector<Carry> carry_;
+    double kept_ = 0;
     std::unordered_map<uint32_t, float> taken_;          // vehicle -> litres already taken
     std::vector<std::pair<std::string, bool>> notices_;
     Stats stats_;
