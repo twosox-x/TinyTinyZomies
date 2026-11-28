@@ -225,6 +225,22 @@ Military vehicles, tanks, helicopters, artillery, multiplayer, campaigns, story 
 - Soldiers path through real gaps between cars instead of detouring around blocks.
 - Windows reflect the sun by day, clearly visible at RTS views.
 
+## 14f. Vehicles: Humvee (owner spec 2026-11-28; models first, gameplay later)
+
+Owner's words, condensed. These are the rules for when the vehicle is implemented in game. Step 1 is the model only.
+- **Step 1 (now): models and animation preview.** Voxel-art Humvee in the approved miniature style, built in the military lab like the soldiers, then reviewed by the owner before anything goes into the game.
+  - **Airdrop:** the Humvee parachutes down under FOUR large parachutes, using the canopy style of the approved parachutes, dissolving after landing.
+  - **Suspension:** reacts visibly and a bit exaggerated (absurd miniature): squat when accelerating hard, nose dive when braking, body roll in turns, bounce over kerbs and bumps, settle after stops.
+  - **Doors** that open and close; get-in and get-out animations for soldiers.
+- **Capacity:** one driver plus passengers, up to one squad (5 is the largest squad) of any type.
+- **Driver:** can step out to disassemble cars in front of the vehicle to clear obstacles.
+- **Driving modes, switchable:**
+  - **Fast:** very responsive; can ram through cars, street lamps and city decorations. Every collision damages the Humvee, more the more it breaks.
+  - **Quiet:** low noise for the horde; does not ram.
+- **Damage:** repaired by engineers. At zero health the Humvee explodes and everyone inside dies.
+- **Boarding:** units open doors to get in and out, with animations. The player picks which units get in and which get out.
+- **Status:** model step authorised 2026-11-28 (session D). Gameplay is APPROVED as the spec above but NOT scheduled until the model is approved.
+
 ## 15. Progress and known limitations
 - 2026-11-27: Engineers (14d) implemented (docs/GAMEPLAY_ARCHITECTURE.md 12): engineer squad of 3 (buy, parachute;
   approved engineer model, tools and work clips since the final stabilisation pass), construction only
