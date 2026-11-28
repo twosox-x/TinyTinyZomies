@@ -239,7 +239,7 @@ Owner's words, condensed. These are the rules for when the vehicle is implemente
   - **Quiet:** low noise for the horde; does not ram.
 - **Damage:** repaired by engineers. At zero health the Humvee explodes and everyone inside dies.
 - **Boarding:** units open doors to get in and out, with animations. The player picks which units get in and which get out.
-- **Status:** model step authorised 2026-11-28 (session D). Gameplay is APPROVED as the spec above but NOT scheduled until the model is approved.
+- **Status:** model APPROVED 2026-11-28; in-game implementation authorised the same day (session D leads).
 
 ## 15. Progress and known limitations
 - 2026-11-27: Engineers (14d) implemented (docs/GAMEPLAY_ARCHITECTURE.md 12): engineer squad of 3 (buy, parachute;

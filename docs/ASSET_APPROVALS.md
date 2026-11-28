@@ -62,3 +62,6 @@ Separate files (`assets/military/structures.*`); every approved file is byte-ide
 | Fuel drum (200 l) | pending review | n/a | |
 | Base fuel store (bund, 4 drums, pump, 6 jerrycan slots) | pending review | n/a | jerrycan slots show the stock level |
 
+
+## Vehicles
+Humvee (model, 4-canopy airdrop, suspension, doors, boarding clips, damage states), Vehicle Lab preview https://claude.ai/artifact/HKSrCcXk9TRYP7mmtKn4hJ (branch sessionD/vehicles): APPROVED by the owner on 2026-11-28 ("the Humvee it made is amazing, perfect. Let's implement it as the first vehicle in the game"). Approved assets must not be redesigned without owner permission.
