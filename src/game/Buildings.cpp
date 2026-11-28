@@ -540,55 +540,68 @@ void BuildingRegistry::prepare(const std::function<float(float, float)>& heightA
                 }
             }
         }
-        // storefronts (not houses): ground-floor bays of every facade with an entrance that the facade art does not
-        // bake as glass - bays of <= 1.8 m between 0.6 m from the corners, 0.4 m .. min(floor - 0.5, 2.8) m high, on the
-        // footprint plane; skipped over glass (covered above / firing windows), door leaves and door openings (+0.3 m)
+        // storefronts (not houses): on every facade with an entrance, the ground floor is split at the facade art's
+        // pilasters / protruding faces (Building::groundFaces, the tile mesh's outward ground-floor quads): a depth
+        // profile of the front-most face every 5 cm along the facade, sampled at three heights, gives intervals of one
+        // consistent recessed depth (0.1 - 1.5 m behind the footprint plane, the same at all three heights). Each
+        // interval (trimmed 5 cm per side) is split evenly into panels <= 1.8 m, seated at that depth; flush stretches
+        // (pilasters, blank wall), inconsistent depths, glass, door leaves, doorways (+0.3 m) and firing windows are
+        // skipped - never floated.
         if (B.kind != BuildingKind::House) {
             unsigned doorSides = 0;
             for (const Opening& o : B.openings) if (o.type == OpeningType::Door) doorSides |= 1u << sideOf(o.nx, o.nz);
             const float a = B.y0 + 0.4f, b = B.y0 + std::min(B.floorHeight - 0.5f, 2.8f);
+            const float ys[3] = {a + 0.15f, 0.5f * (a + b), b - 0.15f};
             for (int side = 0; side < 4 && b - a > 0.8f; ++side) {
                 if (!(doorSides & (1u << side))) continue;
-                const float L = sideLen[side] - 1.2f;
-                if (L < 1.0f) continue;
-                const int n = std::max(1, (int)std::ceil(L / 1.8f));
-                const float seg = L / (float)n;
-                for (int i = 0; i < n; ++i) {
-                    const float p0 = 0.6f + i * seg, p1 = p0 + seg;
-                    bool skip = false;
-                    for (const FacadeGlass& g : B.glass)
-                        if (g.side == side && g.s1 > p0 - 0.1f && g.s0 < p1 + 0.1f && g.y1 > a && g.y0 < b) skip = true;
-                    for (const FacadeGlass& d : B.doorArt)
-                        if (d.side == side && d.s1 > p0 - 0.3f && d.s0 < p1 + 0.3f && d.y1 > a && d.y0 < b) skip = true;
-                    for (const Opening& o : B.openings) {
-                        if (o.type != OpeningType::Door || sideOf(o.nx, o.nz) != side) continue;
-                        const float sd = sAlong(side, o.pos.x, o.pos.z);
-                        if (sd + 0.5f * o.width + 0.3f > p0 && sd - 0.5f * o.width - 0.3f < p1) skip = true;
+                const float L = sideLen[side];
+                const int ns = (int)(L / 0.05f);
+                if (ns < 4) continue;
+                std::vector<float> prof((size_t)ns, -1.f);   // consistent front depth per sample, -1: none / inconsistent
+                for (int i = 0; i < ns; ++i) {
+                    const float sp = (i + 0.5f) * 0.05f;
+                    float d[3];
+                    bool ok = true;
+                    for (int h = 0; h < 3 && ok; ++h) {
+                        d[h] = 1e9f;
+                        for (const FacadeGlass& f : B.groundFaces)
+                            if (f.side == side && f.s0 <= sp && f.s1 >= sp && f.y0 <= ys[h] && f.y1 >= ys[h]) d[h] = std::min(d[h], f.inset);
+                        if (d[h] > 1e8f) ok = false;
                     }
-                    for (const Cand& c : cands)
-                        if (c.fp.kind == FiringKind::Window && c.side == side && c.fp.floor == 0 && c.s + c.hw > p0 - 0.05f && c.s - c.hw < p1 + 0.05f) skip = true;
-                    if (skip) continue;
-                    // facade depth probe (the tile mesh's ground-floor quads at mid height): the bay must be covered
-                    // (>= 90 %) by facade within 0.1 m of the footprint plane and must not cross a recess or a
-                    // pilaster step (any quad deeper than that) - else it is skipped, never floated
-                    const float ym = 0.5f * (a + b);
-                    // (recessed shop fronts: seated at the probed depth when one consistent face, 0.1-1.5 m back, spans it)
-                    float cov = 0.f, depth = 0.f, wsum = 0.f, dmin = 1e9f, dmax = -1e9f;
-                    for (const FacadeGlass& f : B.groundFaces) {
-                        if (f.side != side || f.y0 > ym || f.y1 < ym) continue;
-                        const float ov = std::min(f.s1, p1) - std::max(f.s0, p0);
-                        if (ov <= 0.05f) continue;
-                        if (f.inset < -0.1f || f.inset > 1.5f) { skip = true; break; }
-                        dmin = std::min(dmin, f.inset); dmax = std::max(dmax, f.inset);
-                        cov += ov; depth += f.inset * ov; wsum += ov;
+                    if (ok && std::fabs(d[0] - d[1]) < 0.06f && std::fabs(d[1] - d[2]) < 0.06f && d[1] >= 0.1f && d[1] <= 1.5f) prof[(size_t)i] = d[1];
+                }
+                for (int i = 0; i < ns;) {
+                    if (prof[(size_t)i] < 0.f) { ++i; continue; }
+                    int j = i;
+                    float sum = 0.f;
+                    while (j < ns && prof[(size_t)j] >= 0.f && std::fabs(prof[(size_t)j] - prof[(size_t)i]) < 0.06f) { sum += prof[(size_t)j]; ++j; }
+                    const float s0 = i * 0.05f + 0.05f, s1 = j * 0.05f - 0.05f, depth = sum / (float)(j - i);
+                    i = j;
+                    if (s1 - s0 < 0.6f) continue;
+                    const int n = std::max(1, (int)std::ceil((s1 - s0) / 1.8f));
+                    const float seg = (s1 - s0) / (float)n;
+                    for (int k = 0; k < n; ++k) {
+                        const float p0 = s0 + k * seg, p1 = p0 + seg;
+                        bool skip = false;
+                        for (const FacadeGlass& g : B.glass)
+                            if (g.side == side && g.s1 > p0 - 0.1f && g.s0 < p1 + 0.1f && g.y1 > a && g.y0 < b) skip = true;
+                        for (const FacadeGlass& d : B.doorArt)
+                            if (d.side == side && d.s1 > p0 - 0.3f && d.s0 < p1 + 0.3f && d.y1 > a && d.y0 < b) skip = true;
+                        for (const Opening& o : B.openings) {
+                            if (o.type != OpeningType::Door || sideOf(o.nx, o.nz) != side) continue;
+                            const float sd = sAlong(side, o.pos.x, o.pos.z);
+                            if (sd + 0.5f * o.width + 0.3f > p0 && sd - 0.5f * o.width - 0.3f < p1) skip = true;
+                        }
+                        for (const Cand& c : cands)
+                            if (c.fp.kind == FiringKind::Window && c.side == side && c.fp.floor == 0 && c.s + c.hw > p0 - 0.05f && c.s - c.hw < p1 + 0.05f) skip = true;
+                        if (skip) continue;
+                        WindowCover wc;
+                        wc.floor = 0; wc.side = (uint8_t)side;
+                        wc.c = facadeAt(side, 0.5f * (p0 + p1), depth, a);
+                        wc.nx = outX[side]; wc.nz = outZ[side];
+                        wc.halfW = 0.5f * seg - 0.03f; wc.h = b - a;
+                        B.covers.push_back(wc);
                     }
-                    if (skip || cov < 0.9f * seg || dmax - dmin > 0.1f) continue;
-                    WindowCover wc;
-                    wc.floor = 0; wc.side = (uint8_t)side;
-                    wc.c = facadeAt(side, 0.5f * (p0 + p1), depth / std::max(1e-4f, wsum), a);
-                    wc.nx = outX[side]; wc.nz = outZ[side];
-                    wc.halfW = 0.5f * seg - 0.05f; wc.h = b - a;
-                    B.covers.push_back(wc);
                 }
             }
         }
