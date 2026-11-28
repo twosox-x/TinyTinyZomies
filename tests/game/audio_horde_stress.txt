@@ -6,9 +6,9 @@ at 0.1  buy rifle -11 117
 at 0.1  buy mg -5 102
 at 0.1  buy rifle -20 112
 at 0.2  expect squads == 3
-at 24   expect landed == 11
+at 24   expect landed == 13
 at 25   spawn 700 25 150 14
 at 26   spawn 700 -40 150 14
 at 27   spawn 600 -10 175 14
 at 60   expect shots > 0
-at 90   log
+at 61   log

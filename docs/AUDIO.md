@@ -93,3 +93,9 @@ repo, so start the game from the repo root.
   per sound event). `tests/game/audio_horde_stress.txt` runs ~2000 zombies against three squads.
 - Unit tests (build lines inside the files): `tests/audio/music_director_test.cpp` (playlist timing) and
   `tests/audio/voice_limit_test.cpp` (48-voice saturation: explosions / UI / alerts are never stolen or dropped).
+
+Results 2026-11-28 (lavapipe, headless): b1_combat_loop peakVoices 9, rateLimited ~200, stolen 0. audio_horde_stress (~2000
+zombies, 3 squads, synthetic city): 960 rifle + 586 MG shots, 588 kills, peakVoices 11 / 48, rateLimited 1047, stolen 0,
+dropped 0, stolenImportant 0, droppedImportant 0. voice_limit_test (worst case, 48 voices pinned): stolenImportant 0,
+droppedImportant 0. Baked city: b6_roof_fall ZombieFall 123 (4/4), b2_gate ZombieAttackMetal 44 + Sandbag 15 (10/10),
+b4_gate_car 16/16.
