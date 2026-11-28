@@ -117,6 +117,11 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
             if (v.kind == 3 && (app->vehicles.solidAt(v.x, v.z) > v.y + 0.3f || v.y > app->vehicles.groundAt(v.x, v.z) + 0.3f)) out += 1;
         return true;
     }
+    if (m == "cars_rolled_shot") { out = (double)w.combat().carsRolled(); return true; }     // r16 #7: cars given their one roll
+    if (m == "cars_ignited_shot") { out = (double)w.combat().carsIgnited(); return true; }
+    if (m == "cars_rolled_fire") { out = (double)w.flameAI().carsRolled(); return true; }    // r16 #6
+    if (m == "cars_ignited_fire") { out = (double)w.flameAI().carsIgnited(); return true; }
+    if (m == "flame_stepouts") { out = (double)w.flameAI().fireStepOuts(); return true; }
     if (m == "rounds_at_dead") { out = (double)w.combat().roundsAtDead(); return true; }   // WS D 3a: rounds at a killed lock
     if (m == "lock_tracked") { out = (double)w.ai().lockTracked(); return true; }   // long-range locks on the exact zombie (owner 2026-11-28)
     if (m == "hits") { out = (double)w.horde().stats().hitsOnZombies; return true; }          // rounds that hit a zombie (GPU)

@@ -40,6 +40,14 @@ void Combat::fire(GameContext& ctx, uint32_t i, bool synthetic) {
     ++roundsFired_;
     for (const RecentKill& k : recentKills_)
         if (P.target[i].active && std::hypot(P.target[i].pos.x - k.pos.x, P.target[i].pos.z - k.pos.z) < 1.5f) { ++roundsAtDead_; break; }
+    // owner r16 #7: a parked car between the soldier and his target: ONE roll per car (first time it takes fire)
+    if (carOnLine && igniteCar && P.target[i].active) {
+        const uint32_t v = carOnLine(P.pos[i], P.target[i].pos);
+        if (v != UINT32_MAX && carRolled_.insert(v).second) {
+            const uint32_t h = (v * 2654435761u) ^ 0x9E3779B9u;
+            if ((float)(h % 10000u) / 10000.f < carShotChance && igniteCar(v)) ++carsIgnited_;
+        }
+    }
     if (synthetic) ++syntheticRounds_;
     const V3 fw{std::sin(P.yaw[i]), 0, std::cos(P.yaw[i])};
     V3 origin = P.pos[i] + V3{0, muzzleHeight, 0} + fw * 0.5f;

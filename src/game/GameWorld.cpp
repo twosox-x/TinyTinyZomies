@@ -91,6 +91,26 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ctx_.engineers = &engineers_;                              // 14d: construction radius, jobs, car clearing
     engineers_.ai = &ai_;
     engineers_.removeVehicle = [&app](uint32_t v) { app.vehicles.removeVehicle(v); };
+    // owner r16 #6 / #7: the first parked car on a line (shots, flame cone), and setting one on fire (fuse -> blast)
+    auto carOnLine = [&app](V3 a, V3 b) -> uint32_t {
+        const float L = std::hypot(b.x - a.x, b.z - a.z);
+        for (float t = 1.0f; t < L - 0.8f; t += 0.6f) {
+            const float x = a.x + (b.x - a.x) * t / L, z = a.z + (b.z - a.z) * t / L;
+            const uint32_t v = app.vehicles.parkedAt(x, z, 0.3f);
+            if (v != UINT32_MAX) return v;
+        }
+        return UINT32_MAX;
+    };
+    auto igniteCar = [&app](uint32_t v) -> bool {
+        if (v >= app.vehicles.count()) return false;
+        Vehicle& c = app.vehicles.vehicle(v);
+        if (c.removed || c.drained || c.state == VehState::Burning || c.state == VehState::Wrecked) return false;
+        c.state = VehState::Burning;
+        c.fuse = 1.5f;
+        return true;
+    };
+    combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
+    flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
     buildings_.bakedTop = [&app](float x, float z) { return app.vehicles.groundAt(x, z); };

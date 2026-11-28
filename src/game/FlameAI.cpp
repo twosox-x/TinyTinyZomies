@@ -138,6 +138,16 @@ bool FlameAI::spray(GameContext& ctx, uint32_t i, V3 aim, float arcUp) {
     FlameCone c;
     c.origin = origin; c.dir = d; c.range = w.range; c.coneDeg = F.coneDeg; c.seconds = secs; c.shooterPacked = P.idOf(i).packed();
     if (ctx.gas) ctx.gas->queueFlame(c);
+    if (carOnLine && igniteCar) {   // owner r16 #6: cars in the cone (axis and both edges): one 25 % roll per car
+        const float half = std::tan(F.coneDeg * 3.14159265f / 180.f) * w.range;
+        const V3 end = origin + d * w.range, side{-d.z, 0, d.x};
+        for (const V3 e : {end, end + side * half, end - side * half}) {
+            const uint32_t v = carOnLine(origin, e);
+            if (v == UINT32_MAX || !carRolled_.insert(v).second) continue;
+            const uint32_t h = (v * 2246822519u) ^ 0x85EBCA6Bu;
+            if ((float)(h % 10000u) / 10000.f < carFireChance && igniteCar(v)) ++carsIgnited_;
+        }
+    }
     if (ctx.horde) {   // zombies in the cone: 15 rays through the bullet-hit path (first zombie per ray, credited)
         std::vector<HitRequest> hits;
         coneRays(c, F.zombieDps, (uint32_t)sprays_, hits);
@@ -200,6 +210,38 @@ void FlameAI::order(GameContext& ctx, Squad& s, Mem& m, V3 dest, float facing) {
     (void)ctx;
 }
 
+// owner r16 #6: a flamethrower standing in a burning cell (his own ground fire) steps out to the nearest walkable cell
+// that does not burn (within 4 m), at walking pace; that spot becomes his home so the leash keeps him there
+void FlameAI::stepOutOfFire(GameContext& ctx) {
+    if (!ctx.gas || !ctx.gas->ready() || !ctx.nav || !ctx.nav->ready()) return;
+    SoldierPool& P = *ctx.soldiers;
+    const NavGrid& nav = *ctx.nav;
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i] || !P.alive(i) || P.cls[i] != SoldierClass::Flamethrower) continue;
+        const SoldierState st = P.state[i];
+        if (st != SoldierState::Idle && st != SoldierState::Engaging) continue;
+        if (ctx.gas->at(P.pos[i].x, P.pos[i].z).fire <= 0.05f) continue;
+        V3 best{};
+        float bd = 1e9f;
+        for (float r = 1.f; r <= 4.f && bd > 1e8f; r += 0.75f)
+            for (int k = 0; k < 12; ++k) {
+                const float a = (float)k * 0.5235988f;
+                const float x = P.pos[i].x + std::cos(a) * r, z = P.pos[i].z + std::sin(a) * r;
+                if (!nav.walkable(x, z) || nav.island(x, z) != nav.island(P.pos[i].x, P.pos[i].z) || ctx.gas->at(x, z).fire > 0.05f) continue;
+                if (!nav.walkLine(P.pos[i], {x, nav.surface(x, z), z})) continue;
+                if (r < bd) { bd = r; best = {x, nav.surface(x, z), z}; }
+            }
+        if (bd > 1e8f) continue;
+        const float v = std::min(ctx.cfg->soldier[(size_t)P.cls[i]].walkSpeed * 1.5f, bd / ctx.dt) * ctx.dt;
+        V3 n{P.pos[i].x + (best.x - P.pos[i].x) * v / bd, P.pos[i].y, P.pos[i].z + (best.z - P.pos[i].z) * v / bd};
+        n.y = nav.surface(n.x, n.z);
+        P.vel[i] = (n - P.pos[i]) * (1.f / ctx.dt);
+        P.pos[i] = n;
+        P.home[i] = best;
+        ++stepOuts_;
+    }
+}
+
 void FlameAI::tick(GameContext& ctx) {
     if (!ctx.soldiers || !ctx.squads || !ctx.cfg) return;
     SoldierPool& P = *ctx.soldiers;
@@ -207,6 +249,7 @@ void FlameAI::tick(GameContext& ctx) {
     const FlameConfig& F = cfg.flame;
     const WeaponStats& w = cfg.weapon[(size_t)SoldierClass::Flamethrower];
     ensure(ctx);
+    stepOutOfFire(ctx);
     if (mem_.size() < ctx.squads->squads.size()) mem_.resize(ctx.squads->squads.size());
     // zombie bursts (owner 14e: "they insta-spray and then stop"): a burst started at zombies keeps going for
     // kZombieBurst s after the target fell (or the engagement ended), sweeping over where it was: the zombies around
