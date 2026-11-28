@@ -115,9 +115,9 @@ function hvBody(g) {
   B(g, -4, 3, 10, 17, 2, 13, "interiorDark");                        // transmission tunnel (front seats only)
   B(g, -2, -2, 18, 21, 8, 8, "black"); B(g, 1, 1, 18, 20, 6, 6, "black");   // levers
   const seat = (x0, x1, zb) => {
-    B(g, x0 + 1, x1 - 1, 10, 12, zb + 3, zb + 9, "steelDark");      // frame
-    B(g, x0, x1, 13, 15, zb + 2, zb + 10, "seatCanvas");             // cushion (top at 0.8 m)
-    B(g, x0, x1, 16, 27, zb, zb + 1, "seatCanvas");                  // back
+    B(g, x0 + 1, x1 - 1, 10, 10, zb + 3, zb + 9, "steelDark");      // frame
+    B(g, x0, x1, 11, 13, zb + 2, zb + 10, "seatCanvas");             // cushion (top at 0.70 m: seated helmets clear the 1.80 m inner roof)
+    B(g, x0, x1, 14, 27, zb, zb + 1, "seatCanvas");                  // back
     B(g, x0, x1, 27, 27, zb, zb + 1, "oliveDark");
   };
   for (const zb of [2, -15]) { seat(6, 16, zb); seat(-17, -7, zb); }
@@ -300,7 +300,7 @@ function buildHumvee(opts) {
     parts.push({ name: n, set: hvWheel(sx, flat), unitM: PROP_M, pivot: hvM(pc), parent: null, note: "wheel centre; spin = rotate X, steer = rotate Y (front)" });
     wheels.push({ part: n, pos: hvM(pc), radius: HV.R * PROP_M, flat: flat || undefined, steer: sz > 0 });
   }
-  const sy = 0.82;   // hip height when seated (cushion top 0.80 m)
+  const sy = 0.72;   // hip height when seated (cushion top 0.70 m; head top ~1.71 m under the 1.80 m inner roof)
   const seats = [
     { name: "driver", pos: [0.575, sy, 0.3], yaw: 0, door: "doorFL", pose: "sit" },
     { name: "front", pos: [-0.575, sy, 0.3], yaw: 0, door: "doorFR", pose: "sit" },

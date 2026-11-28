@@ -45,4 +45,7 @@ const out = [
   "</body></html>",
 ].join("\n");
 fs.writeFileSync(path.join(here, "vehicle_lab_v1.html"), out);
+// artifact copy: the host wraps the page in its own document shell, so drop doctype / html / head / body wrappers
+const pub = out.replace(/^<!doctype html><html><head>/i, "").replace("</style></head><body>", "</style>").replace(/<\/body><\/html>\s*$/i, "");
+fs.writeFileSync(path.join(here, "vehicle_lab_publish.html"), pub);
 console.log("wrote tools/vehicle_lab/vehicle_lab_v1.html", (out.length / 1024).toFixed(0) + " KB");
