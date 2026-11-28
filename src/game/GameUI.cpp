@@ -7,6 +7,7 @@
 #include "game/Deploy.h"
 #include "game/Economy.h"
 #include "game/HordeInterface.h"
+#include "game/HudStyle.h"
 #include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/Soldiers.h"
@@ -432,7 +433,8 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawPlacementBanner(app, ctx, out);
     drawHoverMenu(app, ctx, out);
     if (buildingDraw) buildingDraw(app, ctx);   // B3a: building markers / panel (BuildingGame.cpp)
-    flushWorldLabels(app);   // after every world label of the frame (markers, previews, buildings)
+    drawSquadPins(app);      // after the HUD panels registered their rects, before the labels are placed
+    flushWorldLabels(app);  // after every world label of the frame (markers, previews, buildings)
     if (aiDebug) drawAiDebug(app, ctx);
     drawPauseMenu(app);
     if (boxing_) {
@@ -451,7 +453,6 @@ void GameUI::drawMarkers(AppState& app, const GameContext& ctx) {
     const SoldierPool& P = *ctx.soldiers;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float dist = app.camera.distance();
-    const float r = std::clamp(9.f - dist * 0.02f, 5.5f, 8.f);   // size-clamped: readable at 100-150 m, small up close
     // supply points
     if (ctx.logistics)
         for (const SupplyPoint& p : ctx.logistics->points()) {
@@ -477,49 +478,110 @@ void GameUI::drawMarkers(AppState& app, const GameContext& ctx) {
         const float a = (float)(now_ - orderMarkerT_);
         groundCircle(dl, app, orderMarker_, 1.5f - a, withAlpha(kOk, 1.f - a), 2.f);
     }
+    // R16 squad pins (preview screens_b TTZ.marker "squad"): a round class token above the squad, ring = average
+    // health, corner number = squad number, a short stem down to the squad; gold ring + name when selected, red pulse
+    // when under attack. Collected here, drawn by drawSquadPins once the HUD panels of the frame are known.
+    pins_.clear();
     for (const Squad& s : ctx.squads->squads) {
         int alive = 0;
         const V3 c = squadCentre(s, P, &alive);
         if (!alive) continue;
-        float top = 0;
-        for (const SoldierId& m : s.members) if (P.valid(m) && P.alive(m.index)) top = std::max(top, P.pos[m.index].y);
+        float top = -1e9f, hp = 0.f, deck = -1e9f;
+        bool allPosted = true;   // owner R16 #4: every living member posted on a tower: the pin sits above the deck
+        for (const SoldierId& m : s.members) {
+            if (!P.valid(m) || !P.alive(m.index)) continue;
+            const uint32_t i = m.index;
+            top = std::max(top, P.pos[i].y);
+            const size_t k = (size_t)P.cls[i];
+            hp += ctx.cfg ? std::clamp(P.health[i] / std::max(1.f, ctx.cfg->soldier[k].health), 0.f, 1.f) : 1.f;
+            const bool posted = structurePost(P.building[i]);
+            allPosted &= posted;
+            if (posted && P.post[i] == POST_FIRING) deck = std::max(deck, P.pos[i].y);   // feet on the deck
+        }
+        hp /= (float)alive;
+        const bool onTower = allPosted && deck > -1e8f;
         ImVec2 sp;
-        if (!project(app, V3{c.x, std::max(c.y, top) + 2.7f, c.z}, sp)) continue;   // GameRender's class icon height
-        const bool sel = sel_.contains(s.id);
-        // squad number beside the world class icon (rifle / MG / sniper read from the icon shape and colour)
-        char num[8];
-        std::snprintf(num, sizeof(num), "%u", s.number);
-        const ImVec2 ts = ImGui::CalcTextSize(num);
-        const float nx = sp.x - r - 6.f - ts.x;
-        worldLabel(nx, sp.y - ts.y * 0.5f, num, sel ? IM_COL32(255, 255, 255, 255) : kSand, sel ? kLabelSelected : kLabelMinor + 5, false, false);
-        // status pips to the right: deploying / under attack / out / low ammo / casualties / resupplying / moving
-        float x = sp.x + r + 5.f;
-        auto pip = [&](ImU32 col) { dl->AddCircleFilled(ImVec2(x, sp.y), 3.f, col, 8); dl->AddCircle(ImVec2(x, sp.y), 3.f, kShadow, 8, 1.f); x += 8.f; };
-        const uint32_t f = s.flags;
-        if (f & SQ_DEPLOYING) pip(IM_COL32(220, 220, 220, 255));
-        if (f & SQ_UNDER_ATTACK) pip(((int)(now_ * 4.0) & 1) ? kBad : IM_COL32(150, 40, 30, 255));
-        if (f & SQ_OUT_OF_AMMO) pip(kBad);
-        else if (f & SQ_LOW_AMMO) pip(kAmber);
-        if (f & SQ_CASUALTIES) {
-            dl->AddLine(ImVec2(x - 3, sp.y - 3), ImVec2(x + 3, sp.y + 3), kBad, 2.f);
-            dl->AddLine(ImVec2(x - 3, sp.y + 3), ImVec2(x + 3, sp.y - 3), kBad, 2.f);
-            x += 8.f;
-        }
-        if (f & SQ_RESUPPLYING) pip(kBlue);
-        if (f & SQ_GAS) {   // 14d: standing in corpse gas (sickly green, pulsing)
-            pip(((int)(now_ * 3.0) & 1) ? IM_COL32(150, 190, 40, 255) : IM_COL32(90, 120, 20, 255));
-        }
-        if ((f & SQ_MOVING) && !(f & SQ_DEPLOYING)) {
-            dl->AddTriangleFilled(ImVec2(x - 3, sp.y - 3), ImVec2(x + 3, sp.y), ImVec2(x - 3, sp.y + 3), kOk);
-            x += 8.f;
-        }
-        if (sel && dist < 120.f) {
-            char lab[40];
+        const V3 foot = onTower ? V3{c.x, deck + 1.5f, c.z} : V3{c.x, top + 2.2f, c.z};
+        if (!project(app, foot, sp)) continue;
+        float vw, vh;
+        viewSize(app, vw, vh);
+        if (sp.x < -20.f || sp.y < -20.f || sp.x > vw + 20.f || sp.y > vh + 60.f) continue;   // off screen: no pin
+        SquadPin pin;
+        pin.x = sp.x; pin.y = sp.y; pin.hp = hp;
+        pin.icon = hs::iconName(s.type == SquadType::MachineGun ? UiIcon::MachineGun : s.type == SquadType::Sniper ? UiIcon::Sniper
+                              : s.type == SquadType::Flamethrower ? UiIcon::Flamethrower : s.type == SquadType::Engineer ? UiIcon::Engineer : UiIcon::Rifle);
+        pin.number = s.number;
+        pin.sel = sel_.contains(s.id);
+        pin.hit = (s.flags & SQ_UNDER_ATTACK) != 0;
+        pin.ammo = (s.flags & SQ_OUT_OF_AMMO) ? 2 : (s.flags & SQ_LOW_AMMO) ? 1 : 0;
+        pin.gas = (s.flags & SQ_GAS) != 0;
+        if (pin.sel && dist < 160.f) {
+            char lab[48];
             std::snprintf(lab, sizeof(lab), "%s %u", squadName(s.type), s.number);
-            const ImVec2 ls = ImGui::CalcTextSize(lab);
-            worldLabel(sp.x, sp.y - r - ls.y - 4, lab, kSand, kLabelSelected, true);
+            pin.name = lab;
+        }
+        pins_.push_back(std::move(pin));
+    }
+}
+
+void GameUI::drawSquadPins(AppState& app) {
+    if (pins_.empty()) return;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImGuiIO& io = ImGui::GetIO();
+    const float S = layout_.scale > 0.f ? layout_.scale : 1.f;
+    const float far = app.camera.distance() > 220.f ? 0.75f : 1.f;   // zoomed far out: pins shrink to 75 %
+    const float tokPt = 24.f * far, d = tokPt * S, stem = 6.f * S, h = d + stem + 3.f * S, w = d + 8.f * S;
+    // selected / attacked first: they keep their spot, the others step aside when they would sit on top of them
+    std::stable_sort(pins_.begin(), pins_.end(), [](const SquadPin& a, const SquadPin& b) { return (a.sel || a.hit) > (b.sel || b.hit); });
+    std::vector<ImVec4> placed;
+    auto overlaps = [&](float x, float y) {
+        for (const ImVec4& q : placed) if (std::fabs(q.x - x) < d * 0.9f && std::fabs(q.y - y) < d * 0.9f) return true;
+        return false;
+    };
+    for (SquadPin& p : pins_) {
+        float x = p.x, y = p.y;   // stem foot; the token sits above it
+        // never on a HUD panel: pushed to its edge (bottom panels push up, top panels push down; preview TTZ.safe)
+        for (size_t k = 0; k + 3 < hudRects_.size(); k += 4) {
+            const float x0 = hudRects_[k], y0 = hudRects_[k + 1], x1 = hudRects_[k + 2], y1 = hudRects_[k + 3];
+            if (x + w * 0.5f > x0 && x - w * 0.5f < x1 && y > y0 && y - h < y1) y = y0 > io.DisplaySize.y * 0.5f ? y0 - 2.f * S : y1 + h + 2.f * S;
+        }
+        x = std::clamp(x, w * 0.5f + 4.f * S, std::max(w * 0.5f + 4.f * S, io.DisplaySize.x - w * 0.5f - 4.f * S));
+        const bool pushed = std::fabs(y - p.y) > 0.5f;
+        if (overlaps(x, y)) {
+            for (float dx : {d, -d, 2.f * d, -2.f * d})
+                if (!overlaps(x + dx, y)) { x += dx; break; }
+        }
+        placed.push_back(ImVec4(x, y, 0, 0));
+        const ImVec2 c(x, y - stem - d * 0.5f - 1.f * S);
+        // stem down to the squad (hidden when the pin was pushed off its squad by a panel)
+        if (!pushed) {
+            dl->AddLine(ImVec2(x + 1.f, y - stem + 1.f), ImVec2(x + 1.f, y + 1.f), IM_COL32(0, 0, 0, 140), 2.f * S);
+            dl->AddLine(ImVec2(x, y - stem), ImVec2(x, y), withAlpha(hs::kBone, 0.6f), 2.f * S);
+        }
+        if (p.hit) {   // under attack: a red ring pulsing outwards (1.1 s, preview b2pulse)
+            const float ph = (float)std::fmod(now_ / 1.1, 1.0);
+            dl->AddCircle(c, d * 0.5f + (3.f + 6.f * ph) * S, withAlpha(hs::kBad, 1.f - ph), 24, 2.f * S);
+            dl->AddCircle(c, d * 0.5f + 3.f * S, hs::kBad, 24, 2.f * S);
+        }
+        if (p.sel) dl->AddCircle(c, d * 0.5f + 4.5f * S, hs::kGold, 24, 2.f * S);
+        hs::Tok t;
+        t.size = tokPt; t.round = true; t.ring = p.hp;
+        char num[8];
+        std::snprintf(num, sizeof(num), "%u", p.number);
+        t.num = num;
+        hs::token(dl, c, t, p.icon, S);
+        // small status marks right of the token: ammo (amber low / red out), corpse gas (pulsing green)
+        float sx = c.x + d * 0.5f + 7.f * S;
+        auto pip = [&](ImU32 col) { dl->AddCircleFilled(ImVec2(sx, c.y - 4.f * S), 3.f * S, col, 10); dl->AddCircle(ImVec2(sx, c.y - 4.f * S), 3.f * S, kShadow, 10, 1.f); sx += 8.f * S; };
+        if (p.ammo == 2) pip(hs::kBad);
+        else if (p.ammo == 1) pip(hs::kWarn);
+        if (p.gas) pip(((int)(now_ * 3.0) & 1) ? IM_COL32(150, 190, 40, 255) : IM_COL32(90, 120, 20, 255));
+        if (!p.name.empty()) {   // selected: the name above the pin (decluttered with the other labels)
+            const ImVec2 ls = ImGui::CalcTextSize(p.name.c_str());
+            worldLabel(c.x, c.y - d * 0.5f - (p.sel ? 6.f : 2.f) * S - ls.y, p.name, kSand, kLabelSelected, true);
         }
     }
+    pins_.clear();
 }
 
 void GameUI::drawPreview(AppState& app, const GameContext& ctx) {
