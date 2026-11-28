@@ -1,0 +1,17 @@
+# Owner round 16 #4: a squad ordered into a defense tower climbs in WHOLE (all members on the deck), and the squad's
+# post / marker moves to the tower top. Rifle squad of 5, tower at (-12 124) built by cheat. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_tower.txt
+at 0.0  camera -12 124 0.6 1.0 30
+at 0.1  cheat build 1
+at 0.2  structure tower -12 124 0
+at 0.5  cheat build 0
+at 0.6  buy rifle -6 130
+at 1.0  expect tower -12 124 built == 1
+at 24   expect landed == 5
+at 24.5 occupy 1 -12 124
+at 60   log
+at 60   expect tower -12 124 occupants == 5    # all five on the deck
+at 60   expect on_tower == 5
+at 60   expect tower_min_y > 4.8
+at 60   shot docs/review/ws-d/r16_tower.png
+at 61   end
