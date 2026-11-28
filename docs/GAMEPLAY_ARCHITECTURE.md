@@ -819,6 +819,21 @@ hold a building against a horde (approved props only):
   approved props; crates are used at sealed doors).
 - Review: `tests/game/r16_fort3_day.txt` / `r16_fort3_night.txt` -> `docs/review/r16-fort3/`.
 
+**Owner round 16, item 2, iteration 4.**
+- *Narrow blocks:* a dry run of the 7.5 m yard; when it would lay < 50 % of its length (`kYardMin`), the defence moves
+  onto the facade line instead: per side a continuous chest-high sandbag run (`fort_slit_wall`, flush-trimmed like the
+  heavy runs) at the offset of 0.5 / 1.0 / 1.5 / 2.0 m that lays the most, one gap at the kept door (the chicane's span),
+  sealed doors behind it; on every real frontage (> 50 % laid) the line is carried up to 6 m past both corners with
+  reinforced pieces, closing the alley / side passage (they stop flush against the neighbour, a car or a pole).
+  Review buildings: the mid-rise uses the facade line (yard 65 of 151 m), the tower and the house keep the yard.
+- *Trees:* the street-prop query (`propBoxes`, includes the `tree` props with their crown box) now covers 16 m around
+  the lot (it covered 10 m, less than the 7.5 m yard plus 4 m pieces), so walls stop short of trunks and crowns.
+- *Corner strongpoints:* per yard corner the approved `container_supply` laid along the wall when it fits (clearance
+  checked, stamped), else a sandbag nest facing out diagonally; a crate beside it (yard clutter).
+- *Sills:* a window nest is drawn only while a soldier is posted at it; an unmanned firing window gets a grey plate at L2+.
+- Not done: planks across the frames with props behind the glass (props are placed by yaw only; needs a roll), pallets /
+  tyres (no approved props: crates used).
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the

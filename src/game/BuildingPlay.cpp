@@ -228,15 +228,16 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     }
     struct Box { float cx, cz, hx, hz, c, s; };
     auto boxOf = [](const Building::FortPiece& p) {
-        const float c = std::cos(p.yaw), s = std::sin(p.yaw), oz = p.kind == 1 ? 0.25f * p.scale : p.kind == 4 ? 0.05f * p.scale : 0.f;   // slit: back face at z = 0; reinforced wall: z -0.6..0.7
-        return Box{p.pos.x + s * oz, p.pos.z + c * oz, p.hx, p.hz, c, s};
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw), oz = p.kind == 1 ? 0.25f * p.scale : p.kind == 4 ? 0.05f * p.scale : p.kind == 6 ? 0.025f : 0.f;   // slit: back face at z = 0; reinforced wall: z -0.6..0.7; container
+        const float ox = p.kind == 6 ? -0.425f : 0.f;   // container_supply: x -4..3.15
+        return Box{p.pos.x + s * oz + c * ox, p.pos.z + c * oz - s * ox, p.hx, p.hz, c, s};
     };
     auto ground = [&](float x, float z, float def) { return ctx.nav && ctx.nav->ready() ? ctx.nav->surface(x, z) : def; };
     std::vector<std::array<float, 5>> props;
     if (propBoxes) {
         float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
         for (int k = 0; k < 4; ++k) {
-            const V3 p = B.toWorld((k & 1) ? B.w + 10.f : -10.f, (k & 2) ? B.d + 10.f : -10.f, B.y0);
+            const V3 p = B.toWorld((k & 1) ? B.w + 16.f : -16.f, (k & 2) ? B.d + 16.f : -16.f, B.y0);   // perimeter 7.5 m + 4 m pieces: street props incl. trees (crown boxes)
             x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z);
         }
         propBoxes(x0, z0, x1, z1, props);
@@ -364,6 +365,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         Building::FortPiece p;
         p.kind = kind; p.yaw = std::atan2(ax[k][0], ax[k][1]);
         if (kind == 4) { p.scale = l / 4.f; p.sy = 1.f; p.hx = 2.f * p.scale; p.hz = 0.65f * p.scale; p.top = 2.3f; }
+        else if (kind == 1) { p.scale = std::min(1.f, l / 2.f); p.sy = 1.f; p.hx = 0.5f * l; p.hz = 0.25f * p.scale; p.top = 1.2f; }   // sandbag (back face on the line)
         else { p.scale = 1.f; p.sy = 1.f; p.hx = 0.6f; p.hz = 0.6f; p.top = 2.5f; }
         const V3 c = B.toWorld(u, v, B.y0);
         const float oz = kind == 4 ? 0.05f * p.scale : 0.f;
@@ -384,18 +386,23 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     // a straight heavy run on side k, centre line D m out, from s0 to s1 along the side: 4 m pieces end to end (2 cm
     // joints); where a piece would hit a car / building / pole it is shortened (0.25 m steps, >= 1 m) to end flush
     // against it, and the run resumes right after the obstacle
-    auto heavyRun = [&](int k, float D, float s0, float s1) {
+    // kind 4: reinforced pieces (4 m max, centre line D out); kind 1: sandbag pieces (2 m max, back face D out).
+    // Returns the length laid (dry: what would be laid; pieces of a dry run do not block each other).
+    auto heavyRun = [&](int k, float D, float s0, float s1, uint8_t kind = 4, bool dry = false) {
         kWallOff = D;
-        float s = s0;
+        const float lmax = kind == 4 ? 4.f : 2.f;
+        float s = s0, laid = 0.f;
         while (s < s1 - 0.99f) {
             bool placed = false;
-            for (float l = std::min(4.f, s1 - s); l >= 0.99f && !placed; l -= 0.25f) {
+            for (float l = std::min(lmax, s1 - s); l >= 0.99f && !placed; l -= 0.25f) {
                 float u, v;
+                kWallOff = D;
                 localAt(k, s + 0.5f * l, u, v);
-                if (heavy(k, u, v, l, 4, false)) { s += l + 0.02f; placed = true; }
+                if (heavy(k, u, v, l, kind, dry)) { s += l + 0.02f; laid += l; placed = true; }
             }
             if (!placed) s += 0.25f;
         }
+        return laid;
     };
     auto sideLen = [&](int k) { return (k & 1) ? B.d : B.w; };
     if (B.defence >= 1 && B.fortLevel < 1) {
@@ -437,8 +444,36 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         // L3 perimeter: ONE closed rectangle of reinforced walls 7.5 m out (it may take the parking lane / road), corner
         // posts at the four corners, a single 3 m gate aligned with the chicane's mouth. Parked cars, poles and
         // neighbouring buildings in the line become part of it (pieces end flush against them, never through them).
-        constexpr float D = 7.5f;
-        for (int k = 0; k < 4; ++k) {
+        constexpr float D = 7.5f, kYardMin = 0.5f;   // yard laid on < 50 % of its length: facade-line defence
+        // narrow blocks: when the yard would be mostly gaps (< 60 % of its length laid in a dry run), the defence moves
+        // onto the facade line instead: a continuous chest-high sandbag wall 0.5 m out along every frontage with ONE gap
+        // (the chicane's span at the kept door), the sealed doors behind it; each run is carried up to 6 m past the
+        // building's corners with reinforced pieces, closing the alley / side passage to the neighbour (they stop flush
+        // against the neighbour, a car or a pole).
+        float want = 0.f, got = 0.f;
+        for (int k = 0; k < 4; ++k) { const float r1 = sideLen(k) + 2.f * D - 1.24f; want += r1; got += heavyRun(k, D, -D + 0.62f, sideLen(k) + D - 0.62f, 4, true); }
+        const bool narrow = got < kYardMin * want;
+        if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort yard: %.0f of %.0f m (%s)\n", got, want, narrow ? "facade line" : "yard");
+        if (narrow) {
+            noDoorway = true;
+            float laidK[4] = {0, 0, 0, 0};
+            for (int k = 0; k < 4; ++k) {
+                // the line's offset: 0.5 / 1.0 / 1.5 / 2.0 m, the one laying the most (dry run; ties: the closest)
+                auto lay = [&](float off, bool dry) {
+                    if (k != keptK) return heavyRun(k, off, 0.f, sideLen(k), 1, dry);
+                    return heavyRun(k, off, 0.f, keptS - keptHW - 2.8f, 1, dry) + heavyRun(k, off, keptS + keptHW + 2.8f, sideLen(k), 1, dry);
+                };
+                float best = 0.5f, bl = -1.f;
+                for (float off : {0.5f, 1.0f, 1.5f, 2.0f}) { const float l = lay(off, true); if (l > bl + 0.5f) { bl = l; best = off; } }
+                laidK[k] = lay(best, false);
+                if (laidK[k] > 0.5f * sideLen(k)) {   // a real frontage: close the passages past both corners
+                    heavyRun(k, best + 0.65f, -6.f, -0.1f);
+                    heavyRun(k, best + 0.65f, sideLen(k) + 0.1f, sideLen(k) + 6.f);
+                }
+            }
+            noDoorway = false;
+        }
+        else for (int k = 0; k < 4; ++k) {
             const float r0 = -D + 0.62f, r1 = sideLen(k) + D - 0.62f;
             if (k == keptK) {
                 const float g0 = keptS - keptHW - 3.2f, g1 = keptS - keptHW - 0.2f;
@@ -446,11 +481,43 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 heavyRun(k, D, g1, r1);
             } else heavyRun(k, D, r0, r1);
         }
-        for (int k = 0; k < 4; ++k) {   // corner posts (the corner at the start of side k's run)
+        for (int k = 0; k < 4 && !narrow; ++k) {   // corner posts (the corner at the start of side k's run)
             float u, v;
             kWallOff = D;
             localAt(k, -D, u, v);
             heavy(k, u, v, 0.f, 5, false);
+        }
+        // corner strongpoints inside the yard: a supply container (approved, 7.2 x 4.5 x 2.6 m) laid along the wall from
+        // each corner when it fits, else a sandbag nest facing out diagonally; a crate stack beside it (yard clutter)
+        for (int k = 0; k < 4 && !narrow; ++k) {
+            float u, v;
+            const float yaw = std::atan2(ax[k][0], ax[k][1]);
+            kWallOff = D - 0.65f - 0.2f - 2.225f;
+            localAt(k, -D + 0.62f + 0.3f + 3.575f, u, v);
+            const V3 cw = B.toWorld(u, v, B.y0);
+            Building::FortPiece ct;
+            ct.kind = 6; ct.scale = 1.f; ct.sy = 1.f; ct.yaw = yaw; ct.hx = 3.575f; ct.hz = 2.225f; ct.top = 2.6f;
+            const float cc = std::cos(yaw), sn = std::sin(yaw);
+            ct.pos = {cw.x - (sn * 0.025f + cc * -0.425f), 0.f, cw.z - (cc * 0.025f - sn * -0.425f)};
+            ct.pos.y = ground(cw.x, cw.z, B.y0);
+            wallMode = heavyMode = true;
+            const bool ok = clear(ct);
+            wallMode = heavyMode = false;
+            if (ok) {
+                const Box b = boxOf(ct);
+                if (addObstacle) ct.obstacle = addObstacle(b.cx, b.cz, b.hx, b.hz, ct.yaw, ct.pos.y + ct.top);
+                B.fortPieces.push_back(ct);
+            } else {
+                kWallOff = D - 2.3f;
+                localAt(k, -D + 2.3f, u, v);
+                const V3 w = B.toWorld(u, v, B.y0);
+                const int k2 = (k + 3) & 3;   // the previous side: the corner's other wall
+                smallPiece(0, w.x, w.z, std::atan2(ax[k][0] + ax[k2][0], ax[k][1] + ax[k2][1]), 1.f);
+            }
+            kWallOff = D - 1.6f;
+            localAt(k, -D + 9.0f, u, v);
+            const V3 w2 = B.toWorld(u, v, B.y0);
+            smallPiece(3, w2.x, w2.z, yaw + 0.3f, 0.8f);
         }
         // work light: a small warm lamp on the wall piece nearest the kept entrance (not an obstacle, never a collider)
         for (size_t q = 0; q < B.openings.size(); ++q) {

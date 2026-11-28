@@ -666,7 +666,7 @@ void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, floa
 void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const BuildingPlay& bp, AppState* app) {
     struct Ids {
         bool init = false;
-        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp, heavy, post;
+        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp, heavy, post, container;
     };
     static Ids P;
     if (!P.init) {
@@ -684,7 +684,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         P.awning = mil.findProp("hospital_awning"); P.stretcher = mil.findProp("hospital_stretcher"); P.crate = mil.findProp("hospital_crate");
         P.cot = mil.findProp("hospital_cot");
         P.steel = mil.findProp("fort_steel_plate"); P.slit = mil.findProp("fort_slit_wall"); P.lamp = mil.findProp("crate_ammo");
-        P.heavy = mil.findProp("wall_reinforced_straight"); P.post = mil.findProp("wall_reinforced_corner");
+        P.heavy = mil.findProp("wall_reinforced_straight"); P.post = mil.findProp("wall_reinforced_corner"); P.container = mil.findProp("container_supply");
     }
     // approved prop sizes (assets/military/props.json bounds): x width, height; back face at z = 0
     static const float kDoorW[3] = {1.7f, 1.4f, 1.4f}, kDoorH = 2.65f, kWinW[3] = {1.6f, 1.3f, 1.3f}, kWinH = 2.05f, kSteelW = 1.3f, kSteelH = 2.0f;
@@ -737,6 +737,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 continue;
             }
             if (p.kind == 4) { putScaled(mil, P.heavy, p.pos, p.yaw, p.scale, p.sy); continue; }   // reinforced wall (perimeter / chicane)
+            if (p.kind == 6) { mil.addProp(P.container, p.pos, p.yaw); continue; }                // supply container (corner strongpoint)
             if (p.kind == 5) { mil.addProp(P.post, p.pos, p.yaw); continue; }                       // reinforced corner post
             if (p.kind == 3) { putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy); continue; }   // crates piled at a sealed door
             const int prop = p.kind == 0 ? P.roofPos : P.slit;
@@ -749,7 +750,11 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         for (const FiringPosition& f : B.firing) {
             const float c = std::sin(f.yaw), s = std::cos(f.yaw);
             if (f.kind == FiringKind::Window) {
-                if (f.nest) mil.addProp(P.nest, {f.win.x - c * 0.6f, f.roomFloor, f.win.z - s * 0.6f}, f.yaw);
+                // sandbag sills only where a soldier is posted; an unmanned firing window gets a plate (L2+) instead
+                if (f.nest && f.occupant.valid()) mil.addProp(P.nest, {f.win.x - c * 0.6f, f.roomFloor, f.win.z - s * 0.6f}, f.yaw);
+                else if (!f.occupant.valid() && B.defence >= 2 && f.winHalfW > 0.f)
+                    putScaled(mil, P.barricade[1][1], {f.win.x + c * 0.015f, f.win.y - 0.015f, f.win.z + s * 0.015f}, f.yaw,
+                              (2.f * f.winHalfW + 0.03f) / kWinW[1], (f.winH + 0.03f) / kWinH, 2);
             } else if (f.nest && f.ringFits) putScaled(mil, P.ring, {f.pos.x - c * 0.9f, f.pos.y, f.pos.z - s * 0.9f}, f.yaw, 1.f, 1.f, 6);
             else if (f.nest || f.occupant.valid() || B.defence >= 2) putScaled(mil, P.roofPos, {f.pos.x - c * 0.3f, f.pos.y, f.pos.z - s * 0.3f}, f.yaw, 1.f, 1.f, 6);
             if (f.kind == FiringKind::RoofEdge && B.defence >= 3 && app)   // L3 roof post work light (light only, no lamp mesh)
