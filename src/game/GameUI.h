@@ -145,6 +145,7 @@ private:
     void drawPauseMenu(AppState& app);
     // v2 menus (HudMenus.cpp): pause words + settings column + key bindings page, minimal main menu (windowed only)
     void drawMenus(AppState& app);
+    void drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueue& out);   // 14f Humvee (HudBar.cpp)
     int pausePage_ = 0;             // 0 words, 1 settings, 2 key bindings
     int menuConfirm_ = 0;           // 1: inline "quit?" confirm open
     bool pauseWasOpen_ = false;     // open / close sounds on transitions (Esc toggles pauseMenu_ in GameUI.cpp)
