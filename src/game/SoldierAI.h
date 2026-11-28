@@ -151,7 +151,8 @@ private:
     std::vector<ShootCar> shootCar_;     // per squad slot
     std::vector<double> carShotT_;       // per soldier slot: last round at the car
     void shootCars(GameContext& ctx);
-    std::vector<uint8_t> topUp_;         // per squad slot: the last order was onto a supply point (r16 #14: top up to full)
+    std::vector<uint8_t> topUp_;
+    std::vector<float> dryT_;            // per soldier slot: s idle with no rounds at all (r16 #3: then he fetches himself)         // per squad slot: the last order was onto a supply point (r16 #14: top up to full)
     std::vector<uint8_t> deadDropped_;   // per soldier slot: lock ended by a kill report (next lock is no switch)
     struct Cell { uint32_t key, idx; };
     std::vector<Cell> hash_;          // separation: soldiers sorted by 2 m cell
