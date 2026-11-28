@@ -63,6 +63,18 @@ struct ScriptLine;
 bool fortVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 
+// Owner R16 #9 / #10 / #15 verbs / metrics (Progression.cpp):
+//   director on|off|start|night|nights N|dist M|heat X Z AMOUNT   TEST HOOKS for the progression director
+//   tod HOURS [SPEED]                                             set the clock (and its speed multiplier)
+//   siren list | siren camera | siren destroy                     list siren cars / camera to the nearest / blow it up
+// metrics: prog_started prog_day prog_nights prog_night prog_horde_size prog_hordes prog_wave prog_pending
+//   prog_materialized prog_hordes_spawned prog_hordes_arrived prog_hot_x prog_hot_z prog_heat prog_speed_mul
+//   prog_awareness_mul prog_damage_mul prog_size_at N prog_hordes_at N tod_hours
+//   siren_cars siren_crowds siren_attractors siren_spawned siren_lights siren_capable
+//   eco_base eco_territory eco_kills eco_total eco_kills_min
+bool progressionVerb(GameWorld& w, const ScriptLine& L, std::string& err);
+bool progressionMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+
 struct ScriptLine {
     double at = 0;
     std::string verb;

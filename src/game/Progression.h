@@ -78,7 +78,7 @@ private:
     ProgressionConfig c_;
     ProgressionStats st_;
     bool enabled_ = false, prevNight_ = false, forceNight_ = false, baseCaptured_ = false;
-    double startTime_ = 0, hotUpdated_ = -1e9, lastSirenSpawn_ = -1e9, sirenCheck_ = -1e9;
+    double startTime_ = 0, lastMaterialize_ = -1e9, hotUpdated_ = -1e9, lastSirenSpawn_ = -1e9, sirenCheck_ = -1e9;
     float spawnDist_ = 420.f, baseSpeed_ = 1.6f, baseAwareness_ = 60.f, baseDamage_ = 12.f;
     uint32_t rng_ = 0x2545F491u;
     struct Heat { float v; double t; };

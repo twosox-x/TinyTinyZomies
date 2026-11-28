@@ -249,6 +249,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
         return true;
     }
     if (fortMetric(w, m, a, k, out, err)) return err.empty();   // B2 metrics (FortScript.cpp)
+    if (progressionMetric(w, m, a, k, out, err)) return err.empty();   // R16 progression / economy / sirens (Progression.cpp)
     if (buildingMetric(w, m, a, k, out, err)) return err.empty();   // B3a metrics (BuildingGame.cpp)
     if (verticalMetric(w, m, a, k, out, err)) return err.empty();   // B3b metrics (VerticalScript.cpp)
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
@@ -617,6 +618,8 @@ bool GameScript::tick(GameWorld& world, double time) {
                                     ctx.nav ? ctx.nav->surface(t.pos[k].x, t.pos[k].z) : 0.f, ctx.nav ? (int)ctx.nav->walkable(t.pos[k].x, t.pos[k].z) : 0);
         } else if (L.verb == "expect") {
             expect(world, L);
+        } else if (std::string perr; progressionVerb(world, L, perr)) {   // R16 verbs (Progression.cpp)
+            if (!perr.empty()) bad(perr.c_str());
         } else if (std::string ferr; fortVerb(world, L, ferr)) {   // B2 verbs (FortScript.cpp)
             if (!ferr.empty()) bad(ferr.c_str());
         } else if (std::string berr; buildingVerb(world, L, berr)) {   // B3a verbs (BuildingGame.cpp)

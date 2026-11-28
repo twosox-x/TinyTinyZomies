@@ -1,0 +1,68 @@
+# Owner R16 #9 / #10 / #15: progression director (first shot -> day 1, +5 %/night hordes from the noise hot spot,
+# night hostility), income breakdown, siren cars (crowd, persistent attractor, lights, destroyed -> silent).
+# Exact-count run: the director is switched on by the script (the real game, without --count, has it on). Run:
+#   ./build-r16a/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_progression.txt
+at 0.0  director on
+at 0.0  tod 12 1
+at 0.1  expect prog_started == 0
+at 0.1  expect prog_day == 0
+# documented numbers (config "progression", UNAPPROVED): night 10 = hordes of hundreds, night 50 = thousands
+at 0.1  expect prog_size_at 0 == 180
+at 0.1  expect prog_size_at 10 >= 250
+at 0.1  expect prog_size_at 10 < 1000
+at 0.1  expect prog_hordes_at 10 == 3
+at 0.1  expect prog_size_at 50 >= 1000
+at 0.1  expect prog_hordes_at 50 == 11
+# economy breakdown
+at 0.2  expect eco_base == 300
+at 0.2  expect eco_territory == 0
+at 0.2  expect eco_kills == 0
+at 0.1  buy rifle -11 117
+at 24   expect landed == 5
+at 25   spawn 40 25 140 8                  # zombies near the squad: the first shot starts the director
+at 45   expect prog_started == 1
+at 45   expect prog_day == 1
+at 45   expect prog_heat > 0
+at 45   expect prog_hot_x > -60
+at 45   expect prog_hot_x < 40
+at 45   expect eco_kills > 0               # kills pay (kill reward x kills of the last minute)
+at 45   expect eco_kills_min > 0
+at 45   expect eco_total > 300
+at 45   expect prog_speed_mul == 1         # day
+# first night: one horde of 189 forms 100 m from the hot spot (inside the window here) and materializes
+at 46   director dist 100
+at 46   tod 17.99 1
+at 50   expect prog_night == 1
+at 50   expect prog_nights == 1
+at 50   expect prog_day == 2
+at 50   expect prog_horde_size == 189
+at 50   expect prog_hordes_spawned == 1
+at 50   expect prog_speed_mul == 1.25
+at 50   expect prog_awareness_mul == 1.4
+at 50   expect prog_damage_mul == 1.3
+at 54   expect prog_materialized == 189
+at 54   expect prog_hordes_arrived == 1
+at 54   expect prog_pending == 0
+# far horde: aggregate, creeps toward the hot spot off screen
+at 55   director dist 2000
+at 55   director night
+at 56   expect prog_nights == 2
+at 56   expect prog_pending == 198
+at 56   expect prog_materialized == 189
+# back to day: hostility off
+at 57   tod 8 1
+at 58   expect prog_night == 0
+at 58   expect prog_speed_mul == 1
+# siren cars
+at 60   siren list
+at 60   expect siren_capable > 0
+at 60   expect siren_cars > 0
+at 60   siren camera
+at 64   expect siren_attractors >= 1
+at 64   expect siren_lights >= 1
+at 66   expect siren_spawned >= 900
+at 66   expect siren_crowds >= 1
+at 70   siren destroy
+at 76   expect siren_attractors == 0
+at 76   siren list
+at 77   end

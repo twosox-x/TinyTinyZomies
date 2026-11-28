@@ -1,6 +1,7 @@
 // GameWorld: integration of the gameplay modules (WS-D owns this file). Tick order: see GameWorld.h.
 #include "game/GameWorld.h"
 #include "audio/GameAudioBridge.h"   // [SOUND HOOK]
+#include "audio/Audio.h"             // [SOUND HOOK] sirens
 
 #include "app/App.h"
 #include "game/BuildingGame.h"
@@ -74,6 +75,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ctx_.flame = &flame_;
     rebuildNav(app);
     economy_.reset(cfg_);
+    progression_.reset(cfg_.progression, app.opt.count < 0);   // owner R16 #10 / #15: density-populated game only
     ctx_.cfg = &cfg_;
     ctx_.soldiers = &soldiers_;
     ctx_.squads = &squads_;
@@ -332,6 +334,14 @@ void GameWorld::tick(AppState& app) {
         for (const TerritoryNotice& n : tn) if (n.bad && n.text.find("reach") != std::string::npos) events_.cues.push_back({AudioCueKind::AlertBreach, {n.x, 0.f, n.z}, 1.f});   // [SOUND HOOK] real breaches only (R16 #18)
     }
     economy_.tick(ctx_);                                       // h
+    progression_.tick(app, ctx_, events_, horde_, cfg_);       // h' owner R16 #10 / #15: nights, heat map, hordes, sirens
+    {
+        sirenPos_.clear();
+        std::vector<uint32_t> sc;
+        app.vehicles.sirenCars(sc);
+        for (uint32_t i : sc) { const Vehicle& v = app.vehicles.vehicle(i); sirenPos_.push_back({v.p[0], v.p[1], v.p[2]}); }
+        audio::setSirens(sirenPos_);                           // [SOUND HOOK] live siren cars (destroyed ones drop out)
+    }
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i
     audio::bridgeTick(app, events_, soldiers_, horde_.contacts());                           // [SOUND HOOK] TickEvents -> audio (consumes cues)
     ctx_.time += kTickDt;

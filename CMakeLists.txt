@@ -78,6 +78,7 @@ set_target_properties(ttz_zstd PROPERTIES POSITION_INDEPENDENT_CODE ON)
 set(TTZ_GAME_CORE
   src/game/Config.cpp
   src/game/Economy.cpp
+  src/game/Progression.cpp
   src/game/Soldiers.cpp
   src/game/NavGrid.cpp
   src/game/SoldierAnim.cpp
@@ -149,6 +150,7 @@ add_executable(ttz
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/FortScript.cpp
+  src/game/ProgressionScript.cpp
   src/game/BuildingGame.cpp
   src/game/VerticalScript.cpp
   src/game/RoofScript.cpp

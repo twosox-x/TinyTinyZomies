@@ -52,6 +52,7 @@
 #include "game/HordeVertical.h"
 #include "game/Logistics.h"
 #include "game/NavGrid.h"
+#include "game/Progression.h"
 #include "game/SoldierAI.h"
 #include "game/SoldierAnim.h"
 #include "game/Soldiers.h"
@@ -102,6 +103,8 @@ public:
     const Deploy& deploy() const { return deploy_; }
     const Logistics& logistics() const { return logistics_; }
     const Economy& economy() const { return economy_; }
+    Progression& progression() { return progression_; }        // owner R16 #10 / #15 director + sirens
+    const Progression& progression() const { return progression_; }
     Economy& economyMut() { return economy_; }                 // 14e structures (StructuresGame.cpp charges)
     EngineerAI& engineers() { return engineers_; }              // 14d engineers (construction jobs, car clearing)
     Fortifications& fort() { return fort_; }                    // B2
@@ -145,6 +148,8 @@ private:
     SoldierAI ai_;
     Combat combat_;
     Economy economy_;
+    Progression progression_;
+    std::vector<V3> sirenPos_;
     Logistics logistics_;
     Deploy deploy_;
     Fortifications fort_;
