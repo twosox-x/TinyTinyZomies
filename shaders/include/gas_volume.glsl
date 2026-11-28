@@ -7,7 +7,7 @@
 #define MAX_GAS_BOXES 32
 layout(std140, set = GAS_SET, binding = 1) uniform GasVolumes {
     vec4 gLo[MAX_GAS_BOXES];   // xyz box min (m), w street level: the lowest ground under the gas (m)
-    vec4 gHi[MAX_GAS_BOXES];   // xyz box max (m)
+    vec4 gHi[MAX_GAS_BOXES];   // xyz box max (m), w voxel size (m; 0 = pick from gStyle.z)
     vec4 gOrigin;              // x originX, y originZ, z gas cell (m), w sim cell (m)
     uvec4 gDim;                // x gasW, y gasH, z simW, w simH
     vec4 gStyle;               // x opacity scale, y time (s), z voxel size per metre of distance (0 = 0.25 m), w max alpha

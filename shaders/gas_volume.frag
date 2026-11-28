@@ -84,6 +84,7 @@ void main() {
     float dist = length(0.5 * (lo + hi) - ro);
     float want = dist * gStyle.z;
     float v = gStyle.z <= 0.0 ? 0.25 : (want <= 0.25 ? 0.25 : (want <= 0.5 ? 0.5 : 1.0));
+    if (gHi[i].w > 0.0) v = gHi[i].w;   // CPU pick with hysteresis (CorpseGasRender::drawGasVolume)
     const int MAX_STEPS = 128;
     if ((t1 - t0) / v > 0.94 * float(MAX_STEPS) && v < 1.0) v *= 2.0;
     vec3 p = ro + rd * (t0 + 1e-4);
