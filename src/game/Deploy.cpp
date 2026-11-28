@@ -196,6 +196,10 @@ void roofLevels(const GameContext& ctx, V3 click, std::vector<V3>& starts) {
             else starts.push_back(near[k].second);
         }
     }
+    // owner r16 #1: never an enclosed pit level (walled in by taller parts of the building, no sight beyond it): a
+    // squad landed there can neither shoot out nor be reached, a crate there cannot be collected from the roof the
+    // squad stands on (stepped tower 8 84: the 143.95 level). Squads, crates and the roof tools all use this list.
+    starts.erase(std::remove_if(starts.begin(), starts.end(), [&](const V3& r) { return enclosedPit(nav, r); }), starts.end());
 }
 
 DropPlan Deploy::plan(const GameContext& ctx, SquadType type, V3 dest) const {
@@ -214,9 +218,6 @@ DropPlan Deploy::plan(const GameContext& ctx, SquadType type, V3 dest) const {
     {
         std::vector<V3> roofs;
         if (known) roofLevels(ctx, dest, roofs);
-        // owner r16 #1: never an enclosed pit level (walled in by taller parts of the building, no sight beyond it):
-        // a squad landed there can neither shoot out nor be reached (stepped tower 8 84: the 143.95 level)
-        roofs.erase(std::remove_if(roofs.begin(), roofs.end(), [&](const V3& r) { return enclosedPit(nav, r); }), roofs.end());
         for (const V3& start : roofs)
             if (planRoof(ctx, type, dest, start, p)) return p;
         // no inset spot on any of these roof levels (a very narrow ledge / ring): the plain surface snap below
