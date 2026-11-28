@@ -9,18 +9,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 
 namespace ttz::game {
 
 namespace {
 struct GasDraw {   // std140, == GasDraw in shaders/gas.vert
-    float origin[4];
-    uint32_t dim[4];
-    float style[4];
-};
-struct GasVolumeUniforms {   // std140, == GasVolumes in shaders/include/gas_volume.glsl
-    float lo[CorpseGasRender::kMaxGasBoxes][4];
-    float hi[CorpseGasRender::kMaxGasBoxes][4];
     float origin[4];
     uint32_t dim[4];
     float style[4];
@@ -74,10 +68,55 @@ bool CorpseGasRender::init(AppState& app, CorpseGas& gas) {
         if (gf) SDL_ReleaseGPUShader(gpu.device(), gf);
         if (!pipeVol_) SDL_Log("corpse gas: volume pipeline: %s (legacy puffs)", SDL_GetError());   // not fatal
     }
+    {   // half resolution: offscreen march (premultiplied over, no depth) + full-res composite (scene pass, depth tested)
+        SDL_GPUShader* gv = gpu.loadShader("gas_volume.vert", SDL_GPU_SHADERSTAGE_VERTEX);
+        SDL_GPUShader* gf = gpu.loadShader("gas_volume_half.frag", SDL_GPU_SHADERSTAGE_FRAGMENT);
+        SDL_GPUShader* pv = gpu.loadShader("post.vert", SDL_GPU_SHADERSTAGE_VERTEX);
+        SDL_GPUShader* cf = gpu.loadShader("gas_composite.frag", SDL_GPU_SHADERSTAGE_FRAGMENT);
+        if (gv && gf && pv && cf) {
+            SDL_GPUGraphicsPipelineCreateInfo hi{};
+            hi.vertex_shader = gv;
+            hi.fragment_shader = gf;
+            hi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            hi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+            hi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
+            hi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+            SDL_GPUColorTargetDescription hd{};
+            hd.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+            hd.blend_state.enable_blend = true;
+            hd.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            hd.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+            hd.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+            hd.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            hd.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+            hd.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+            hi.target_info.color_target_descriptions = &hd;
+            hi.target_info.num_color_targets = 1;
+            pipeHalf_ = SDL_CreateGPUGraphicsPipeline(gpu.device(), &hi);
+            ci.vertex_shader = pv;   // composite: the scene pass's targets / MSAA, depth tested (no write), premultiplied
+            ci.fragment_shader = cf;
+            ci.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            ctd.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            pipeComp_ = SDL_CreateGPUGraphicsPipeline(gpu.device(), &ci);
+            SDL_GPUSamplerCreateInfo si{};
+            si.min_filter = si.mag_filter = SDL_GPU_FILTER_LINEAR;
+            si.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+            si.address_mode_u = si.address_mode_v = si.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+            linear_ = SDL_CreateGPUSampler(gpu.device(), &si);
+        }
+        for (SDL_GPUShader* sh : {gv, gf, pv, cf}) if (sh) SDL_ReleaseGPUShader(gpu.device(), sh);
+        if (!pipeHalf_ || !pipeComp_ || !linear_) SDL_Log("corpse gas: half-res pipelines: %s (full res)", SDL_GetError());   // not fatal
+    }
     Renderer::Extension e;
+    e.offscreen = [this](SDL_GPUCommandBuffer* cmd, uint32_t w, uint32_t h) {
+        halfBoxes_ = 0;
+        if (!gas_ || !gas_->listBuffer() || !app_ || !app_->renderSettings.gasHalfRes || !pipeHalf_ || !pipeComp_ || !linear_) return;
+        drawHalf(cmd, w, h);
+    };
     e.draw = [this](SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer*, SDL_GPUBuffer*, SDL_GPUBuffer* corpseH) {
         if (!gas_ || !gas_->listBuffer() || !app_) return;
-        drawGasVolume(pass, cmd, corpseH);
+        if (app_->renderSettings.gasHalfRes && pipeHalf_ && pipeComp_ && linear_) composite(pass, cmd);
+        else drawGasVolume(pass, cmd, corpseH);
         const CrowdSim& sim = app_->sim;
         const SimUniforms su = sim.uniforms();
         GasDraw u{};
@@ -99,7 +138,14 @@ void CorpseGasRender::shutdown(AppState& app) {
     ext_ = 0;
     if (pipe_) SDL_ReleaseGPUGraphicsPipeline(app.gpu.device(), pipe_);
     if (pipeVol_) SDL_ReleaseGPUGraphicsPipeline(app.gpu.device(), pipeVol_);
-    pipe_ = pipeVol_ = nullptr;
+    if (pipeHalf_) SDL_ReleaseGPUGraphicsPipeline(app.gpu.device(), pipeHalf_);
+    if (pipeComp_) SDL_ReleaseGPUGraphicsPipeline(app.gpu.device(), pipeComp_);
+    if (halfTex_) SDL_ReleaseGPUTexture(app.gpu.device(), halfTex_);
+    if (linear_) SDL_ReleaseGPUSampler(app.gpu.device(), linear_);
+    pipe_ = pipeVol_ = pipeHalf_ = pipeComp_ = nullptr;
+    halfTex_ = nullptr;
+    linear_ = nullptr;
+    halfW_ = halfH_ = 0;
     gas_ = nullptr;
 }
 
@@ -108,9 +154,9 @@ void CorpseGasRender::shutdown(AppState& app) {
 // tile, clamped to the tile and snapped to the 1 m world grid (adjacent boxes share faces, never overlap, and their
 // voxel grids line up: no seams), from the lowest ground under the gas to the highest + the tallest fog top. The
 // nearest kMaxGasBoxes to the camera are drawn, far to near (translucent "over" compositing).
-void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* corpseH) {
+int CorpseGasRender::buildGasVolume() {
     gasBoxes_ = 0;
-    if (!voxelFog || !pipeVol_ || !gas_->ready() || gas_->stats().maxGas < 0.01f) { voxLod_.clear(); return; }
+    if (!voxelFog || !pipeVol_ || !gas_->ready() || gas_->stats().maxGas < 0.01f) { voxLod_.clear(); return 0; }
     constexpr float kTile = 16.f, kPad = 3.f, kMin = 0.01f;
     struct Box { int tx, tz; float x0, z0, x1, z1, y0, y1, g, d; };   // g: lowest ground under the gas
     std::vector<Box> boxes;
@@ -133,7 +179,7 @@ void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffe
                     it->g = std::min(it->g, gy);
                 }
         }
-    if (boxes.empty()) return;
+    if (boxes.empty()) return 0;
     const V3 eye = app_->camera.eye();
     for (Box& b : boxes) {
         b.x0 = std::floor(b.x0); b.z0 = std::floor(b.z0); b.x1 = std::ceil(b.x1); b.z1 = std::ceil(b.z1);
@@ -149,7 +195,8 @@ void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffe
     const float voxPerM = 2.f * std::tan(app_->camera.settings.fovY * 0.5f) / 720.f * 4.f;
     std::vector<VoxLod> lods;
     lods.reserve(boxes.size());
-    GasVolumeUniforms u{};
+    GasVolumeUniforms& u = volU_;
+    u = GasVolumeUniforms{};
     for (size_t k = 0; k < boxes.size(); ++k) {
         const Box& b = boxes[k];
         u.lo[k][0] = b.x0; u.lo[k][1] = b.y0; u.lo[k][2] = b.z0; u.lo[k][3] = b.g;
@@ -171,13 +218,77 @@ void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffe
     u.origin[0] = su.world.x; u.origin[1] = su.world.y; u.origin[2] = gas_->cellSize(); u.origin[3] = su.world.z;
     u.dim[0] = (uint32_t)gas_->width(); u.dim[1] = (uint32_t)gas_->height(); u.dim[2] = su.grid.x; u.dim[3] = su.grid.y;
     u.style[0] = hazeAlpha; u.style[1] = (float)app_->renderTime; u.style[2] = voxPerM; u.style[3] = gasMaxAlpha;
+    gasBoxes_ = (int)boxes.size();
+    return gasBoxes_;
+}
+
+void CorpseGasRender::drawGasVolume(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd, SDL_GPUBuffer* corpseH) {
+    const int n = buildGasVolume();
+    if (n <= 0) return;
+    const CrowdSim& sim = app_->sim;
     SDL_BindGPUGraphicsPipeline(pass, pipeVol_);
     SDL_GPUBuffer* fb[3] = {gas_->fieldBuffer(), sim.staticHeight(), corpseH ? corpseH : sim.corpseHeight()};
     SDL_BindGPUFragmentStorageBuffers(pass, 0, fb, 3);
-    SDL_PushGPUVertexUniformData(cmd, 1, &u, sizeof(u));
-    SDL_PushGPUFragmentUniformData(cmd, 1, &u, sizeof(u));
-    SDL_DrawGPUPrimitives(pass, 36, (uint32_t)boxes.size(), 0, 0);
-    gasBoxes_ = (int)boxes.size();
+    SDL_PushGPUVertexUniformData(cmd, 1, &volU_, sizeof(volU_));
+    SDL_PushGPUFragmentUniformData(cmd, 1, &volU_, sizeof(volU_));
+    SDL_DrawGPUPrimitives(pass, 36, (uint32_t)n, 0, 0);
+}
+
+// Half resolution: the same boxes / march (gas_volume_half.frag) into an offscreen RGBA16F target cleared to
+// transparent, premultiplied "over" far to near (== the full-res blend order); no depth (the march never used the
+// scene depth: the near-face depth test moves to the composite, at full resolution).
+void CorpseGasRender::drawHalf(SDL_GPUCommandBuffer* cmd, uint32_t w, uint32_t h) {
+    sceneW_ = w; sceneH_ = h;
+    const int n = buildGasVolume();
+    if (n <= 0) return;
+    const uint32_t hw = std::max(1u, w / 2), hh = std::max(1u, h / 2);
+    SDL_GPUDevice* d = app_->gpu.device();
+    if (!halfTex_ || hw != halfW_ || hh != halfH_) {
+        if (halfTex_) SDL_ReleaseGPUTexture(d, halfTex_);
+        SDL_GPUTextureCreateInfo ti{};
+        ti.type = SDL_GPU_TEXTURETYPE_2D;
+        ti.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+        ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        ti.width = hw;
+        ti.height = hh;
+        ti.layer_count_or_depth = 1;
+        ti.num_levels = 1;
+        halfTex_ = SDL_CreateGPUTexture(d, &ti);
+        halfW_ = hw; halfH_ = hh;
+        if (!halfTex_) { halfW_ = halfH_ = 0; return; }
+    }
+    SDL_GPUColorTargetInfo ct{};
+    ct.texture = halfTex_;
+    ct.load_op = SDL_GPU_LOADOP_CLEAR;
+    ct.store_op = SDL_GPU_STOREOP_STORE;
+    ct.clear_color = {0.f, 0.f, 0.f, 0.f};
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, nullptr);
+    const CrowdSim& sim = app_->sim;
+    SDL_BindGPUGraphicsPipeline(pass, pipeHalf_);
+    SDL_GPUBuffer* fb[3] = {gas_->fieldBuffer(), sim.staticHeight(), sim.corpseHeight()};
+    SDL_BindGPUFragmentStorageBuffers(pass, 0, fb, 3);
+    SDL_PushGPUVertexUniformData(cmd, 1, &volU_, sizeof(volU_));
+    SDL_PushGPUFragmentUniformData(cmd, 1, &volU_, sizeof(volU_));
+    SDL_DrawGPUPrimitives(pass, 36, (uint32_t)n, 0, 0);
+    SDL_EndGPURenderPass(pass);
+    halfBoxes_ = n;
+}
+
+// Composite (scene pass, after the characters, before DOF): fullscreen, bilinear upsample of the premultiplied gas,
+// per-pixel depth = the exact entry into the nearest gas box, depth tested against the scene (gas_composite.frag).
+void CorpseGasRender::composite(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd) {
+    if (halfBoxes_ <= 0 || !halfTex_) return;
+    M4 ivp;
+    invert(app_->renderer.frameViewProj(), ivp);
+    struct { float ivp[16]; float cp[4]; } cu{};
+    std::memcpy(cu.ivp, ivp.m, sizeof(cu.ivp));
+    cu.cp[0] = (float)sceneW_; cu.cp[1] = (float)sceneH_; cu.cp[2] = (float)halfBoxes_;
+    SDL_BindGPUGraphicsPipeline(pass, pipeComp_);
+    SDL_GPUTextureSamplerBinding tb{halfTex_, linear_};
+    SDL_BindGPUFragmentSamplers(pass, 0, &tb, 1);
+    SDL_PushGPUFragmentUniformData(cmd, 1, &volU_, sizeof(volU_));
+    SDL_PushGPUFragmentUniformData(cmd, 2, &cu, sizeof(cu));
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 }
 
 void CorpseGasRender::noteFlames(const std::vector<FxEvent>& fx, double time, float range) {

@@ -42,7 +42,26 @@ private:
     CorpseGas* gas_ = nullptr;
     SDL_GPUGraphicsPipeline* pipe_ = nullptr;
     SDL_GPUGraphicsPipeline* pipeVol_ = nullptr;   // gas voxel fog
+    // half resolution (RenderSettings::gasHalfRes): offscreen march into an RGBA16F target (premultiplied colour +
+    // coverage), composited in the scene pass with exact full-res occlusion (shaders/gas_composite.frag)
+    SDL_GPUGraphicsPipeline* pipeHalf_ = nullptr;
+    SDL_GPUGraphicsPipeline* pipeComp_ = nullptr;
+    SDL_GPUTexture* halfTex_ = nullptr;
+    SDL_GPUSampler* linear_ = nullptr;
+    uint32_t halfW_ = 0, halfH_ = 0, sceneW_ = 0, sceneH_ = 0;
+    int halfBoxes_ = 0;   // boxes marched into halfTex_ this frame (0 = nothing to composite)
     int gasBoxes_ = 0;
+    struct GasVolumeUniforms {   // std140, == GasVolumes in shaders/include/gas_volume.glsl
+        float lo[kMaxGasBoxes][4];
+        float hi[kMaxGasBoxes][4];
+        float origin[4];
+        uint32_t dim[4];
+        float style[4];
+    };
+    GasVolumeUniforms volU_{};
+    int buildGasVolume();   // boxes + voxel LOD + uniforms (volU_) for this frame; returns the box count
+    void drawHalf(SDL_GPUCommandBuffer* cmd, uint32_t w, uint32_t h);
+    void composite(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* cmd);
     // voxel size per 16 m gas tile last frame (hysteresis on the 0.25 / 0.5 / 1 m LOD thresholds: a box near a threshold
     // keeps its voxel size until the camera moves 10 % past it, no per-frame flipping of the march cost)
     struct VoxLod { int tx, tz; float v; };
