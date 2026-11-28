@@ -250,7 +250,7 @@ bool Structures::occupy(GameContext& ctx, SquadId squad, int t, std::string& msg
     if (!T.solid()) { msg = "the tower is not built yet"; return false; }
     Squad* sq = ctx.squads->get(squad);
     if (!sq) { msg = "no squad"; return false; }
-    if (sq->type == SquadType::Engineer || sq->type == SquadType::Flamethrower) { msg = "only snipers and riflemen man towers (PROPOSED)"; return false; }
+    if (sq->type == SquadType::Engineer || sq->type == SquadType::Flamethrower) { msg = "Only snipers and riflemen can man towers"; return false; }
     SoldierPool& P = *ctx.soldiers;
     const StructureConfig& S = ctx.cfg->structures;
     const int cap = std::clamp(S.towerCapacity, 1, 4);

@@ -18,12 +18,15 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace ttz::game {
 
 namespace {
 float mS = 1.f;
+constexpr ImGuiID kAppearId = 0x4D454E55u;   // menu fade-in tween
 ImFont* mF = nullptr;    // Archivo medium
 ImFont* mFB = nullptr;   // Archivo bold
 
@@ -41,15 +44,27 @@ void hoverTick(ImGuiID id, bool hov) {
     if (!hov) { if (last == id) last = 0; return; }
     if (last != id) { last = id; audio::ui("ui_hover"); }   // [UI SOUND via D's audio::ui]
 }
-// shade from the left: the world goes dark behind the words, fading out towards the right
-void shade(ImDrawList* dl, float wide, float base) {
+// shade from the left: the world dims (base), then a horizontal gradient (x fraction, alpha stops) darkens the words' side
+void shade(ImDrawList* dl, float base, std::initializer_list<std::pair<float, float>> stops, float a = 1.f) {
     const ImVec2 D = ImGui::GetIO().DisplaySize;
-    dl->AddRectFilled(ImVec2(0, 0), D, IM_COL32(0, 0, 0, (int)(255 * base)));
-    const float w = D.x * wide;
-    dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(w, D.y), IM_COL32(6, 7, 4, 215), IM_COL32(6, 7, 4, 0), IM_COL32(6, 7, 4, 0), IM_COL32(6, 7, 4, 215));
+    dl->AddRectFilled(ImVec2(0, 0), D, IM_COL32(0, 0, 0, (int)(255 * base * a)));
+    const std::pair<float, float>* prev = nullptr;
+    for (const auto& st : stops) {
+        if (prev) {
+            const ImU32 c0 = IM_COL32(6, 7, 5, (int)(255 * prev->second * a)), c1 = IM_COL32(6, 7, 5, (int)(255 * st.second * a));
+            dl->AddRectFilledMultiColor(ImVec2(std::round(D.x * prev->first), 0), ImVec2(std::round(D.x * st.first), D.y), c0, c1, c1, c0);
+        }
+        prev = &st;
+    }
+}
+// text squeezed horizontally (the preview's font-stretch on the title), with the HUD drop shadow
+void condText(ImDrawList* dl, ImFont* f, float x, float y, ImU32 col, float px, const char* t, float stretch) {
+    const int v0 = dl->VtxBuffer.Size;
+    hs::textShadow(dl, f, px * mS, ImVec2(x, y), col, t);
+    for (int i = v0; i < dl->VtxBuffer.Size; ++i) dl->VtxBuffer[i].pos.x = x + (dl->VtxBuffer[i].pos.x - x) * stretch;
 }
 // a big plain word: hover lifts it (slides right a touch, brighter), `on` = gold with a pop when it switches on
-bool word(ImDrawList* dl, const char* id, const char* label, float x, float y, float px, bool on, bool dim) {
+bool word(ImDrawList* dl, const char* id, const char* label, float x, float y, float px, bool on, bool dim, ImU32 hovCol = IM_COL32(255, 255, 255, 255)) {
     const ImVec2 ts = msize(mFB, px, label);
     bool hov = false;
     const bool clicked = mhit(id, ImVec2(x - 6 * mS, y), ImVec2(x + ts.x + 14 * mS, y + ts.y), &hov);
@@ -58,18 +73,19 @@ bool word(ImDrawList* dl, const char* id, const char* label, float x, float y, f
     if (clicked) hs::kick(gid);
     const float lift = hs::tween(gid, hov ? 1.f : 0.f, 16.f);
     const float pop = hs::springPop(hs::pulse(gid, 0.3f));
-    const ImU32 col = on ? hs::kGold : hov ? hs::kBone : dim ? alphaOf(hs::kDim, 0.55f) : alphaOf(hs::kBone, 0.82f);
-    mtext(dl, mFB, x + lift * 8 * mS, y - lift * 2 * mS - (pop - 1.f) * ts.y * 0.5f, col, px * pop, label);
+    const ImU32 col = on ? hs::kGold : hov ? hovCol : dim ? hs::kMute : hs::kBone;
+    mtext(dl, mFB, x + lift * 6 * mS, y - (pop - 1.f) * ts.y * 0.5f, col, px * pop, label);
     return clicked;
 }
 // small text link ("Cancel", "Back")
-bool link(ImDrawList* dl, const char* id, const char* label, float x, float y, ImU32 col) {
-    const ImVec2 ts = msize(mF, 14.f, label);
+bool link(ImDrawList* dl, const char* id, const char* label, float x, float y, ImU32 col, float px = 14.f, bool bold = false) {
+    ImFont* lf = bold ? mFB : mF;
+    const ImVec2 ts = msize(lf, px, label);
     bool hov = false;
     const bool c = mhit(id, ImVec2(x, y), ImVec2(x + ts.x, y + ts.y + 3 * mS), &hov);
     hoverTick(ImGui::GetID(id), hov);
-    mtext(dl, mF, x, y, hov ? hs::kBone : col, 14.f, label);
-    dl->AddLine(ImVec2(x, y + ts.y + 1 * mS), ImVec2(x + ts.x, y + ts.y + 1 * mS), alphaOf(hov ? hs::kBone : col, 0.6f), 1.f * mS);
+    mtext(dl, lf, x, y, hov ? IM_COL32(255, 255, 255, 255) : col, px, label);
+    if (hov) dl->AddLine(ImVec2(x, y + ts.y + 2 * mS), ImVec2(x + ts.x, y + ts.y + 2 * mS), alphaOf(IM_COL32(255, 255, 255, 255), 0.7f), 1.f * mS);
     return c;
 }
 // slider with a gliding fill; returns true while it changed this frame. `v` 0..1; `released` set when the drag ends.
@@ -125,17 +141,22 @@ bool speakerBtn(ImDrawList* dl, const char* id, float x, float y, bool muted) {
 void keycap(ImDrawList* dl, float& x, float y, const char* k) {
     const ImVec2 ts = msize(mFB, 12.f, k);
     const float w = std::max(20 * mS, ts.x + 12 * mS), h = 20 * mS;
+    if (!dl) { x += w + 4 * mS; return; }
     dl->AddRectFilled(ImVec2(x, y + 2 * mS), ImVec2(x + w, y + h + 2 * mS), IM_COL32(120, 114, 96, 255), 3 * mS);
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), hs::kBone, 3 * mS);
     dl->AddText(mFB, 12.f * mS, ImVec2(x + (w - ts.x) * 0.5f, y + (h - ts.y) * 0.5f), hs::kInk, k);
     x += w + 4 * mS;
 }
 void sep(ImDrawList* dl, float& x, float y, const char* s) {
-    mtext(dl, mF, x, y + 2 * mS, hs::kMute, 13.f, s);
+    if (dl) mtext(dl, mF, x, y + 2 * mS, hs::kMute, 13.f, s);
     x += msize(mF, 13.f, s).x + 4 * mS;
 }
-// a key row: keys as "Ctrl&1" (caps joined with a drawn +), "/" between alternatives, "-" for ranges
-void keyRow(ImDrawList* dl, float x, float y, float descX, const char* keys, const char* desc) {
+// a key row: keys as "Ctrl&1" (caps joined with a drawn +), "/" between alternatives, "-" for ranges. The caps end at
+// `keyEnd` (right-aligned, so the eye reads down the keys), the text starts at descX and wraps at descW.
+// dl == nullptr: only measures. Returns the width of the caps (measure) or the row height (draw).
+float keyRow(ImDrawList* dl, float keyEnd, float y, float descX, float descW, const char* keys, const char* desc) {
+    if (dl) { const float kw = keyRow(nullptr, 0.f, 0.f, 0.f, 0.f, keys, desc); keyEnd -= kw; }
+    const float x = keyEnd;
     char buf[96]; std::snprintf(buf, sizeof(buf), "%s", keys);
     float cx = x;
     char* p = buf;
@@ -149,21 +170,26 @@ void keyRow(ImDrawList* dl, float x, float y, float descX, const char* keys, con
         else if (d == '~') sep(dl, cx, y, "-");
         p = d ? q + 1 : q;
     }
-    mtext(dl, mF, descX, y + 2 * mS, alphaOf(hs::kBone, 0.9f), 14.f, desc);
+    if (!dl) return cx - x - 4 * mS;
+    const float px = 14.f * mS;
+    const ImVec2 ds = mF->CalcTextSizeA(px, FLT_MAX, descW, desc);
+    dl->AddText(mF, px, ImVec2(descX, y + 3 * mS + 1 * mS), IM_COL32(0, 0, 0, 170), desc, nullptr, descW);
+    dl->AddText(mF, px, ImVec2(descX, y + 3 * mS), hs::kBone, desc, nullptr, descW);
+    return std::max(29.f * mS, ds.y + 12 * mS);
 }
 struct KRow { const char* keys; const char* desc; };
 struct KGroup { const char* title; const char* icon; std::vector<KRow> rows; };
 // the real bindings (GameUI.cpp handleEvent, HudBar.cpp actionHotkey, FortUI.cpp, BuildingGame.cpp, App.cpp)
 const std::vector<KGroup>& keyGroups() {
     static const std::vector<KGroup> g = {
-        {"Dock", "crate", {{"1~7", "Pick a card in the open tab"}, {"Tab/Shift&Tab", "Next / previous tab"}}},
-        {"Squads", "troops", {{"Ctrl&1~9", "Select squad n"}, {"Ctrl&Shift&1~9", "Add squad n"}, {".", "Next squad"}, {"H", "Halt"},
-                              {"G", "Garrison (building selected)"}}},
+        {"Dock", "crate", {{"1~7", "Pick a counter in the open category"}, {"Tab/Shift&Tab", "Next / previous category"}}},
+        {"Squads", "troops", {{"Ctrl&1~9", "Select squad n; Shift adds"}, {".", "Next squad"}, {"H", "Halt"},
+                              {"G", "Garrison a building"}}},
         {"Placing", "build", {{"Q/E", "Rotate 15\xC2\xB0"}, {"T", "Rotate 90\xC2\xB0"}, {"Enter", "Finish wall"}, {"Backspace", "Remove last point"},
                               {"Shift", "Snap wall to 15\xC2\xB0"}, {"Ctrl&Z", "Undo build"}, {"Esc", "Cancel"}}},
         {"Camera", "eye", {{"W/A/S/D", "Pan (or arrow keys)"}, {"Shift", "Pan faster"}, {"Q/E", "Turn, when not placing"}, {"Wheel", "Zoom"},
-                           {"Alt&Drag", "Rotate"}}},
-        {"System", "cog", {{"Esc", "Cancel, deselect, then pause"}, {"Space", "Pause"}, {"+/-", "Game speed"}, {"F12", "Screenshot"},
+                           {"Right drag", "Pan"}, {"Alt&Left drag", "Rotate"}}},
+        {"System", "cog", {{"Esc", "Cancel, then deselect, then pause"}, {"Space", "Pause"}, {"+/-", "Game speed"}, {"F12", "Screenshot"},
                            {"F1", "Hide the interface"}}},
     };
     return g;
@@ -236,9 +262,10 @@ void GameUI::saveSettings(AppState& app) {
 
 void GameUI::drawMenus(AppState& app) {
     if (!settingsLoaded_ && app.window) loadSettings(app);
-    if (app.window && settingsLoaded_ && pauseMenu_ && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
-    // the main menu: once at the start of a windowed game (app.window null = headless: never)
-    if (!mainMenuDone_) { mainMenuDone_ = true; if (app.window) { mainMenu_ = true; menuConfirm_ = 0; } }
+    if (app.window && settingsLoaded_ && (pauseMenu_ || mainMenu_) && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
+    // the main menu: once at the start of a windowed game (app.window null = headless: never; --skip-menu: never)
+    if (!mainMenuDone_) { mainMenuDone_ = true; if (app.window && !app.opt.skipMenu) { mainMenu_ = true; menuConfirm_ = 0; pausePage_ = 0; } }
+    app.menuDrift = mainMenu_ && app.window;   // [UI MENU HOOK] App: slow camera orbit, no camera input
     if (!mainMenu_) {
         if (pauseMenu_ && !app.paused && !menuForced_) pauseMenu_ = false;   // unpaused elsewhere (Space)
         if (!pauseMenu_) menuForced_ = false;
@@ -247,7 +274,7 @@ void GameUI::drawMenus(AppState& app) {
             pauseWasOpen_ = pauseMenu_;
             pausePage_ = 0; menuConfirm_ = 0;
         }
-        if (!pauseMenu_) return;
+        if (!pauseMenu_) { if (app.window) hs::tween(kAppearId, 0.f, 1000.f); return; }   // the next open fades in again
     }
     const ImGuiStyle& st = ImGui::GetStyle();
     const ImGuiIO& io = ImGui::GetIO();
@@ -269,79 +296,138 @@ void GameUI::drawMenus(AppState& app) {
     ImGui::PopStyleVar(2);
     if (!open) { ImGui::End(); return; }
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float left = std::round(D.x * 0.06f);
+    const bool windowed = app.window != nullptr;
+    // fade in on open (headless: at rest)
+    const float appear = windowed ? hs::tween(kAppearId, 1.f, 9.f) : 1.f;
+    if (mainMenu_ && !menuForced_) app.paused = true;   // nothing moves behind the main menu until New game
 
-    if (mainMenu_) {   // ---- main menu ---------------------------------------------------------------------------
-        app.paused = true;   // nothing moves behind it
-        shade(dl, 0.7f, 0.35f);
-        const float top = std::round(D.y * 0.5f - 190 * mS);
-        mtext(dl, mFB, left, top, hs::kBone, 54.f, "Tiny Tiny Zombies");
-        mtext(dl, mF, left + 3 * mS, top + 66 * mS, hs::kDim, 18.f, "Night of the Mini Dead");
-        const char* items[3] = {"Continue", "New game", "Quit"};
-        float y = top + 130 * mS;
-        for (int i = 0; i < 3; ++i) {
-            char id[32]; std::snprintf(id, sizeof(id), "##mm_%d", i);
-            const bool on = i == 2 && menuConfirm_;
-            if (word(dl, id, items[i], left, y, 34.f, on, menuConfirm_ && !on)) {
-                audio::ui("ui_select");   // [UI SOUND via D's audio::ui]
-                if (i < 2) { mainMenu_ = false; menuConfirm_ = 0; pauseMenu_ = false; pauseWasOpen_ = false; app.paused = false; }
-                else menuConfirm_ = !menuConfirm_;
-            }
-            y += 52 * mS;
-            if (on) {
-                mtext(dl, mF, left + 2 * mS, y - 6 * mS, hs::kDim, 14.f, "Quit the game?");
-                if (link(dl, "##mm_yes", "Quit", left + 2 * mS, y + 16 * mS, hs::kBad)) { audio::ui("ui_select"); app.quit = true; }
-                mtext(dl, mF, left + 42 * mS, y + 16 * mS, hs::kMute, 14.f, "\xC2\xB7");
-                if (link(dl, "##mm_no", "Cancel", left + 56 * mS, y + 16 * mS, hs::kDim)) { audio::ui("ui_select"); menuConfirm_ = 0; }
-                y += 44 * mS;
-            }
+    const float left = std::round(D.x * (mainMenu_ && pausePage_ == 0 ? 0.075f : 0.0625f));
+    const float top = std::round(D.y * 0.19f);
+    const float smallT = pausePage_ == 1 ? 1.f : 0.f;   // words shrink beside settings (headless: at rest)
+    const float small = windowed ? hs::tween(ImGui::GetID("##menu_small"), smallT, 14.f) : smallT;
+
+    if (pausePage_ == 2) {   // ---- key bindings: a full reference page over the dimmed world ----------------------------
+        shade(dl, 0.5f, {{0.f, 0.45f}, {1.f, 0.45f}}, appear);
+        const float hy = std::round(D.y * 0.085f);
+        condText(dl, mFB, left, hy, hs::kBone, 30.f, "Key bindings", 0.94f);
+        {   // Esc back, top right
+            const char* bk = "back";
+            const float bw = msize(mF, 13.f, bk).x;
+            float kx = D.x - left - bw - 8 * mS - msize(mFB, 12.f, "Esc").x - 12 * mS;
+            const float ky = hy + 6 * mS;
+            float kx0 = kx;
+            keycap(dl, kx0, ky, "Esc");
+            if (link(dl, "##keys_back", bk, kx0 + 4 * mS, ky + 3 * mS, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 0; }
+        }
+        const auto& G = keyGroups();
+        const int colOf[5] = {0, 0, 1, 2, 2};
+        const float gap = 24 * mS, colW = (D.x - 2 * left - 2 * gap) / 3.f;
+        float keyW[3] = {0, 0, 0};   // per column: the widest run of caps, so the text never sits on a key
+        for (size_t gi = 0; gi < G.size(); ++gi)
+            for (const KRow& r : G[gi].rows) keyW[colOf[gi]] = std::max(keyW[colOf[gi]], keyRow(nullptr, 0, 0, 0, 0, r.keys, r.desc));
+        const float y0 = hy + 56 * mS;
+        float colY[3] = {y0, y0, y0};
+        for (size_t gi = 0; gi < G.size(); ++gi) {
+            const int c = colOf[gi];
+            const float gx = left + c * (colW + gap);
+            float& gy = colY[c];
+            hs::icon(dl, G[gi].icon, ImVec2(gx + 8 * mS, gy + 10 * mS), 16 * mS, hs::kDim, true);
+            mtext(dl, mFB, gx + 23 * mS, gy, hs::kBone, 17.f, G[gi].title);
+            gy += 30 * mS;
+            const float kw = std::min(keyW[c], colW * 0.55f);
+            const float keyEnd = gx + std::max(kw, 60 * mS) + 4 * mS, descX = keyEnd + 12 * mS;
+            for (const KRow& r : G[gi].rows) gy += keyRow(dl, keyEnd, gy, descX, std::max(40 * mS, gx + colW - descX), r.keys, r.desc);
+            gy += 18 * mS;
         }
         ImGui::End();
         return;
     }
 
-    // ---- pause: words on the left, settings column / key bindings page beside them ------------------------------
-    shade(dl, pausePage_ ? 0.85f : 0.5f, 0.28f);
-    const float top = std::round(D.y * 0.5f - 210 * mS);
-    hs::icon(dl, "pause", ImVec2(left + 7 * mS, top + 9 * mS), 14 * mS, hs::kBone, true);
-    mtext(dl, mF, left + 20 * mS, top, hs::kBone, 15.f, "Paused");
-    const bool windowed = app.window != nullptr;
-    const char* items[4] = {"Resume", "Settings", "Key bindings", windowed ? "Quit to menu" : "Quit"};
-    float y = top + 34 * mS;
-    for (int i = 0; i < 4; ++i) {
-        char id[32]; std::snprintf(id, sizeof(id), "##pm_%d", i);
-        const bool on = (i == 1 && pausePage_ == 1) || (i == 2 && pausePage_ == 2) || (i == 3 && menuConfirm_);
-        const bool dim = (pausePage_ || menuConfirm_) && !on;
-        if (word(dl, id, items[i], left, y, 38.f, on, dim)) {
-            if (i == 0) { pauseMenu_ = false; app.paused = false; }   // the close sound plays on the transition
-            else {
-                audio::ui("ui_select");   // [UI SOUND via D's audio::ui]
-                if (i == 3) { menuConfirm_ = !menuConfirm_; pausePage_ = 0; }
-                else { pausePage_ = pausePage_ == i ? 0 : i; menuConfirm_ = 0; }
-            }
-        }
-        y += 58 * mS;
-        if (i == 3 && menuConfirm_) {
-            mtext(dl, mF, left + 2 * mS, y - 8 * mS, hs::kDim, 14.f, windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?");
-            if (link(dl, "##pm_yes", "Quit", left + 2 * mS, y + 14 * mS, hs::kBad)) {
-                audio::ui("ui_select");
-                if (windowed) { mainMenu_ = true; pauseMenu_ = false; pauseWasOpen_ = false; menuConfirm_ = 0; }
-                else app.quit = true;
-            }
-            mtext(dl, mF, left + 42 * mS, y + 14 * mS, hs::kMute, 14.f, "\xC2\xB7");
-            if (link(dl, "##pm_no", "Cancel", left + 56 * mS, y + 14 * mS, hs::kDim)) { audio::ui("ui_select"); menuConfirm_ = 0; }
-        }
+    if (mainMenu_) {
+        // vignette: dark on the left behind the words, the edges darkened
+        shade(dl, 0.f, {{0.f, 0.82f}, {0.3f, 0.5f}, {0.52f, 0.f}}, appear);
+        const float eh = D.y * 0.28f, ew = D.x * 0.2f;
+        const ImU32 e0 = IM_COL32(0, 0, 0, (int)(150 * appear)), e1 = IM_COL32(0, 0, 0, 0);
+        dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(D.x, eh), e0, e0, e1, e1);
+        dl->AddRectFilledMultiColor(ImVec2(0, D.y - eh), D, e1, e1, e0, e0);
+        dl->AddRectFilledMultiColor(ImVec2(D.x - ew, 0), D, e1, e0, e0, e1);
+        if (pausePage_ == 1) shade(dl, 0.f, {{0.f, 0.6f}, {0.46f, 0.7f}, {0.62f, 0.4f}, {0.8f, 0.f}}, appear);
+    } else {
+        shade(dl, 0.3f, pausePage_ == 1 ? std::initializer_list<std::pair<float, float>>{{0.f, 0.94f}, {0.46f, 0.88f}, {0.62f, 0.5f}, {0.8f, 0.f}}
+                                       : std::initializer_list<std::pair<float, float>>{{0.f, 0.93f}, {0.22f, 0.82f}, {0.4f, 0.35f}, {0.55f, 0.f}}, appear);
     }
 
-    const float cx = left + 300 * mS;
+    // ---- the words (pause: Resume / Settings / Key bindings / Quit; main: New game / Settings / Key bindings / Quit) ----
+    float y;
+    if (mainMenu_ && pausePage_ == 0) {   // title: "Tiny" + small "tiny", big condensed "Zombies" with a figure, tagline
+        const float ty = std::round(D.y * 0.17f);
+        condText(dl, mFB, left + 4 * mS, ty, hs::kBone, 30.f, "Tiny", 0.9f);
+        const float tw = msize(mFB, 30.f, "Tiny").x * 0.9f;
+        condText(dl, mFB, left + 4 * mS + tw + 8 * mS, ty + 30 * mS * 0.27f, hs::kBone, 21.f, "tiny", 0.9f);
+        const float zy = ty + 26 * mS;
+        condText(dl, mFB, left, zy, hs::kBone, 104.f, "Zombies", 0.86f);
+        const ImVec2 zs = msize(mFB, 104.f, "Zombies");
+        hs::icon(dl, "zombie", ImVec2(left + zs.x * 0.86f + 16 * mS, zy + zs.y * 0.86f - 22 * mS), 28 * mS, hs::kBone, true);
+        mtext(dl, mFB, left + 5 * mS, zy + zs.y * 0.86f + 6 * mS, hs::kDim, 13.f, "Night of the Mini Dead");
+        y = std::round(D.y * 0.5f);
+    } else {
+        if (!mainMenu_) {
+            hs::icon(dl, "pause", ImVec2(left + 6 * mS, top + 7 * mS), 12 * mS, hs::kDim, true);
+            mtext(dl, mFB, left + 18 * mS, top, hs::kDim, 13.f, "Paused");
+        }
+        y = top + (mainMenu_ ? 0.f : 27 * mS);
+    }
+    const char* pItems[4] = {"Resume", "Settings", "Key bindings", windowed ? "Quit to menu" : "Quit"};
+    const char* mItems[4] = {"New game", "Settings", "Key bindings", "Quit"};
+    const char* const* items = mainMenu_ ? mItems : pItems;
+    const float big = mainMenu_ ? 26.f : 32.f;
+    const float px = big + (15.f - big) * small;
+    const float step = (mainMenu_ ? 37.f + (22.f - 37.f) * small : 48.f + (22.f - 48.f) * small) * mS;
+    for (int i = 0; i < 4; ++i) {
+        char id[32]; std::snprintf(id, sizeof(id), mainMenu_ ? "##mm_%d" : "##pm_%d", i);
+        const bool on = (i == 1 && pausePage_ == 1) || (i == 3 && menuConfirm_);
+        const bool dim = (pausePage_ || menuConfirm_) && !on;
+        if (word(dl, id, items[i], left, y, px, on, dim, mainMenu_ ? hs::kGold : IM_COL32(255, 255, 255, 255))) {
+            if (i != 0 || mainMenu_) audio::ui("ui_select");   // [UI SOUND via D's audio::ui] (Resume: the close sound)
+            if (i == 0) {
+                if (mainMenu_) { mainMenu_ = false; menuForced_ = false; menuConfirm_ = 0; pausePage_ = 0; pauseMenu_ = false; pauseWasOpen_ = false; app.paused = false; app.menuDrift = false; }
+                else { pauseMenu_ = false; app.paused = false; }   // the close sound plays on the transition
+            } else if (i == 3) { menuConfirm_ = !menuConfirm_; pausePage_ = 0; }
+            else { pausePage_ = pausePage_ == i ? 0 : i; menuConfirm_ = 0; }
+        }
+        y += step;
+        if (i == 3 && menuConfirm_) {   // inline confirm, in place under the word
+            const char* q = mainMenu_ ? "Quit to desktop?" : windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?";
+            const float qpx = 13.f * mS, qw = 220 * mS;
+            const ImVec2 qs = mF->CalcTextSizeA(qpx, FLT_MAX, qw, q);
+            const float qx = left + 6 * mS, qy = y - 4 * mS;
+            dl->AddText(mF, qpx, ImVec2(qx, qy + 1 * mS), IM_COL32(0, 0, 0, 170), q, nullptr, qw);
+            dl->AddText(mF, qpx, ImVec2(qx, qy), hs::kDim, q, nullptr, qw);
+            const float by = qy + qs.y + 6 * mS;
+            if (link(dl, mainMenu_ ? "##mm_yes" : "##pm_yes", "Quit", qx, by, hs::kBad, 15.f, true)) {
+                audio::ui("ui_select");
+                if (mainMenu_ || !windowed) app.quit = true;
+                else { mainMenu_ = true; pauseMenu_ = false; pauseWasOpen_ = false; menuConfirm_ = 0; pausePage_ = 0; }
+            }
+            const float qw2 = msize(mFB, 15.f, "Quit").x;
+            mtext(dl, mF, qx + qw2 + 8 * mS, by, hs::kMute, 15.f, "\xC2\xB7");
+            if (link(dl, mainMenu_ ? "##mm_no" : "##pm_no", "Cancel", qx + qw2 + 22 * mS, by, hs::kBone, 15.f, true)) { audio::ui("ui_select"); menuConfirm_ = 0; }
+        }
+    }
+    if (mainMenu_ && pausePage_ == 0) {
+        char ver[48]; std::snprintf(ver, sizeof(ver), "v%s", "0.1");
+        mtext(dl, mFB, 14 * mS, D.y - 10 * mS - msize(mFB, 11.f, ver).y, alphaOf(hs::kBone, 0.4f), 11.f, ver);
+    }
+
     if (pausePage_ == 1) {   // ---- settings column (fixed size) ------------------------------------------------
-        float sy = top + 4 * mS;
-        const float labelW = 130 * mS, sw = 200 * mS;
-        auto head = [&](const char* t) { mtext(dl, mFB, cx, sy, hs::kBone, 19.f, t); sy += 34 * mS; };
-        auto label = [&](const char* t) { mtext(dl, mF, cx, sy, alphaOf(hs::kBone, 0.85f), 15.f, t); };
+        const float cx = left + 254 * mS;
+        float sy = top + 18 * mS;
+        const float labelW = 149 * mS, sw = 215 * mS, rowH = 30.5f * mS;
+        auto head = [&](const char* t) { mtext(dl, mFB, cx, sy, hs::kBone, 18.f, t); sy += 31 * mS; };
+        auto label = [&](const char* t, float dx = 0.f) { mtext(dl, mF, cx + dx, sy, alphaOf(hs::kBone, 0.85f), 13.5f, t); };
+        auto value = [&](const char* t, ImU32 c) { const ImVec2 vs = msize(mFB, 13.f, t); mtext(dl, mFB, cx + labelW + 20 * mS + sw + 51 * mS - vs.x, sy, c, 13.f, t); };
         head("Audio");
-        // master + the 5 mixer buses (audio::setMasterVolume / setBusVolume, session D's API). Slider 0..100 % = 0..1
-        // linear (1 = the mixed default level); the speaker icon mutes. Values live in GameUI (not persisted yet).
+        // master + the 5 mixer buses (audio::setMasterVolume / setBusVolume). Slider 0..100 % = 0..1 linear; the speaker mutes
         static const char* kNames[6] = {"Master", "Effects", "Voices / radio", "Ambience", "UI", "Music"};
         static const audio::Bus kBus[6] = {audio::Bus::Count, audio::Bus::Sfx, audio::Bus::Voice, audio::Bus::Amb, audio::Bus::Ui, audio::Bus::Music};
         for (int k = 0; k < 6; ++k) {
@@ -352,13 +438,13 @@ void GameUI::drawMenus(AppState& app) {
             char sid[32], mid[32];
             std::snprintf(sid, sizeof(sid), "##set_vol%d", k); std::snprintf(mid, sizeof(mid), "##set_mute%d", k);
             label(kNames[k]);
-            if (slider(dl, sid, cx + labelW, sy, sw, busVol_[k], busMute_[k]) && !busMute_[k]) apply();
-            if (speakerBtn(dl, mid, cx + labelW + sw + 14 * mS, sy, busMute_[k])) { busMute_[k] = !busMute_[k]; apply(); audio::ui("ui_select"); }
-            char pct[16]; std::snprintf(pct, sizeof(pct), "%d%%", (int)std::lround(busVol_[k] * 100.f));
-            mtext(dl, mF, cx + labelW + sw + 42 * mS, sy, hs::kDim, 14.f, busMute_[k] ? "muted" : pct);
-            if (k < 5) sy += 28 * mS;
+            if (speakerBtn(dl, mid, cx + labelW - 4 * mS, sy - 2 * mS, busMute_[k])) { busMute_[k] = !busMute_[k]; apply(); audio::ui("ui_select"); }
+            if (slider(dl, sid, cx + labelW + 20 * mS, sy - 1 * mS, sw, busVol_[k], busMute_[k]) && !busMute_[k]) apply();
+            char pct[16]; std::snprintf(pct, sizeof(pct), "%d", (int)std::lround(busVol_[k] * 100.f));
+            value(busMute_[k] ? "muted" : pct, busMute_[k] ? hs::kMute : hs::kBone);
+            sy += rowH;
         }
-        sy += 44 * mS;
+        sy += 13 * mS;
 
         head("Display");
         label("UI scale");
@@ -367,37 +453,20 @@ void GameUI::drawMenus(AppState& app) {
         const float cur = uiScaleDrag_ > 0.f ? uiScaleDrag_ : ImGui::GetStyle().FontScaleMain;
         float t = std::clamp((cur - lo) / (hi - lo), 0.f, 1.f);
         bool rel = false;
-        if (slider(dl, "##set_uiscale", cx + labelW, sy, sw, t, false, &rel)) uiScaleDrag_ = std::round((lo + t * (hi - lo)) * 20.f) / 20.f;
+        if (slider(dl, "##set_uiscale", cx + labelW + 20 * mS, sy - 1 * mS, sw, t, false, &rel)) uiScaleDrag_ = std::round((lo + t * (hi - lo)) * 20.f) / 20.f;
         if (rel && uiScaleDrag_ > 0.f) { ImGui::GetStyle().FontScaleMain = uiScaleUser_ = uiScaleDrag_; uiScaleDrag_ = -1.f; audio::ui("ui_select"); }
-        char sc[16]; std::snprintf(sc, sizeof(sc), "%.2fx", uiScaleDrag_ > 0.f ? uiScaleDrag_ : ImGui::GetStyle().FontScaleMain);
-        mtext(dl, mF, cx + labelW + sw + 14 * mS, sy, hs::kDim, 14.f, sc);
-        sy += 44 * mS;
+        char sc[16]; std::snprintf(sc, sizeof(sc), "%d%%", (int)std::lround((uiScaleDrag_ > 0.f ? uiScaleDrag_ : ImGui::GetStyle().FontScaleMain) * 100.f));
+        value(sc, hs::kBone);
+        sy += rowH + 13 * mS;
 
         head("Graphics");
         label("Depth of field");
-        if (toggle(dl, "##set_dof", cx + labelW, sy, app.renderSettings.tiltShift)) { app.renderSettings.tiltShift = !app.renderSettings.tiltShift; audio::ui("ui_select"); }
-        sy += 32 * mS;
+        if (toggle(dl, "##set_dof", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.tiltShift)) { app.renderSettings.tiltShift = !app.renderSettings.tiltShift; audio::ui("ui_select"); }
+        sy += rowH;
         label("Cloud shadows");
-        if (toggle(dl, "##set_clouds", cx + labelW, sy, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; audio::ui("ui_select"); }
-        sy += 44 * mS;
-        if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim)) { audio::ui("ui_select"); pausePage_ = 2; }
-    } else if (pausePage_ == 2) {   // ---- key bindings (static reference) -----------------------------------------
-        const auto& G = keyGroups();
-        const float colW = std::min(330 * mS, (D.x - cx - 16 * mS) / 3.f), keyW = std::min(165 * mS, colW * 0.5f);   // widest key run (Ctrl Shift 1 9) fits before the text
-        float colY[3] = {top + 4 * mS, top + 4 * mS, top + 4 * mS};
-        const int colOf[5] = {0, 0, 1, 2, 2};
-        for (size_t gi = 0; gi < G.size(); ++gi) {
-            const int c = colOf[gi];
-            const float gx = cx + c * colW;
-            float& gy = colY[c];
-            hs::icon(dl, G[gi].icon, ImVec2(gx + 9 * mS, gy + 11 * mS), 18 * mS, hs::kDim, true);
-            mtext(dl, mFB, gx + 24 * mS, gy, hs::kBone, 17.f, G[gi].title);
-            gy += 32 * mS;
-            for (const KRow& r : G[gi].rows) { keyRow(dl, gx, gy, gx + keyW, r.keys, r.desc); gy += 28 * mS; }
-            gy += 16 * mS;
-        }
-        const float by = std::max(colY[0], std::max(colY[1], colY[2]));
-        if (link(dl, "##keys_back", "Back", cx, by, hs::kDim)) { audio::ui("ui_select"); pausePage_ = 0; }
+        if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; audio::ui("ui_select"); }
+        sy += rowH + 13 * mS;
+        if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
     }
     ImGui::End();
 }

@@ -20,6 +20,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -39,7 +40,8 @@ constexpr float kPi = 3.14159265f;
 // HUD sizes in one place (unscaled px; multiplied by the UI scale S). Panels have FIXED sizes (owner round 15 #2):
 // content scrolls / truncates inside, the panels never grow or shrink with what they show.
 namespace hudsz {
-constexpr float cardW = 52, cardH = 66, cardGap = 6;   // v2 dock: 46 pt token + price line
+constexpr float cardW = 48, cardH = 62, cardGap = 6;   // v2 dock slot: 46 pt token + price line (preview .dock .slot)
+constexpr float dockW = 412, dockH = 92;           // preview .dock
 constexpr int barCards = 7;                        // command bar width = 7 card slots (keys 1-7)
 constexpr float selW = 372;                        // selection panel width
 constexpr int selRows = 8;                         // member rows (single squad) in the fixed list area
@@ -56,11 +58,6 @@ ImU32 withA(ImU32 c, float a) { return (c & 0x00FFFFFFu) | ((ImU32)(std::clamp(a
 ImU32 mix(ImU32 a, ImU32 b, float t) {
     const ImVec4 x = ImGui::ColorConvertU32ToFloat4(a), y = ImGui::ColorConvertU32ToFloat4(b);
     return ImGui::ColorConvertFloat4ToU32(ImVec4(x.x + (y.x - x.x) * t, x.y + (y.y - x.y) * t, x.z + (y.z - x.z) * t, x.w + (y.w - x.w) * t));
-}
-ImU32 shade(ImU32 c, float k) {
-    ImVec4 v = ImGui::ColorConvertU32ToFloat4(c);
-    v.x = std::min(1.f, v.x * k); v.y = std::min(1.f, v.y * k); v.z = std::min(1.f, v.z * k);
-    return ImGui::ColorConvertFloat4ToU32(v);
 }
 // v2: hover tick through the sound session's API (D owns the sounds; throttled 45 ms, once per newly hovered control)
 void hoverSound(ImGuiID id, bool hov) {
@@ -138,51 +135,6 @@ void tipEnd() {
 }
 ImVec4 v4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
 
-// ---- voxel icons: little isometric boxes, auto-fitted into the icon box -------------------------------------------
-struct Box { float x, y, z, w, h, d; ImU32 c; };
-struct Iso {
-    ImDrawList* dl; float cx, cy, u, ox, oy; bool on;
-    ImVec2 P(float x, float y, float z) const { return ImVec2(cx + ((x - z) * 0.866f - ox) * u, cy + ((x + z) * 0.5f - y - oy) * u); }
-};
-ImU32 grey(ImU32 c, bool on) { return on ? c : mix(shade(c, 0.7f), IM_COL32(96, 96, 88, 255), 0.7f); }
-void drawBoxes(ImDrawList* dl, const std::vector<Box>& bs, float cx, float cy, float size, bool on) {
-    if (bs.empty()) return;
-    float x0 = FLT_MAX, y0 = FLT_MAX, x1 = -FLT_MAX, y1 = -FLT_MAX;
-    for (const Box& b : bs)
-        for (int k = 0; k < 8; ++k) {
-            const float x = b.x + ((k & 1) ? b.w : 0), y = b.y + ((k & 2) ? b.h : 0), z = b.z + ((k & 4) ? b.d : 0);
-            const float sx = (x - z) * 0.866f, sy = (x + z) * 0.5f - y;
-            x0 = std::min(x0, sx); x1 = std::max(x1, sx); y0 = std::min(y0, sy); y1 = std::max(y1, sy);
-        }
-    const float u = size / std::max(x1 - x0, y1 - y0);
-    Iso I{dl, cx, cy, u, 0.5f * (x0 + x1), 0.5f * (y0 + y1), on};
-    for (const Box& b : bs) {
-        const ImU32 c = grey(b.c, on);
-        const ImU32 top = shade(c, 1.18f), left = shade(c, 0.86f), right = shade(c, 0.64f), edge = withA(kInk, 0.55f);
-        const float X = b.x, Y = b.y, Z = b.z, W = b.x + b.w, H = b.y + b.h, D = b.z + b.d;
-        const ImVec2 t0 = I.P(X, H, Z), t1 = I.P(W, H, Z), t2 = I.P(W, H, D), t3 = I.P(X, H, D);
-        const ImVec2 b1 = I.P(W, Y, Z), b2 = I.P(W, Y, D), b3 = I.P(X, Y, D);
-        dl->AddQuadFilled(t3, t2, b2, b3, left);    // +z face (front left)
-        dl->AddQuadFilled(t1, t2, b2, b1, right);   // +x face (front right)
-        dl->AddQuadFilled(t0, t1, t2, t3, top);
-        if (u * std::min({b.w, b.h, b.d}) > 2.5f) {
-            ImVec2 o[6] = {t0, t1, b1, b2, b3, t3};
-            dl->AddPolyline(o, 6, edge, ImDrawFlags_Closed, 1.f);
-        }
-    }
-}
-// colours of the miniatures
-const ImU32 cOlive = IM_COL32(112, 122, 72, 255), cOliveD = IM_COL32(78, 86, 50, 255), cSkin = IM_COL32(214, 172, 132, 255),
-            cGun = IM_COL32(54, 54, 50, 255), cVest = IM_COL32(232, 196, 44, 255), cFlame = IM_COL32(244, 132, 40, 255),
-            cFlame2 = IM_COL32(252, 214, 84, 255), cStone = IM_COL32(150, 144, 126, 255), cWood = IM_COL32(168, 124, 76, 255),
-            cSteel = IM_COL32(118, 128, 126, 255), cCont = IM_COL32(90, 112, 76, 255), cRed = IM_COL32(176, 62, 46, 255),
-            cWhite = IM_COL32(226, 226, 214, 255), cGlass = IM_COL32(120, 160, 180, 255), cGhillie = IM_COL32(104, 110, 62, 255);
-void soldier(std::vector<Box>& v, float x, float z, ImU32 torso, ImU32 helmet) {
-    v.push_back({x, 0, z, 1.4f, 2.2f, 1.0f, cOliveD});              // legs
-    v.push_back({x, 2.2f, z, 1.4f, 2.0f, 1.0f, torso});              // torso
-    v.push_back({x + 0.25f, 4.2f, z + 0.1f, 0.9f, 0.9f, 0.8f, cSkin});   // head
-    v.push_back({x + 0.1f, 4.9f, z, 1.2f, 0.5f, 1.0f, helmet});      // helmet
-}
 } // namespace
 
 const char* uiCategoryName(UiCategory c) {
@@ -198,114 +150,7 @@ const char* uiCategoryName(UiCategory c) {
 
 void drawUiIcon(ImDrawList* dl, UiIcon icon, float cx, float cy, float size, bool on, uint32_t accent) {
     if (hs::icon(dl, hs::iconName(icon), ImVec2(cx, cy), size * 0.92f, on ? kSand : kFaint, true)) return;   // game-icons silhouette
-    std::vector<Box> v;
-    switch (icon) {
-    case UiIcon::Rifle:
-        soldier(v, 0, 0, cOlive, cOliveD);
-        v.push_back({-0.6f, 3.0f, 1.0f, 3.2f, 0.35f, 0.35f, cGun});
-        break;
-    case UiIcon::MachineGun:
-        soldier(v, 0, 0, cOlive, cOliveD);
-        v.push_back({-0.2f, 2.0f, 1.0f, 1.0f, 0.8f, 0.6f, IM_COL32(92, 100, 60, 255)});   // ammo box
-        v.push_back({-0.8f, 2.9f, 1.0f, 4.0f, 0.6f, 0.6f, cGun});
-        v.push_back({2.8f, 2.4f, 1.1f, 0.25f, 0.5f, 0.4f, cGun});
-        break;
-    case UiIcon::Sniper:
-        soldier(v, 0, 0, cGhillie, cGhillie);
-        v.push_back({-0.8f, 3.1f, 1.0f, 4.6f, 0.28f, 0.28f, cGun});
-        v.push_back({0.8f, 3.4f, 1.0f, 1.0f, 0.3f, 0.3f, IM_COL32(30, 30, 30, 255)});
-        break;
-    case UiIcon::Flamethrower:
-        v.push_back({-0.7f, 2.0f, 0.1f, 0.7f, 2.2f, 0.8f, IM_COL32(150, 70, 46, 255)});   // tank on the back
-        soldier(v, 0, 0, cOlive, cOliveD);
-        v.push_back({0.4f, 2.8f, 1.0f, 2.4f, 0.35f, 0.35f, cGun});
-        v.push_back({2.8f, 2.6f, 1.0f, 0.8f, 0.8f, 0.6f, cFlame});
-        v.push_back({3.6f, 2.8f, 1.0f, 0.6f, 0.6f, 0.5f, cFlame2});
-        break;
-    case UiIcon::Engineer:
-        soldier(v, 0, 0, cVest, IM_COL32(236, 214, 70, 255));
-        v.push_back({1.5f, 2.6f, 0.9f, 0.3f, 1.8f, 0.3f, cSteel});   // shovel / wrench
-        v.push_back({1.3f, 4.3f, 0.8f, 0.7f, 0.4f, 0.5f, cSteel});
-        break;
-    case UiIcon::Container:
-        v.push_back({0, 0, 0, 6.0f, 2.6f, 2.6f, accent ? accent : cCont});
-        for (int k = 1; k < 6; ++k) v.push_back({(float)k - 0.05f, 0.2f, 2.6f, 0.1f, 2.2f, 0.05f, shade(cCont, 0.7f)});
-        break;
-    case UiIcon::Airdrop:
-    case UiIcon::Crate:
-        v.push_back({0, 0, 0, 2.2f, 1.8f, 2.2f, cWood});
-        v.push_back({0, 0.8f, 2.2f, 2.2f, 0.25f, 0.05f, shade(cWood, 0.7f)});
-        if (icon == UiIcon::Airdrop) {
-            v.push_back({0.9f, 1.8f, 0.9f, 0.1f, 1.6f, 0.1f, cWhite});
-            v.push_back({-0.8f, 3.4f, -0.8f, 3.8f, 0.7f, 3.8f, cWhite});   // canopy
-            v.push_back({-0.2f, 4.1f, -0.2f, 2.6f, 0.4f, 2.6f, shade(cWhite, 1.05f)});
-        }
-        break;
-    case UiIcon::Wall:
-    case UiIcon::WallTall: {
-        const float h = icon == UiIcon::WallTall ? 2.4f : 1.6f;
-        for (int k = 0; k < 3; ++k) v.push_back({k * 1.6f, 0, 0, 1.5f, h, 1.2f, k & 1 ? shade(cStone, 0.92f) : cStone});
-        break;
-    }
-    case UiIcon::Gate:
-        v.push_back({0, 0, 0, 0.7f, 2.6f, 0.7f, cStone});
-        v.push_back({0.9f, 0.2f, 0.2f, 2.6f, 0.25f, 0.25f, cSteel});
-        v.push_back({0.9f, 1.2f, 0.2f, 2.6f, 0.25f, 0.25f, cSteel});
-        v.push_back({0.9f, 2.0f, 0.2f, 2.6f, 0.25f, 0.25f, cSteel});
-        v.push_back({3.6f, 0, 0, 0.7f, 2.6f, 0.7f, cStone});
-        break;
-    case UiIcon::ClearCar:
-    case UiIcon::Vehicle:
-    case UiIcon::Siphon:
-    case UiIcon::Disassemble:
-        v.push_back({0, 0.3f, 0, 4.4f, 1.0f, 2.0f, icon == UiIcon::Vehicle ? cOlive : cRed});
-        v.push_back({1.0f, 1.3f, 0.1f, 2.2f, 0.8f, 1.8f, cGlass});
-        v.push_back({0.5f, 0, 2.0f, 0.8f, 0.6f, 0.1f, cGun});
-        v.push_back({3.0f, 0, 2.0f, 0.8f, 0.6f, 0.1f, cGun});
-        if (icon == UiIcon::Siphon) v.push_back({4.6f, 0, 1.2f, 1.0f, 1.4f, 0.6f, cRed}), v.push_back({4.6f, 1.4f, 1.3f, 0.4f, 0.3f, 0.3f, cGun});
-        if (icon == UiIcon::Disassemble) v.push_back({3.8f, 1.8f, 1.6f, 0.3f, 2.0f, 0.3f, cSteel}), v.push_back({3.5f, 3.6f, 1.5f, 0.9f, 0.4f, 0.5f, cSteel});
-        break;
-    case UiIcon::Tower:
-        for (int k = 0; k < 4; ++k) v.push_back({(k & 1) * 2.2f, 0, (k >> 1) * 2.2f, 0.35f, 4.2f, 0.35f, cWood});
-        v.push_back({-0.3f, 4.2f, -0.3f, 3.2f, 0.4f, 3.2f, shade(cWood, 1.1f)});
-        v.push_back({-0.3f, 4.6f, 2.6f, 3.2f, 0.9f, 0.3f, IM_COL32(170, 156, 110, 255)});   // sandbag rim
-        v.push_back({2.6f, 4.6f, -0.3f, 0.3f, 0.9f, 2.9f, IM_COL32(170, 156, 110, 255)});
-        break;
-    case UiIcon::Light:
-        v.push_back({0, 0, 0, 1.4f, 0.3f, 1.4f, cSteel});
-        v.push_back({0.5f, 0.3f, 0.5f, 0.35f, 4.4f, 0.35f, cSteel});
-        v.push_back({0.1f, 4.7f, 0.1f, 1.2f, 0.7f, 1.2f, IM_COL32(252, 236, 150, 255)});
-        break;
-    case UiIcon::Generator:
-        v.push_back({0, 0, 0, 3.0f, 1.8f, 2.0f, IM_COL32(196, 164, 60, 255)});
-        v.push_back({0.4f, 1.8f, 0.4f, 1.4f, 0.4f, 1.2f, cGun});
-        v.push_back({2.2f, 1.8f, 0.5f, 0.3f, 0.9f, 0.3f, cGun});
-        break;
-    case UiIcon::Fuel:
-        v.push_back({0, 0, 0, 1.8f, 2.6f, 0.9f, cRed});
-        v.push_back({0.3f, 2.6f, 0.2f, 1.2f, 0.3f, 0.5f, shade(cRed, 0.8f)});
-        v.push_back({1.3f, 2.6f, 0.3f, 0.3f, 0.6f, 0.3f, cGun});
-        break;
-    case UiIcon::Barricade:
-        v.push_back({0, 0, 0, 3.6f, 0.8f, 1.2f, IM_COL32(170, 156, 110, 255)});
-        v.push_back({0.4f, 0.8f, 0, 2.8f, 0.8f, 1.2f, IM_COL32(158, 146, 100, 255)});
-        break;
-    case UiIcon::Garrison:
-    case UiIcon::Hospital:
-        v.push_back({0, 0, 0, 3.0f, 3.4f, 2.6f, IM_COL32(150, 140, 120, 255)});
-        v.push_back({0.4f, 3.4f, 0.4f, 0.2f, 2.2f, 0.2f, cSteel});
-        v.push_back({0.6f, 4.6f, 0.4f, 1.6f, 1.0f, 0.1f, icon == UiIcon::Garrison ? cOlive : cWhite});
-        if (icon == UiIcon::Hospital) v.push_back({1.1f, 4.9f, 0.5f, 0.6f, 0.4f, 0.05f, IM_COL32(60, 170, 70, 255)});
-        break;
-    case UiIcon::Build:
-        v.push_back({0, 0, 0, 2.4f, 0.8f, 1.0f, cStone});
-        v.push_back({1.6f, 0.8f, 0.3f, 0.3f, 2.6f, 0.3f, cWood});
-        v.push_back({1.0f, 3.2f, 0.1f, 1.4f, 0.6f, 0.7f, cSteel});
-        break;
-    default: break;
-    }
-    if (!v.empty()) { drawBoxes(dl, v, cx, cy, size, on); return; }
-    // flat glyphs (orders)
+    // no icon atlas: a simple flat glyph, never a 3D preview
     const ImU32 c = on ? (accent ? (ImU32)accent : kSand) : kFaint;
     const float r = size * 0.38f;
     switch (icon) {
@@ -315,20 +160,26 @@ void drawUiIcon(ImDrawList* dl, UiIcon icon, float cx, float cy, float size, boo
         dl->AddTriangleFilled(ImVec2(cx, cy - r), ImVec2(cx + r, cy), ImVec2(cx, cy + r), c);
         break;
     case UiIcon::Walk: dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx + r * 0.7f, cy), ImVec2(cx - r * 0.6f, cy + r), c); break;
-    case UiIcon::Burn:
-        dl->AddTriangleFilled(ImVec2(cx, cy - r * 1.2f), ImVec2(cx + r * 0.8f, cy + r), ImVec2(cx - r * 0.8f, cy + r), on ? cFlame : c);
-        dl->AddTriangleFilled(ImVec2(cx, cy - r * 0.2f), ImVec2(cx + r * 0.4f, cy + r), ImVec2(cx - r * 0.4f, cy + r), on ? cFlame2 : c);
-        break;
     case UiIcon::Undo:
         dl->PathArcTo(ImVec2(cx, cy), r * 0.8f, -kPi * 0.9f, kPi * 0.6f, 16);
         dl->PathStroke(c, 0, 2.f * S);
         dl->AddTriangleFilled(ImVec2(cx - r * 1.2f, cy - r * 0.1f), ImVec2(cx - r * 0.4f, cy - r * 0.1f), ImVec2(cx - r * 0.8f, cy - r * 0.8f), c);
         break;
-    default: dl->AddCircle(ImVec2(cx, cy), r, c, 12, 1.5f * S); break;
+    default: {   // circle + initial
+        dl->AddCircle(ImVec2(cx, cy), r, c, 20, 1.5f * S);
+        const char* nm = hs::iconName(icon);
+        if (nm && *nm) {
+            const char ini[2] = {(char)std::toupper((unsigned char)nm[0]), 0};
+            ImFont* f = F ? F : ImGui::GetFont();
+            const float px = size * 0.42f;
+            const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0.f, ini);
+            dl->AddText(f, px, ImVec2(cx - ts.x * 0.5f, cy - ts.y * 0.5f), c, ini);
+        }
+        break;
+    }
     }
 }
 
-// ---- registration -------------------------------------------------------------------------------------------------
 void GameUI::registerAction(UiAction a) {
     if (a.hotkeyLabel.empty() && a.hotkey) a.hotkeyLabel = keyLabel(a.hotkey);
     for (UiAction& b : actions_) if (b.id == a.id) { b = std::move(a); return; }
@@ -423,7 +274,7 @@ bool GameUI::actionHotkey(AppState& app, const GameContext& ctx, const SDL_Event
         const UiAction& a = *p;
         if (!a.onSelect) return true;
         std::string why;
-        if (a.enabled && !a.enabled(u, &why)) { notify(a.label + ": " + (why.empty() ? std::string("unavailable") : why), true, now_); audio::uiAction(a.id, false); return true; }   // [SOUND HOOK]
+        if (a.enabled && !a.enabled(u, &why)) { notify(a.label + ": " + (why.empty() ? std::string("Not available right now") : why), true, now_); audio::uiAction(a.id, false); return true; }   // [SOUND HOOK]
         if (tab_ != a.category) { tab_ = a.category; tabAnim_ = 0.f; barScroll_ = barScrollGoal_ = 0.f; }
         revealId_ = a.id;
         audio::uiAction(a.id, true);   // [SOUND HOOK]
@@ -454,7 +305,7 @@ void GameUI::registerBuiltinActions() {
         a.placementHint = [hs](const UiCtx&) { return hs; };
         registerAction(std::move(a));
     };
-    const char* dropHint = "LMB: drop on a street or flat roof  |  Shift: keep the tool  |  RMB / Esc: cancel";
+    const char* dropHint = "LMB: drop  |  Shift: keep  |  Esc: cancel";
     auto squadCost = [](SquadType t) { return [t](const UiCtx& u) { return u.ctx.cfg->squad[(size_t)t].price; }; };
     toolCard("unit.rifle", UiCategory::Units, UiIcon::Rifle, "Rifle squad", Tool::BuyRifle, SDLK_Z, 10, squadCost(SquadType::Rifle),
              "Riflemen. General purpose: clearing and defence.", dropHint);
@@ -463,7 +314,7 @@ void GameUI::registerBuiltinActions() {
     toolCard("unit.sniper", UiCategory::Units, UiIcon::Sniper, "Sniper", Tool::BuySniper, SDLK_C, 30, squadCost(SquadType::Sniper),
              "Suppressed sniper. Quiet removal of isolated zombies; rooftops.", dropHint);
     toolCard("unit.flame", UiCategory::Units, UiIcon::Flamethrower, "Flamethrowers", Tool::BuyFlame, SDLK_Y, 40, squadCost(SquadType::Flamethrower),
-             "Flamethrowers (size PROPOSED). Burn corpse piles: burnt bodies are gone and stop\ngiving off poison gas. Short-range flame cone also burns zombies.\nFuel from containers / crates. Very loud.", dropHint);
+             "Flamethrowers. Burn corpse piles: burnt bodies are gone and stop\ngiving off poison gas. Short-range flame cone also burns zombies.\nFuel from containers / crates. Very loud.", dropHint);
     toolCard("unit.engineer", UiCategory::Units, UiIcon::Engineer, "Engineers", Tool::BuyEngineer, SDLK_U, 50, squadCost(SquadType::Engineer),
              "Engineers. They build walls, gates and fortifications and clear cars.\nConstruction is only possible within their radius.", dropHint);
     for (const char* id : {"unit.rifle", "unit.mg", "unit.sniper", "unit.flame", "unit.engineer"})
@@ -487,14 +338,14 @@ void GameUI::registerBuiltinActions() {
     toolCard("sup.container", UiCategory::Supplies, UiIcon::Container, "Ammo container", Tool::PlaceContainer, SDLK_V, 10,
              [](const UiCtx& u) { return u.ctx.cfg->economy.containerPrice; },
              "Central ammunition container (finite stock). Soldiers walk to it to refill.\nArrives by parachute, never disappears and blocks zombies like a wall piece.",
-             "LMB: place  |  Q / E / wheel: rotate 15 deg, T: 90  |  RMB / Esc: cancel");
+             "LMB: place  |  Q / E: rotate  |  Esc: cancel");
     toolCard("sup.airdrop", UiCategory::Supplies, UiIcon::Airdrop, "Ammo drop", Tool::Airdrop, SDLK_B, 20,
              [](const UiCtx& u) { return u.ctx.cfg->economy.airdropPrice; },
-             "Airdrop crate by parachute near your units (finite stock).\nEmpty crates disappear.", "LMB: drop  |  Shift: keep the tool  |  RMB / Esc: cancel");
+             "Airdrop crate by parachute near your units (finite stock).\nEmpty crates disappear.", "LMB: drop  |  Shift: keep  |  Esc: cancel");
     if (!has("veh.coming")) {
         UiAction a;
         a.id = "veh.coming"; a.category = UiCategory::Vehicles; a.icon = UiIcon::Vehicle; a.label = "Vehicles"; a.comingLater = true;
-        a.tooltip = [](const UiCtx&) { return std::string("Military vehicles are out of scope this phase (GAME_DESIGN 13).\nComing later."); };
+        a.tooltip = [](const UiCtx&) { return std::string("Jeeps, supply trucks and helicopters.\nComing later."); };
         registerAction(std::move(a));
     }
     registerFortActions();   // FortUI.cpp
@@ -529,7 +380,7 @@ void GameUI::registerBuiltinActions() {
     burn.id = "sel.burn"; burn.label = "Burn area"; burn.icon = UiIcon::Burn; burn.order = 20;
     burn.visible = [hasType](const UiCtx& u) { return hasType(u, SquadType::Flamethrower); };
     burn.onSelect = [](const UiCtx& u) {
-        u.ui.beginTargeting("Burn area", "LMB: send the flamethrowers onto the corpse pile (they burn it)  |  RMB / Esc: cancel",
+        u.ui.beginTargeting("Burn area", "LMB: burn  |  Esc: cancel",
                             [](const UiCtx& v, V3 p) {
                                 for (const SquadId& id : v.ui.selectionConst().squads) {
                                     const Squad* s = v.ctx.squads->get(id);
@@ -567,8 +418,8 @@ void GameUI::registerBuiltinActions() {
         UiHoverEntry e;
         e.label = "Clear (tow away)"; e.icon = UiIcon::ClearCar; e.cost = u.ctx.cfg->engineer.carPrice;
         e.enabled = !(u.ctx.engineers && u.ctx.engineers->carOrdered(v));
-        if (!e.enabled) e.why = "already being cleared";
-        else if (u.ctx.engineers && !u.ctx.engineers->inRange(u.ctx, m.anchor.x, m.anchor.z)) { e.enabled = false; e.why = "outside engineer range"; }
+        if (!e.enabled) e.why = "Already being cleared";
+        else if (u.ctx.engineers && !u.ctx.engineers->inRange(u.ctx, m.anchor.x, m.anchor.z)) { e.enabled = false; e.why = "Engineers too far away"; }
         const V3 at{m.anchor.x, g.y, m.anchor.z};
         e.onClick = [at](const UiCtx& w) { Command c; c.type = CommandType::ClearCar; c.pos = at; w.out.push(c); };
         m.entries.push_back(e);
@@ -618,6 +469,8 @@ void GameUI::watchEvents(const GameContext& ctx) {
 
 // ---- top bar ------------------------------------------------------------------------------------------------------
 void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
+    // v2 (preview core.js resources() + clock()): resources float top-left on a soft corner shade, the clock with the
+    // day dial and the three speed tokens sits top-right. No panel, no centred bar.
     const Economy& eco = *ctx.economy;
     const ImGuiIO& io = ImGui::GetIO();
     const float W = io.DisplaySize.x;
@@ -627,104 +480,133 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         if (std::fabs(funds - fundShown_) >= 1.0 && fundFlashT_ < ImGui::GetTime() - 0.5) { fundFlashDir_ = funds > fundShown_ ? 1 : -1; fundFlashT_ = ImGui::GetTime(); }
         fundShown_ = std::fabs(funds - fundShown_) < 2.0 || !app.window ? funds : fundShown_ + (funds - fundShown_) * std::min(1.0, (double)dtUi * 10.0);
     }
-    struct Seg { std::string label, value, extra; ImU32 vcol, xcol; std::string tip; int icon; };
-    std::vector<Seg> segs;
-    char b[96], x[64];
-    std::snprintf(b, sizeof(b), "%s", money((int)fundShown_).c_str());
-    std::snprintf(x, sizeof(x), "+%.0f/min", eco.incomePerMinute());
     const float flash = std::clamp(1.f - (float)(ImGui::GetTime() - fundFlashT_) / 0.8f, 0.f, 1.f);
-    segs.push_back({"FUNDING", b, x, mix(kKhaki, fundFlashDir_ > 0 ? kSand : kBad, flash), kOk,
-                    "Funding. Income: passive + kills (UNAPPROVED values).", 0});
-    std::snprintf(b, sizeof(b), "%llu", (unsigned long long)eco.kills());
-    segs.push_back({"KILLS", b, "", kSand, kSand, "Zombies killed (rewarded once each).", 0});
+    ImFont* FB = hudFontBold() ? hudFontBold() : F;
+    // hard text shadow (core.css --shadow: 0 1px 0 #000 + a dark glow)
+    auto ftext = [&](ImDrawList* dl, ImFont* f, float px, float x, float y, ImU32 col, const char* t) {
+        const float al = ((col >> 24) & 0xFF) / 255.f;
+        dl->AddText(f, px * S, ImVec2(x - S, y), IM_COL32(0, 0, 0, (int)(90 * al)), t);
+        dl->AddText(f, px * S, ImVec2(x + S, y), IM_COL32(0, 0, 0, (int)(90 * al)), t);
+        dl->AddText(f, px * S, ImVec2(x, y - S), IM_COL32(0, 0, 0, (int)(70 * al)), t);
+        dl->AddText(f, px * S, ImVec2(x, y + S), IM_COL32(0, 0, 0, (int)(255 * al)), t);
+        dl->AddText(f, px * S, ImVec2(x, y), col, t);
+    };
+    auto group = [](long long v) {
+        std::string s = std::to_string(v < 0 ? -v : v);
+        for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
+        return (v < 0 ? "-" : "") + s;
+    };
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    // ---- top-left resources ------------------------------------------------------------------------------------
+    struct Seg { const char* ic; ImU32 icol; std::string v; ImU32 vcol; std::string s; ImU32 scol; const char* tip; };
+    std::vector<Seg> segs;
+    const float inc = eco.incomePerMinute();
+    char b[64];
+    std::snprintf(b, sizeof(b), inc < 0 ? "\xE2\x88\x92%.0f" : "+%.0f", std::fabs(inc));
+    segs.push_back({"funds", kKhaki, money((int)fundShown_), mix(kKhaki, fundFlashDir_ > 0 ? kSand : kBad, flash), b, inc < 0 ? kBad : kOk,
+                    "Funds and income per minute"});
     int alive = 0, total = 0;
     if (ctx.soldiers) for (uint32_t i = 0; i < (uint32_t)ctx.soldiers->capacity(); ++i) if (ctx.soldiers->used[i]) { ++total; alive += ctx.soldiers->alive(i) ? 1 : 0; }
-    std::snprintf(b, sizeof(b), "%d", alive);
-    x[0] = 0;
-    if (total > alive) std::snprintf(x, sizeof(x), "-%d", total - alive);
-    segs.push_back({"TROOPS", b, x, kSand, kBad, "Soldiers alive (losses).", 0});
+    segs.push_back({"troops", kSand, std::to_string(alive), kSand, total > alive ? "\xE2\x88\x92" + std::to_string(total - alive) : std::string(), kBad, "Troops alive"});
     if (ctx.territory) {
-        const float a = ctx.territory->controlledArea();
-        if (a >= 10000.f) std::snprintf(b, sizeof(b), "%.2f ha", a / 10000.f); else std::snprintf(b, sizeof(b), "%.0f m2", a);
+        const float area = ctx.territory->controlledArea();
+        std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
         int threatened = 0, uncleared = 0;
         for (const Region& r : ctx.territory->regions()) { threatened += r.state == RegionState::Threatened; uncleared += r.state == RegionState::Uncleared; }
-        x[0] = 0;
-        ImU32 xc = kOk;
-        if (threatened) { std::snprintf(x, sizeof(x), "%d threatened", threatened); xc = kBad; }
-        else if (uncleared) { std::snprintf(x, sizeof(x), "%d to clear", uncleared); xc = kAmber; }
-        else if (ctx.economy->territoryPerMinute() > 0) std::snprintf(x, sizeof(x), "+%.0f/min", ctx.economy->territoryPerMinute());
-        char tip[256];
-        std::snprintf(tip, sizeof(tip), "Controlled territory: fully enclosed by walls / containers / buildings and cleared of zombies.\n"
-                      "Income per controlled area (UNAPPROVED). Zombies inside pause it; after %.0f s the area is lost (PROPOSED).", ctx.cfg->fort.lossTime);
-        segs.push_back({"TERRITORY", b, x, kSand, xc, tip, 0});
+        char x[48] = "";
+        if (threatened) std::snprintf(x, sizeof(x), "%d threatened", threatened);
+        else if (uncleared) std::snprintf(x, sizeof(x), "%d to clear", uncleared);
+        const ImU32 nc = threatened ? kBad : kAmber;
+        segs.push_back({"territory", x[0] ? nc : kOk, b, kSand, x, nc, "Territory held"});
     }
+    segs.push_back({"kills", kSand, group((long long)eco.kills()), kSand, "", kDim, "Zombies killed"});
+    bg->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(520 * S, 70 * S), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tl
+    {
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        const float cy = 18 * S;
+        float px = 12 * S;
+        for (const Seg& s : segs) {
+            const float x0 = px;
+            if (!hs::icon(dl, s.ic, ImVec2(px + 9 * S, cy), 18 * S, s.icol, true)) dl->AddCircle(ImVec2(px + 9 * S, cy), 6 * S, s.icol, 12, 1.5f * S);
+            px += 18 * S + 5 * S;
+            const float bump = s.ic == segs[0].ic ? flash * flash : 0.f, vpx = 16.f * (1.f + 0.2f * bump);
+            const ImVec2 vs = FB->CalcTextSizeA(vpx * S, FLT_MAX, 0.f, s.v.c_str());
+            ftext(dl, FB, vpx, px, cy - vs.y * 0.5f, s.vcol, s.v.c_str());
+            px += FB->CalcTextSizeA(16.f * S, FLT_MAX, 0.f, s.v.c_str()).x;
+            if (!s.s.empty()) {
+                px += 5 * S;
+                const ImVec2 ss = tsize(11.f, s.s.c_str());
+                ftext(dl, F, 11.f, px, cy - ss.y * 0.5f, s.scol, s.s.c_str());
+                px += ss.x;
+            }
+            if (ImGui::IsMouseHoveringRect(ImVec2(x0, cy - 11 * S), ImVec2(px, cy + 11 * S), false) && !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow)) {
+                tipBegin(); ImGui::TextUnformatted(s.tip); tipEnd();
+            }
+            px += 18 * S;
+        }
+        hudRects_.insert(hudRects_.end(), {0.f, 0.f, px, 30 * S});
+    }
+    // ---- top-right clock + speed -------------------------------------------------------------------------------
     const float hours = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
     const bool night = hours < 6.f || hours >= 18.f;
-    std::snprintf(b, sizeof(b), "%02d:%02d", (int)hours % 24, (int)((hours - std::floor(hours)) * 60.f));
-    const int t = (int)ctx.time;
-    std::snprintf(x, sizeof(x), "T+%02d:%02d", t / 60, t % 60);
-    segs.push_back({night ? "NIGHT" : "DAY", b, x, kSand, kDim, night ? "Night: 18:00 - 06:00 (7 real minutes).\nT+ is the operation time." : "Day: 06:00 - 18:00 (20 real minutes).\nT+ is the operation time.", night ? 2 : 1});
-    if (!ctx.cfg->approved()) segs.push_back({"", "UNAPPROVED", "", kAmber, kAmber, "All prices, rates and weapon stats are provisional playtest values\n(config/balance.json status: " + ctx.cfg->status + ")", 0});
-    // measure; narrow windows drop the labels, then the extras
-    const float padX = 10 * S, gap = 16 * S, h = 26 * S;
-    auto measure = [&](bool labels, bool extras) {
-        float w = 2 * padX;
-        for (size_t k = 0; k < segs.size(); ++k) {
-            const Seg& s = segs[k];
-            if (k) w += gap;
-            if (labels && !s.label.empty()) w += 21 * S;   // v2: icon instead of the word
-            if (s.icon) w += 14 * S;
-            w += tsize(14.f, s.value.c_str()).x;
-            if (extras && !s.extra.empty()) w += 4 * S + tsize(12.f, s.extra.c_str()).x;
-        }
-        return w;
-    };
-    bool labels = true, extras = true;
-    float w = measure(true, true);
-    if (w > W - 16 * S) { labels = false; w = measure(false, true); }
-    if (w > W - 16 * S) { extras = false; w = measure(false, false); }
-    const ImVec2 a((W - w) * 0.5f, 6 * S), c(a.x + w, a.y + h);
-    layout_.topBarBottom = c.y;
-    hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
-    if (beginPane("##hud_top", a, c)) {
+    static float lastHours = -1.f; static int day = 1;
+    if (lastHours >= 0.f && hours + 12.f < lastHours) ++day;   // the clock wrapped past midnight
+    lastHours = hours;
+    char tb[16], db[24];
+    std::snprintf(tb, sizeof(tb), "%02d:%02d", (int)hours % 24, (int)((hours - std::floor(hours)) * 60.f));
+    std::snprintf(db, sizeof(db), "day %d", day);
+    const ImVec2 ts = FB->CalcTextSizeA(16.f * S, FLT_MAX, 0.f, tb), ds = tsize(11.f, db);
+    const float tokS = 22 * S, gap = 8 * S;
+    const float cw = tokS + gap + ts.x + gap + ds.x + gap + 4 * S + 3 * tokS + 6 * S;
+    const ImVec2 ca(W - 12 * S - cw, 8 * S), cb(W - 12 * S, 8 * S + tokS);
+    bg->AddRectFilledMultiColor(ImVec2(W - 380 * S, 0), ImVec2(W, 70 * S), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tr
+    layout_.topBarBottom = 36 * S;   // alerts start at 40, the placement banner at 44 (preview)
+    hudRects_.insert(hudRects_.end(), {ca.x, ca.y, cb.x, cb.y});
+    if (beginPane("##hud_clock", ImVec2(ca.x - 2 * S, ca.y - 2 * S), ImVec2(cb.x + 2 * S, cb.y + 2 * S))) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        panel(dl, a, c, 0.55f, 13.f);   // v2: faint glass pill, no frame
-        float px = a.x + padX;
-        for (size_t k = 0; k < segs.size(); ++k) {
-            const Seg& s = segs[k];
-            const float x0 = px;
-            if (labels && !s.label.empty()) {   // v2: game-icons glyph for the segment (word kept in the tooltip)
-                const char* in = s.label == "FUNDING" ? "funds" : s.label == "KILLS" ? "kills" : s.label == "TROOPS" ? "troops" :
-                                 s.label == "TERRITORY" ? "territory" : s.label == "NIGHT" ? "moon" : s.label == "DAY" ? "sun" : nullptr;
-                const ImU32 icol = s.label == "FUNDING" ? kKhaki : s.label == "TERRITORY" ? kOk : s.label == "NIGHT" ? kBlue : s.label == "DAY" ? kKhaki : kSand;
-                if (!in || !hs::icon(dl, in, ImVec2(px + 8 * S, a.y + h * 0.5f), 16 * S, icol, true))
-                    text(dl, px, a.y + (h - 10.5f * S) * 0.5f + S, kDim, 10.5f, s.label.substr(0, 1).c_str());
-                px += 21 * S;
+        const float cy = ca.y + tokS * 0.5f;
+        float px = ca.x;
+        // day dial: progress through the current day (06-18) or night (18-06)
+        const float frac = night ? std::fmod(hours + 6.f, 24.f) / 12.f : (hours - 6.f) / 12.f;
+        const ImU32 dc = night ? kBlue : kKhaki;
+        const ImVec2 dcen(px + tokS * 0.5f, cy);
+        hs::ring(dl, dcen, tokS * 0.5f, 3 * S, std::clamp(frac, 0.f, 1.f), dc);
+        if (!hs::icon(dl, night ? "moon" : "sun", dcen, 14 * S, dc, false)) dl->AddCircleFilled(dcen, 4 * S, dc, 12);
+        if (ImGui::IsMouseHoveringRect(ImVec2(px, ca.y), ImVec2(px + tokS, cb.y))) {
+            tipBegin(); ImGui::TextUnformatted(night ? "Night until 06:00" : "Day until 18:00"); tipEnd();
+        }
+        px += tokS + gap;
+        ftext(dl, FB, 16.f, px, cy - ts.y * 0.5f, kSand, tb);
+        px += ts.x + gap;
+        ftext(dl, F, 11.f, px, cy - ds.y * 0.5f, kDim, db);
+        px += ds.x + gap + 4 * S;
+        const bool fast = !app.paused && app.simSpeed > 1.01f;
+        const char* sic[3] = {"pause", "play", "fast"};
+        const char* stip[3] = {"Pause (Space)", "Normal speed", "Fast"};
+        const bool son[3] = {app.paused, !app.paused && !fast, fast};
+        for (int k = 0; k < 3; ++k) {
+            char id[16]; std::snprintf(id, sizeof(id), "##spd%d", k);
+            const ImVec2 ta(px, ca.y), tc2(px + tokS, cb.y);
+            bool hov = false;
+            if (hit(id, ta, tc2, &hov)) {
+                if (k == 0) app.paused = !app.paused;
+                else { app.paused = false; app.simSpeed = k == 1 ? 1.f : 2.f; }
             }
-            if (s.icon && labels) { px += 14 * S; }   // v2: the sun / moon glyph above replaces the drawn disc
-            else if (s.icon) {   // sun / moon
-                const ImVec2 ic(px + 5 * S, a.y + h * 0.5f);
-                if (s.icon == 1) {
-                    dl->AddCircleFilled(ic, 3.5f * S, kAmber, 12);
-                    for (int r = 0; r < 8; ++r) { const float an = r * kPi / 4; dl->AddLine(ImVec2(ic.x + std::cos(an) * 5 * S, ic.y + std::sin(an) * 5 * S), ImVec2(ic.x + std::cos(an) * 6.5f * S, ic.y + std::sin(an) * 6.5f * S), kAmber, 1.f); }
-                } else {
-                    dl->AddCircleFilled(ic, 5 * S, IM_COL32(200, 210, 230, 255), 16);
-                    dl->AddCircleFilled(ImVec2(ic.x + 2.5f * S, ic.y - 1.5f * S), 4.4f * S, kBg, 16);
-                }
-                px += 14 * S;
+            const ImGuiID tid = ImGui::GetID(id);
+            hoverSound(tid, hov);
+            hs::Tok t;
+            t.size = 22; t.on = son[k];
+            t.lift = hs::tween(tid, hov ? 1.f : 0.f);
+            t.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
+            const ImVec2 cc(px + tokS * 0.5f, cy);
+            hs::token(dl, cc, t, hs::atlasReady() ? sic[k] : nullptr, S);
+            if (!hs::atlasReady()) {
+                const ImU32 gc = son[k] ? kInk : kSand; const float r = 4 * S;
+                if (k == 0) { dl->AddRectFilled(ImVec2(cc.x - r, cc.y - r), ImVec2(cc.x - r * 0.3f, cc.y + r), gc); dl->AddRectFilled(ImVec2(cc.x + r * 0.3f, cc.y - r), ImVec2(cc.x + r, cc.y + r), gc); }
+                else for (int j = 0; j < k; ++j) { const float o = (k == 2 ? (j ? r * 0.5f : -r * 0.9f) : -r * 0.4f); dl->AddTriangleFilled(ImVec2(cc.x + o, cc.y - r), ImVec2(cc.x + o + r, cc.y), ImVec2(cc.x + o, cc.y + r), gc); }
             }
-            {   // v2 juice: the funds value bumps (scale + flash) when it changes
-                const float bump = k == 0 ? flash * flash : 0.f, vpx = 14.f * (1.f + 0.28f * bump);
-                text(dl, px, a.y + (h - vpx * S) * 0.5f, s.vcol, vpx, s.value.c_str());
-            }
-            px += tsize(14.f, s.value.c_str()).x;
-            if (extras && !s.extra.empty()) {
-                px += 4 * S;
-                text(dl, px, a.y + (h - 12 * S) * 0.5f + S, s.xcol, 12.f, s.extra.c_str());
-                px += tsize(12.f, s.extra.c_str()).x;
-            }
-            if (!s.tip.empty() && ImGui::IsMouseHoveringRect(ImVec2(x0, a.y), ImVec2(px, c.y))) { tipBegin(); ImGui::TextUnformatted(s.tip.c_str()); tipEnd(); }
-            px += gap;
+            if (hov) { tipBegin(); ImGui::TextUnformatted(stip[k]); tipEnd(); }
+            px += tokS + 3 * S;
         }
     }
     ImGui::End();
@@ -736,14 +618,14 @@ void GameUI::drawNotices(AppState& app, const GameContext& ctx) {
     const float W = io.DisplaySize.x;
     // v2 alert stack (preview screens_b): round tokens on the right edge with a severity ring; the newest (and a hovered
     // one) shows its line to the left of the token; the fixed-size area of hudsz::noticeW x 6 rows never grows.
-    const float life = 7.f, rowH = 36 * S, tokSz = 30.f, w = std::min(hudsz::noticeW * S, W * 0.42f);
+    const float life = 7.f, rowH = 36 * S, tailLife = 5.f, tokSz = 30.f, w = std::min(hudsz::noticeW * S, W * 0.42f);
     std::vector<const UiNotice*> live;
-    for (auto it = notices_.rbegin(); it != notices_.rend() && live.size() < 6; ++it) {
+    for (auto it = notices_.rbegin(); it != notices_.rend() && live.size() < 5; ++it) {
         const float age = (float)(now_ - it->time);
         if (age <= life && age >= -1.f) live.push_back(&*it);
     }
-    float y = layout_.topBarBottom + 8 * S + (tool_ != Tool::Select ? 44 * S : 0.f);   // below the placement banner while placing
-    const float x1 = W - 10 * S, x0 = x1 - w;
+    float y = layout_.topBarBottom + 4 * S;   // preview .b2-alerts: right 12, top 40
+    const float x1 = W - 12 * S, x0 = x1 - w;
     auto has = [](const std::string& lo, const char* k) { return lo.find(k) != std::string::npos; };
     if (!live.empty()) {
         hudRects_.insert(hudRects_.end(), {x0, y, x1, y + rowH * (float)live.size()});
@@ -769,9 +651,9 @@ void GameUI::drawNotices(AppState& app, const GameContext& ctx) {
                 const std::string num = n->repeat > 1 ? "x" + std::to_string(n->repeat) : std::string();
                 // hit: the token, plus the text line of the newest entry
                 const float tw = w - rowH - 8 * S;   // fixed text room: long lines are cut
-                const std::string line = fit(12.5f, n->text, tw);
-                const ImVec2 ls = tsize(12.5f, line.c_str());
-                const bool showAlways = k == 0;
+                const std::string line = fit(13.f, n->text, tw);
+                const ImVec2 ls = tsize(13.f, line.c_str());
+                const bool showAlways = k == 0 && age < tailLife;
                 const ImVec2 ha(showAlways ? tc.x - rowH * 0.5f - 8 * S - ls.x : tc.x - rowH * 0.5f, y), hb(x1, y + rowH);
                 bool hov = false;
                 const bool clicked = hit(id, ha, hb, &hov);
@@ -786,7 +668,7 @@ void GameUI::drawNotices(AppState& app, const GameContext& ctx) {
                 if (a > 0.05f) hs::token(dl, tc, t, ic, S);
                 if (showAlways || hov) {
                     const float lx = tc.x - tokSz * 0.5f * S - 10 * S - ls.x;
-                    text(dl, lx, y + (rowH - ls.y) * 0.5f, withA(n->bad ? IM_COL32(255, 160, 140, 255) : kSand, a * (1.f - slide)), 12.5f, line.c_str());
+                    text(dl, lx, y + (rowH - ls.y) * 0.5f, withA(kSand, std::min(a, std::clamp((tailLife - age) * 2.f, 0.f, 1.f)) * (1.f - slide)), 13.f, line.c_str());
                 }
                 if (n->hasPos && clicked) app.camera.setGoalTarget(n->pos);
                 if (hov) {
@@ -811,7 +693,7 @@ void GameUI::drawNotices(AppState& app, const GameContext& ctx) {
         }
         if (out) {
             char t[96];
-            std::snprintf(t, sizeof(t), "%d squad%s outside the simulated area (holding)", out, out > 1 ? "s" : "");
+            std::snprintf(t, sizeof(t), "%d squad%s too far out, holding position", out, out > 1 ? "s are" : " is");
             ImDrawList* dl = ImGui::GetForegroundDrawList();
             const ImVec2 ts = tsize(12.5f, t);
             const float x = x1 - ts.x - 12 * S;
@@ -823,37 +705,38 @@ void GameUI::drawNotices(AppState& app, const GameContext& ctx) {
 
 // ---- command bar (bottom centre) ----------------------------------------------------------------------------------
 void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& out) {
+    // v2 dock (preview core.js dock(), core.css .dock): 412 x 92 at bottom 8; category tabs on top (only the open one
+    // shows its name), a fixed 7-slot strip of 46 pt tokens with the price under each, scroll arrows when it overflows.
     const ImGuiIO& io = ImGui::GetIO();
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
     const UiCtx u{app, ctx, *this, out};
     const int nCat = (int)UiCategory::Count;
-    const float cardW = hudsz::cardW * S, cardH = hudsz::cardH * S, gap = hudsz::cardGap * S, pad = 6 * S, tabH = 22 * S, arrowW = 16 * S, margin = 8 * S;
-    // tabs
-    float tabW[8] = {}, tabsW = 0;
+    const float cardW = hudsz::cardW * S, cardH = hudsz::cardH * S, gap = hudsz::cardGap * S, tabH = 24 * S, arrowW = 14 * S, margin = 8 * S;
+    static const char* const kTabIc[] = {"helmet", "wall", "ammo", "wrench", "vehicle", "info", "info", "info"};
+    static const char* const kTabNm[] = {"Units", "Structures", "Supplies", "Engineering", "Vehicles", "", "", ""};
     int counts[8] = {};
     for (const UiAction& a : actions_) counts[(int)a.category]++;
-    for (int c = 0; c < nCat; ++c) { tabW[c] = tsize(11.5f, uiCategoryName((UiCategory)c)).x + 20 * S; tabsW += tabW[c]; }
+    float tabW[8] = {}, tabsW = 0;
+    for (int c = 0; c < nCat && c < 8; ++c) {
+        tabW[c] = 16 * S + 16 * S + ((UiCategory)c == tab_ ? 5 * S + tsize(12.f, kTabNm[c]).x : 0.f);
+        tabsW += tabW[c] + (c ? 2 * S : 0.f);
+    }
     std::vector<const UiAction*> cards;
     for (const UiAction& a : actions_) if (a.category == tab_) cards.push_back(&a);
     const int n = (int)cards.size();
     const float cardsW = n * cardW + std::max(0, n - 1) * gap;
-    const float maxW = W - 2 * margin;
-    // fixed width (owner round 15 #2): room for hudsz::barCards cards whatever the tab holds, bounded by the window;
-    // more cards scroll inside (arrows / wheel), fewer leave the slots empty. Never resizes with the content.
-    const float barW = std::min(maxW, std::max(tabsW + 2 * pad, hudsz::barCards * cardW + (hudsz::barCards - 1) * gap + 2 * pad));
-    const bool tabsFit = tabsW + 2 * pad <= barW;
-    const float barH = tabH + cardH + 2 * pad;
+    const float barW = std::min(W - 2 * margin, hudsz::dockW * S), barH = hudsz::dockH * S;
     const ImVec2 a((W - barW) * 0.5f, H - margin - barH), c(a.x + barW, H - margin);
     layout_.barX0 = a.x; layout_.barY0 = a.y; layout_.barX1 = c.x; layout_.barY1 = c.y;
     hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
-    const bool scroll = cardsW > barW - 2 * pad;
-    const float viewX0 = a.x + pad + (scroll ? arrowW + 2 * S : 0), viewX1 = c.x - pad - (scroll ? arrowW + 2 * S : 0);
-    const float maxScroll = std::max(0.f, cardsW - (viewX1 - viewX0));
+    const float viewX0 = a.x + 18 * S, viewX1 = c.x - 18 * S;   // .dock .row: left 18, right 18 (strip padding 3)
+    const bool scroll = cardsW + 6 * S > viewX1 - viewX0;
+    const float maxScroll = std::max(0.f, cardsW + 6 * S - (viewX1 - viewX0));
     // reveal a card chosen by hotkey
     if (!revealId_.empty()) {
         for (int k = 0; k < n; ++k)
             if (cards[(size_t)k]->id == revealId_) {
-                const float l = k * (cardW + gap), r = l + cardW;
+                const float l = k * (cardW + gap), r = l + cardW + 6 * S;
                 if (l < barScrollGoal_) barScrollGoal_ = l;
                 if (r > barScrollGoal_ + (viewX1 - viewX0)) barScrollGoal_ = r - (viewX1 - viewX0);
             }
@@ -864,55 +747,53 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
     tabAnim_ = app.window ? approach(tabAnim_, 1.f, 10.f) : 1.f;
     if (beginPane("##hud_bar", a, c)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
-        ImGui::GetBackgroundDrawList()->AddRectFilledMultiColor(ImVec2(0, H - 130 * S), ImVec2(W, H), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0),
-                                                                IM_COL32(0, 0, 0, 95), IM_COL32(0, 0, 0, 95));   // v2: edge shade, no frame
-        // ---- tabs: folder tabs over the panel; narrow windows shrink them to equal widths (labels cut)
-        float tx = a.x + pad;
-        const float tscale = tabsFit ? 1.f : (barW - 2 * pad) / tabsW;
-        for (int k = 0; k < nCat; ++k) {
+        ImGui::GetBackgroundDrawList()->AddRectFilledMultiColor(ImVec2(0, H - 120 * S), ImVec2(W, H), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0),
+                                                                IM_COL32(0, 0, 0, 97), IM_COL32(0, 0, 0, 97));   // edge-b
+        // ---- category tabs: icon only, the open one icon + name on a glass chip
+        float tx = a.x + (barW - tabsW) * 0.5f;
+        for (int k = 0; k < nCat && k < 8; ++k) {
             const UiCategory cat = (UiCategory)k;
-            const float w = tabW[k] * tscale;
-            const ImVec2 ta(tx, a.y), tb(tx + w - 2 * S, a.y + tabH);
+            const ImVec2 ta(tx, a.y), tb(tx + tabW[k], a.y + tabH);
             char id[16]; std::snprintf(id, sizeof(id), "##tab%d", k);
             bool hov = false;
             if (hit(id, ta, tb, &hov) && tab_ != cat) { tab_ = cat; tabAnim_ = 0.f; barScrollGoal_ = barScroll_ = 0.f; audio::ui("ui_tab"); }   // [SOUND HOOK]
             const bool sel = tab_ == cat;
             const bool later = counts[k] > 0 && std::all_of(actions_.begin(), actions_.end(), [&](const UiAction& x) { return x.category != cat || x.comingLater; });
-            if (sel || hov) dl->AddRectFilled(ta, tb, sel ? kBg : withA(kBg, 0.5f), 3 * S);   // v2: glass chip for the open tab only
-            const std::string lab = fit(11.5f, uiCategoryName(cat), w - 10 * S);
-            const ImVec2 ls = tsize(11.5f, lab.c_str());
-            text(dl, ta.x + (tb.x - ta.x - ls.x) * 0.5f, ta.y + (tabH - ls.y) * 0.5f + S, sel ? kSand : later ? kFaint : hov ? kSand : kDim, 11.5f, lab.c_str());
-            if (sel) {   // animated underline
-                if (tabIndX_ < 0) { tabIndX_ = ta.x; tabIndW_ = tb.x - ta.x; }
-                tabIndX_ = app.window ? approach(tabIndX_, ta.x, 16.f) : ta.x;
-                tabIndW_ = app.window ? approach(tabIndW_, tb.x - ta.x, 16.f) : tb.x - ta.x;
-            }
-            if (hov && later) { tipBegin(); ImGui::TextUnformatted("Coming later"); tipEnd(); }
-            tx += w;
+            if (sel) dl->AddRectFilled(ta, tb, withA(kBg, 0.8f / (205.f / 255.f)), 3 * S);
+            const ImU32 col = withA(kSand, later && !sel ? 0.45f : 1.f);
+            const ImVec2 ic(ta.x + 8 * S + 8 * S, ta.y + tabH * 0.5f);
+            if (!hs::icon(dl, kTabIc[k], ic, 16 * S, col, !sel)) dl->AddCircle(ic, 5 * S, col, 12, 1.5f * S);
+            if (sel) { const ImVec2 ls = tsize(12.f, kTabNm[k]); text(dl, ic.x + 8 * S + 5 * S, ta.y + (tabH - ls.y) * 0.5f, kSand, 12.f, kTabNm[k], false); }
+            if (hov && !sel) { tipBegin(); ImGui::TextUnformatted(kTabNm[k]); if (later) ImGui::TextColored(v4(kDim), "Coming later"); tipEnd(); }
+            hoverSound(ImGui::GetID(id), hov && !sel);
+            tx += tabW[k] + 2 * S;
         }
-        dl->AddRectFilled(ImVec2(tabIndX_ + 6 * S, a.y + tabH - 2 * S), ImVec2(tabIndX_ + tabIndW_ - 6 * S, a.y + tabH), kKhaki, S);
         // ---- cards
-        const float cy0 = a.y + tabH + pad;
+        const float cy0 = a.y + 30 * S;
         if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && io.MouseWheel != 0.f && scroll)
             barScrollGoal_ = std::clamp(barScrollGoal_ - io.MouseWheel * (cardW + gap), 0.f, maxScroll);
         if (scroll) {
             for (int side = 0; side < 2; ++side) {
-                const ImVec2 aa(side ? c.x - pad - arrowW : a.x + pad, cy0), bb(aa.x + arrowW, cy0 + cardH);
+                const ImVec2 aa(side ? c.x - arrowW : a.x, a.y + 33 * S), bb(aa.x + arrowW, aa.y + 46 * S);
                 const bool can = side ? barScrollGoal_ < maxScroll - 0.5f : barScrollGoal_ > 0.5f;
                 bool hov = false;
                 if (hit(side ? "##right" : "##left", aa, bb, &hov) && can)
-                    barScrollGoal_ = std::clamp(barScrollGoal_ + (side ? 1.f : -1.f) * (cardW + gap) * 2.f, 0.f, maxScroll);
-                dl->AddRectFilled(aa, bb, hov && can ? kBgHi : withA(kBgHi, 0.5f), 3 * S);
+                    barScrollGoal_ = std::clamp(barScrollGoal_ + (side ? 1.f : -1.f) * (cardW + gap), 0.f, maxScroll);
                 const float mx = (aa.x + bb.x) * 0.5f, my = (aa.y + bb.y) * 0.5f, r = 4 * S;
-                const ImU32 col = can ? kSand : kFaint;
-                if (side) dl->AddTriangleFilled(ImVec2(mx - r * 0.6f, my - r), ImVec2(mx + r * 0.6f, my), ImVec2(mx - r * 0.6f, my + r), col);
-                else dl->AddTriangleFilled(ImVec2(mx + r * 0.6f, my - r), ImVec2(mx - r * 0.6f, my), ImVec2(mx + r * 0.6f, my + r), col);
+                const ImU32 col = withA(kSand, can ? 1.f : 0.15f);
+                if (side) { dl->AddLine(ImVec2(mx - r * 0.5f, my - r), ImVec2(mx + r * 0.5f, my), col, 2 * S); dl->AddLine(ImVec2(mx + r * 0.5f, my), ImVec2(mx - r * 0.5f, my + r), col, 2 * S); }
+                else { dl->AddLine(ImVec2(mx + r * 0.5f, my - r), ImVec2(mx - r * 0.5f, my), col, 2 * S); dl->AddLine(ImVec2(mx - r * 0.5f, my), ImVec2(mx + r * 0.5f, my + r), col, 2 * S); }
             }
         }
         dl->PushClipRect(ImVec2(viewX0, cy0 - 3 * S), ImVec2(viewX1, cy0 + cardH + 2 * S), true);
         const float fade = tabAnim_, lift = (1.f - tabAnim_) * 8 * S;
         // left-aligned (slot k = number key k+1), scrolled when they do not fit
-        const float startX = viewX0 - (scroll ? barScroll_ : 0.f);
+        const float startX = viewX0 + 3 * S - (scroll ? barScroll_ : 0.f);
+        for (int k = n; k < hudsz::barCards; ++k) {   // empty slots keep the 7-slot strip
+            const ImVec2 ec(startX + k * (cardW + gap) + cardW * 0.5f, cy0 + 26 * S);
+            dl->AddRectFilled(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(0, 0, 0, 46), 4 * S);
+            dl->AddRect(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(255, 255, 255, 18), 4 * S, 0, S);
+        }
         for (int k = 0; k < n; ++k) {
             const UiAction& A = *cards[(size_t)k];
             const float x = startX + k * (cardW + gap);
@@ -921,7 +802,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             const int cost = A.cost ? A.cost(u) : -1;
             bool en = !A.comingLater && (!A.enabled || A.enabled(u, &why));
             const bool afford = cost < 0 || ctx.economy->canAfford(cost);
-            if (en && !afford) { en = false; why = "Not enough funding"; }
+            if (en && !afford) { en = false; why = "Not enough funds"; }
             const bool act = A.active && A.active(u);
             const ImVec2 ka(std::max(x, viewX0), cy0 + lift), kb(std::min(x + cardW, viewX1), cy0 + cardH + lift);
             char id[64]; std::snprintf(id, sizeof(id), "##card_%s", A.id.c_str());
@@ -947,10 +828,10 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             t.num = bdg.empty() ? nullptr : bdg.c_str();
             const ImVec2 tc(x + cardW * 0.5f, cy0 + 26 * S + lift);
             if (fade > 0.05f) hs::token(dl, tc, t, A.painter || !hs::atlasReady() ? nullptr : hs::iconName(A.icon), S);
-            if (fade > 0.05f && !A.painter && !hs::atlasReady()) drawUiIcon(dl, A.icon, tc.x, tc.y, 26 * S, en, A.accent);   // no atlas: voxel icon
+            if (fade > 0.05f && !A.painter && !hs::atlasReady()) drawUiIcon(dl, A.icon, tc.x, tc.y, 26 * S, en, A.accent);   // no atlas: flat glyph
             if (A.painter && fade > 0.05f) A.painter(dl, tc.x, tc.y, 26 * S, en);
-            const float by = cy0 + 53 * S + lift;
-            std::string cs = A.comingLater ? std::string("soon") : cost >= 0 ? money(cost) : std::string();
+            const float by = cy0 + 52 * S + lift;
+            std::string cs = A.comingLater ? std::string("soon") : cost > 0 ? money(cost) : cost == 0 ? std::string("free") : std::string();
             if (!cs.empty()) {
                 const ImVec2 sz = tsize(11.f, cs.c_str());
                 text(dl, tc.x - sz.x * 0.5f, by, withA(A.comingLater ? kFaint : afford ? kKhaki : kBad, fade), 11.f, cs.c_str());
@@ -983,10 +864,10 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
 void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& out) {
     const ImGuiIO& io = ImGui::GetIO();
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
-    const float pw = std::min(hudsz::selW * S, W - 20 * S), px = 10 * S;
+    const float pw = std::min(hudsz::selW * S, W - 24 * S), px = 12 * S;   // preview .sel: left 12, bottom 10, 336 x 92
     // beside the bar when the left column is clear of it, else stacked above it
     const bool beside = px + pw + 8 * S < layout_.barX0;
-    const float bottom = beside ? H - 8 * S : layout_.barY0 - 8 * S;
+    const float bottom = beside ? H - 10 * S : layout_.barY0 - 8 * S;
     layout_.panelX = px;
     layout_.panelMaxW = pw;
     layout_.panelBottom = bottom;
@@ -999,7 +880,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     for (const SquadId& id : sel_.squads) if (const Squad* s = ctx.squads->get(id)) sq.push_back(s);
     if (sq.empty()) return;
     const bool detail = sq.size() == 1;
-    const float headH = 26 * S, rowH = 15 * S, sumH = 20 * S, pad = 8 * S, actH = 24 * S;
+    const float pad = 0.f, actH = 28 * S;
     std::vector<const UiSelectionAction*> acts;
     for (const UiSelectionAction& a : selActions_) if (!a.visible || a.visible(u)) acts.push_back(&a);
     // action buttons flow into rows
@@ -1008,7 +889,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     auto layoutRows = [&](bool compact) {
         abW.clear();
         for (const UiSelectionAction* a : acts)
-            abW.push_back(compact ? (a->icon != UiIcon::None ? 26 * S : tsize(11.5f, a->label.c_str()).x + 14 * S)
+            abW.push_back(compact ? (a->icon != UiIcon::None ? 28 * S : tsize(11.5f, a->label.c_str()).x + 14 * S)
                                   : (a->icon != UiIcon::None ? 18 * S : 0) + tsize(11.5f, a->label.c_str()).x + 14 * S +
                                         (a->hotkeyLabel.empty() ? 0 : tsize(10.f, a->hotkeyLabel.c_str()).x + 8 * S));
         int rows = acts.empty() ? 0 : 1;
@@ -1018,12 +899,11 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     };
     // fixed size (owner round 15 #2): header + a list area of hudsz::selRows member rows (multi: selSumRows summary rows)
     // + hudsz::selActRows rows of buttons; more buttons than fit -> compact icon buttons (label in the tooltip)
-    const bool compactActs = layoutRows(false) > hudsz::selActRows;
-    if (compactActs) layoutRows(true);
-    const float listH = std::max(rowH * hudsz::selRows, sumH * hudsz::selSumRows) + 4 * S;
+    const bool compactActs = true;   // v2: the action row is icon tokens (label + key in the tooltip)
+    layoutRows(true);
     const size_t maxSum = (size_t)hudsz::selSumRows;
     const size_t shown = detail ? 1 : sq.size() > maxSum ? maxSum - 1 : sq.size();
-    const float h = pad + headH + listH + hudsz::selActRows * (abH + abGap) + pad;
+    const float h = 92 * S;
     const float slide = (1.f - panelAnim_) * -30 * S;
     const ImVec2 a(px + slide, bottom - h), c(px + pw + slide, bottom);
     layout_.panelBottom = a.y - 6 * S;
@@ -1081,11 +961,8 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     if (beginPane("##hud_sel", a, c)) {
         ImDrawList* dl = ImGui::GetWindowDrawList();
         // v2: no frame; an edge shade in the corner and a faint glass behind the counters
-        ImGui::GetBackgroundDrawList()->AddRectFilledMultiColor(ImVec2(0, a.y - 30 * S), ImVec2(c.x + 60 * S, H), IM_COL32(0, 0, 0, 70),
-                                                                IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 70));
-        panel(dl, a, c, panelAnim_ * 0.22f, 8.f);
         float y = a.y + pad;
-        const float listEnd = a.y + pad + headH + listH;
+        const float listEnd = c.y - abH;
         if (detail) {
             const Squad& s = *sq[0];
             const int alive = ctx.squads->aliveMembers(s, P);
@@ -1094,26 +971,24 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             // ---- header: big squad counter (ring = average health, number = squad), name, state word + warnings
             char t[64];
             std::snprintf(t, sizeof(t), "%u", s.number);
-            hs::Tok ht; ht.size = 44; ht.round = true; ht.ring = alive ? ahp : 0.f; ht.num = t;
-            const ImVec2 hc(a.x + pad + 24 * S, y + 24 * S);
+            hs::Tok ht; ht.size = 52; ht.round = true; ht.ring = alive ? ahp : 0.f; ht.num = t;
+            const ImVec2 hc(a.x + 26 * S, a.y + 26 * S);
             hs::token(dl, hc, ht, hs::iconName(icon(s.type)), S);
             char nm[64];
             std::snprintf(nm, sizeof(nm), "%s %u", nameOf(s.type), s.number);
-            const float nx = a.x + pad + 54 * S;
-            hs::textShadow(dl, FB, 16.f * S, ImVec2(nx, y + 2 * S), kSand, nm);
+            const float nx = a.x + 62 * S;
+            hs::textShadow(dl, FB, 14.f * S, ImVec2(nx, a.y + 2 * S), kSand, nm);
+            const float sx = nx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, nm).x + 10 * S;
             ImU32 sc;
             const char* st = stateOf(s, sc);
-            float wx = iconWord(dl, nx, y + 24 * S, glyphOf(s), sc, wordOf(st).c_str());
-            if (s.flags & SQ_OUT_OF_AMMO) wx = iconWord(dl, wx, y + 24 * S, "bullets", kBad, "No ammo");
-            else if (s.flags & SQ_LOW_AMMO) wx = iconWord(dl, wx, y + 24 * S, "bullets", kAmber, "Low ammo");
-            if (s.flags & SQ_GAS) wx = iconWord(dl, wx, y + 24 * S, "gas", hs::kToxic, "Gas");
-            std::snprintf(t, sizeof(t), "%d/%d", alive, (int)s.members.size());
-            const float cw = tsize(12.f, t).x + 16 * S;
-            iconWord(dl, std::max(wx, c.x - pad - cw), y + 24 * S, "troops", alive < (int)s.members.size() ? kBad : kDim, t);
+            float wx = iconWord(dl, sx, a.y + 3 * S, glyphOf(s), sc, wordOf(st).c_str());
+            if (s.flags & SQ_OUT_OF_AMMO) wx = iconWord(dl, wx - 2 * S, a.y + 3 * S, "bullets", kBad, "No ammo");
+            else if (s.flags & SQ_LOW_AMMO) wx = iconWord(dl, wx - 2 * S, a.y + 3 * S, "bullets", kAmber, "Low ammo");
+            if (s.flags & SQ_GAS) iconWord(dl, wx - 2 * S, a.y + 3 * S, "gas", hs::kToxic, "Gas");
             // ---- members: small round counters with a health ring and an ammo line; scrolls by rows past the fixed area
-            const float tokS = 26 * S, pitchX = 34 * S, pitchY = 37 * S;
-            const float listY0 = y + 54 * S, listY1 = listEnd - 2 * S;
-            const int cols = std::max(1, (int)((pw - 2 * pad + (pitchX - tokS)) / pitchX));
+            const float tokS = 26 * S, pitchX = 33 * S, pitchY = 33 * S;   // .sel .mem: left 64, top 22, gap 7
+            const float listY0 = a.y + 22 * S, listY1 = listEnd - 4 * S;
+            const int cols = std::max(1, (int)((pw - 64 * S + (pitchX - tokS)) / pitchX));
             const int rows = ((int)s.members.size() + cols - 1) / cols;
             const float maxScroll = std::max(0.f, rows * pitchY - (listY1 - listY0));
             if (maxScroll > 0.f && ImGui::IsMouseHoveringRect(ImVec2(a.x, listY0), ImVec2(c.x, listY1)) && io.MouseWheel != 0.f)
@@ -1131,7 +1006,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 const float hp = dead ? 0.f : std::clamp(P.health[i] / std::max(1.f, cfg.soldier[k].health), 0.f, 1.f);
                 const int full = cfg.weapon[k].magazine + cfg.weapon[k].reserve;
                 const float am = std::clamp((float)(P.mag[i] + P.reserve[i]) / (float)std::max(1, full), 0.f, 1.f);
-                const ImVec2 mc(a.x + pad + tokS * 0.5f + 2 * S + col * pitchX, listY0 + tokS * 0.5f + 2 * S + row * pitchY - selScroll_);
+                const ImVec2 mc(a.x + 64 * S + tokS * 0.5f + col * pitchX, listY0 + tokS * 0.5f + row * pitchY - selScroll_);
                 if (mc.y + tokS < listY0 || mc.y - tokS > listY1) continue;
                 char id[32]; std::snprintf(id, sizeof(id), "##mem%u", i);
                 const ImVec2 ma(mc.x - tokS * 0.5f, std::max(listY0, mc.y - tokS * 0.5f)), mb(mc.x + tokS * 0.5f, std::min(listY1, mc.y + tokS * 0.5f + 6 * S));
@@ -1147,9 +1022,9 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 hs::token(dl, mc, mt, ic, S);
                 if (dead) dl->AddCircleFilled(mc, tokS * 0.5f + 2 * S, withA(kInk, 0.5f));   // KIA: dimmed tombstone
                 else {   // ammo line (amber when low, red when empty)
-                    const float ly = mc.y + tokS * 0.5f + 5 * S - 2.f * mt.lift * S, lw = tokS - 4 * S;
+                    const float ly = mc.y + tokS * 0.5f + 3 * S - 2.f * mt.lift * S, lw = 22 * S;
                     const ImU32 ac = am <= 0.f ? kBad : am < cfg.soldier[k].lowAmmoFraction ? kAmber : kDim;
-                    bar(dl, mc.x - lw * 0.5f, ly, lw, 2.5f * S, am, ac);
+                    bar(dl, mc.x - lw * 0.5f, ly, lw, 3.f * S, am, ac);
                     if (P.tired[i]) hs::icon(dl, "stamina", ImVec2(mc.x + tokS * 0.42f, mc.y - tokS * 0.42f), 10 * S, kAmber, true);
                 }
                 if (hov) {   // name, state, ammo, stamina
@@ -1189,11 +1064,11 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             wx = iconWord(dl, wx, y + 4 * S, "troops", alive < total ? kBad : kDim, t);
             if (attacked) { std::snprintf(t, sizeof(t), "%d under attack", attacked); iconWord(dl, wx, y + 4 * S, "alert", kBad, t); }
             // one round counter per squad: ring = average health, number = squad, state glyph badge top-right
-            const float tokS = 40 * S, pitchX = 52 * S;
-            const float rowY = y + 30 * S + tokS * 0.5f;
+            const float tokS = 34 * S, pitchX = 44 * S;
+            const float rowY = a.y + 24 * S + tokS * 0.5f;
             for (size_t k = 0; k < shown; ++k) {
                 const Squad& s = *sq[k];
-                const ImVec2 tc(a.x + pad + tokS * 0.5f + 3 * S + k * pitchX, rowY);
+                const ImVec2 tc(a.x + tokS * 0.5f + 3 * S + k * pitchX, rowY);
                 const ImVec2 ra(tc.x - tokS * 0.5f - 3 * S, tc.y - tokS * 0.5f - 3 * S), rb(tc.x + tokS * 0.5f + 3 * S, tc.y + tokS * 0.5f + 9 * S);
                 char id[32]; std::snprintf(id, sizeof(id), "##sq%zu", k);
                 bool hov = false;
@@ -1206,7 +1081,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 ImU32 sc;
                 const char* st = stateOf(s, sc);
                 std::snprintf(t, sizeof(t), "%u", s.number);
-                hs::Tok qt; qt.size = 40; qt.round = true; qt.ring = n ? hp : 0.f; qt.num = t;
+                hs::Tok qt; qt.size = 34; qt.round = true; qt.ring = n ? hp : 0.f; qt.num = t;
                 qt.lift = hs::tween(tid, hov ? 1.f : 0.f);
                 qt.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
                 qt.pop = hs::pulse(tid, 0.32f);
@@ -1235,7 +1110,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 }
             }
             if (sq.size() > shown) {   // "+N": the rest, as a faint counter
-                const ImVec2 tc(a.x + pad + tokS * 0.5f + 3 * S + shown * pitchX, rowY);
+                const ImVec2 tc(a.x + tokS * 0.5f + 3 * S + shown * pitchX, rowY);
                 dl->AddCircleFilled(ImVec2(tc.x, tc.y + 2 * S), tokS * 0.42f, IM_COL32(0, 0, 0, 90));
                 dl->AddCircleFilled(tc, tokS * 0.42f, withA(hs::kTok, 0.6f));
                 std::snprintf(t, sizeof(t), "+%d", (int)(sq.size() - shown));
@@ -1265,7 +1140,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             if (hit(id, ba, bb, &hov)) {
                 audio::uiAction(A.id, en);   // [SOUND HOOK]
                 if (en && A.onSelect) A.onSelect(u);
-                else if (!en) notify(A.label + ": " + (why.empty() ? std::string("unavailable") : why), true, now_);
+                else if (!en) notify(A.label + ": " + (why.empty() ? std::string("Not available right now") : why), true, now_);
             }
             // v2 token button: hover lift, press squash, pop when switched on / shake when refused
             const ImGuiID tid = ImGui::GetID(id);
@@ -1275,12 +1150,22 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const float dy = (-2.f * lf + (hov && ImGui::IsMouseDown(0) ? 1.f : 0.f)) * S, dx = en ? 0.f : hs::shakeX(pl) * S;
             const float grow = en ? (hs::springPop(pl) - 1.f) * w * 0.5f : 0.f;
             const ImVec2 va(ba.x + dx - grow, ba.y + dy - grow * 0.5f), vb(bb.x + dx + grow, bb.y + dy + grow * 0.5f);
-            dl->AddRectFilled(ImVec2(va.x, va.y + 2 * S), ImVec2(vb.x, vb.y + 2 * S), IM_COL32(0, 0, 0, 100), 4 * S);
-            dl->AddRectFilled(va, vb, act ? hs::kGold : hov ? hs::kTokHi : hs::kTok, 4 * S);
-            float tx = x + dx + 7 * S;
             const bool iconOnly = compactActs && A.icon != UiIcon::None;
+            if (!iconOnly) {
+                dl->AddRectFilled(ImVec2(va.x, va.y + 2 * S), ImVec2(vb.x, vb.y + 2 * S), IM_COL32(0, 0, 0, 100), 4 * S);
+                dl->AddRectFilled(va, vb, act ? hs::kGold : hov ? hs::kTokHi : hs::kTok, 4 * S);
+            }
+            float tx = x + dx + 7 * S;
             const ImU32 fg = act ? hs::kInk : en ? kSand : kFaint;
-            if (A.icon != UiIcon::None) {
+            if (iconOnly) {   // v2 token (.sel .acts .tok 28): key badge when the hotkey is a single key
+                hs::Tok at; at.size = 28; at.on = act; at.off = !en; at.lift = lf; at.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
+                if (en) at.pop = pl; else at.shake = pl;
+                const bool shortKey = !A.hotkeyLabel.empty() && A.hotkeyLabel.size() <= 2;
+                at.key = shortKey ? A.hotkeyLabel.c_str() : nullptr;
+                const ImVec2 tc(x + w * 0.5f, y + abH * 0.5f);
+                hs::token(dl, tc, at, hs::atlasReady() ? hs::iconName(A.icon) : nullptr, S);
+                if (!hs::atlasReady()) drawUiIcon(dl, A.icon, tc.x, tc.y, 17 * S, en);
+            } else if (A.icon != UiIcon::None) {
                 const ImVec2 icp(iconOnly ? x + dx + w * 0.5f : tx + 7 * S, y + dy + abH * 0.5f);
                 if (!hs::icon(dl, hs::iconName(A.icon), icp, 15 * S, fg)) drawUiIcon(dl, A.icon, icp.x, icp.y, 15 * S, en);
                 if (!en) dl->AddLine(ImVec2(icp.x - 6 * S, icp.y + 5 * S), ImVec2(icp.x + 6 * S, icp.y - 5 * S), kBad, 2.f * S);
@@ -1324,7 +1209,7 @@ void GameUI::drawPlacementBanner(AppState& app, const GameContext& ctx, CommandQ
                 break;
             }
     if (title.empty()) return;
-    if (hint.empty()) hint = "LMB: place  |  RMB / Esc: cancel";
+    if (hint.empty()) hint = "LMB: place  |  Esc: cancel";
     // v2 slim strip (preview screens_b "placing"): token + name + gold price, then the hints as bone key badges + dim words
     struct Seg { std::vector<std::string> keys; std::string words; };
     std::vector<Seg> segs;
@@ -1351,51 +1236,55 @@ void GameUI::drawPlacementBanner(AppState& app, const GameContext& ctx, CommandQ
     }
     const ImGuiIO& io = ImGui::GetIO();
     const float W = io.DisplaySize.x;
-    const float bpx = 10.f, wpx = 11.f, npx = 13.f, gapS = 12 * S, badgePad = 4 * S;
-    const std::string cs = cost >= 0 ? money(cost) + suffix : "";
+    // preview .b2-banner: 420 x 26 at top 44, centred; icon 16 + name 13 bold + gold price, hints right-aligned
+    const float bpx = 10.f, wpx = 11.f, npx = 13.f, badgePad = 3 * S;
+    ImFont* FB = hudFontBold() ? hudFontBold() : F;
+    const std::string cs = cost > 0 ? money(cost) + suffix : cost == 0 ? std::string("free") : std::string();
+    auto keyW = [&](const std::string& k) { return std::max(13 * S, FB->CalcTextSizeA(bpx * S, FLT_MAX, 0.f, k.c_str()).x + 2 * badgePad); };
     auto segW = [&](const Seg& sg) {
-        float x = 0;
-        for (const std::string& k : sg.keys) x += tsize(bpx, k.c_str()).x + 2 * badgePad + 3 * S;
-        return x + tsize(wpx, sg.words.c_str()).x;
+        float x = 2 * S;
+        for (const std::string& k : sg.keys) x += keyW(k) - S;
+        return x + 2 * S + tsize(wpx, sg.words.c_str()).x;
     };
-    const float headW = 26 * S + 6 * S + tsize(npx, title.c_str()).x + (cs.empty() ? 0.f : tsize(npx, cs.c_str()).x + 8 * S);
-    float hintW = 0;
-    for (const Seg& sg : segs) hintW += segW(sg) + gapS;
-    const float maxW = W - 24 * S;
-    const float w = std::min(maxW, headW + hintW + 24 * S);
-    const float y = layout_.topBarBottom + 8 * S, h = 32 * S;
+    const float w = std::min(W - 24 * S, 420 * S), h = 26 * S;
+    const float y = layout_.topBarBottom + 8 * S;
     const ImVec2 a((W - w) * 0.5f, y), c(a.x + w, y + h);
     hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
     ImDrawList* dl = ImGui::GetForegroundDrawList();
-    panel(dl, a, c, 1.f, 6.f);
+    dl->AddRectFilled(a, c, IM_COL32(10, 12, 9, 158), 3 * S);
     const float cy = a.y + h * 0.5f;
-    float x = a.x + 10 * S;
-    hs::Tok t; t.size = 24; t.on = tool_ != Tool::Target;
-    hs::token(dl, ImVec2(x + 12 * S, cy), t, ic, S);
-    x += 26 * S + 6 * S;
-    const std::string name = fit(npx, title, std::max(20 * S, c.x - x - 10 * S));
-    text(dl, x, cy - tsize(npx, name.c_str()).y * 0.5f, kSand, npx, name.c_str());
-    x += tsize(npx, name.c_str()).x + 8 * S;
-    if (!cs.empty() && x + tsize(npx, cs.c_str()).x < c.x - 10 * S) {
-        text(dl, x, cy - tsize(npx, cs.c_str()).y * 0.5f, ctx.economy->canAfford(cost) ? kKhaki : kBad, npx, cs.c_str());
-        x += tsize(npx, cs.c_str()).x;
+    float x = a.x + 6 * S;
+    if (!hs::icon(dl, ic, ImVec2(x + 8 * S, cy), 16 * S, kSand, false)) dl->AddCircle(ImVec2(x + 8 * S, cy), 5 * S, kSand, 12, 1.5f * S);
+    x += 16 * S + 4 * S;
+    const std::string name = fit(npx, title, 140 * S);
+    const ImVec2 ns = FB->CalcTextSizeA(npx * S, FLT_MAX, 0.f, name.c_str());
+    dl->AddText(FB, npx * S, ImVec2(x, cy - ns.y * 0.5f), kSand, name.c_str());
+    x += ns.x + 4 * S;
+    if (!cs.empty()) {
+        const ImVec2 ps = FB->CalcTextSizeA(12.f * S, FLT_MAX, 0.f, cs.c_str());
+        dl->AddText(FB, 12.f * S, ImVec2(x, cy - ps.y * 0.5f), cost <= 0 || ctx.economy->canAfford(cost) ? kKhaki : kBad, cs.c_str());
+        x += ps.x + 4 * S;
     }
-    x += gapS;
-    for (const Seg& sg : segs) {
-        float kw = 0;
-        for (const std::string& k : sg.keys) kw += tsize(bpx, k.c_str()).x + 2 * badgePad + 3 * S;
-        if (x + kw > c.x - 10 * S) break;   // fixed strip: hints that do not fit are dropped
-        for (const std::string& k : sg.keys) {
-            const ImVec2 ks = tsize(bpx, k.c_str());
-            const ImVec2 ka(x, cy - 8 * S), kb(x + ks.x + 2 * badgePad, cy + 8 * S);
-            dl->AddRectFilled(ImVec2(ka.x, ka.y + S), ImVec2(kb.x, kb.y + S), IM_COL32(0, 0, 0, 120), 3 * S);
-            dl->AddRectFilled(ka, kb, hs::kBone, 3 * S);
-            text(dl, ka.x + badgePad, cy - ks.y * 0.5f, hs::kInk, bpx, k.c_str(), false);
-            x = kb.x + 3 * S;
+    // hints: right-aligned, trailing ones dropped when the fixed strip is full
+    size_t nh = segs.size();
+    float hintW = 0;
+    for (size_t k = 0; k < nh; ++k) hintW += segW(segs[k]);
+    while (nh > 0 && hintW > c.x - 6 * S - x) hintW -= segW(segs[--nh]);
+    float hx = c.x - 6 * S - hintW;
+    for (size_t k = 0; k < nh; ++k) {
+        const Seg& sg = segs[k];
+        hx += 2 * S;
+        for (const std::string& kk : sg.keys) {
+            const float kw = keyW(kk);
+            const ImVec2 ka(hx, cy - 6.5f * S), kb(hx + kw, cy + 6.5f * S);
+            dl->AddRectFilled(ka, kb, hs::kBone, 2 * S);
+            const ImVec2 ks = FB->CalcTextSizeA(bpx * S, FLT_MAX, 0.f, kk.c_str());
+            dl->AddText(FB, bpx * S, ImVec2(ka.x + (kw - ks.x) * 0.5f, cy - ks.y * 0.5f), hs::kInk, kk.c_str());
+            hx += kw - S;
         }
-        const std::string wd = fit(wpx, sg.words, c.x - 10 * S - x - S);
-        if (!wd.empty() && wd != "..") text(dl, x + S, cy - tsize(wpx, wd.c_str()).y * 0.5f, kDim, wpx, wd.c_str());
-        x += tsize(wpx, wd.c_str()).x + gapS;
+        hx += 3 * S;
+        text(dl, hx, cy - tsize(wpx, sg.words.c_str()).y * 0.5f, kDim, wpx, sg.words.c_str(), false);
+        hx += tsize(wpx, sg.words.c_str()).x;
     }
 }
 
@@ -1407,7 +1296,7 @@ bool GameUI::hoverPrimary(AppState& app, const GameContext& ctx, CommandQueue& o
     if (m.primary < 0 || (size_t)m.primary >= m.entries.size()) return false;
     const UiHoverEntry& e = m.entries[(size_t)m.primary];
     const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
-    if (!e.enabled || !afford) notify(e.label + ": " + (!e.enabled ? e.why : std::string("not enough funding")), true, now_);
+    if (!e.enabled || !afford) notify(e.label + ": " + (!e.enabled ? e.why : std::string("Not enough funds")), true, now_);
     else if (e.onClick) e.onClick(u);
     hoverOpen_ = false;
     return true;
@@ -1421,7 +1310,7 @@ std::string GameUI::clickHoverEntry(AppState& app, const GameContext& ctx, Comma
     if (k >= m.entries.size()) return {};
     const UiHoverEntry& e = m.entries[k];
     const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
-    if (!e.enabled || !afford) { if (why) *why = !e.enabled ? e.why : "Not enough funding"; return e.label; }
+    if (!e.enabled || !afford) { if (why) *why = !e.enabled ? e.why : "Not enough funds"; return e.label; }
     if (e.onClick) e.onClick(u);
     hoverOpen_ = false;
     return e.label;
@@ -1450,13 +1339,14 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
     if (!worldToScreen(app, hoverMenu_.anchor, ax, ay)) { hoverOpen_ = false; return; }
     // v2 world card (preview screens_a): dark glass above the object with a pointer down to it; title row = icon +
     // title; entries = a row of 32 pt tokens (key badge on the token, gold cost under it); names / reasons in tooltips
-    const float pad = 8 * S, titleH = 22 * S, slot = 42 * S, tokPt = 32.f, rowH = 54 * S, ptr = 7 * S;
+    const float pad = 8 * S, titleH = 23 * S, slot = 37 * S, tokPt = 32.f, rowH = 52 * S, ptr = 6 * S;   // .wc
     const size_t n = hoverMenu_.entries.size();
     const UiHoverEntry* headE = hoverMenu_.primary >= 0 && (size_t)hoverMenu_.primary < n ? &hoverMenu_.entries[(size_t)hoverMenu_.primary] : n ? &hoverMenu_.entries[0] : nullptr;   // info-only cards have no entries
-    const float titleW = 18 * S + 6 * S + tsize(12.f, hoverMenu_.title.c_str()).x * 1.12f + 6 * S;   // bold title is wider than tsize
-    const float w = std::min(io.DisplaySize.x - 12 * S, std::max(titleW, slot * (float)n) + 2 * pad);
-    const float h = titleH + (n ? rowH : 2 * S) + pad * 0.5f;   // info-only cards: title row only
-    sp = ImVec2(ax - w * 0.5f, ay - ptr - 6 * S - h);
+    ImFont* FB = hudFontBold() ? hudFontBold() : F;
+    const float titleW = 16 * S + 6 * S + FB->CalcTextSizeA(13.f * S, FLT_MAX, 0.f, hoverMenu_.title.c_str()).x;   // bold title is wider than tsize
+    const float w = std::min(io.DisplaySize.x - 12 * S, std::max(150 * S, std::max(titleW, slot * (float)n - 5 * S) + 2 * pad));
+    const float h = titleH + (n ? rowH : 2 * S) + 3 * S;   // info-only cards: title row only
+    sp = ImVec2(ax - w * 0.5f, ay - 14 * S - h);
     sp.x = std::clamp(sp.x, 6 * S, std::max(6 * S, io.DisplaySize.x - w - 6 * S));
     sp.y = std::clamp(sp.y, layout_.topBarBottom + 4 * S, std::max(layout_.topBarBottom + 4 * S, layout_.barY0 - h - 6 * S));
     const ImVec2 a = sp, c(sp.x + w, sp.y + h);
@@ -1472,17 +1362,17 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
         }
         bg->AddCircleFilled(ImVec2(ax + 1, ay + 1), 2.5f * S, kShadow, 8);
         bg->AddCircleFilled(ImVec2(ax, ay), 2.5f * S, kSand, 8);
-        panel(dl, a, c, 1.f, 6.f);
+        panel(dl, a, c, 1.f, 4.f);
         // title row
         const std::string& ti = hoverMenu_.title;
         const char* hic = headE ? hs::iconName(headE->icon) : ti.rfind("Defense", 0) == 0 ? "tower" : ti.rfind("Generator", 0) == 0 ? "generator" :
                           ti.rfind("Floodlight", 0) == 0 ? "light" : ti.rfind("Fuel", 0) == 0 ? "fuel" : "info";
-        const ImVec2 ic(a.x + pad + 9 * S, a.y + titleH * 0.5f + 2 * S);
+        const ImVec2 ic(a.x + pad + 8 * S, a.y + 7 * S + 8 * S);
         if ((!hic || !hs::icon(dl, hic, ic, 16 * S, kSand, true)) && headE) drawUiIcon(dl, headE->icon, ic.x, ic.y, 16 * S, true);
-        const std::string ttl = fit(12.f, hoverMenu_.title, c.x - pad - (ic.x + 15 * S));
-        text(dl, ic.x + 15 * S, ic.y - tsize(12.f, ttl.c_str()).y * 0.5f, kSand, 12.f, ttl.c_str());
+        const std::string ttl = fit(13.f, hoverMenu_.title, c.x - pad - (ic.x + 14 * S));
+        hs::textShadow(dl, FB, 13.f * S, ImVec2(ic.x + 14 * S, ic.y - FB->CalcTextSizeA(13.f * S, FLT_MAX, 0.f, ttl.c_str()).y * 0.5f), kSand, ttl.c_str());
         // entries
-        const float rowX0 = a.x + (w - slot * (float)n) * 0.5f, ty = a.y + titleH + 4 * S;
+        const float rowX0 = a.x + pad - 2.5f * S, ty = a.y + titleH + 4 * S;
         for (size_t k = 0; k < n; ++k) {
             const UiHoverEntry& e = hoverMenu_.entries[k];
             const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
@@ -1495,7 +1385,7 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
             if (hit(id, ra, rb, &hov)) {   // a refused entry says why (owner round 15 #13: "nothing happens")
                 hs::kick(tid);
                 if (en && e.onClick) e.onClick(u);
-                else if (!en) notify(e.label + ": " + (!e.enabled ? e.why : std::string("not enough funding")), true, now_);
+                else if (!en) notify(e.label + ": " + (!e.enabled ? e.why : std::string("Not enough funds")), true, now_);
                 hoverOpen_ = false;
             }
             hoverSound(tid, hov && en);
@@ -1513,7 +1403,7 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
             if ((int)k == hoverMenu_.primary)   // the click-on-object default: a small gold mark under the token
                 dl->AddRectFilled(ImVec2(tc.x - 6 * S, tc.y + tokPt * 0.5f * S + 3 * S), ImVec2(tc.x + 6 * S, tc.y + tokPt * 0.5f * S + 5 * S), kKhaki, S);
             if (e.cost >= 0) {
-                const std::string cs = money(e.cost);
+                const std::string cs = e.cost > 0 ? money(e.cost) : std::string("free");
                 const ImVec2 cz = tsize(10.5f, cs.c_str());
                 text(dl, tc.x - cz.x * 0.5f, ty + rowH - cz.y - 3 * S, afford ? kKhaki : kBad, 10.5f, cs.c_str());
             }
@@ -1527,8 +1417,8 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
                     ImGui::TextColored(v4(kKhaki), "%s%s%s%s", e.cost >= 0 ? money(e.cost).c_str() : "", e.hotkeyLabel.empty() ? "" : "   [",
                                        e.hotkeyLabel.c_str(), e.hotkeyLabel.empty() ? "" : "]");
                 }
-                if ((int)k == hoverMenu_.primary) ImGui::TextColored(v4(kDim), "Click the object: does this");
-                if (!en) ImGui::TextColored(v4(kBad), "%s", !e.enabled ? e.why.c_str() : "Not enough funding");
+                if ((int)k == hoverMenu_.primary) ImGui::TextColored(v4(kDim), "Also what a click on the object does");
+                if (!en) ImGui::TextColored(v4(kBad), "%s", !e.enabled ? e.why.c_str() : "Not enough funds");
                 tipEnd();
             }
         }
@@ -1601,8 +1491,11 @@ void GameUI::flushWorldLabels(AppState& app) {
             dl->AddRectFilled(ImVec2(r.x0, r.y0), ImVec2(r.x1, r.y1), withA(IM_COL32(150, 32, 22, 215), a), 4 * S);
         }
         const float tx = r.x0 + (plate ? 5 * S : S), ty = r.y0 + (plate ? 2 * S : 0.f);
-        dl->AddText(F, px * S, ImVec2(tx + 1, ty + 1), withA(kShadow, a), L.text.c_str());
-        dl->AddText(F, px * S, ImVec2(tx, ty), withA(plate ? kSand : L.col, a), L.text.c_str());
+        // .fl hard shadow (0 1px 0 #000 + a dark glow), bold like the preview markers
+        ImFont* LF = hudFontBold() ? hudFontBold() : F;
+        for (const ImVec2 o : {ImVec2(-S, 0), ImVec2(S, 0), ImVec2(0, -S)}) dl->AddText(LF, px * S, ImVec2(tx + o.x, ty + o.y), withA(IM_COL32(0, 0, 0, 80), a), L.text.c_str());
+        dl->AddText(LF, px * S, ImVec2(tx, ty + S), withA(IM_COL32(0, 0, 0, 255), a), L.text.c_str());
+        dl->AddText(LF, px * S, ImVec2(tx, ty), withA(plate ? kSand : L.col, a), L.text.c_str());
     }
     labels_.clear();
     hudRects_.clear();

@@ -114,7 +114,7 @@ void Fortifications::computeStreetLevel(const AppState& app) { streetY_ = window
 bool Fortifications::containerAllowed(const GameContext& ctx, V3 pos, const char** why) const {
     if (!cfg_ || !cfg_->fort.containerNeedsTerritory) return true;
     const Region* r = territory_.regionAt(pos.x, pos.z);
-    if (!r || r->state != RegionState::Controlled) { if (why) *why = "must be inside controlled territory"; return false; }
+    if (!r || r->state != RegionState::Controlled) { if (why) *why = "Must be inside your territory"; return false; }
     return true;
 }
 
@@ -126,7 +126,7 @@ bool Fortifications::build(AppState& app, GameContext& ctx, const Command& c, Ec
     if (!plan.valid) { msg = plan.reason; return false; }
     const bool gate = plan.gate;
     const char* what = gate ? "gate" : c.wallType ? "reinforced wall" : "wall";
-    if (!eco.spend(plan.price, what, ctx.time)) { msg = "not enough funding"; return false; }
+    if (!eco.spend(plan.price, what, ctx.time)) { msg = "Not enough funding"; return false; }
     const bool instant = !ctx.engineers || ctx.engineers->instantBuild;
     const std::vector<uint32_t> added = walls_.commit(plan, instant);
     syncObstacles(app, ctx);
@@ -142,7 +142,7 @@ bool Fortifications::undo(GameContext& ctx, Economy& eco, std::string& msg) {
     uint32_t batch = 0;
     for (const WallPiece& p : walls_.pieces())
         if (p.alive && (!p.solid() || p.toGate)) batch = std::max(batch, p.batch);
-    if (!batch) { msg = "nothing to undo (finished walls stay)"; return false; }
+    if (!batch) { msg = "Nothing to undo"; return false; }
     int refund = 0, n = 0;
     for (uint32_t i = 0; i < walls_.pieces().size(); ++i) {
         const WallPiece p = walls_.pieces()[i];

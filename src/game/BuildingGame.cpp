@@ -134,11 +134,11 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
             dl->AddRectFilled(ImVec2(s.x - 22, s.y - 2), ImVec2(s.x + 22, s.y + 2), IM_COL32(21, 23, 15, 200), 2.f);
             dl->AddRectFilled(ImVec2(s.x - 22, s.y - 2), ImVec2(s.x - 22 + 44 * B.captureProgress, s.y + 2), c, 2.f);
             hs::icon(dl, "flag", ImVec2(s.x - 30, s.y), 12.f, c, true);
-            ui.worldLabel(s.x, s.y - 20, B.capture == CaptureState::Contested ? "contested" : "capturing", c,
+            ui.worldLabel(s.x, s.y - 20, B.capture == CaptureState::Contested ? "Contested" : "Capturing", c,
                           B.capture == CaptureState::Contested ? GameUI::kLabelAlert : GameUI::kLabelStatus, true);
         } else if (B.role != BuildingRole::None) {
             char t[64];
-            std::snprintf(t, sizeof(t), "%s %d/%d%s", B.role == BuildingRole::Garrison ? "GARRISON" : "HOSPITAL",
+            std::snprintf(t, sizeof(t), "%s · %d/%d%s", B.role == BuildingRole::Garrison ? "Garrison" : "Hospital",
                           B.role == BuildingRole::Garrison ? (int)B.garrison.size() : (int)B.patients.size(), B.capacity, B.zombiesInside > 0 ? " !" : "");
             const ImU32 c = B.zombiesInside > 0 ? hs::kBad : B.role == BuildingRole::Garrison ? hs::kBone : hs::kOk;
             ui.worldLabel(s.x, s.y - 8, t, c, bp.selected.v == b ? GameUI::kLabelSelected : GameUI::kLabelStatus, true);
@@ -161,176 +161,282 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         dl->AddRect(ImVec2(s.x - 3, s.y - 3), ImVec2(s.x + 3, s.y + 3), f.occupant.valid() ? IM_COL32(120, 200, 90, 230) : IM_COL32(232, 224, 190, 140));
     }
     const ImGuiIO& io = ImGui::GetIO();
-    // HUD 2 layout: stacked above the selection panel (which sits above / beside the command bar), never over them
+    // preview "objects" world card: a compact dark glass card anchored above the building (tail pointing at the roof),
+    // clamped on screen; falls back to the left panel column when the roof is off screen. Fixed width, height follows
+    // the role (it never changes while the state stays the same).
     const HudLayout& L = ui.layout();
-    ImGui::SetNextWindowPos(ImVec2(L.panelX, L.panelBottom), ImGuiCond_Always, ImVec2(0.f, 1.f));
-    // fixed size (owner round 15 #2): the content scrolls inside, the panel never grows / shrinks with the building state
-    ImGui::SetNextWindowSize(ImVec2(std::min(470.f * L.scale, io.DisplaySize.x - 2.f * L.panelX),
-                                    std::min(190.f * L.scale, std::max(60.f, L.panelBottom - 40.f * L.scale))), ImGuiCond_Always);
-    // v2 "Counters" look: frameless dark glass card, Archivo, icons before labels, dots / pips for counts,
-    // gold buttons for what can be bought now, grey (reason in the tooltip) when not. Labels / IDs unchanged.
-    auto v4 = [](ImU32 c, float a = -1.f) { ImVec4 v = ImGui::ColorConvertU32ToFloat4(c); if (a >= 0.f) v.w = a; return v; };
     const float S = L.scale;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, v4(hs::kInk, 0.80f));
+    const float cardW = 176.f * S;
+    {
+        ImVec2 s;
+        const bool on = project(app, B.toWorld(B.w * 0.5f, B.d * 0.5f, B.roofY + 0.5f), s) && s.x > 0 && s.y > 0 && s.x < io.DisplaySize.x && s.y < io.DisplaySize.y;
+        if (on) {
+            const float x = std::clamp(s.x - cardW * 0.5f, 8.f * S, std::max(8.f * S, io.DisplaySize.x - cardW - 8.f * S));
+            const float y = std::max(s.y - 14.f * S, L.topBarBottom + 220.f * S);
+            ImGui::SetNextWindowPos(ImVec2(x, std::min(y, io.DisplaySize.y - 8.f * S)), ImGuiCond_Always, ImVec2(0.f, 1.f));
+        } else {
+            ImGui::SetNextWindowPos(ImVec2(L.panelX, L.panelBottom), ImGuiCond_Always, ImVec2(0.f, 1.f));
+        }
+        ImGui::SetNextWindowSizeConstraints(ImVec2(cardW, 0.f), ImVec2(cardW, io.DisplaySize.y * 0.8f));
+    }
+    auto v4 = [](ImU32 c, float a = -1.f) { ImVec4 v = ImGui::ColorConvertU32ToFloat4(c); if (a >= 0.f) v.w = a; return v; };
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.067f, 0.075f, 0.055f, 0.86f));   // --tok-glass
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, v4(hs::kBone));
-    ImGui::PushStyleColor(ImGuiCol_TextDisabled, v4(hs::kMute));
-    ImGui::PushStyleColor(ImGuiCol_Button, v4(hs::kTok));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, v4(hs::kTokHi));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, v4(hs::kGold, 0.35f));
-    ImGui::PushStyleColor(ImGuiCol_Separator, v4(hs::kMute, 0.35f));
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, v4(hs::kGold));
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, v4(hs::kTok));
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, v4(hs::kDim));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.f * S);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.f * S);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
-    ImGui::PushFont(hudFont(), 13.f * S);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4.f * S);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f * S, 7.f * S));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.f * S, 5.f * S));
+    ImGui::PushFont(hudFontBold(), 12.f * S);
     auto finish = [] {
         ImGui::End();
         ImGui::PopFont();
         ImGui::PopStyleVar(4);
-        ImGui::PopStyleColor(10);
+        ImGui::PopStyleColor(4);
     };
-    ImGui::Begin("##building", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::Begin("##building", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoScrollbar);
     ImDrawList* wl = ImGui::GetWindowDrawList();
     const float lh = ImGui::GetTextLineHeight();
+    const float innerW = cardW - 16.f * S;
     // an icon in front of the next item on the line
-    auto ic = [&](const char* name, ImU32 col) {
+    auto ic = [&](const char* name, ImU32 col, float sz = 16.f) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
-        hs::icon(wl, name, ImVec2(p.x + lh * 0.5f, p.y + lh * 0.5f), lh * 1.05f, col, true);
-        ImGui::Dummy(ImVec2(lh, lh));
-        ImGui::SameLine(0.f, 5.f * S);
+        const float h = std::max(lh, sz * S);
+        hs::icon(wl, name, ImVec2(p.x + sz * S * 0.5f, p.y + h * 0.5f), sz * S, col, true);
+        ImGui::Dummy(ImVec2(sz * S, h));
+        ImGui::SameLine(0.f, 4.f * S);
     };
-    // n of total as dots (filled = taken), on the current line
+    auto tip = [](const char* t) { if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", t); };
+    // slot dots (filled = taken), 6 per row like the preview
     auto dots = [&](int n, int total, ImU32 col) {
         total = std::clamp(total, 0, 24);
         const ImVec2 p = ImGui::GetCursorScreenPos();
-        const float r = 3.6f * S, gap = 3.f * S;
+        const float r = 3.f * S, gap = 2.f * S;
+        const int rows = std::max(1, (total + 5) / 6);
+        const float h = std::max(lh, rows * (2.f * r + gap) - gap);
+        const float y0 = p.y + h * 0.5f - (rows * (2.f * r + gap) - gap) * 0.5f;
         for (int k = 0; k < total; ++k) {
-            const ImVec2 c(p.x + r + k * (2.f * r + gap), p.y + lh * 0.5f);
+            const ImVec2 c(p.x + r + (k % 6) * (2.f * r + gap), y0 + r + (k / 6) * (2.f * r + gap));
             if (k < n) wl->AddCircleFilled(c, r, col, 12);
-            else wl->AddCircle(c, r - 0.5f, hs::kMute, 12, 1.2f);
+            else wl->AddCircle(c, r - 0.5f, IM_COL32(255, 255, 255, 90), 12, 1.f * S);
         }
-        ImGui::Dummy(ImVec2(std::max(1.f, total * (2.f * r + gap)), lh));
+        ImGui::Dummy(ImVec2(std::max(1.f, std::min(total, 6) * (2.f * r + gap)), h));
     };
-    // level pips (3), current level gold
-    auto pips = [&](int lvl, int max) {
+    // level pips (9 x 5 pt)
+    auto pips = [&](int lvl, int max, ImU32 col) {
         const ImVec2 p = ImGui::GetCursorScreenPos();
-        const float w = 10.f * S, h = 5.f * S, gap = 3.f * S;
+        const float w = 9.f * S, h = 5.f * S, gap = 2.f * S;
         for (int k = 0; k < max; ++k) {
             const ImVec2 a(p.x + k * (w + gap), p.y + lh * 0.5f - h * 0.5f);
-            wl->AddRectFilled(a, ImVec2(a.x + w, a.y + h), k < lvl ? hs::kGold : IM_COL32(60, 62, 52, 220), 1.5f * S);
+            wl->AddRectFilled(a, ImVec2(a.x + w, a.y + h), k < lvl ? col : IM_COL32(255, 255, 255, 36), 1.f * S);
         }
         ImGui::Dummy(ImVec2(max * (w + gap), lh));
     };
+    auto num = [&](const char* t, ImU32 col) { ImGui::PushStyleColor(ImGuiCol_Text, v4(col)); ImGui::TextUnformatted(t); ImGui::PopStyleColor(); };
     const double funds = ctx.economy ? ctx.economy->funding() : 1e18;
-    // token-look button: gold text when affordable, grey + reason tooltip when not (still clickable: the request refuses
-    // with its own message, so scripts / sounds behave exactly as before)
-    auto tokBtn = [&](const char* label, int price, bool active = false) {
-        const bool ok = price <= 0 || funds >= (double)price;
-        ImGui::PushStyleColor(ImGuiCol_Text, v4(!ok ? hs::kMute : active ? hs::kInk : hs::kGold));
-        if (active) ImGui::PushStyleColor(ImGuiCol_Button, v4(hs::kGold, 0.9f));
-        const bool hit = ImGui::Button(label);
-        if (active) ImGui::PopStyleColor();
-        ImGui::PopStyleColor();
-        if (!ok && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Not enough funds: $%d needed", price);
+    // a token button (InvisibleButton + hs::token); `id` keeps the old button labels as IDs. Stays clickable when
+    // greyed out: the request refuses with its own message (sound, notice), exactly as before.
+    auto tokBtn = [&](const char* id, const char* icon, float size, const char* key, bool off, bool on, const char* why) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const bool hit = ImGui::InvisibleButton(id, ImVec2(size * S, size * S));
+        const ImGuiID tid = ImGui::GetItemID();
+        const bool hov = ImGui::IsItemHovered();
+        if (hit) hs::kick(tid);
+        hs::Tok t;
+        t.size = size; t.key = key; t.off = off; t.on = on;
+        t.lift = app.window ? hs::tween(tid, hov && !off ? 1.f : 0.f) : 0.f;
+        t.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
+        t.pop = app.window ? hs::pulse(tid, 0.3f) : 0.f;
+        hs::token(wl, ImVec2(p.x + size * S * 0.5f, p.y + size * S * 0.5f), t, icon, S);
+        if (why && *why) tip(why);
         return hit;
     };
+    // an action slot: token with the price (gold, red when it can't be paid) under it
+    float slotX = 0.f;
+    auto slot = [&](const char* id, const char* icon, const char* key, int price, bool on, const char* why) {
+        if (slotX > 0.f) ImGui::SameLine(0.f, 5.f * S);
+        ImGui::BeginGroup();
+        const bool poor = price > 0 && funds < (double)price;
+        char w[128];
+        std::snprintf(w, sizeof(w), "%s%s", why, poor ? "\nNot enough funds" : "");
+        const bool hit = tokBtn(id, icon, 32.f, key, poor, on, w);
+        if (price > 0) {
+            char c[24];
+            std::snprintf(c, sizeof(c), "$%d", price);
+            ImGui::PushFont(hudFontBold(), 10.5f * S);
+            const ImVec2 ts = ImGui::CalcTextSize(c);
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (32.f * S - ts.x) * 0.5f));
+            num(c, poor ? hs::kBad : hs::kGold);
+            ImGui::PopFont();
+        }
+        ImGui::EndGroup();
+        slotX += 1.f;
+        return hit;
+    };
+    // title row: role icon + name + key stat (flag + floors) right-aligned
     {
         const char* hi = B.role == BuildingRole::Garrison ? "garrison" : B.role == BuildingRole::Hospital ? "hospital" : "fort";
-        ic(hi, B.capture == CaptureState::Captured ? hs::kGold : hs::kDim);
-        ImGui::PushFont(hudFontBold(), 15.f * S);
-        ImGui::TextUnformatted(kindName(B.kind));
+        ic(hi, hs::kBone);
+        char nm[48];
+        std::snprintf(nm, sizeof(nm), "%s", B.role == BuildingRole::Hospital ? "Hospital" : kindName(B.kind));
+        if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 'a' + 'A');
+        ImGui::PushFont(hudFontBold(), 13.f * S);
+        ImGui::TextUnformatted(nm);
         ImGui::PopFont();
-        ImGui::SameLine();
-        ImGui::TextDisabled("%d floor%s%s", (int)B.floors, B.floors > 1 ? "s" : "", B.flatRoof ? ", flat roof" : "");
+        char fl[16];
+        std::snprintf(fl, sizeof(fl), "%d", (int)B.floors);
+        ImGui::PushFont(hudFontBold(), 12.f * S);
+        const float fw = 13.f * S + 3.f * S + ImGui::CalcTextSize(fl).x;
+        ImGui::SameLine(std::max(ImGui::GetCursorPosX(), 8.f * S + innerW - fw));
+        const ImU32 fc = B.capture == CaptureState::Captured ? hs::kOk : B.capture == CaptureState::Contested ? hs::kBad : hs::kDim;
+        ImGui::BeginGroup();
+        ic("flag", fc, 13.f);
+        num(fl, fc);
+        ImGui::EndGroup();
+        ImGui::PopFont();
+        char ft[64];
+        std::snprintf(ft, sizeof(ft), "%d floor%s · %s", (int)B.floors, B.floors > 1 ? "s" : "", captureName(B.capture));
+        tip(ft);
     }
     if (!B.supported) {
         ic("alert", hs::kBad);
-        ImGui::TextColored(v4(hs::kBad), "Unsupported: %s", B.unsupportedWhy);
+        num("Can't be used", hs::kBad);
         finish();
         return;
     }
-    ic("flag", B.capture == CaptureState::Captured ? hs::kOk : B.capture == CaptureState::Contested ? hs::kBad : hs::kDim);
-    ImGui::Text("%s%s", captureName(B.capture), B.capture == CaptureState::Captured ? "" : " (PROPOSED: a squad at the entrance, no zombies)");
-    if (B.zombiesInside > 0) { ic("zombie", hs::kBad); ImGui::TextColored(v4(hs::kBad), "Zombies inside: %d", B.zombiesInside); }
+    if (B.zombiesInside > 0) {
+        char z[48];
+        std::snprintf(z, sizeof(z), "%d zombie%s inside", B.zombiesInside, B.zombiesInside > 1 ? "s" : "");
+        ic("zombie", hs::kBad);
+        num(z, hs::kBad);
+    }
     const BuildingConfig& bc = ctx.cfg->buildings;
-    if (B.capture == CaptureState::Captured) {
-        ImGui::TextDisabled("Role: %s   (costs UNAPPROVED)", roleName(B.role));
-        char t[64];
-        std::snprintf(t, sizeof(t), "Garrison  $%d", bc.garrisonPrice);
-        if (B.role != BuildingRole::Garrison) { ic("garrison", hs::kDim); if (tokBtn(t, bc.garrisonPrice)) bp.request({BuildingPlay::Act::Role, bp.selected, {}, (int)BuildingRole::Garrison}); }
-        ImGui::SameLine();
-        std::snprintf(t, sizeof(t), "Hospital  $%d", bc.hospitalPrice);
-        if (B.role != BuildingRole::Hospital) { ic("hospital", hs::kDim); if (tokBtn(t, bc.hospitalPrice)) bp.request({BuildingPlay::Act::Role, bp.selected, {}, (int)BuildingRole::Hospital}); }
-        if (B.role == BuildingRole::Garrison) {
-            // positions as slot dots (taken = gold), ammo stack beside
-            ic("troops", hs::kDim);
-            dots((int)B.garrison.size(), (int)B.firing.size(), hs::kGold);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Positions %d / %d", (int)B.garrison.size(), (int)B.firing.size());
-            ImGui::SameLine(0.f, 12.f * S);
-            ic("ammo", hs::kDim);
-            ImGui::Text("%d", bp.ammoStock(bp.selected));
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Ammo stack");
-            const Selection& sel = ui.selectionConst();
-            ImGui::BeginDisabled(sel.squads.empty());
-            if (tokBtn("Garrison selected squads (G)", 0, !sel.squads.empty()))
-                for (const SquadId& s : sel.squads) bp.request({BuildingPlay::Act::Garrison, bp.selected, s, 0});
-            ImGui::EndDisabled();
-            if (sel.squads.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Select a squad first");
-            ImGui::SameLine();
-            if (ImGui::Button("Leave")) bp.request({BuildingPlay::Act::Release, bp.selected, {}, 0});
-        } else if (B.role == BuildingRole::Hospital) {
-            // beds as dots (occupied = green)
-            ic("medic", hs::kOk);
-            dots((int)B.patients.size(), B.capacity, hs::kOk);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Beds %d / %d (heal %.0f hp/s, PROPOSED)", (int)B.patients.size(), B.capacity, bc.healRate);
-            ImGui::SameLine(0.f, 10.f * S);
-            ImGui::TextDisabled("%d / %d", (int)B.patients.size(), B.capacity);
+    if (B.capture != CaptureState::Captured) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float h = 5.f * S;
+        wl->AddRectFilled(p, ImVec2(p.x + innerW, p.y + h), IM_COL32(255, 255, 255, 30), 1.f * S);
+        wl->AddRectFilled(p, ImVec2(p.x + innerW * std::clamp(B.captureProgress, 0.f, 1.f), p.y + h), B.capture == CaptureState::Contested ? hs::kBad : hs::kGold, 1.f * S);
+        ImGui::Dummy(ImVec2(innerW, h));
+        ImGui::PushFont(hudFont(), 11.f * S);
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + innerW);
+        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? "Clear the zombies inside to capture it" : "Send a squad to an entrance to capture it");
+        ImGui::PopTextWrapPos();
+        ImGui::PopFont();
+        finish();
+        return;
+    }
+    char t[96];
+    const Selection& sel = ui.selectionConst();
+    if (B.role == BuildingRole::Garrison) {
+        // positions as slot dots (taken = bone), ammo stock beside
+        std::snprintf(t, sizeof(t), "%d/%d", (int)B.garrison.size(), (int)B.firing.size());
+        ImGui::BeginGroup(); ic("troops", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
+        tip("Garrison positions manned");
+        ImGui::SameLine(0.f, 6.f * S);
+        dots((int)B.garrison.size(), (int)B.firing.size(), hs::kBone);
+        std::snprintf(t, sizeof(t), "Positions: %d of %d manned", (int)B.garrison.size(), (int)B.firing.size());
+        tip(t);
+        std::snprintf(t, sizeof(t), "%d", bp.ammoStock(bp.selected));
+        ImGui::BeginGroup(); ic("ammo", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
+        tip("Ammo stock");
+        ImGui::SameLine(0.f, 6.f * S);
+        pips(std::min(bp.ammoStock(bp.selected), 4), 4, hs::kBone);
+        tip("Ammo stock");
+    } else if (B.role == BuildingRole::Hospital) {
+        std::snprintf(t, sizeof(t), "%d/%d", (int)B.patients.size(), B.capacity);
+        ImGui::BeginGroup(); ic("medic", hs::kOk); num(t, hs::kBone); ImGui::EndGroup();
+        std::snprintf(t, sizeof(t), "Beds %d of %d · heals %.0f HP/s per patient", (int)B.patients.size(), B.capacity, bc.healRate);
+        tip(t);
+        ImGui::SameLine(0.f, 6.f * S);
+        dots((int)B.patients.size(), B.capacity, hs::kOk);
+        tip(t);
+    }
+    // upgrades: three tracks (doors / windows / roof nests), pips 0..3 and a "+" token with the next price
+    {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        wl->AddLine(ImVec2(p.x, p.y + 1.f * S), ImVec2(p.x + innerW, p.y + 1.f * S), IM_COL32(255, 255, 255, 26), 1.f * S);
+        ImGui::Dummy(ImVec2(innerW, 2.f * S));
+    }
+    int doorLv = 0, winLv = 0, nests = 0;
+    for (const Opening& o : B.openings) {
+        if (o.type == OpeningType::Door) doorLv = std::max(doorLv, (int)o.barricade);
+        else if (o.type == OpeningType::Window) winLv = std::max(winLv, (int)o.barricade);
+    }
+    for (const FiringPosition& f : B.firing) nests += f.nest ? 1 : 0;
+    static const char* lvNames[4] = {"none", "planks", "steel plate", "sandbags"};
+    static const char* trIcon[3] = {"door", "window", "nest"};
+    static const char* trName[3] = {"Doors", "Windows", "Roof nests"};
+    static const char* oldId[3][3] = {{"Doors: planks##d0", "Doors: plate##d1", "Doors: sandbags##d2"},
+                                      {"Windows: planks##w0", "Windows: plate##w1", "Windows: sandbags##w2"},
+                                      {"Window nests / roof rings##n", "Window nests / roof rings##n", "Window nests / roof rings##n"}};
+    const int nestMax = std::max(1, (int)B.firing.size());
+    for (int tr = 0; tr < 3; ++tr) {
+        const int lv = tr == 0 ? doorLv : tr == 1 ? winLv : std::min(nests, 3);
+        const bool max = tr < 2 ? lv >= 3 : nests >= nestMax;
+        const int price = max ? 0 : tr == 0 ? bc.barricadePrice[(size_t)lv] : tr == 1 ? bc.windowCoverPrice[(size_t)lv] : bc.nestPrice;
+        const bool poor = !max && funds < (double)price;
+        ImGui::PushID(tr);
+        ImGui::BeginGroup();
+        ic(trIcon[tr], hs::kDim);
+        if (tr < 2) std::snprintf(t, sizeof(t), "%s: %s", trName[tr], lvNames[lv]);
+        else std::snprintf(t, sizeof(t), "%s: %d of %d positions", trName[tr], nests, (int)B.firing.size());
+        ImGui::EndGroup();
+        tip(t);
+        ImGui::SameLine(0.f, 3.f * S);
+        pips(lv, 3, hs::kOk);
+        tip(t);
+        // right-aligned "+" and price
+        ImGui::SameLine(8.f * S + innerW - 22.f * S - 4.f * S - 30.f * S);
+        char w[96];
+        if (max) std::snprintf(w, sizeof(w), "%s: fully upgraded", trName[tr]);
+        else if (tr < 2) std::snprintf(w, sizeof(w), "Upgrade %s to %s%s", tr == 0 ? "doors" : "windows", lvNames[lv + 1], poor ? "\nNot enough funds" : "");
+        else std::snprintf(w, sizeof(w), "Add a nest at a firing position%s", poor ? "\nNot enough funds" : "");
+        const ImVec2 pp = ImGui::GetCursorScreenPos();
+        if (tokBtn(oldId[tr][std::min(lv, 2)], "none", 22.f, nullptr, max || poor, false, w) && !max) {
+            if (tr == 0) bp.request({BuildingPlay::Act::BarricadeDoors, bp.selected, {}, lv + 1});
+            else if (tr == 1) bp.request({BuildingPlay::Act::BarricadeWindows, bp.selected, {}, lv + 1});
+            else bp.request({BuildingPlay::Act::Nest, bp.selected, {}, 0});
         }
-        ImGui::Separator();
-        ImGui::TextDisabled("Fortify (UNAPPROVED prices)");
-        // three tracks: doors / windows / nests, each with level pips then its buttons
-        int doorLv = 0, winLv = 0, nests = 0;
-        for (const Opening& o : B.openings) {
-            if (o.type == OpeningType::Door) doorLv = std::max(doorLv, (int)o.barricade);
-            else if (o.type == OpeningType::Window) winLv = std::max(winLv, (int)o.barricade);
+        {   // the "+" glyph on the token
+            const ImVec2 c(pp.x + 11.f * S, pp.y + 11.f * S);
+            const ImU32 pc = max || poor ? hs::kMute : hs::kBone;
+            const float a = 4.5f * S, th = 2.f * S;
+            wl->AddRectFilled(ImVec2(c.x - a, c.y - th * 0.5f), ImVec2(c.x + a, c.y + th * 0.5f), pc);
+            wl->AddRectFilled(ImVec2(c.x - th * 0.5f, c.y - a), ImVec2(c.x + th * 0.5f, c.y + a), pc);
         }
-        for (const FiringPosition& f : B.firing) nests += f.nest ? 1 : 0;
-        static const char* names[3] = {"planks", "plate", "sandbags"};
-        static const char* tracks[3] = {"door", "window", "nest"};
-        for (int tr = 0; tr < 2; ++tr) {
-            ic(tracks[tr], hs::kDim);
-            pips(tr == 0 ? doorLv : winLv, 3);
-            for (int k = 0; k < 3; ++k) {
-                ImGui::SameLine();
-                const int price = tr == 0 ? bc.barricadePrice[(size_t)k] : bc.windowCoverPrice[(size_t)k];   // windows: per building
-                std::snprintf(t, sizeof(t), tr == 0 ? "Doors: %s $%d##d%d" : "Windows: %s $%d##w%d", names[k], price, k);
-                if (tokBtn(t, price, (tr == 0 ? doorLv : winLv) == k + 1))
-                    bp.request({tr == 0 ? BuildingPlay::Act::BarricadeDoors : BuildingPlay::Act::BarricadeWindows, bp.selected, {}, k + 1});
-            }
+        if (!max) {
+            ImGui::SameLine(0.f, 4.f * S);
+            std::snprintf(t, sizeof(t), "$%d", price);
+            ImGui::PushFont(hudFontBold(), 10.5f * S);
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (22.f * S - ImGui::GetTextLineHeight()) * 0.5f);
+            num(t, poor ? hs::kBad : hs::kGold);
+            ImGui::PopFont();
         }
-        ic(tracks[2], hs::kDim);
-        dots(nests, (int)B.firing.size(), hs::kGold);
-        ImGui::SameLine();
-        std::snprintf(t, sizeof(t), "Window nests / roof rings  $%d each", bc.nestPrice);
-        if (tokBtn(t, bc.nestPrice)) bp.request({BuildingPlay::Act::Nest, bp.selected, {}, 0});
-        ic("fort", B.defence > 0 ? hs::kGold : hs::kDim);
-        pips((int)B.defence, 3);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Defence level %d / 3", (int)B.defence);
-        ImGui::SameLine();
-        ImGui::TextDisabled("Defence level %d / 3", (int)B.defence);
-        if (B.defence < 3) {
-            static const char* lv[3] = {"planks on doors + lower windows", "plates, entrance sandbags, roof positions", "heavy plating, door perimeter, roof nests"};
-            const int price = BuildingPlay::fortifyPrice(bc, B);
-            std::snprintf(t, sizeof(t), "Fortify L%d: %s  $%d", B.defence + 1, lv[B.defence], price);
-            ic("build", hs::kGold);
-            if (tokBtn(t, price)) bp.request({BuildingPlay::Act::Fortify, bp.selected, {}, 0});
-        }
-    } else {
-        ImGui::ProgressBar(B.captureProgress, ImVec2(-1, 6), "");
-        ImGui::TextDisabled("Send a squad to an entrance to capture it");
+        ImGui::EndGroup();
+        ImGui::PopID();
+    }
+    // actions as tokens: Garrison [G], Leave, Fortify, switch role
+    ImGui::Dummy(ImVec2(1.f, 1.f * S));
+    if (B.role == BuildingRole::Garrison) {
+        if (slot("Garrison selected squads (G)", "garrison", "G", 0, false, sel.squads.empty() ? "Garrison: select a squad first" : "Garrison: send the selected squad in"))
+            for (const SquadId& s : sel.squads) bp.request({BuildingPlay::Act::Garrison, bp.selected, s, 0});
+        if (slot("Leave", "exit", nullptr, 0, false, "Leave: everyone out")) bp.request({BuildingPlay::Act::Release, bp.selected, {}, 0});
+    }
+    if (B.defence < 3) {
+        static const char* lv[3] = {"planks on doors and lower windows", "steel plates, entrance sandbags, roof positions", "heavy plating, door perimeter, roof nests"};
+        const int price = BuildingPlay::fortifyPrice(bc, B);
+        std::snprintf(t, sizeof(t), "Fortify to level %d: %s", B.defence + 1, lv[B.defence]);
+        if (slot("Fortify##next", "build", nullptr, price, false, t)) bp.request({BuildingPlay::Act::Fortify, bp.selected, {}, 0});
+    }
+    if (B.role != BuildingRole::Hospital) {
+        if (slot("Hospital##role", "hospital", nullptr, bc.hospitalPrice, false, "Switch to hospital (empties the positions)"))
+            bp.request({BuildingPlay::Act::Role, bp.selected, {}, (int)BuildingRole::Hospital});
+    }
+    if (B.role != BuildingRole::Garrison) {
+        if (slot("Garrison##role", "garrison", nullptr, bc.garrisonPrice, false, "Switch to garrison"))
+            bp.request({BuildingPlay::Act::Role, bp.selected, {}, (int)BuildingRole::Garrison});
     }
     finish();
 }
@@ -364,7 +470,7 @@ void installBuildingUI(GameUI& ui, BuildingPlay& bp) {
         return B && B->role == BuildingRole::Garrison && !c.ui.selectionConst().squads.empty();
     };
     g.onSelect = [b](const UiCtx& c) { for (const SquadId& s : c.ui.selectionConst().squads) b->request({BuildingPlay::Act::Garrison, b->selected, s, 0}); };
-    g.tooltip = [](const UiCtx&) { return std::string("The selected squads occupy the selected garrison building\n(windows and roof positions)."); };
+    g.tooltip = [](const UiCtx&) { return std::string("Garrison: send the selected squad into this building"); };
     ui.registerSelectionAction(g);
 }
 

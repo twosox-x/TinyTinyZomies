@@ -57,10 +57,10 @@ void BuildingPlay::walkTo(GameContext& ctx, uint32_t i, V3 goal) {
 // ---------------------------------------------------------------------------------------------------------------------
 bool BuildingPlay::setRole(GameContext& ctx, BuildingId id, BuildingRole role, std::string& msg) {
     Building* B = reg_.get(id);
-    if (!B) { msg = "no building"; return false; }
-    if (!B->supported) { msg = std::string("unsupported building: ") + B->unsupportedWhy; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "capture it first (a squad at the entrance, no zombies inside)"; return false; }
-    if (B->role == role) { msg = std::string("already a ") + roleName(role); return false; }
+    if (!B) { msg = "Select a building first"; return false; }
+    if (!B->supported) { msg = "This building can't be used"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first: send a squad to an entrance"; return false; }
+    if (B->role == role) { msg = std::string("Already a ") + (role == BuildingRole::Garrison ? "garrison" : "hospital"); return false; }
     const BuildingConfig& bc = ctx.cfg->buildings;
     const int price = role == BuildingRole::Garrison ? bc.garrisonPrice : role == BuildingRole::Hospital ? bc.hospitalPrice : 0;
     if (price > 0 && (!ctx.economy || !ctx.economy->spend(price, role == BuildingRole::Garrison ? "garrison" : "hospital", ctx.time))) { msg = "Not enough funding"; return false; }
@@ -73,7 +73,7 @@ bool BuildingPlay::setRole(GameContext& ctx, BuildingId id, BuildingRole role, s
     ammo_[id.v] = role == BuildingRole::Garrison ? bc.garrisonAmmo : 0;
     B->capacity = role == BuildingRole::Hospital ? bc.hospitalBeds : (int)B->firing.size();
     char t[128];
-    std::snprintf(t, sizeof(t), "%s set up (%s, %d %s)", roleName(role), kindName(B->kind), B->capacity, role == BuildingRole::Hospital ? "beds" : "firing positions");
+    std::snprintf(t, sizeof(t), "%s ready · %d %s", roleName(role), B->capacity, role == BuildingRole::Hospital ? "beds" : "positions");
     msg = t;
     return true;
 }
@@ -81,8 +81,8 @@ bool BuildingPlay::setRole(GameContext& ctx, BuildingId id, BuildingRole role, s
 bool BuildingPlay::garrison(GameContext& ctx, SquadId sqId, BuildingId id, std::string& msg) {
     Building* B = reg_.get(id);
     Squad* sq = ctx.squads ? ctx.squads->get(sqId) : nullptr;
-    if (!B || !sq) { msg = "select a squad and a building"; return false; }
-    if (B->role != BuildingRole::Garrison) { msg = "the building is not a garrison"; return false; }
+    if (!B || !sq) { msg = "Select a squad first"; return false; }
+    if (B->role != BuildingRole::Garrison) { msg = "Not a garrison"; return false; }
     SoldierPool& P = *ctx.soldiers;
     int assigned = 0;
     for (const SoldierId& m : sq->members) {
@@ -106,9 +106,9 @@ bool BuildingPlay::garrison(GameContext& ctx, SquadId sqId, BuildingId id, std::
         walkTo(ctx, i, g);
         ++assigned;
     }
-    if (!assigned) { msg = "no free firing position (or no soldier available)"; return false; }
+    if (!assigned) { msg = "No free positions"; return false; }
     char t[96];
-    std::snprintf(t, sizeof(t), "%d soldiers moving into the garrison", assigned);
+    std::snprintf(t, sizeof(t), "%d soldiers moving in", assigned);
     msg = t;
     return true;
 }
@@ -154,32 +154,32 @@ int BuildingPlay::pickSlot(const GameContext& ctx, const Building& B) const {
 
 bool BuildingPlay::barricade(GameContext& ctx, BuildingId id, int opening, BarricadeType t, std::string& msg) {
     Building* B = reg_.get(id);
-    if (!B) { msg = "no building"; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "capture it first"; return false; }
-    if (t == BarricadeType::None || t >= BarricadeType::Count) { msg = "barricade type"; return false; }
+    if (!B) { msg = "Select a building first"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first"; return false; }
+    if (t == BarricadeType::None || t >= BarricadeType::Count) { msg = "Can't build that here"; return false; }
     const BuildingConfig& bc = ctx.cfg->buildings;
     std::vector<int> ops;
     for (size_t k = 0; k < B->openings.size(); ++k)
         if ((opening < 0 && B->openings[k].type == OpeningType::Door) || (int)k == opening) ops.push_back((int)k);
-    if (ops.empty()) { msg = "no such opening"; return false; }
+    if (ops.empty()) { msg = "No door to barricade"; return false; }
     const int price = bc.barricadePrice[(size_t)t - 1] * (int)ops.size();
     if (!ctx.economy || !ctx.economy->spend(price, "barricade", ctx.time)) { msg = "Not enough funding"; return false; }
     for (int k : ops) reg_.setBarricade(id, (uint16_t)k, t, bc.barricadeHealth[(size_t)t - 1]);
     stats_.barricades += (uint32_t)ops.size();
     char s[96];
-    std::snprintf(s, sizeof(s), "%zu opening%s barricaded (%s)", ops.size(), ops.size() > 1 ? "s" : "", barricadeName(t));
+    std::snprintf(s, sizeof(s), "Doors barricaded · %s", barricadeName(t));
     msg = s;
     return true;
 }
 
 bool BuildingPlay::barricadeWindows(GameContext& ctx, BuildingId id, BarricadeType t, std::string& msg) {
     Building* B = reg_.get(id);
-    if (!B) { msg = "no building"; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "capture it first"; return false; }
-    if (t == BarricadeType::None || t >= BarricadeType::Count) { msg = "barricade type"; return false; }
+    if (!B) { msg = "Select a building first"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first"; return false; }
+    if (t == BarricadeType::None || t >= BarricadeType::Count) { msg = "Can't build that here"; return false; }
     // the closed windows of the ground and first floor (Building::covers), never the windows soldiers fire from
-    if (B->covers.empty()) { msg = "no closed lower-floor windows to cover"; return false; }
-    if (B->coverType == t) { msg = std::string("windows already covered (") + barricadeName(t) + ")"; return false; }
+    if (B->covers.empty()) { msg = "No windows to cover"; return false; }
+    if (B->coverType == t) { msg = "Windows already covered"; return false; }
     const BuildingConfig& bc = ctx.cfg->buildings;
     const int n = (int)B->covers.size();
     const int price = bc.windowCoverPrice[(size_t)t - 1];   // per building, not per panel (UNAPPROVED)
@@ -187,7 +187,7 @@ bool BuildingPlay::barricadeWindows(GameContext& ctx, BuildingId id, BarricadeTy
     B->coverType = t;
     stats_.barricades += (uint32_t)n;
     char s[96];
-    std::snprintf(s, sizeof(s), "%d windows barricaded (%s)", n, barricadeName(t));
+    std::snprintf(s, sizeof(s), "%d windows barricaded · %s", n, barricadeName(t));
     msg = s;
     return true;
 }
@@ -375,9 +375,9 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
 
 bool BuildingPlay::fortify(GameContext& ctx, BuildingId id, std::string& msg, bool free) {
     Building* B = reg_.get(id);
-    if (!B) { msg = "no building"; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "capture it first"; return false; }
-    if (B->defence >= 3) { msg = "defence already at level 3"; return false; }
+    if (!B) { msg = "Select a building first"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first"; return false; }
+    if (B->defence >= 3) { msg = "Fully fortified"; return false; }
     const BuildingConfig& bc = ctx.cfg->buildings;
     const int price = fortifyPrice(bc, *B);
     if (!free && (!ctx.economy || !ctx.economy->spend(price, "fortification", ctx.time))) { msg = "Not enough funding"; return false; }
@@ -400,24 +400,24 @@ bool BuildingPlay::fortify(GameContext& ctx, BuildingId id, std::string& msg, bo
             if (f.kind == FiringKind::RoofEdge && !f.nest) { f.nest = true; ++stats_.nests; }
     stats_.barricades += (uint32_t)n;
     char s[128];
-    std::snprintf(s, sizeof(s), "Defence level %d (%d doors / windows barricaded)", L, n);
+    std::snprintf(s, sizeof(s), "Fortified · level %d", L); (void)n;
     msg = s;
     return true;
 }
 
 bool BuildingPlay::nest(GameContext& ctx, BuildingId id, int firing, std::string& msg) {
     Building* B = reg_.get(id);
-    if (!B) { msg = "no building"; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "capture it first"; return false; }
+    if (!B) { msg = "Select a building first"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first"; return false; }
     std::vector<int> fs;
     for (size_t k = 0; k < B->firing.size(); ++k) if (!B->firing[k].nest && (firing < 0 || (int)k == firing)) fs.push_back((int)k);
-    if (fs.empty()) { msg = "nothing to fortify"; return false; }
+    if (fs.empty()) { msg = "All positions have nests"; return false; }
     const int price = ctx.cfg->buildings.nestPrice * (int)fs.size();
     if (!ctx.economy || !ctx.economy->spend(price, "fortification", ctx.time)) { msg = "Not enough funding"; return false; }
     for (int k : fs) B->firing[(size_t)k].nest = true;
     stats_.nests += (uint32_t)fs.size();
     char s[96];
-    std::snprintf(s, sizeof(s), "%zu firing positions fortified (window nests / roof rings)", fs.size());
+    std::snprintf(s, sizeof(s), "%zu nests built", fs.size());
     msg = s;
     return true;
 }
@@ -519,11 +519,11 @@ void BuildingPlay::applyPending(GameContext& ctx) {
             int n = 0;
             for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
                 if (P.used[i] && P.building[i] == a.b.v && P.post[i] != POST_NONE && !(i < hospitalTrip_.size() && hospitalTrip_[i])) { release(ctx, i); ++n; }
-            ok = n > 0; msg = ok ? "Garrison left the building" : "nobody to release";
+            ok = n > 0; msg = ok ? "Garrison left the building" : "Nobody inside";
             break;
         }
         }
-        notice(ok ? msg : "Refused: " + msg, !ok);
+        notice(msg, !ok);
     }
 }
 
@@ -592,7 +592,7 @@ void BuildingPlay::capture(GameContext& ctx, float dt) {
                     B.capture = CaptureState::Captured;
                     ++stats_.captured;
                     char t[96];
-                    std::snprintf(t, sizeof(t), "Building captured (%s, %d floors)", kindName(B.kind), (int)B.floors);
+                    std::snprintf(t, sizeof(t), "Building captured · %d floors", (int)B.floors);
                     notice(t, false);
                 }
             }

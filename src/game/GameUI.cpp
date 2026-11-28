@@ -422,6 +422,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_ButtonActive] = ImVec4(0.46f, 0.48f, 0.28f, 1.f);
     st.Colors[ImGuiCol_PlotHistogram] = ImVec4(0.49f, 0.77f, 0.36f, 1.f);
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
+    if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
     drawTopBar(app, ctx);
