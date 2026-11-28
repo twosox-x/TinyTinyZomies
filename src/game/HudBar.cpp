@@ -522,7 +522,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     segs.push_back({"kills", kSand, group((long long)eco.kills()), kSand, "", kDim, "Zombies killed"});
     bg->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(520 * S, 70 * S), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tl
     {
-        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        ImDrawList* dl = ImGui::GetBackgroundDrawList();
         const float cy = 18 * S;
         float px = 12 * S;
         for (const Seg& s : segs) {
