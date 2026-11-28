@@ -200,7 +200,8 @@ int Structures::nearest(StructureKind k, float x, float z, float r, bool solidOn
 
 V3 Structures::postPos(int t, int slot, const StructureConfig& S) const {
     const Structure& s = list_[(size_t)t];
-    const float u = (slot & 1) ? 0.55f : -0.55f, v = slot < 2 ? 0.55f : -0.35f;   // two front posts, two rear (capacity > 2)
+    // two front posts, then two middle, two rear (capacity > 2; owner r16 #4: a whole squad of up to 6 on the deck)
+    const float u = (slot & 1) ? 0.55f : -0.55f, v = slot < 2 ? 0.55f : slot < 4 ? -0.05f : -0.65f;
     Obb b = footprint(s.kind, s.pos, s.yaw, S);
     V3 p;
     b.at(u, v, p.x, p.z);
@@ -253,7 +254,7 @@ bool Structures::occupy(GameContext& ctx, SquadId squad, int t, std::string& msg
     if (sq->type == SquadType::Engineer || sq->type == SquadType::Flamethrower) { msg = "Only snipers and riflemen can man towers"; return false; }
     SoldierPool& P = *ctx.soldiers;
     const StructureConfig& S = ctx.cfg->structures;
-    const int cap = std::clamp(S.towerCapacity, 1, 4);
+    const int cap = std::clamp(S.towerCapacity, 1, 6);
     if (tower_.size() < P.capacity()) { tower_.resize(P.capacity(), -1); slot_.resize(P.capacity(), -1); phase_.resize(P.capacity(), 0); t_.resize(P.capacity(), 0.f); serial_.resize(P.capacity(), 0u); from_.resize(P.capacity()); }
     // snipers first, then the others in squad order
     std::vector<uint32_t> cand;
@@ -274,6 +275,9 @@ bool Structures::occupy(GameContext& ctx, SquadId squad, int t, std::string& msg
         ++sent;
     }
     if (!sent) { msg = occupants(t) >= cap ? "the tower is full" : "no free soldier in the squad"; return false; }
+    // owner r16 #4: the squad's post (its marker / icon) is the tower deck
+    sq->anchor = {T.pos.x, T.pos.y + S.deckHeight, T.pos.z};
+    sq->hasAnchor = true;
     char b[96];
     std::snprintf(b, sizeof(b), "%d soldier%s climbing the tower", sent, sent == 1 ? "" : "s");
     msg = b;

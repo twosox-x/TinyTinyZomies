@@ -47,7 +47,7 @@ struct Structure {
     bool alive = true;
     bool solid() const { return alive && build >= 1.f; }
     // tower
-    std::array<SoldierId, 4> occ{};  // occupants (towerCapacity <= 4)
+    std::array<SoldierId, 6> occ{};  // occupants (towerCapacity <= 6: owner r16 #4, a whole squad climbs in)
     uint32_t obstacle = ~0u;         // CityVehicles obstacle id (towers, generators)
     int attackers = 0;               // zombies at the base (latest horde contacts of the proxies)
     // generator

@@ -204,7 +204,7 @@ struct StructureConfig {
     float towerHalf = 1.75f;             // m: half side of the base footprint (obstacle; zombies heap up against it)
     float towerObstacleTop = 5.1f;       // m above the ground: obstacle height (the deck; zombie piles never reach it)
     float deckHeight = 5.1f;             // m: posts on the deck (soldier feet)
-    int towerCapacity = 2;               // soldiers on the deck
+    int towerCapacity = 6;               // soldiers on the deck (owner r16 #4: a whole squad)
     float climbTime = 3.0f;              // s up / down the ladder
     float fallDamage = 40.f;             // hp lost by an occupant when his tower collapses
     float safeDescent = 25.f;            // m: an occupant out of ammo climbs down only with no zombie closer than this (PROPOSED)
