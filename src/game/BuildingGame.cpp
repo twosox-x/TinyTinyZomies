@@ -660,6 +660,36 @@ void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, floa
     if (P.parts.empty()) { put(P.model, {0, 0, 0}); return; }
     for (const auto& pr : P.parts) put(pr.first, pr.second);
 }
+// A single board cut from the approved plank panel (height scaled to one plank), rolled about the facade normal and
+// centred on `c` (world): the boards nailed across a window frame. Same draw-time tint path as putScaled.
+void putBoard(MilitaryRenderer& mil, int prop, V3 c, float yaw, float roll, float len, float boardH, int tint) {
+    const MilitaryLibrary& lib = mil.library();
+    if (prop < 0 || prop >= (int)lib.props.size()) return;
+    const MilProp& P = lib.props[(size_t)prop];
+    const float sxz = len / 1.6f, sy = boardH / 2.05f;   // barricade_window_planks: 1.6 x 2.05 m, origin at the bottom centre
+    const float qy[4] = {0.f, std::sin(0.5f * yaw), 0.f, std::cos(0.5f * yaw)}, qr[4] = {0.f, 0.f, std::sin(0.5f * roll), std::cos(0.5f * roll)};
+    float q[4];   // q = qy * qr (roll in the prop frame, then yaw)
+    q[0] = qy[3] * qr[0] + qy[0] * qr[3] + qy[1] * qr[2] - qy[2] * qr[1];
+    q[1] = qy[3] * qr[1] - qy[0] * qr[2] + qy[1] * qr[3] + qy[2] * qr[0];
+    q[2] = qy[3] * qr[2] + qy[0] * qr[1] - qy[1] * qr[0] + qy[2] * qr[3];
+    q[3] = qy[3] * qr[3] - qy[0] * qr[0] - qy[1] * qr[1] - qy[2] * qr[2];
+    auto rot = [&](float x, float y, float z) {   // v + 2 q.xyz x (q.xyz x v + w v)
+        const float tx = q[1] * z - q[2] * y + q[3] * x, ty = q[2] * x - q[0] * z + q[3] * y, tz = q[0] * y - q[1] * x + q[3] * z;
+        return V3{x + 2.f * (q[1] * tz - q[2] * ty), y + 2.f * (q[2] * tx - q[0] * tz), z + 2.f * (q[0] * ty - q[1] * tx)};
+    };
+    const V3 off = rot(0.f, 0.5f * boardH, 0.f);   // the board's centre relative to its origin
+    auto put = [&](int m, std::array<float, 3> pv) {
+        const V3 r = rot(pv[0] * sxz, pv[1] * sy, pv[2] * sxz);
+        MilitaryRenderer::Inst gi{};
+        gi.pos[0] = c.x - off.x + r.x; gi.pos[1] = c.y - off.y + r.y; gi.pos[2] = c.z - off.z + r.z;
+        gi.pos[3] = 4.f + (float)tint;
+        for (int k = 0; k < 4; ++k) gi.quat[k] = q[k];
+        gi.paint[0] = sxz; gi.paint[1] = std::max(0.02f, sy); gi.paint[2] = 0.f; gi.paint[3] = -1e4f;
+        mil.addInstance(m, gi);
+    };
+    if (P.parts.empty()) { put(P.model, {0, 0, 0}); return; }
+    for (const auto& pr : P.parts) put(pr.first, pr.second);
+}
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -727,6 +757,14 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 if (t == 0 && !steel)   // dark backing board behind the planks (no lit glass through the gaps at night)
                     putScaled(mil, P.barricade[1][1], {c.c.x + c.nx * 0.012f, c.c.y - 0.015f, c.c.z + c.nz * 0.012f}, yaw,
                               (2.f * c.halfW + 0.01f) / kWinW[1], (c.h + 0.01f) / kWinH, 4);
+                if (t == 0 && !steel && c.floor == 0) {   // two boards nailed across the frame (an X), proud of the plank panel
+                    // within the panel (diagonal - 0.25 m); the second board 1 cm in front of the first (no overlap)
+                    const float w = 2.f * c.halfW, h = c.h, ang = std::atan2(h, w), len = std::max(0.4f, std::hypot(w, h) - 0.25f);
+                    const float th = 0.15f * len / 1.6f, d1 = 0.04f + 0.15f * (2.f * c.halfW + 0.03f) / kWinW[0] + 0.01f, d2 = d1 + th + 0.01f;
+                    const V3 m{c.c.x, c.c.y + 0.5f * h, c.c.z};
+                    putBoard(mil, P.barricade[1][0], {m.x + c.nx * d1, m.y, m.z + c.nz * d1}, yaw, ang, len, 0.2f, 1);
+                    putBoard(mil, P.barricade[1][0], {m.x + c.nx * d2, m.y, m.z + c.nz * d2}, yaw, -ang, len, 0.2f, 1);
+                }
             }
         }
         // entrance sandbags / L3 perimeter: placed (clearance checked, re-placed) and stamped by BuildingPlay::fortify

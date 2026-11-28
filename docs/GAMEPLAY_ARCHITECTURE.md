@@ -831,8 +831,15 @@ hold a building against a horde (approved props only):
 - *Corner strongpoints:* per yard corner the approved `container_supply` laid along the wall when it fits (clearance
   checked, stamped), else a sandbag nest facing out diagonally; a crate beside it (yard clutter).
 - *Sills:* a window nest is drawn only while a soldier is posted at it; an unmanned firing window gets a grey plate at L2+.
-- Not done: planks across the frames with props behind the glass (props are placed by yaw only; needs a roll), pallets /
-  tyres (no approved props: crates used).
+- *Narrow blocks, revised (owner review of fort4: the mid-rise's left half was bare):* in facade-line mode the L1
+  chicane and the L2 nest are taken down; the sandbag line runs corner to corner (offset 0.5 / 0.8 / 1.1 m, most laid)
+  with one gap at the kept door (door width + 0.6 m) and a compact sandbag baffle 1.1 m in front of it (door + 1.6 m
+  wide). Heavy / sandbag pieces take their base from the baked ground (`bakedTop`), not the NavGrid surface, which can
+  still hold a piece just removed. `TTZ_FORT_DEBUG2=1` prints every sandbag slot with its rejection reason.
+- *Boards across the frames:* every ground-floor plank cover gets two boards nailed in an X (`putBoard`: one plank of
+  the approved `barricade_window_planks`, scaled to 0.2 m, rolled about the facade normal; the second board 1 cm in
+  front of the first, both proud of the panel). Props behind the glass: not possible (the facade glass is opaque).
+- Pallets / tyres: no approved props (crates are used).
 
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 

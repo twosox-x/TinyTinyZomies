@@ -371,12 +371,23 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         const float oz = kind == 4 ? 0.05f * p.scale : 0.f;
         const float x = c.x - ax[k][0] * oz, z = c.z - ax[k][1] * oz;
         const float tx = ax[k][1], tz = -ax[k][0];
-        float y = ground(x, z, B.y0);
-        for (int e = -1; e <= 1; e += 2) y = std::min(y, ground(x + tx * p.hx * (float)e, z + tz * p.hx * (float)e, y));
+        // the baked ground (never a fort piece / car stamped into the live grids, whose NavGrid patch can lag a removal)
+        auto gnd = [&](float gx, float gz, float def) { return bakedTop ? bakedTop(gx, gz) : ground(gx, gz, def); };
+        float y = gnd(x, z, B.y0);
+        for (int e = -1; e <= 1; e += 2) y = std::min(y, gnd(x + tx * p.hx * (float)e, z + tz * p.hx * (float)e, y));
         p.pos = {x, y, z};
         wallMode = heavyMode = true;
+        int before[7];
+        std::copy(why, why + 7, before);
         const bool ok = clear(p);
         wallMode = heavyMode = false;
+        if (std::getenv("TTZ_FORT_DEBUG2") && kind == 1 && !dry) {
+            int r = -1;
+            for (int q = 0; q < 7; ++q) if (why[q] != before[q]) r = q;
+            float pu, pv;
+            B.toLocal(p.pos.x, p.pos.z, pu, pv);
+            std::printf("  sandbag k%d u %.1f v %.1f l %.2f y %.2f -> %s\n", k, pu, pv, l, p.pos.y, ok ? "ok" : r == 0 ? "ground" : r == 1 ? "building" : r == 2 ? "doorway" : r == 3 ? "furniture" : r == 4 ? "piece" : r == 5 ? "car" : "top");
+        }
         if (!ok || dry) return ok;
         const Box b = boxOf(p);
         if (addObstacle) p.obstacle = addObstacle(b.cx, b.cz, b.hx, b.hz, p.yaw, p.pos.y + p.top);
@@ -455,17 +466,26 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         const bool narrow = got < kYardMin * want;
         if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort yard: %.0f of %.0f m (%s)\n", got, want, narrow ? "facade line" : "yard");
         if (narrow) {
+            // no room for the serpentine either: the L1 chicane (reinforced pieces) and the L2 nest are taken down and the
+            // entrance becomes a compact sandbag baffle 1.6 m in front of the door gap (door + 1.6 m wide; one goes in
+            // round either end, 0.6 m between the line and the baffle)
+            std::vector<Building::FortPiece> keep;
+            for (const Building::FortPiece& p : B.fortPieces)
+                if (p.kind == 4 || p.kind == 5 || p.kind == 0) { if (removeObstacle && p.obstacle != ~0u) removeObstacle(p.obstacle); }
+                else keep.push_back(p);
+            B.fortPieces.swap(keep);
             noDoorway = true;
             float laidK[4] = {0, 0, 0, 0};
             for (int k = 0; k < 4; ++k) {
-                // the line's offset: 0.5 / 1.0 / 1.5 / 2.0 m, the one laying the most (dry run; ties: the closest)
+                // the line's offset: 0.5 / 0.8 m, the one laying the most (dry run; ties: the closest)
                 auto lay = [&](float off, bool dry) {
                     if (k != keptK) return heavyRun(k, off, 0.f, sideLen(k), 1, dry);
-                    return heavyRun(k, off, 0.f, keptS - keptHW - 2.8f, 1, dry) + heavyRun(k, off, keptS + keptHW + 2.8f, sideLen(k), 1, dry);
+                    return heavyRun(k, off, 0.f, keptS - keptHW - 0.3f, 1, dry) + heavyRun(k, off, keptS + keptHW + 0.3f, sideLen(k), 1, dry);   // gap: the door
                 };
                 float best = 0.5f, bl = -1.f;
-                for (float off : {0.5f, 1.0f, 1.5f, 2.0f}) { const float l = lay(off, true); if (l > bl + 0.5f) { bl = l; best = off; } }
+                for (float off : {0.5f, 0.8f, 1.1f}) { const float l = lay(off, true); if (l > bl + 0.5f) { bl = l; best = off; } }
                 laidK[k] = lay(best, false);
+                if (k == keptK) heavyRun(k, best + 1.1f, keptS - keptHW - 0.8f, keptS + keptHW + 0.8f, 1);   // the baffle
                 if (laidK[k] > 0.5f * sideLen(k)) {   // a real frontage: close the passages past both corners
                     heavyRun(k, best + 0.65f, -6.f, -0.1f);
                     heavyRun(k, best + 0.65f, sideLen(k) + 0.1f, sideLen(k) + 6.f);
