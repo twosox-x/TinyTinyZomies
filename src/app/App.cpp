@@ -466,6 +466,7 @@ void App::frame(double dt) {
         if (d > 1e-3f) s.camera.setImmediate({p.x + dx / d * std::min(d, stepM), p.y, p.z + dz / d * std::min(d, stepM)}, s.camera.yaw(),
                                              s.camera.pitch(), s.camera.distance());
     }
+    if (s.menuDrift) { mx = mz = 0; wheel_ = rotDx_ = rotDy_ = 0; turn = 0.025f; }   // [UI MENU HOOK] main menu: slow orbit, no input
     if (s.opt.cityBench > 0) cityBenchStep();
     else s.camera.update((float)dt, mx, mz, wheel_, rotDx_ + turn * 300.f * (float)dt, rotDy_, boost);
     if (s.cityMode) {

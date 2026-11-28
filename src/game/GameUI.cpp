@@ -262,6 +262,11 @@ void GameUI::placeAt(AppState& app, const GameContext& ctx, V3 p, CommandQueue& 
 bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event& e, CommandQueue& out) {
     if (!ctx.soldiers || !ctx.squads) return false;
     registerBuiltinActions();
+    if ((mainMenu_ || pauseMenu_) && e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE && (pausePage_ || menuConfirm_)) {
+        pausePage_ = 0; menuConfirm_ = 0; return true;   // [UI MENU HOOK] Esc on a sub-page / confirm steps back to the words
+    }
+    if (mainMenu_ && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+                      e.type == SDL_EVENT_MOUSE_BUTTON_UP || e.type == SDL_EVENT_MOUSE_WHEEL)) return true;   // [UI MENU HOOK] main menu: no game input or hotkeys
     if (constructionKey(app, ctx, e, out)) return true;   // 14d engineers / gate / car clearing / Ctrl+Z (FortUI.cpp)
     if (tool_ == Tool::BuildWall && wallEvent(app, ctx, e, out)) return true;   // B2 wall tool (FortUI.cpp)
     if (tool_ == Tool::PlaceContainer && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {   // B2: rotate 15 deg
