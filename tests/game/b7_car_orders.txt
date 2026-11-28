@@ -1,0 +1,29 @@
+# Owner round 16 #15 (orders): right-click a parked car with ANY squad -> "Take fuel" (one jerrycan per squad, carried by
+# one soldier to the base fuel store; without a store he keeps it) or "Shoot to destroy" (the squad fires at it until
+# it burns). Cars from b5_fuel: (-25.5 135.5), (-35.5 138), (-1 136). Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_car_orders.txt
+at 0.1  camera -16 132 0.5 0.9 60
+at 0.2  buy rifle -14 129
+at 0.3  markcar -25.5 135.5
+at 0.3  markcar -35.5 138
+at 0.3  markcar -1 136
+at 24   expect landed == 5
+at 24.5 takefuel 1 -25.5 135.5                         # no fuel store: the carrier keeps the jerrycan
+at 45   log
+at 45   expect fuel_kept == 20
+at 45   expect car 1 fuel == 10                        # 30 l tank, one 20 l jerrycan taken
+at 45.5 cheat build 1
+at 45.5 structure fuel -12 124                         # the base stash (40 l)
+at 45.6 cheat build 0
+at 46   buy rifle -20 130
+at 70   expect landed == 10
+at 70.5 takefuel 2 -35.5 138                           # now with a store: carried there
+at 110  log
+at 110  expect fuel_delivered == 20
+at 110  expect fuel_stock == 60
+at 110  expect car 2 fuel == 10
+at 111  shootcar 1 -1 136                              # shoot to destroy
+at 140  log
+at 140  expect cars_shot_down == 1
+at 140  shot docs/review/ws-d/r16_car_orders.png
+at 141  end

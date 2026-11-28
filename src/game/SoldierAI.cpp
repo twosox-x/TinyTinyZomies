@@ -209,6 +209,70 @@ bool SoldierAI::roofAccess(const GameContext& ctx, V3 p, uint32_t fromIsland) {
     return stairRoute(ctx, p, hatchPt, doorPt, floors) && ctx.nav->island(doorPt.x, doorPt.z) == fromIsland;
 }
 
+bool SoldierAI::orderShootCar(const GameContext& ctx, SquadId squad, uint32_t vehicle, V3 carPos) {
+    const Squad* s = ctx.squads ? ctx.squads->get(squad) : nullptr;
+    if (!s || s->type == SquadType::Engineer || s->type == SquadType::Flamethrower) return false;
+    if (shootCar_.size() <= s->id.index) shootCar_.resize(s->id.index + 1);
+    ShootCar& o = shootCar_[s->id.index];
+    o = ShootCar{};
+    o.active = true; o.vehicle = vehicle; o.pos = carPos; o.serial = s->order.serial;
+    return true;
+}
+
+int SoldierAI::carRoundsFired(SquadId s) const {
+    return s.index < shootCar_.size() && shootCar_[s.index].active ? shootCar_[s.index].rounds : -1;
+}
+
+void SoldierAI::shootCars(GameContext& ctx) {
+    SoldierPool& P = *ctx.soldiers;
+    if (carShotT_.size() < P.capacity()) carShotT_.resize(P.capacity(), -1e9);
+    for (size_t k = 0; k < shootCar_.size() && k < ctx.squads->squads.size(); ++k) {
+        ShootCar& o = shootCar_[k];
+        if (!o.active) continue;
+        Squad& s = ctx.squads->squads[k];
+        if (s.order.serial != o.serial) { o.active = false; continue; }   // a new player order cancels it
+        for (const SoldierId& m : s.members) {
+            if (!P.valid(m) || !P.alive(m.index)) continue;
+            const uint32_t i = m.index;
+            if (P.state[i] != SoldierState::Idle || P.post[i] != POST_NONE) continue;   // fighting / reloading / posted: not now
+            const WeaponStats& w = ctx.cfg->weapon[(int)P.cls[i]];
+            const float d = dist2D(P.pos[i], o.pos);
+            const float reach = std::min(w.range * 0.7f, 35.f);
+            if (d > reach) {   // walk up to a point inside the range (a return move: threats interrupt it)
+                V3 g = o.pos + (P.pos[i] - o.pos) * ((reach - 4.f) / std::max(d, 1.f)), q;
+                if (ctx.nav && ctx.nav->ready() && ctx.nav->nearestWalkable(g, 4.f, q, ctx.nav->island(P.pos[i].x, P.pos[i].z))) g = q;
+                P.home[i] = g;
+                P.setState(i, SoldierState::Moving);
+                P.phase[i] |= PH_RETURNING;
+                startPath(ctx, i, g);
+                continue;
+            }
+            P.yaw[i] = std::atan2(o.pos.x - P.pos[i].x, o.pos.z - P.pos[i].z);
+            if (P.mag[i] <= 0) { if (P.reserve[i] > 0) P.setState(i, SoldierState::Reloading); continue; }
+            requestAnim(ctx, i, P.cls[i] == SoldierClass::Rifleman ? AnimAction::Fire : AnimAction::CrouchFire, 0.f);
+            if (ctx.time - carShotT_[i] < std::max(w.fireInterval, 0.15f) * 2.f) continue;
+            carShotT_[i] = ctx.time;
+            --P.mag[i];
+            ++P.rounds[i];
+            if (ctx.events) {
+                ShotEvent e;
+                e.shooter = m; e.cls = P.cls[i];
+                e.origin = P.pos[i] + V3{0, 1.4f, 0};
+                V3 dir{o.pos.x - P.pos[i].x, 1.0f - 1.4f, o.pos.z - P.pos[i].z};
+                const float l = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+                e.dir = dir * (1.f / std::max(l, 1e-3f)); e.maxDist = d + 1.f; e.damage = 0.f;
+                ctx.events->shots.push_back(e);
+                ctx.events->noise.push_back({P.pos[i], w.noise, w.noiseRadius, 1.f});
+            }
+            if (++o.rounds >= kCarRounds) {
+                if (igniteCar && igniteCar(o.vehicle)) ++carsShot_;
+                o.active = false;
+                break;
+            }
+        }
+    }
+}
+
 V3 SoldierAI::roofInset(const GameContext& ctx, V3 p, uint32_t isl, float maxR, bool nearFirst) const {
     const NavGrid& nav = *ctx.nav;
     V3 o;
@@ -1593,6 +1657,7 @@ void SoldierAI::tick(GameContext& ctx) {
     ammoRunners(ctx, sup);
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
         if (P.used[i]) { soldier(ctx, sup, i); getDown(ctx, i); }
+    shootCars(ctx);   // owner r16 #15
     // Squad status flags (UI markers, GAME_DESIGN 14b).
     for (Squad& s : ctx.squads->squads) {
         uint32_t f = 0;

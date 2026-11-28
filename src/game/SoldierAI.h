@@ -132,13 +132,25 @@ public:
     SquadStatus status(const GameContext& ctx, SquadId id) const;
     uint64_t hunts() const { return hunts_; }
     uint64_t deadLockDrops() const { return deadLockDrops_; }
-    uint64_t topUps() const { return topUps_; }   // r16 #14: top-up trips started by an order onto a supply point   // locks dropped because their zombie was reported killed   // trips toward zombies left inside an enclosed uncleared region
+    uint64_t topUps() const { return topUps_; }
+    // owner r16 #15 "Shoot to destroy": the squad walks within range of the parked car and fires at it (real rounds,
+    // shot events: sound / tracers); after kCarRounds rounds hit it the car is set burning (igniteCar). Zombies within
+    // threat range are fought first. A new player order cancels it.
+    bool orderShootCar(const GameContext& ctx, SquadId squad, uint32_t vehicle, V3 carPos);
+    std::function<bool(uint32_t)> igniteCar;
+    static constexpr int kCarRounds = 8;
+    uint64_t carsShotDown() const { return carsShot_; }
+    int carRoundsFired(SquadId s) const;   // rounds at the ordered car so far (-1: no such order)   // r16 #14: top-up trips started by an order onto a supply point   // locks dropped because their zombie was reported killed   // trips toward zombies left inside an enclosed uncleared region
     uint64_t lockTracked() const { return lockTracked_; }   // ticks a long-range lock followed the exact zombie (GPU lock query)
     uint8_t threats(uint32_t i) const { return i < threats_.size() ? threats_[i] : 0; }   // visible zombies within threatRadius (debug overlay)
 
 private:
     LogisticsSupply logisticsSupply_;
-    uint64_t deadLockDrops_ = 0, topUps_ = 0;
+    uint64_t deadLockDrops_ = 0, topUps_ = 0, carsShot_ = 0;
+    struct ShootCar { bool active = false; uint32_t vehicle = 0, serial = 0; V3 pos; int rounds = 0; };
+    std::vector<ShootCar> shootCar_;     // per squad slot
+    std::vector<double> carShotT_;       // per soldier slot: last round at the car
+    void shootCars(GameContext& ctx);
     std::vector<uint8_t> topUp_;         // per squad slot: the last order was onto a supply point (r16 #14: top up to full)
     std::vector<uint8_t> deadDropped_;   // per soldier slot: lock ended by a kill report (next lock is no switch)
     struct Cell { uint32_t key, idx; };

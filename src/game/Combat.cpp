@@ -160,7 +160,7 @@ void Combat::cues(GameContext& ctx) {
     const BalanceConfig& cfg = *ctx.cfg;
     if (cueT_.size() < P.capacity()) cueT_.resize(P.capacity(), -1e9);
     const size_t ns = ctx.squads->squads.size();
-    if (calloutT_.size() < ns) { calloutT_.resize(ns, -1e9); lowAmmo_.resize(ns, 0); wasEngaging_.resize(ns, 0); }
+    if (calloutT_.size() < ns) { calloutT_.resize(ns, -1e9); panicT_.resize(ns, -1e9); lowAmmo_.resize(ns, 0); wasEngaging_.resize(ns, 0); }
     auto& cues = ctx.events->cues;
     auto callout = [&](size_t s, AudioCueKind k, V3 pos) {
         if (ctx.time - calloutT_[s] < 4.0) return;
@@ -187,6 +187,9 @@ void Combat::cues(GameContext& ctx) {
         for (const SoldierId& m : q.members) {
             if (!P.valid(m) || !P.alive(m.index)) continue;
             const uint32_t i = m.index;
+            // owner r16 #12 / #17 (constant yelling): soldiers inside buildings (garrison posts, hospital patients) never
+            // trigger contact / panic callouts
+            if (P.post[i] != POST_NONE) continue;
             if (!any) { at = P.pos[i]; any = true; }
             ammo += P.mag[i] + P.reserve[i];
             full += (int)std::ceil(cfg.soldier[(size_t)P.cls[i]].lowAmmoFraction * (float)P.fullLoad(i, cfg));
@@ -198,7 +201,7 @@ void Combat::cues(GameContext& ctx) {
         wasEngaging_[s] = eng ? 1 : 0;
         if (ammo < full && !lowAmmo_[s]) { lowAmmo_[s] = 1; calloutT_[s] = -1e9; callout(s, AudioCueKind::CalloutAmmo, at); }
         else if (ammo >= full) lowAmmo_[s] = 0;
-        if (panic) callout(s, AudioCueKind::CalloutPanic, panicAt);
+        if (panic && ctx.time - panicT_[s] >= 20.0) { panicT_[s] = ctx.time; calloutT_[s] = -1e9; callout(s, AudioCueKind::CalloutPanic, panicAt); }   // >= 20 s per squad
     }
 }
 

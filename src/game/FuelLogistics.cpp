@@ -143,6 +143,32 @@ void FuelLogistics::startTrips(GameContext& ctx, Structures& st, int source, con
     }
 }
 
+bool FuelLogistics::takeFuel(GameContext& ctx, Structures& st, uint32_t v, V3 carPos, const std::vector<uint32_t>& members, const char** why) {
+    (void)st;
+    auto no = [&](const char* w) { if (why) *why = w; return false; };
+    if (!ctx.soldiers || !ctx.cfg) return no("not ready");
+    SoldierPool& P = *ctx.soldiers;
+    const float left = litresLeft(ctx, v);
+    if (left <= 0.f) return no("no fuel in it");
+    if (carry_.size() < P.capacity()) carry_.resize(P.capacity());
+    int pick = -1;   // the free member nearest the car, not already holding a jerrycan
+    float bd = 1e9f;
+    for (uint32_t i : members) {
+        if (i >= P.capacity() || !P.used[i] || !P.alive(i) || carry_[i].phase != 0 || carry_[i].litres > 0.f || P.post[i] != POST_NONE) continue;
+        const float d = d2D(P.pos[i], carPos);
+        if (d < bd) { bd = d; pick = (int)i; }
+    }
+    if (pick < 0) return no("nobody free to carry it");
+    const float l = std::min(left, ctx.cfg->structures.jerrycanLitres);
+    taken_[v] += l;
+    sources_.push_back({carPos, l});
+    Carry& c = carry_[(size_t)pick];
+    c = Carry{};
+    c.source = (int)sources_.size() - 1; c.phase = 2;   // to the car first, then (back at the car) the jerrycan to the store
+    walkTo(ctx, (uint32_t)pick, carPos);
+    return true;
+}
+
 float FuelLogistics::inTransit() const {
     float l = 0.f;
     for (const Carry& c : carry_) l += c.litres;
@@ -201,7 +227,12 @@ void FuelLogistics::tick(GameContext& ctx, Structures& st) {
             src.litres -= c.litres;
             c.phase = 1;
             c.store = st.storeFor(P.pos[i]);
-            if (c.store < 0) { stats_.lost += c.litres; c = Carry{}; continue; }
+            if (c.store < 0) {   // owner r16 #15: no fuel store -> he keeps the jerrycan (carrying(), not busy)
+                kept_ += c.litres;
+                const float l = c.litres;
+                c = Carry{}; c.litres = l;
+                continue;
+            }
             walkTo(ctx, i, st.deliveryPoint(c.store, S));
         }
     }

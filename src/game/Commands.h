@@ -24,7 +24,9 @@ enum class CommandType : uint8_t { Select, Move, Stop, BuySquad, BuyContainer, B
                                    UndoBuild /* Ctrl+Z: unfinished pieces of the newest placement removed, refunded */,
                                    BuildStructure /* 14e: structure (tower / generator / light / fuel store) at pos, facing = yaw */,
                                    OccupyTower /* 14e: the squads man the defense tower at pos */,
-                                   SiphonCar /* 14e: engineers siphon the parked vehicle at pos (fuel to the base) */ };
+                                   SiphonCar /* 14e: engineers siphon the parked vehicle at pos (fuel to the base) */,
+                                   ShootCar /* r16 #15: the squads shoot the parked car at pos until it burns */,
+                                   TakeFuel /* r16 #15: one soldier per squad takes a jerrycan from the car at pos to the stash */ };
 
 struct Command {
     CommandType type = CommandType::Stop;

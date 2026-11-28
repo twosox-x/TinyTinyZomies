@@ -108,6 +108,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         return true;
     };
     combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
+    ai_.igniteCar = igniteCar;
     flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
@@ -187,6 +188,24 @@ void GameWorld::applyCommands(AppState& app) {
     for (const Command& c : applying_) {
         switch (c.type) {
         case CommandType::Select: ui_.selection().squads = c.squads; break;
+        case CommandType::ShootCar:     // owner r16 #15: right-click a car -> "Shoot to destroy" / "Take fuel"
+        case CommandType::TakeFuel: {
+            const uint32_t v = app.vehicles.parkedAt(c.pos.x, c.pos.z, 3.f);
+            if (v == UINT32_MAX) { ui_.notify("No car there", true, ctx_.time); break; }
+            float cx, cz, hx, hz, yaw;
+            app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
+            const V3 car{cx, c.pos.y, cz};
+            for (const SquadId& id : c.squads) {
+                Squad* s = squads_.get(id);
+                if (!s) continue;
+                if (c.type == CommandType::ShootCar) { if (!ai_.orderShootCar(ctx_, id, v, car)) ui_.notify("This squad cannot shoot cars", true, ctx_.time); continue; }
+                std::vector<uint32_t> mem;
+                for (const SoldierId& m : s->members) if (soldiers_.valid(m)) mem.push_back(m.index);
+                const char* why = nullptr;
+                if (!fuel_.takeFuel(ctx_, structures_, v, car, mem, &why)) ui_.notify(std::string("Take fuel: ") + (why ? why : "refused"), true, ctx_.time);
+            }
+            break;
+        }
         case CommandType::Move:
         case CommandType::Stop:
             for (const SquadId& id : c.squads)

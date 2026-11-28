@@ -117,6 +117,9 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
             if (v.kind == 3 && (app->vehicles.solidAt(v.x, v.z) > v.y + 0.3f || v.y > app->vehicles.groundAt(v.x, v.z) + 0.3f)) out += 1;
         return true;
     }
+    if (m == "cars_shot_down") { out = (double)w.ai().carsShotDown(); return true; }          // r16 #15
+    if (m == "fuel_kept") { out = w.fuel().kept(); return true; }
+    if (m == "fuel_delivered") { out = w.fuel().stats().delivered; return true; }
     if (m == "cars_rolled_shot") { out = (double)w.combat().carsRolled(); return true; }     // r16 #7: cars given their one roll
     if (m == "cars_ignited_shot") { out = (double)w.combat().carsIgnited(); return true; }
     if (m == "cars_rolled_fire") { out = (double)w.flameAI().carsRolled(); return true; }    // r16 #6
@@ -368,6 +371,11 @@ bool GameScript::tick(GameWorld& world, double time) {
                 for (const SoldierId& m : s->members) if (P.valid(m) && P.alive(m.index)) { cen = cen + P.pos[m.index]; ++n; }
                 if (n) { cen = cen * (1.f / n); c.facing = std::atan2(c.pos.x - cen.x, c.pos.z - cen.z); }
             }
+            q.push(c);
+        } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
+            const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
+            if (!s) { bad("shootcar|takefuel N X Z"); continue; }
+            Command c; c.type = L.verb == "shootcar" ? CommandType::ShootCar : CommandType::TakeFuel; c.squads = {s->id}; c.pos = {f(a, 1), 0, f(a, 2)};
             q.push(c);
         } else if (L.verb == "airdrop") {
             if (a.size() < 2) { bad("airdrop X Z"); continue; }
