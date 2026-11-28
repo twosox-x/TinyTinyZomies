@@ -1586,6 +1586,7 @@ void SoldierAI::tick(GameContext& ctx) {
     for (Squad& s : ctx.squads->squads) {
         uint32_t f = 0;
         bool deploying = false;
+        int ammoAlive = 0, squadRounds = 0;   // owner r16 #16: "No ammo" only when the whole squad is dry
         for (const SoldierId& m : s.members) {
             if (!P.valid(m)) { f |= SQ_CASUALTIES; continue; }
             const uint32_t i = m.index;
@@ -1593,13 +1594,15 @@ void SoldierAI::tick(GameContext& ctx) {
             if (st == SoldierState::Dying || st == SoldierState::Dead) { f |= SQ_CASUALTIES; continue; }
             if (deployState(st)) { f |= SQ_DEPLOYING; deploying = true; continue; }
             const int total = P.mag[i] + P.reserve[i];
-            if (total == 0) f |= SQ_OUT_OF_AMMO;
+            ++ammoAlive; squadRounds += total + P.carry[i];
+            if (total == 0) f |= SQ_LOW_AMMO;   // one member dry while the others fire: low, not "No ammo"
             if (total < (int)std::ceil(ctx.cfg->soldier[(int)P.cls[i]].lowAmmoFraction * (float)P.fullLoad(i, *ctx.cfg))) f |= SQ_LOW_AMMO;
             if (st == SoldierState::Moving || st == SoldierState::Forming) f |= SQ_MOVING;
             if (st == SoldierState::Resupplying || st == SoldierState::Collecting) f |= SQ_RESUPPLYING;
             if (st == SoldierState::Engaging) f |= SQ_ENGAGED;
             if (P.contactAge[i] < 2.f) f |= SQ_UNDER_ATTACK;
         }
+        if (ammoAlive > 0 && squadRounds == 0) f |= SQ_OUT_OF_AMMO;
         s.flags = f;
         s.deploying = deploying;
     }

@@ -175,7 +175,9 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
         out = 0;
         if (fld == "size") { out = (double)s->members.size(); return true; }
         if (fld == "deploying") { out = s->deploying ? 1 : 0; return true; }
-        if (fld == "gas") { out = (s->flags & SQ_GAS) ? 1 : 0; return true; }   // 14d: a member stands in corpse gas
+        if (fld == "gas") { out = (s->flags & SQ_GAS) ? 1 : 0; return true; }
+        if (fld == "noammo") { out = (s->flags & SQ_OUT_OF_AMMO) ? 1 : 0; return true; }   // r16 #16: the HUD "No ammo"
+        if (fld == "lowammo") { out = (s->flags & SQ_LOW_AMMO) ? 1 : 0; return true; }   // 14d: a member stands in corpse gas
         if (fld == "has_runner") { out = s->runner.valid() && P.valid(s->runner) && P.alive(s->runner.index) ? 1 : 0; return true; }
         if (fld == "ammo_start") { out = s->id.index < w.squadStarts().size() ? w.squadStarts()[s->id.index].ammo : 0; return true; }
         if (fld == "dist" || fld == "maxdist") {
@@ -515,8 +517,10 @@ bool GameScript::tick(GameWorld& world, double time) {
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("setammo N MAG RESERVE"); continue; }
             SoldierPool& P = *world.context().soldiers;
+            const int only = a.size() > 3 ? std::atoi(a[3].c_str()) : -1;   // optional MEMBER (0-based): only that soldier
+            int k = 0;
             for (const SoldierId& m : s->members)
-                if (P.valid(m) && P.alive(m.index)) { P.mag[m.index] = std::atoi(a[1].c_str()); P.reserve[m.index] = std::atoi(a[2].c_str()); }
+                if (P.valid(m) && P.alive(m.index) && (only < 0 || k++ == only)) { P.mag[m.index] = std::atoi(a[1].c_str()); P.reserve[m.index] = std::atoi(a[2].c_str()); }
         } else if (L.verb == "click" || L.verb == "drag" || L.verb == "key") {
             // synthetic input through the real UI path (GameWorld::handleEvent -> GameUI -> Commands):
             //   click left|right X Z      drag left X0 Z0 X1 Z1      key z|x|c|v|b|h|t|tab|esc|1..9
