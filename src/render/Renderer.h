@@ -125,6 +125,8 @@ struct RenderSettings {
     bool drawFxVolumes = true;       // voxel fireballs / smoke / wreck fires
     bool fxHalfRes = true;           // fx volumes ray-marched at 1 / fxResDiv resolution, composited with exact voxel edges
     int fxResDiv = 2;                // 2 = half, 4 = quarter resolution
+    bool gasHalfRes = true;          // corpse gas voxel fog ray-marched at half resolution (offscreen), composited into
+                                     // the scene pass with exact full-res occlusion (CorpseGasRender); off = full res
     float fxVoxelPx = 1.5f;          // min low-res pixels per voxel (voxel LOD 0.25 / 0.5 / 1 m by distance)
     float fxBudget = 0.6f;           // fx screen coverage (sum of volume areas / screen) at full quality; the farther
                                      // volumes beyond it go one voxel LOD coarser with fewer steps
@@ -290,6 +292,8 @@ public:
         std::function<void(SDL_GPURenderPass*, SDL_GPUCommandBuffer*, SDL_GPUBuffer*, SDL_GPUBuffer*, SDL_GPUBuffer*)> draw;
         std::function<void(SDL_GPURenderPass*, SDL_GPUCommandBuffer*)> shadowDraw;
         std::function<void(std::vector<PointLight>&)> lights;
+        // own offscreen passes after the frame uniforms are pushed (slot 0) and before the scene pass; w, h: scene size
+        std::function<void(SDL_GPUCommandBuffer*, uint32_t, uint32_t)> offscreen;
     };
     int addExtension(Extension e);    // returns an id for removeExtension
     void removeExtension(int id);

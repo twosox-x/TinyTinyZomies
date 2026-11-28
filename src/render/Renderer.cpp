@@ -966,6 +966,7 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
         }
         SDL_EndGPURenderPass(fp);
     }
+    for (auto& [id, ex] : exts_) if (ex.offscreen) ex.offscreen(cmd, w, h);
 
     SDL_GPUColorTargetInfo ct{};
     // sky: fog colour in display space (scene shaders write gamma colours), alpha = CoC code of infinity (finishA)
