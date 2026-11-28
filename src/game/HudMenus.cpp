@@ -378,14 +378,20 @@ void GameUI::drawMenus(AppState& app) {
         y = top + (mainMenu_ ? 0.f : 27 * mS);
     }
     const char* pItems[4] = {"Resume", "Settings", "Key bindings", windowed ? "Quit to menu" : "Quit"};
-    const char* mItems[4] = {"New game", "Settings", "Key bindings", "Quit"};
+    const char* mItems[4] = {gameRunning_ ? "Continue" : "New game", "Settings", "Key bindings", "Quit"};
     const char* const* items = mainMenu_ ? mItems : pItems;
+    char cont[48] = "";
+    if (mainMenu_ && gameRunning_) {   // Continue shows where the running game is (in-game clock)
+        const float hr = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
+        std::snprintf(cont, sizeof(cont), "Game in progress \xC2\xB7 %02d:%02d", (int)hr % 24, (int)((hr - std::floor(hr)) * 60.f));
+    }
     const float big = mainMenu_ ? 26.f : 32.f;
     const float px = big + (15.f - big) * small;
     const float step = (mainMenu_ ? 37.f + (22.f - 37.f) * small : 48.f + (22.f - 48.f) * small) * mS;
     for (int i = 0; i < 4; ++i) {
         char id[32]; std::snprintf(id, sizeof(id), mainMenu_ ? "##mm_%d" : "##pm_%d", i);
-        const bool on = (i == 1 && pausePage_ == 1) || (i == 3 && menuConfirm_);
+        const bool on = (i == 1 && pausePage_ == 1) || (i == 2 && pausePage_ == 2) || (i == 3 && menuConfirm_) ||
+                        (mainMenu_ && i == 0 && !pausePage_ && !menuConfirm_);   // main menu: the first entry is the gold default
         const bool dim = (pausePage_ || menuConfirm_) && !on;
         if (word(dl, id, items[i], left, y, px, on, dim, mainMenu_ ? hs::kGold : IM_COL32(255, 255, 255, 255))) {
             if (i != 0 || mainMenu_) audio::ui("ui_select");   // [UI SOUND via D's audio::ui] (Resume: the close sound)
@@ -396,6 +402,7 @@ void GameUI::drawMenus(AppState& app) {
             else { pausePage_ = pausePage_ == i ? 0 : i; menuConfirm_ = 0; }
         }
         y += step;
+        if (i == 0 && cont[0]) { mtext(dl, mF, left + 2 * mS, y - step * 0.32f, hs::kDim, 12.f, cont); y += 10 * mS; }
         if (i == 3 && menuConfirm_) {   // inline confirm, in place under the word
             const char* q = mainMenu_ ? "Quit to desktop?" : windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?";
             const float qpx = 13.f * mS, qw = 220 * mS;
@@ -407,7 +414,7 @@ void GameUI::drawMenus(AppState& app) {
             if (link(dl, mainMenu_ ? "##mm_yes" : "##pm_yes", "Quit", qx, by, hs::kBad, 15.f, true)) {
                 audio::ui("ui_select");
                 if (mainMenu_ || !windowed) app.quit = true;
-                else { mainMenu_ = true; pauseMenu_ = false; pauseWasOpen_ = false; menuConfirm_ = 0; pausePage_ = 0; }
+                else { gameRunning_ = true; mainMenu_ = true; pauseMenu_ = false; pauseWasOpen_ = false; menuConfirm_ = 0; pausePage_ = 0; }
             }
             const float qw2 = msize(mFB, 15.f, "Quit").x;
             mtext(dl, mF, qx + qw2 + 8 * mS, by, hs::kMute, 15.f, "\xC2\xB7");
