@@ -68,8 +68,8 @@ details.sec > summary .label::after { content: "+"; font-family: var(--mono); } 
   <div class="sec"><div class="label">Doors</div>
     <div class="seg" data-group="doors"><button data-v="closed" aria-pressed="true">Closed</button><button data-v="open" aria-pressed="false">Open</button></div>
     <div class="chips" id="doorChips"></div></div>
-  <div class="sec"><div class="label">Boarding <em id="boardInfo">0 / 5 aboard</em></div>
-    <div class="seg" data-group="count"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button><button data-v="5" aria-pressed="true">5</button></div>
+  <div class="sec"><div class="label">Boarding <em id="boardInfo">0 / 6 aboard</em></div>
+    <div class="seg" data-group="count"><button data-v="1" aria-pressed="false">1</button><button data-v="2" aria-pressed="false">2</button><button data-v="3" aria-pressed="false">3</button><button data-v="4" aria-pressed="false">4</button><button data-v="5" aria-pressed="false">5</button><button data-v="6" aria-pressed="true">6</button></div>
     <div class="row"><button class="btn" id="getIn">Get in</button><button class="btn" id="getOut">Get out</button></div></div>
   <div class="sec"><div class="label">Condition</div>
     <div class="seg" data-group="damage"><button data-v="0" aria-pressed="true">Clean</button><button data-v="1" aria-pressed="false">Damaged</button><button data-v="2" aria-pressed="false">Wreck</button></div></div>
@@ -2749,6 +2749,7 @@ function buildStructures() {
    --------------------------------------------------------------------------------------------------------------- */
 const PAL_VEH_COUNT = PALETTE.length;   // palette entries from here on are vehicle-only (the approved files keep theirs)
 pal("tyre", "#232423", 0.05); pal("tyreSide", "#2d2e2c", 0.05);
+pal("vehTan", "#b39a6e", 0.04, 2); pal("vehTanDark", "#8a7553", 0.04, 2);   // owner: desert tan (2026-11-28)
 pal("vehGlass", "#3a5560", 0.02, 4); pal("vehGlassCrack", "#a7b9bd", 0.03, 4);
 pal("headlight", "#fff1c8", 0, 1); pal("taillight", "#b3291d", 0.02, 1);
 pal("seatCanvas", "#6f6a4a", 0.07); pal("interiorDark", "#30332a", 0.05); pal("dashBlack", "#232527", 0.04);
@@ -2775,7 +2776,7 @@ const hvM = c => c.map(v => v * PROP_M);
 
 /* ------------------------------------------------------------------ body shell, chassis, interior */
 function hvBody(g) {
-  const P = "containerOlive", PD = "containerDark";
+  const P = "vehTan", PD = "vehTanDark";
   // floor / skid plate 0.4 m above the ground (2 cells); the cab floor top is dark rubber matting
   B(g, -20, 19, 8, 9, -45, 44, "steelDark");
   B(g, -20, 19, 9, 9, -16, 15, "interiorDark");
@@ -2858,7 +2859,6 @@ function hvBody(g) {
     B(g, x0, x1, 27, 27, zb, zb + 1, "oliveDark");
   };
   for (const zb of [2, -15]) { seat(6, 16, zb); seat(-17, -7, zb); }
-  B(g, -4, 3, 10, 11, -11, -1, "steelDark");                         // gunner's step under the hatch
   hvBoth(g, 18, 19, 12, 17, 0, 0, "hazardRed");                      // fire extinguishers on the B pillars
   hvBoth(g, 18, 19, 18, 18, 0, 0, "black");
   // wheel-arch flares (dark trim at the arch edge), then cut the arches and the suspension-arm slots
@@ -2876,7 +2876,7 @@ function hvBody(g) {
 
 /* ------------------------------------------------------------------ doors (model-space cells) */
 function hvDoor(g, side, z0, z1, front) {
-  const P = "containerOlive", PD = "containerDark";
+  const P = "vehTan", PD = "vehTanDark";
   const xo = side > 0 ? 21 : -22, xi = side > 0 ? 20 : -21, [y0, y1] = HV.DOOR_Y;
   B(g, Math.min(xo, xi), Math.max(xo, xi), y0, y1, z0, z1, P);
   B(g, xi, xi, y0, 23, z0 + 1, z1 - 1, "interiorDark");              // inner trim panel
@@ -2912,7 +2912,7 @@ function hvWheel(side, flat) {
 }
 
 /* ------------------------------------------------------------------ damage */
-const HV_PAINT = new Set(["containerOlive", "containerDark", "olive", "oliveDark", "steel", "steelDark", "metal", "interiorDark", "dashBlack", "radioGreen", "tankOlive", "drumOlive", "woodDark", "wood", "mud", "scuff", "blackSoft", "hazardRed", "stencil", "stencilYellow", "strap", "rope"]);
+const HV_PAINT = new Set(["vehTan", "vehTanDark", "containerOlive", "containerDark", "olive", "oliveDark", "steel", "steelDark", "metal", "interiorDark", "dashBlack", "radioGreen", "tankOlive", "drumOlive", "woodDark", "wood", "mud", "scuff", "blackSoft", "hazardRed", "stencil", "stencilYellow", "strap", "rope"]);
 function hvScorch(g, centres, seed) {
   for (const c of g.map.values()) for (const [x, y, z, r] of centres) {
     const d = Math.hypot(c.x - x, c.y - y, c.z - z) + (pv(seed, c.x, c.y, c.z) - 0.5) * 3;
@@ -2923,8 +2923,8 @@ function hvWear(g, dmg, seed) {
   if (dmg === 1) {
     g.paint(c => {
       const h = pv(seed, c.x, c.y, c.z);
-      if ((c.m === "containerOlive" || c.m === "containerDark" || c.m === "steelDark") && (c.y < 13 || (c.y < 19 && h < 0.3))) return h < 0.6 ? "mud" : null;
-      if (c.m === "containerOlive" && h > 0.94) return "scuff";
+      if ((c.m === "vehTan" || c.m === "vehTanDark" || c.m === "steelDark") && (c.y < 13 || (c.y < 19 && h < 0.3))) return h < 0.6 ? "mud" : null;
+      if (c.m === "vehTan" && h > 0.94) return "scuff";
       return null;
     });
     hvScorch(g, [[21, 17, 30, 6], [-4, 26, 36, 5], [-22, 18, -30, 6], [5, 37, -12, 4]], seed + 7);
@@ -2976,12 +2976,12 @@ function buildHumvee(opts) {
   const hatch = propSet(1), turret = propSet(1);
   for (let x = -10; x < 10; x++) for (let z = -14; z < 6; z++) {
     const d = Math.hypot(x + 0.5 - HV.HATCH[0], z + 0.5 - HV.HATCH[1]);
-    if (d < HV.HATCH_R) hatch.set(x + 0.5, HV.ROOF + 0.5, z + 0.5, d > HV.HATCH_R - 1.2 ? "containerDark" : "containerOlive");
+    if (d < HV.HATCH_R) hatch.set(x + 0.5, HV.ROOF + 0.5, z + 0.5, d > HV.HATCH_R - 1.2 ? "vehTanDark" : "vehTan");
   }
   B(hatch, -2, 1, HV.ROOF + 1, HV.ROOF + 1, 0, 0, "steel");          // grab handle
   for (let x = -12; x < 12; x++) for (let z = -16; z < 8; z++) {
     const d = Math.hypot(x + 0.5 - HV.HATCH[0], z + 0.5 - HV.HATCH[1]), a = Math.atan2(z + 0.5 - HV.HATCH[1], x + 0.5);
-    if (d >= HV.RING_R[0] && d < HV.RING_R[1]) { turret.set(x + 0.5, HV.ROOF + 1.5, z + 0.5, "steelDark"); turret.set(x + 0.5, HV.ROOF + 2.5, z + 0.5, Math.round(a / (Math.PI / 8)) % 2 ? "containerDark" : "containerOlive"); }
+    if (d >= HV.RING_R[0] && d < HV.RING_R[1]) { turret.set(x + 0.5, HV.ROOF + 1.5, z + 0.5, "steelDark"); turret.set(x + 0.5, HV.ROOF + 2.5, z + 0.5, Math.round(a / (Math.PI / 8)) % 2 ? "vehTanDark" : "vehTan"); }
   }
   B(turret, -2, 1, HV.ROOF + 3, HV.ROOF + 4, 5, 6, "gunMetal");      // empty pintle cradle at the ring front
   B(turret, -1, 0, HV.ROOF + 5, HV.ROOF + 5, 5, 6, "gunBlack");
@@ -3028,7 +3028,6 @@ function buildHumvee(opts) {
       hinge: hvM(d.pivotC), missing: missing || undefined, jammed: jammed || undefined });
   }
   parts.push({ name: "hatch", set: hvShift(hatch, [0, HV.ROOF + 1, HV.HATCH[1] - HV.HATCH_R]), unitM: PROP_M, pivot: hvM([0, HV.ROOF + 1, HV.HATCH[1] - HV.HATCH_R]), parent: "body", note: "hinge at the rear edge; open = rotate X by hatch.openAngle" });
-  parts.push({ name: "turret", set: hvShift(turret, [HV.HATCH[0], HV.ROOF + 1, HV.HATCH[1]]), unitM: PROP_M, pivot: hvM([HV.HATCH[0], HV.ROOF + 1, HV.HATCH[1]]), parent: "body", note: "ring centre; traverse = rotate Y" });
   for (const a of arms) parts.push({ name: a.name, set: hvShift(a.set, a.pivotC), unitM: PROP_M, pivot: hvM(a.pivotC), parent: "body", note: "body mount; swing = rotate Z" });
   const wheels = [];
   const flat = dmg === 2, wy = HV.AXLE_Y - (flat ? 2 : 0);
@@ -3043,13 +3042,13 @@ function buildHumvee(opts) {
     { name: "front", pos: [-0.575, sy, 0.3], yaw: 0, door: "doorFR", pose: "sit" },
     { name: "rearL", pos: [0.575, sy, -0.55], yaw: 0, door: "doorRL", pose: "sit" },
     { name: "rearR", pos: [-0.575, sy, -0.55], yaw: 0, door: "doorRR", pose: "sit" },
-    { name: "turret", pos: [0, 0.6 + 0.7556, HV.HATCH[1] * PROP_M], yaw: 0, door: null, pose: "stand", note: "feet on the gunner's step (0.60 m), torso out of the hatch; enters through any door" },
   ];
   return {
     name: "humvee", label: ["Humvee", "Humvee (damaged)", "Humvee (wreck)"][dmg], damage: dmg, unitM: PROP_M,
     parts, doors, seats, wheels,
     hatch: { part: "hatch", axis: [1, 0, 0], openAngle: -1.9 },
-    turretRing: { part: "turret", axis: [0, 1, 0], radius: HV.RING_R[1] * PROP_M, weapon: null },
+    turretRing: null,   // owner 2026-11-28: transport only (the armed variant with a roof MG comes later)
+    capacity: 6,        // owner: driver + one squad of up to 5, all inside the cabin, not rendered while aboard
     lights: dmg === 2 ? { head: [], tail: [] } : { head: [[0.875, 1.0, 2.25], [-0.875, 1.0, 2.25]], tail: [[1.05, 1.075, -2.3], [-1.05, 1.075, -2.3]] },
     chuteRig: HV_RIG.map(p => p.slice()),
     dims: { L: (HV.Z1 + 1 - HV.Z0) * PROP_M, W: (HV.X1 + 1 - HV.X0) * PROP_M, H: (HV.ROOF + 1) * PROP_M, wheelBase: 2 * HV.AXLE_Z * PROP_M, track: (HV.TW[0] + HV.TW[1] + 1) * PROP_M,
@@ -3105,8 +3104,8 @@ const HUMVEE_MOTION = (function () {
      ================================================================================================== */
   const MODES = {
     //          accel m/s2  top m/s  brake m/s2  heave Hz  damping  pitch/roll exaggeration  lat accel max  steer rate  angle clamps   bump travel
-    fast:  { accel: 7.5, vmax: 16, brake: 9, freq: 1.25, zeta: 0.2, exP: 1.5, exR: 1.25, latMax: 9.0, steerRate: 3.0, pitchMax: 8 * DEG, rollMax: 10 * DEG, travel: 0.16 },
-    quiet: { accel: 2.2, vmax: 6, brake: 5.0, freq: 1.6, zeta: 0.55, exP: 1.0, exR: 0.7, latMax: 4.0, steerRate: 1.5, pitchMax: 4 * DEG, rollMax: 5 * DEG, travel: 0.12 },
+    fast:  { accel: 7.5, vmax: 16, brake: 9, freq: 1.25, zeta: 0.2, exP: 1.7, exR: 1.4, latMax: 9.0, steerRate: 3.0, pitchMax: 9 * DEG, rollMax: 11 * DEG, travel: 0.16 },
+    quiet: { accel: 2.2, vmax: 6, brake: 5.0, freq: 1.6, zeta: 0.55, exP: 1.15, exR: 0.8, latMax: 4.0, steerRate: 1.5, pitchMax: 4 * DEG, rollMax: 5 * DEG, travel: 0.12 },
   };
   const PKEYS = Object.keys(MODES.fast);
   const MAX_STEER = 0.5;         // rad of front-wheel steer at input |steer| = 1
@@ -4543,7 +4542,7 @@ function updateAnimInfo() {
 /* === VEHICLE LAB (preview only) === */
 // Vehicle Lab: Humvee preview scenes (viewer, airdrop, drive demo, boarding). Uses the approved military lab renderer
 // (instantiate / makeActor / poseActor / makeCanopy / deformCanopy / setLight) unchanged.
-const VL = { scene: "show", mode: "fast", doors: "closed", count: 5, damage: 0, light: "neutral", spin: true, refs: true, slow: false, paused: false, t: 0 };
+const VL = { scene: "show", mode: "fast", doors: "closed", count: 6, damage: 0, light: "neutral", spin: true, refs: true, slow: false, paused: false, t: 0 };
 const PI = Math.PI;
 const $ = id => document.getElementById(id);
 const statusEl = $("status");
@@ -4741,10 +4740,10 @@ function updateDrive(dt) {
 }
 
 // ---------------------------------------------------------------- boarding
-const SEAT_ORDER = ["driver", "front", "rearL", "rearR", "turret"];
-function seatFor(i) { const n = SEAT_ORDER[i]; return (GEO.seats || []).find(s => s.name === n) || GEO.seats[i]; }
+const SEAT_ORDER = ["driver", "front", "rearL", "rearR", "rearL", "rearR"];   // 6 aboard: the 5th / 6th use the rear doors
+function seatFor(i) { const n = SEAT_ORDER[i]; return (GEO.seats || []).find(s => s.name === n) || GEO.seats[i % GEO.seats.length]; }
 function doorFor(seat) { return V.doors.find(d => d.part === seat.door || d.seat === seat.name) || V.doors[0]; }
-function updateBoardInfo() { $("boardInfo").textContent = seated.length + " / 5 aboard"; }
+function updateBoardInfo() { $("boardInfo").textContent = seated.length + " / 6 aboard"; }
 function seatClearAll() { for (const s of seated) { scene.remove(s.a.outer); actors.splice(actors.indexOf(s.a), 1); } seated = []; updateBoardInfo(); }
 function seatKeep() { for (const s of seated) attachSeated(s); }
 const BOARD_CLS = ["rifleman", "mg", "sniper"], BOARD_MODEL = { rifleman: "rifleman_a", mg: "mg_a", sniper: "sniper_a" };
@@ -4764,19 +4763,19 @@ function seatClips(seatIdx) {   // bake get_in / get_out / seated / turret clips
 function boardClip(kind, cls, seatIdx) { return seatClips(seatIdx).clips[cls + "/" + kind] || null; }
 function getIn() {
   if (VL.scene !== "board") setScene("board");
-  for (let i = 0; i < 5 && seated.length + boarders.filter(b => b.dir > 0).length < VL.count; i++) {
+  for (let i = 0; i < 6 && seated.length + boarders.filter(b => b.dir > 0).length < VL.count; i++) {
     if (seated.some(s => s.idx === i) || boarders.some(b => b.idx === i)) continue;
     const seat = seatFor(i), cls = i === 4 ? "mg" : i === 2 ? "sniper" : "rifleman";
     const a = makeActor(BOARD_MODEL[cls], 0, 0, 0); scene.remove(a.outer); V.outer.add(a.outer); a.outer.position.set(0, 0, 0); a.outer.rotation.set(0, 0, 0);
     const sitSeat = seat.pose === "stand" ? seatFor(2) : seat;
     boarders.push({ a, cls, idx: i, seat, door: doorFor(sitSeat), dir: 1, t: -0.45 * boarders.filter(b => b.dir > 0).length });
   }
-  say("Get in: doors open, soldiers duck in to their seats (the 5th takes the turret).");
+  say("Get in: doors open, soldiers duck in. Once aboard they are hidden (owner: not rendered inside).");
 }
 function getOut() {
   if (VL.scene !== "board") setScene("board");
   let k = 0;
-  for (const s of seated.slice()) { seated.splice(seated.indexOf(s), 1); V.outer.add(s.a.outer); s.a.outer.position.set(0, 0, 0); s.a.outer.rotation.set(0, 0, 0); boarders.push({ a: s.a, cls: s.cls, idx: s.idx, seat: s.seat, door: doorFor(s.seat.pose === "stand" ? seatFor(2) : s.seat), dir: -1, t: -0.45 * k++ }); }
+  for (const s of seated.slice()) { seated.splice(seated.indexOf(s), 1); V.outer.add(s.a.outer); s.a.outer.visible = true; s.a.outer.position.set(0, 0, 0); s.a.outer.rotation.set(0, 0, 0); boarders.push({ a: s.a, cls: s.cls, idx: s.idx, seat: s.seat, door: doorFor(s.seat.pose === "stand" ? seatFor(2) : s.seat), dir: -1, t: -0.45 * k++ }); }
   updateBoardInfo();
   say("Get out: doors open, soldiers hop down and draw their rifles.");
 }
@@ -4800,9 +4799,10 @@ function updateBoard(dt) {
   if (VL.doors === "closed") for (const d of V.doors) doorTo(d, busy.has(d.part));
   for (const s of seated) poseSeated(s, dt);
 }
-function attachSeated(s) { V.rig.add(s.a.outer); s.a.outer.position.set(0, -CG_Y, 0); s.a.outer.rotation.set(0, 0, 0); }
+function attachSeated(s) { V.rig.add(s.a.outer); s.a.outer.position.set(0, -CG_Y, 0); s.a.outer.rotation.set(0, 0, 0); s.a.outer.visible = false; }   // aboard: not rendered (owner)
 function poseSeated(s, dt) {
   if (s.a.outer.parent !== V.rig) attachSeated(s);
+  s.a.outer.visible = false;
   const clip = boardClip(s.seat.pose === "stand" ? "turret_stand" : "seated_idle", s.cls, s.seat.pose === "stand" ? 2 : s.idx);
   if (clip) poseActor(s.a, clip, VL.t, dt || 0);
 }
@@ -4836,17 +4836,13 @@ function updateInfo() {
   let vox = 0, tris = 0; V.root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) tris += o.geometry.attributes.position.count / 3; });
   for (const p of m.parts) vox += p.set.map.size;
   const f = v => (v === undefined ? "–" : v.toFixed(2) + " m");
-  $("info").innerHTML = [["Length", f(d.L)], ["Width", f(d.W)], ["Height", f(d.H)], ["Wheelbase", f(d.wheelBase)], ["Voxels (5 cm)", vox.toLocaleString()], ["Triangles", Math.round(tris).toLocaleString()], ["Seats", (m.seats || []).length + " (driver + 4)"], ["Parts", m.parts.length]]
+  $("info").innerHTML = [["Length", f(d.L)], ["Width", f(d.W)], ["Height", f(d.H)], ["Wheelbase", f(d.wheelBase)], ["Voxels (5 cm)", vox.toLocaleString()], ["Triangles", Math.round(tris).toLocaleString()], ["Aboard", "6 (driver + squad of 5)"], ["Parts", m.parts.length]]
     .map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("");
 }
 const NOTES = [
-  ["Colour", "Olive drab like the containers and canopies. Want a desert tan variant too?"],
-  ["Turret", "The roof ring is empty and the 5th soldier stands in it. Should the gunner get a mounted MG (and fire from it later)?"],
-  ["Seats", "Driver + front passenger + 2 rear + turret = 5, one full squad. OK, or should the driver be extra (6 aboard)?"],
-  ["Suspension", "Fast mode is deliberately bouncy and cartoony. More, less, or about right?"],
-  ["Airdrop", "Four canopies at the roof corners, dissolving 2.5 s after landing like the infantry ones. Same timing OK?"],
-  ["Doors", "Front-hinged, swing out with a small overshoot. Should the rear be a tailgate instead of doors?"],
-  ["Wreck", "Burnt shell with flat tyres and a missing door. Should wrecks stay as permanent obstacles in the street?"],
+  ["Answered", "Transport only (no turret; an armed variant with a roof MG comes later), desert tan, 6 aboard all inside the cabin and hidden, suspension a little more exaggerated."],
+  ["Back", "Open cargo bed with crate, jerrycans and tarp. Keep it, or a closed hard-top?"],
+  ["Wreck", "Burnt shell, flat tyres, one door hanging, one missing. Should wrecks stay as obstacles in the street?"],
   ["Scale car", "The parked car is a stand-in box at the city sedan's exact size (4.75 × 1.85 × 1.45 m), not the city's voxel model."],
 ];
 $("notes").innerHTML = NOTES.map(([k, v]) => "<li><b>" + k + ".</b> <span>" + v + "</span></li>").join("");

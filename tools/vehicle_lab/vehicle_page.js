@@ -1,6 +1,6 @@
 // Vehicle Lab: Humvee preview scenes (viewer, airdrop, drive demo, boarding). Uses the approved military lab renderer
 // (instantiate / makeActor / poseActor / makeCanopy / deformCanopy / setLight) unchanged.
-const VL = { scene: "show", mode: "fast", doors: "closed", count: 5, damage: 0, light: "neutral", spin: true, refs: true, slow: false, paused: false, t: 0 };
+const VL = { scene: "show", mode: "fast", doors: "closed", count: 6, damage: 0, light: "neutral", spin: true, refs: true, slow: false, paused: false, t: 0 };
 const PI = Math.PI;
 const $ = id => document.getElementById(id);
 const statusEl = $("status");
@@ -198,10 +198,10 @@ function updateDrive(dt) {
 }
 
 // ---------------------------------------------------------------- boarding
-const SEAT_ORDER = ["driver", "front", "rearL", "rearR", "turret"];
-function seatFor(i) { const n = SEAT_ORDER[i]; return (GEO.seats || []).find(s => s.name === n) || GEO.seats[i]; }
+const SEAT_ORDER = ["driver", "front", "rearL", "rearR", "rearL", "rearR"];   // 6 aboard: the 5th / 6th use the rear doors
+function seatFor(i) { const n = SEAT_ORDER[i]; return (GEO.seats || []).find(s => s.name === n) || GEO.seats[i % GEO.seats.length]; }
 function doorFor(seat) { return V.doors.find(d => d.part === seat.door || d.seat === seat.name) || V.doors[0]; }
-function updateBoardInfo() { $("boardInfo").textContent = seated.length + " / 5 aboard"; }
+function updateBoardInfo() { $("boardInfo").textContent = seated.length + " / 6 aboard"; }
 function seatClearAll() { for (const s of seated) { scene.remove(s.a.outer); actors.splice(actors.indexOf(s.a), 1); } seated = []; updateBoardInfo(); }
 function seatKeep() { for (const s of seated) attachSeated(s); }
 const BOARD_CLS = ["rifleman", "mg", "sniper"], BOARD_MODEL = { rifleman: "rifleman_a", mg: "mg_a", sniper: "sniper_a" };
@@ -221,19 +221,19 @@ function seatClips(seatIdx) {   // bake get_in / get_out / seated / turret clips
 function boardClip(kind, cls, seatIdx) { return seatClips(seatIdx).clips[cls + "/" + kind] || null; }
 function getIn() {
   if (VL.scene !== "board") setScene("board");
-  for (let i = 0; i < 5 && seated.length + boarders.filter(b => b.dir > 0).length < VL.count; i++) {
+  for (let i = 0; i < 6 && seated.length + boarders.filter(b => b.dir > 0).length < VL.count; i++) {
     if (seated.some(s => s.idx === i) || boarders.some(b => b.idx === i)) continue;
     const seat = seatFor(i), cls = i === 4 ? "mg" : i === 2 ? "sniper" : "rifleman";
     const a = makeActor(BOARD_MODEL[cls], 0, 0, 0); scene.remove(a.outer); V.outer.add(a.outer); a.outer.position.set(0, 0, 0); a.outer.rotation.set(0, 0, 0);
     const sitSeat = seat.pose === "stand" ? seatFor(2) : seat;
     boarders.push({ a, cls, idx: i, seat, door: doorFor(sitSeat), dir: 1, t: -0.45 * boarders.filter(b => b.dir > 0).length });
   }
-  say("Get in: doors open, soldiers duck in to their seats (the 5th takes the turret).");
+  say("Get in: doors open, soldiers duck in. Once aboard they are hidden (owner: not rendered inside).");
 }
 function getOut() {
   if (VL.scene !== "board") setScene("board");
   let k = 0;
-  for (const s of seated.slice()) { seated.splice(seated.indexOf(s), 1); V.outer.add(s.a.outer); s.a.outer.position.set(0, 0, 0); s.a.outer.rotation.set(0, 0, 0); boarders.push({ a: s.a, cls: s.cls, idx: s.idx, seat: s.seat, door: doorFor(s.seat.pose === "stand" ? seatFor(2) : s.seat), dir: -1, t: -0.45 * k++ }); }
+  for (const s of seated.slice()) { seated.splice(seated.indexOf(s), 1); V.outer.add(s.a.outer); s.a.outer.visible = true; s.a.outer.position.set(0, 0, 0); s.a.outer.rotation.set(0, 0, 0); boarders.push({ a: s.a, cls: s.cls, idx: s.idx, seat: s.seat, door: doorFor(s.seat.pose === "stand" ? seatFor(2) : s.seat), dir: -1, t: -0.45 * k++ }); }
   updateBoardInfo();
   say("Get out: doors open, soldiers hop down and draw their rifles.");
 }
@@ -257,9 +257,10 @@ function updateBoard(dt) {
   if (VL.doors === "closed") for (const d of V.doors) doorTo(d, busy.has(d.part));
   for (const s of seated) poseSeated(s, dt);
 }
-function attachSeated(s) { V.rig.add(s.a.outer); s.a.outer.position.set(0, -CG_Y, 0); s.a.outer.rotation.set(0, 0, 0); }
+function attachSeated(s) { V.rig.add(s.a.outer); s.a.outer.position.set(0, -CG_Y, 0); s.a.outer.rotation.set(0, 0, 0); s.a.outer.visible = false; }   // aboard: not rendered (owner)
 function poseSeated(s, dt) {
   if (s.a.outer.parent !== V.rig) attachSeated(s);
+  s.a.outer.visible = false;
   const clip = boardClip(s.seat.pose === "stand" ? "turret_stand" : "seated_idle", s.cls, s.seat.pose === "stand" ? 2 : s.idx);
   if (clip) poseActor(s.a, clip, VL.t, dt || 0);
 }
@@ -293,17 +294,13 @@ function updateInfo() {
   let vox = 0, tris = 0; V.root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) tris += o.geometry.attributes.position.count / 3; });
   for (const p of m.parts) vox += p.set.map.size;
   const f = v => (v === undefined ? "–" : v.toFixed(2) + " m");
-  $("info").innerHTML = [["Length", f(d.L)], ["Width", f(d.W)], ["Height", f(d.H)], ["Wheelbase", f(d.wheelBase)], ["Voxels (5 cm)", vox.toLocaleString()], ["Triangles", Math.round(tris).toLocaleString()], ["Seats", (m.seats || []).length + " (driver + 4)"], ["Parts", m.parts.length]]
+  $("info").innerHTML = [["Length", f(d.L)], ["Width", f(d.W)], ["Height", f(d.H)], ["Wheelbase", f(d.wheelBase)], ["Voxels (5 cm)", vox.toLocaleString()], ["Triangles", Math.round(tris).toLocaleString()], ["Aboard", "6 (driver + squad of 5)"], ["Parts", m.parts.length]]
     .map(([k, v]) => "<dt>" + k + "</dt><dd>" + v + "</dd>").join("");
 }
 const NOTES = [
-  ["Colour", "Olive drab like the containers and canopies. Want a desert tan variant too?"],
-  ["Turret", "The roof ring is empty and the 5th soldier stands in it. Should the gunner get a mounted MG (and fire from it later)?"],
-  ["Seats", "Driver + front passenger + 2 rear + turret = 5, one full squad. OK, or should the driver be extra (6 aboard)?"],
-  ["Suspension", "Fast mode is deliberately bouncy and cartoony. More, less, or about right?"],
-  ["Airdrop", "Four canopies at the roof corners, dissolving 2.5 s after landing like the infantry ones. Same timing OK?"],
-  ["Doors", "Front-hinged, swing out with a small overshoot. Should the rear be a tailgate instead of doors?"],
-  ["Wreck", "Burnt shell with flat tyres and a missing door. Should wrecks stay as permanent obstacles in the street?"],
+  ["Answered", "Transport only (no turret; an armed variant with a roof MG comes later), desert tan, 6 aboard all inside the cabin and hidden, suspension a little more exaggerated."],
+  ["Back", "Open cargo bed with crate, jerrycans and tarp. Keep it, or a closed hard-top?"],
+  ["Wreck", "Burnt shell, flat tyres, one door hanging, one missing. Should wrecks stay as obstacles in the street?"],
   ["Scale car", "The parked car is a stand-in box at the city sedan's exact size (4.75 × 1.85 × 1.45 m), not the city's voxel model."],
 ];
 $("notes").innerHTML = NOTES.map(([k, v]) => "<li><b>" + k + ".</b> <span>" + v + "</span></li>").join("");

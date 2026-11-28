@@ -73,7 +73,7 @@ for (const dt of [1 / 60, 1 / 30]) {
   check(fb.settle !== null && fb.settle < 3, `${tag} settles < 0.3 deg within 3 s of the stop`, fb.settle === null ? "never" : f2(fb.settle));
   const fr = rollTest("fast", 10, 0.25, dt);
   check(fr.roll > 4, `${tag} fast 0.25 rad steer at 10 m/s roll > 4 deg`, f2(fr.roll));
-  check(fr.roll <= 10.01, `${tag} fast roll clamped <= 10 deg`, f2(fr.roll));
+  check(fr.roll <= 11.01, `${tag} fast roll clamped <= 11 deg`, f2(fr.roll));
   const qb = brakeTest("quiet", 5.5, dt), qr = rollTest("quiet", 5.5, 0.25, dt);
   console.log(`  [${tag}] quiet: 0->5.5 m/s in ${f2(qb.tAccel)} s, squat ${f2(qb.squat)} deg, dive ${f2(qb.dive)} deg, roll ${f2(qr.roll)} deg (fast at 5.5 m/s: ${f2(rollTest("fast", 5.5, 0.25, dt).roll)} deg)`);
   check(qb.dive < fb.dive * 0.6 && qb.squat < fb.squat * 0.6 && qr.roll < fr.roll * 0.6, `${tag} quiet angles clearly smaller (dive/squat/roll < 60 % of fast)`);
@@ -119,7 +119,7 @@ for (const mode of ["fast", "quiet"]) for (const dt of [1 / 60, 1 / 30]) {
 }
 const dq = demo["quiet dt 1/60"], df = demo["fast dt 1/60"];
 check(dq.maxPitch < df.maxPitch * 0.7 && dq.maxRoll < df.maxRoll * 0.7, "demo: quiet max angles clearly smaller than fast", `pitch ${f2(dq.maxPitch * DEG)} vs ${f2(df.maxPitch * DEG)}, roll ${f2(dq.maxRoll * DEG)} vs ${f2(df.maxRoll * DEG)}`);
-check(df.maxPitch * DEG <= 8.01 && df.maxRoll * DEG <= 10.01, "demo fast: pitch <= 8 deg, roll <= 10 deg");
+check(df.maxPitch * DEG <= 9.01 && df.maxRoll * DEG <= 11.01, "demo fast: pitch <= 9 deg, roll <= 11 deg (owner: a bit more exaggerated)");
 
 // ---------------------------------------------------------------- (b) airdrop
 console.log("(b) airdrop");

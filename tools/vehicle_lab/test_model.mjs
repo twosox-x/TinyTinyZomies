@@ -35,7 +35,7 @@ const L = vm.runInContext("({ buildHumvee, buildHumveeChutes, PALETTE, PAL, PROP
 let fails = 0;
 const fail = msg => { fails++; console.log("  FAIL: " + msg); };
 const f3 = v => "[" + v.map(x => x.toFixed(3)).join(", ") + "]";
-const REQUIRED = ["body", "doorFL", "doorFR", "doorRL", "doorRR", "hatch", "turret", "wheelFL", "wheelFR", "wheelRL", "wheelRR"];
+const REQUIRED = ["body", "doorFL", "doorFR", "doorRL", "doorRR", "hatch", "wheelFL", "wheelFR", "wheelRL", "wheelRR"];
 if (L.PALETTE.length > 256) fail("palette has " + L.PALETTE.length + " entries (8-bit index)");
 console.log(`palette: ${L.PALETTE.length} entries (vehicle-only from index ${L.PAL_VEH_COUNT}: ${L.PALETTE.slice(L.PAL_VEH_COUNT).map(p => p.name).join(", ")})`);
 
@@ -106,7 +106,8 @@ for (const dmg of [0, 1, 2]) {
     console.log(`  seat ${s.name.padEnd(6)} pos ${f3(s.pos)} yaw ${s.yaw} door ${s.door} pose ${s.pose}${inside ? "" : "  <-- OUTSIDE"}`);
     if (!inside) fail("seat outside the body bounds: " + s.name);
   }
-  if (m.seats.length !== 5) fail("expected 5 seats");
+  if (m.seats.length !== 4) fail("expected 4 door seats");   // owner: transport only, capacity 6 (all inside, hidden)
+  if (m.capacity !== 6) fail("expected capacity 6");
   // doors
   for (const dr of m.doors) {
     const e = dr.entry, inFoot = e[0] > body.mn[0] && e[0] < body.mx[0] && e[2] > body.mn[2] && e[2] < body.mx[2];

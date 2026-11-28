@@ -34,8 +34,8 @@ const HUMVEE_MOTION = (function () {
      ================================================================================================== */
   const MODES = {
     //          accel m/s2  top m/s  brake m/s2  heave Hz  damping  pitch/roll exaggeration  lat accel max  steer rate  angle clamps   bump travel
-    fast:  { accel: 7.5, vmax: 16, brake: 9, freq: 1.25, zeta: 0.2, exP: 1.5, exR: 1.25, latMax: 9.0, steerRate: 3.0, pitchMax: 8 * DEG, rollMax: 10 * DEG, travel: 0.16 },
-    quiet: { accel: 2.2, vmax: 6, brake: 5.0, freq: 1.6, zeta: 0.55, exP: 1.0, exR: 0.7, latMax: 4.0, steerRate: 1.5, pitchMax: 4 * DEG, rollMax: 5 * DEG, travel: 0.12 },
+    fast:  { accel: 7.5, vmax: 16, brake: 9, freq: 1.25, zeta: 0.2, exP: 1.7, exR: 1.4, latMax: 9.0, steerRate: 3.0, pitchMax: 9 * DEG, rollMax: 11 * DEG, travel: 0.16 },
+    quiet: { accel: 2.2, vmax: 6, brake: 5.0, freq: 1.6, zeta: 0.55, exP: 1.15, exR: 0.8, latMax: 4.0, steerRate: 1.5, pitchMax: 4 * DEG, rollMax: 5 * DEG, travel: 0.12 },
   };
   const PKEYS = Object.keys(MODES.fast);
   const MAX_STEER = 0.5;         // rad of front-wheel steer at input |steer| = 1

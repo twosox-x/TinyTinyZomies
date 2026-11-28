@@ -12,6 +12,7 @@
    --------------------------------------------------------------------------------------------------------------- */
 const PAL_VEH_COUNT = PALETTE.length;   // palette entries from here on are vehicle-only (the approved files keep theirs)
 pal("tyre", "#232423", 0.05); pal("tyreSide", "#2d2e2c", 0.05);
+pal("vehTan", "#b39a6e", 0.04, 2); pal("vehTanDark", "#8a7553", 0.04, 2);   // owner: desert tan (2026-11-28)
 pal("vehGlass", "#3a5560", 0.02, 4); pal("vehGlassCrack", "#a7b9bd", 0.03, 4);
 pal("headlight", "#fff1c8", 0, 1); pal("taillight", "#b3291d", 0.02, 1);
 pal("seatCanvas", "#6f6a4a", 0.07); pal("interiorDark", "#30332a", 0.05); pal("dashBlack", "#232527", 0.04);
@@ -38,7 +39,7 @@ const hvM = c => c.map(v => v * PROP_M);
 
 /* ------------------------------------------------------------------ body shell, chassis, interior */
 function hvBody(g) {
-  const P = "containerOlive", PD = "containerDark";
+  const P = "vehTan", PD = "vehTanDark";
   // floor / skid plate 0.4 m above the ground (2 cells); the cab floor top is dark rubber matting
   B(g, -20, 19, 8, 9, -45, 44, "steelDark");
   B(g, -20, 19, 9, 9, -16, 15, "interiorDark");
@@ -121,7 +122,6 @@ function hvBody(g) {
     B(g, x0, x1, 27, 27, zb, zb + 1, "oliveDark");
   };
   for (const zb of [2, -15]) { seat(6, 16, zb); seat(-17, -7, zb); }
-  B(g, -4, 3, 10, 11, -11, -1, "steelDark");                         // gunner's step under the hatch
   hvBoth(g, 18, 19, 12, 17, 0, 0, "hazardRed");                      // fire extinguishers on the B pillars
   hvBoth(g, 18, 19, 18, 18, 0, 0, "black");
   // wheel-arch flares (dark trim at the arch edge), then cut the arches and the suspension-arm slots
@@ -139,7 +139,7 @@ function hvBody(g) {
 
 /* ------------------------------------------------------------------ doors (model-space cells) */
 function hvDoor(g, side, z0, z1, front) {
-  const P = "containerOlive", PD = "containerDark";
+  const P = "vehTan", PD = "vehTanDark";
   const xo = side > 0 ? 21 : -22, xi = side > 0 ? 20 : -21, [y0, y1] = HV.DOOR_Y;
   B(g, Math.min(xo, xi), Math.max(xo, xi), y0, y1, z0, z1, P);
   B(g, xi, xi, y0, 23, z0 + 1, z1 - 1, "interiorDark");              // inner trim panel
@@ -175,7 +175,7 @@ function hvWheel(side, flat) {
 }
 
 /* ------------------------------------------------------------------ damage */
-const HV_PAINT = new Set(["containerOlive", "containerDark", "olive", "oliveDark", "steel", "steelDark", "metal", "interiorDark", "dashBlack", "radioGreen", "tankOlive", "drumOlive", "woodDark", "wood", "mud", "scuff", "blackSoft", "hazardRed", "stencil", "stencilYellow", "strap", "rope"]);
+const HV_PAINT = new Set(["vehTan", "vehTanDark", "containerOlive", "containerDark", "olive", "oliveDark", "steel", "steelDark", "metal", "interiorDark", "dashBlack", "radioGreen", "tankOlive", "drumOlive", "woodDark", "wood", "mud", "scuff", "blackSoft", "hazardRed", "stencil", "stencilYellow", "strap", "rope"]);
 function hvScorch(g, centres, seed) {
   for (const c of g.map.values()) for (const [x, y, z, r] of centres) {
     const d = Math.hypot(c.x - x, c.y - y, c.z - z) + (pv(seed, c.x, c.y, c.z) - 0.5) * 3;
@@ -186,8 +186,8 @@ function hvWear(g, dmg, seed) {
   if (dmg === 1) {
     g.paint(c => {
       const h = pv(seed, c.x, c.y, c.z);
-      if ((c.m === "containerOlive" || c.m === "containerDark" || c.m === "steelDark") && (c.y < 13 || (c.y < 19 && h < 0.3))) return h < 0.6 ? "mud" : null;
-      if (c.m === "containerOlive" && h > 0.94) return "scuff";
+      if ((c.m === "vehTan" || c.m === "vehTanDark" || c.m === "steelDark") && (c.y < 13 || (c.y < 19 && h < 0.3))) return h < 0.6 ? "mud" : null;
+      if (c.m === "vehTan" && h > 0.94) return "scuff";
       return null;
     });
     hvScorch(g, [[21, 17, 30, 6], [-4, 26, 36, 5], [-22, 18, -30, 6], [5, 37, -12, 4]], seed + 7);
@@ -239,12 +239,12 @@ function buildHumvee(opts) {
   const hatch = propSet(1), turret = propSet(1);
   for (let x = -10; x < 10; x++) for (let z = -14; z < 6; z++) {
     const d = Math.hypot(x + 0.5 - HV.HATCH[0], z + 0.5 - HV.HATCH[1]);
-    if (d < HV.HATCH_R) hatch.set(x + 0.5, HV.ROOF + 0.5, z + 0.5, d > HV.HATCH_R - 1.2 ? "containerDark" : "containerOlive");
+    if (d < HV.HATCH_R) hatch.set(x + 0.5, HV.ROOF + 0.5, z + 0.5, d > HV.HATCH_R - 1.2 ? "vehTanDark" : "vehTan");
   }
   B(hatch, -2, 1, HV.ROOF + 1, HV.ROOF + 1, 0, 0, "steel");          // grab handle
   for (let x = -12; x < 12; x++) for (let z = -16; z < 8; z++) {
     const d = Math.hypot(x + 0.5 - HV.HATCH[0], z + 0.5 - HV.HATCH[1]), a = Math.atan2(z + 0.5 - HV.HATCH[1], x + 0.5);
-    if (d >= HV.RING_R[0] && d < HV.RING_R[1]) { turret.set(x + 0.5, HV.ROOF + 1.5, z + 0.5, "steelDark"); turret.set(x + 0.5, HV.ROOF + 2.5, z + 0.5, Math.round(a / (Math.PI / 8)) % 2 ? "containerDark" : "containerOlive"); }
+    if (d >= HV.RING_R[0] && d < HV.RING_R[1]) { turret.set(x + 0.5, HV.ROOF + 1.5, z + 0.5, "steelDark"); turret.set(x + 0.5, HV.ROOF + 2.5, z + 0.5, Math.round(a / (Math.PI / 8)) % 2 ? "vehTanDark" : "vehTan"); }
   }
   B(turret, -2, 1, HV.ROOF + 3, HV.ROOF + 4, 5, 6, "gunMetal");      // empty pintle cradle at the ring front
   B(turret, -1, 0, HV.ROOF + 5, HV.ROOF + 5, 5, 6, "gunBlack");
@@ -291,7 +291,6 @@ function buildHumvee(opts) {
       hinge: hvM(d.pivotC), missing: missing || undefined, jammed: jammed || undefined });
   }
   parts.push({ name: "hatch", set: hvShift(hatch, [0, HV.ROOF + 1, HV.HATCH[1] - HV.HATCH_R]), unitM: PROP_M, pivot: hvM([0, HV.ROOF + 1, HV.HATCH[1] - HV.HATCH_R]), parent: "body", note: "hinge at the rear edge; open = rotate X by hatch.openAngle" });
-  parts.push({ name: "turret", set: hvShift(turret, [HV.HATCH[0], HV.ROOF + 1, HV.HATCH[1]]), unitM: PROP_M, pivot: hvM([HV.HATCH[0], HV.ROOF + 1, HV.HATCH[1]]), parent: "body", note: "ring centre; traverse = rotate Y" });
   for (const a of arms) parts.push({ name: a.name, set: hvShift(a.set, a.pivotC), unitM: PROP_M, pivot: hvM(a.pivotC), parent: "body", note: "body mount; swing = rotate Z" });
   const wheels = [];
   const flat = dmg === 2, wy = HV.AXLE_Y - (flat ? 2 : 0);
@@ -306,13 +305,13 @@ function buildHumvee(opts) {
     { name: "front", pos: [-0.575, sy, 0.3], yaw: 0, door: "doorFR", pose: "sit" },
     { name: "rearL", pos: [0.575, sy, -0.55], yaw: 0, door: "doorRL", pose: "sit" },
     { name: "rearR", pos: [-0.575, sy, -0.55], yaw: 0, door: "doorRR", pose: "sit" },
-    { name: "turret", pos: [0, 0.6 + 0.7556, HV.HATCH[1] * PROP_M], yaw: 0, door: null, pose: "stand", note: "feet on the gunner's step (0.60 m), torso out of the hatch; enters through any door" },
   ];
   return {
     name: "humvee", label: ["Humvee", "Humvee (damaged)", "Humvee (wreck)"][dmg], damage: dmg, unitM: PROP_M,
     parts, doors, seats, wheels,
     hatch: { part: "hatch", axis: [1, 0, 0], openAngle: -1.9 },
-    turretRing: { part: "turret", axis: [0, 1, 0], radius: HV.RING_R[1] * PROP_M, weapon: null },
+    turretRing: null,   // owner 2026-11-28: transport only (the armed variant with a roof MG comes later)
+    capacity: 6,        // owner: driver + one squad of up to 5, all inside the cabin, not rendered while aboard
     lights: dmg === 2 ? { head: [], tail: [] } : { head: [[0.875, 1.0, 2.25], [-0.875, 1.0, 2.25]], tail: [[1.05, 1.075, -2.3], [-1.05, 1.075, -2.3]] },
     chuteRig: HV_RIG.map(p => p.slice()),
     dims: { L: (HV.Z1 + 1 - HV.Z0) * PROP_M, W: (HV.X1 + 1 - HV.X0) * PROP_M, H: (HV.ROOF + 1) * PROP_M, wheelBase: 2 * HV.AXLE_Z * PROP_M, track: (HV.TW[0] + HV.TW[1] + 1) * PROP_M,
