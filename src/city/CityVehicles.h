@@ -107,6 +107,16 @@ public:
     void fireLights(float x, float z, double time, int maxCount, std::vector<PointLight>& out) const;
     // Burning vehicles nearest (x, z) as voxel fire / smoke volumes for the renderer (centre, length, strength 0..1).
     void fireVolumes(float x, float z, int maxCount, std::vector<FireVolume>& out) const;
+    // Owner R16 #15: siren cars. 30 % (sirenFraction, stable hash of the vehicle index) of the police cars and
+    // ambulances have a running siren and flashing lights while intact or damaged (not burning / wrecked / removed:
+    // destroying the car stops the siren). isSiren: the siren is on now. sirenCars: every known vehicle whose siren is
+    // on (audio loops a siren on each, gameplay gathers a crowd around them); positions via vehicle(i).p.
+    bool isSiren(uint32_t i) const;
+    bool sirenCapable(uint32_t i) const;                 // police / ambulance picked for a siren (on or destroyed)
+    void sirenCars(std::vector<uint32_t>& out) const;
+    // Up to maxCount flashing red / blue lights of siren cars in the window nearest (x, z) (dynamic point lights).
+    void sirenLights(float x, float z, double time, int maxCount, std::vector<PointLight>& out) const;
+    float sirenFraction = 0.3f;
 
     // Window grids (tests): the obstacle heights uploaded to the sim, the ground used for vehicle collisions.
     const std::vector<float>& simHeights() const { return simH_; }

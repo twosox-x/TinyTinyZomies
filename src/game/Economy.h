@@ -13,6 +13,12 @@ namespace ttz::game {
 
 enum class LedgerKind : uint8_t { Start, PassiveIncome, TerritoryIncome, KillReward, Purchase, Refund };
 
+// Owner R16 #9: where the money comes from, $ per minute (read-only, for the HUD's income tooltip / breakdown).
+// base: passive base income; territory: controlled hectares x fort.incomePerHectarePerMin (0 while threatened);
+// kills: kill rewards credited over the last 60 s (or the time elapsed); total = base + territory + kills
+// (== incomePerMinute()). killsLastMinute: kills counted in the same window.
+struct IncomeBreakdown { double basePerMin = 0, territoryPerMin = 0, killsPerMin = 0, totalPerMin = 0; uint64_t killsLastMinute = 0; };
+
 struct LedgerEntry { double time; LedgerKind kind; double amount; std::string what; };
 
 class Economy {
@@ -30,6 +36,7 @@ public:
     void tick(GameContext& ctx);                     // passive income (continuous, credited per tick)
     double incomePerMinute() const;                  // passive + kill income averaged over the last 60 s
     double passivePerMinute() const;                 // base (+ territory in B2) rate
+    IncomeBreakdown incomeBreakdown() const;         // owner R16 #9: base / territory / kills $ per minute
     double totalByKind(LedgerKind k) const { return byKind_[(size_t)k]; }
     double spentTotal() const { return -byKind_[(size_t)LedgerKind::Purchase]; }
     uint64_t kills() const { return kills_; }
@@ -52,9 +59,10 @@ private:
     double passiveAcc_ = 0, passiveAccT_ = 0, now_ = 0;
     double territoryRate_ = 0, territoryAcc_ = 0;
     // income-rate window: 60 one-second buckets of (passive + kill) income
-    std::array<double, 60> bucket_{};
+    std::array<double, 60> bucket_{}, killBucket_{};
+    std::array<uint32_t, 60> killCount_{};
     int64_t bucketSec_ = 0;
-    void addIncome(double time, double amount);
+    void addIncome(double time, double amount, bool kill = false, uint32_t kills = 0);
 };
 
 } // namespace ttz::game

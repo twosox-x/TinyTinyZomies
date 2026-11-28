@@ -816,3 +816,48 @@ void CityVehicles::fireVolumes(float x, float z, int maxCount, std::vector<FireV
 }
 
 } // namespace ttz
+
+namespace ttz {
+
+bool CityVehicles::sirenCapable(uint32_t i) const {
+    if (i >= all_.size()) return false;
+    const Vehicle& v = all_[i];
+    const std::string& k = models_[v.bakedVariant < models_.size() ? v.bakedVariant : v.variant].kind;
+    if (k != "police" && k != "ambulance") return false;
+    uint32_t h = i * 2654435761u ^ 0x5bd1e995u;   // stable per vehicle (same city -> same siren cars)
+    h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
+    return (float)(h & 0xFFFFFFu) / 16777216.f < sirenFraction;
+}
+
+bool CityVehicles::isSiren(uint32_t i) const {
+    if (!sirenCapable(i)) return false;
+    const Vehicle& v = all_[i];
+    return !v.removed && (v.state == VehState::Intact || v.state == VehState::Damaged);
+}
+
+void CityVehicles::sirenCars(std::vector<uint32_t>& out) const {
+    out.clear();
+    for (uint32_t i = 0; i < (uint32_t)all_.size(); ++i)
+        if (isSiren(i)) out.push_back(i);
+}
+
+void CityVehicles::sirenLights(float x, float z, double time, int maxCount, std::vector<PointLight>& out) const {
+    std::vector<std::pair<float, uint32_t>> c;
+    for (uint32_t i : window_) {
+        if (!isSiren(i)) continue;
+        const Vehicle& v = all_[i];
+        const float dx = v.p[0] - x, dz = v.p[2] - z;
+        c.push_back({dx * dx + dz * dz, i});
+    }
+    const size_t n = std::min<size_t>(c.size(), (size_t)std::max(0, maxCount));
+    std::partial_sort(c.begin(), c.begin() + n, c.end());
+    for (size_t k = 0; k < n; ++k) {
+        const Vehicle& v = all_[c[k].second];
+        const float ph = (float)(c[k].second % 13) * 0.37f;
+        const bool red = std::fmod((float)time * 2.5f + ph, 1.f) < 0.5f;   // alternating red / blue, 2.5 Hz
+        out.push_back(red ? PointLight{v.p[0], v.p[1] + 1.8f, v.p[2], 12.f, 1.0f, 0.08f, 0.05f, 3.5f}
+                          : PointLight{v.p[0], v.p[1] + 1.8f, v.p[2], 12.f, 0.1f, 0.25f, 1.0f, 3.5f});
+    }
+}
+
+} // namespace ttz

@@ -231,6 +231,32 @@ struct StructureConfig {
     float deliverRange = 2.5f;           // m from the fuel store's delivery point
 };
 
+// Owner R16 #10 / #15: progression director + siren cars (Progression.*). All values UNAPPROVED.
+struct ProgressionConfig {
+    float hordeBase = 180.f;          // zombies in one roaming horde on night 0 (x growth^nights)
+    float growthPerNight = 1.05f;     // owner: +5 % per night, compounding (night 10: x1.63, night 50: x11.5)
+    float nightsPerExtraHorde = 5.f;  // hordes per night = 1 + nights / this (night 10: 3, night 50: 11)
+    int maxHordeSize = 4000;          // one horde never exceeds this many agents
+    int maxDirectorLive = 24000;      // live budget for director zombies (GPU capacity 65536 incl. ambient / buildings)
+    float spawnDistance = 420.f;      // m from the noise hot spot where a night's hordes form (off screen, aggregate)
+    float driftSpeedDay = 0.35f;      // m/s an off-screen horde creeps toward the hot spot by day
+    float driftSpeedNight = 0.6f;     // ... and by night
+    float arrivePull = 120.f;         // m: reach of the brief pull toward the hot spot when a horde materializes
+    float arrivePullTime = 25.f;      // s
+    float heatCell = 32.f;            // m: noise heat-map cell
+    float heatHalfLife = 600.f;       // s of game time: player noise heat halves
+    float nightSpeedMul = 1.25f;      // zombie run speed x at night (SimParams::baseSpeed)
+    float nightAwarenessMul = 1.4f;   // alert radius x at night (HordeBridge awareness)
+    float nightDamageMul = 1.3f;      // contact damage x at night (threat.damagePerSecond)
+    // siren cars (CityVehicles::sirenFraction of police / ambulances)
+    float sirenFraction = 0.3f;
+    int sirenCrowd = 1000;            // zombies gathered around one siren car
+    int sirenMaxCrowds = 3;           // crowds alive at once (3000 agents budget)
+    float sirenRange = 260.f;         // m from the camera / play area a siren car must be to get its crowd
+    float sirenInterval = 20.f;       // s between two crowd spawns (spread out, not all at once)
+    float sirenAwareness = 45.f;      // m: the siren's persistent attractor reach
+};
+
 struct BalanceConfig {
     std::string status = "UNAPPROVED";   // anything else must come from an owner decision
     std::array<WeaponStats, kSoldierClasses> weapon;   // per SoldierClass
@@ -247,6 +273,7 @@ struct BalanceConfig {
     EngineerConfig engineer;             // GAME_DESIGN 14d engineers (EngineerAI)
     RotConfig rot;                       // GAME_DESIGN 14d corpse rot gas (CorpseGas)
     FlameConfig flame;                   // GAME_DESIGN 14d flamethrower squad (FlameAI / CorpseGas)
+    ProgressionConfig progression;       // owner R16 #10 / #15 (Progression)
     StructureConfig structures;          // GAME_DESIGN 14e towers, generators, lights, fuel (Structures / FuelLogistics)
     bool load(const std::string& path, std::string* error = nullptr);   // missing keys keep the defaults above
     bool approved() const { return status == "APPROVED"; }

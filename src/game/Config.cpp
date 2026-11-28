@@ -76,6 +76,17 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     num(l, "collectRadius", logistics.collectRadius); num(l, "airdropAltitude", logistics.airdropAltitude);
     num(l, "airdropScatter", logistics.airdropScatter);
     num(l, "runnerCarryMagazines", logistics.runnerCarryMagazines); num(l, "runnerTrigger", logistics.runnerTrigger);
+    {
+        const json::Value& g = root["progression"];
+        ProgressionConfig& P = progression;
+        num(g, "hordeBase", P.hordeBase); num(g, "growthPerNight", P.growthPerNight); num(g, "nightsPerExtraHorde", P.nightsPerExtraHorde);
+        num(g, "maxHordeSize", P.maxHordeSize); num(g, "maxDirectorLive", P.maxDirectorLive); num(g, "spawnDistance", P.spawnDistance);
+        num(g, "driftSpeedDay", P.driftSpeedDay); num(g, "driftSpeedNight", P.driftSpeedNight); num(g, "arrivePull", P.arrivePull);
+        num(g, "arrivePullTime", P.arrivePullTime); num(g, "heatCell", P.heatCell); num(g, "heatHalfLife", P.heatHalfLife);
+        num(g, "nightSpeedMul", P.nightSpeedMul); num(g, "nightAwarenessMul", P.nightAwarenessMul); num(g, "nightDamageMul", P.nightDamageMul);
+        num(g, "sirenFraction", P.sirenFraction); num(g, "sirenCrowd", P.sirenCrowd); num(g, "sirenMaxCrowds", P.sirenMaxCrowds);
+        num(g, "sirenRange", P.sirenRange); num(g, "sirenInterval", P.sirenInterval); num(g, "sirenAwareness", P.sirenAwareness);
+    }
     const json::Value& t = root["threat"];
     num(t, "attackReach", threat.attackReach); num(t, "damagePerSecond", threat.damagePerSecond);
     num(t, "awarenessRadius", threat.awarenessRadius); num(t, "soldierAttraction", threat.soldierAttraction);

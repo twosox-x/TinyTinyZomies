@@ -90,7 +90,7 @@ void HordeBridge::shutdown() {
             *p = nullptr;
         }
     }
-    soldiers_.clear(); hits_.clear(); attractors_.clear(); entranceAttractors_.clear(); interiorAttackers_.clear(); contacts_.clear(); kills_.clear(); hitResults_.clear();
+    soldiers_.clear(); hits_.clear(); attractors_.clear(); entranceAttractors_.clear(); directorAttractors_.clear(); interiorAttackers_.clear(); contacts_.clear(); kills_.clear(); hitResults_.clear();
     gpu_ = nullptr; sim_ = nullptr;
 }
 
@@ -121,11 +121,12 @@ void HordeBridge::preSim(SDL_GPUCommandBuffer* cmd) {
     // attractors: strongest kMaxAttractors with a positive reach
     struct A { const Attractor* a; float reach; };
     std::vector<A> at;
-    at.reserve(attractors_.size() + entranceAttractors_.size());
+    at.reserve(attractors_.size() + entranceAttractors_.size() + directorAttractors_.size());
     std::vector<const Attractor*> all;
-    all.reserve(attractors_.size() + entranceAttractors_.size());
+    all.reserve(attractors_.size() + entranceAttractors_.size() + directorAttractors_.size());
     for (const Attractor& a : attractors_) all.push_back(&a);
     for (const Attractor& a : entranceAttractors_) all.push_back(&a);
+    for (const Attractor& a : directorAttractors_) all.push_back(&a);
     for (const Attractor* ap : all) {
         const Attractor& a = *ap;
         float reach = (a.awareness > 0.f ? a.awareness : awareness_) * std::clamp(a.strength, 0.f, 4.f);

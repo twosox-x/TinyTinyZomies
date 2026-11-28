@@ -626,6 +626,7 @@ void App::frame(double dt) {
         if (s.game) s.game->flameLights(s.sim.simTime(), lamps);
         if (s.game) s.game->structureLights(s, lamps);            // GAME_DESIGN 14e: floodlights powered by generators
         s.vehicles.fireLights(p.x, p.z, s.renderTime, 16, lamps);
+        s.vehicles.sirenLights(p.x, p.z, s.renderTime, 6, lamps);   // owner R16 #15: siren cars flash red / blue
         if (s.lab) s.lab->injectLights(lamps);
         s.renderer.setLights(lamps);
         std::vector<FireVolume> fireVols;   // burning wrecks: voxel flames + smoke columns

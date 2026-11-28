@@ -84,6 +84,8 @@ public:
     bool vertical() const { return vertical_; }
     // Extra attractors (entrances of buildings with soldiers inside / on the roof), merged with setAttractors().
     void setEntranceAttractors(const std::vector<Attractor>& a) { entranceAttractors_ = a; }
+    // Owner R16 #10 / #15: director attractors (siren cars, horde arrival pulls), merged like the others.
+    void setDirectorAttractors(const std::vector<Attractor>& a) { directorAttractors_ = a; }
     // Zombies fighting inside a building (occupants on a soldier's floor): added to SoldierContact::attackers of that
     // soldier whenever contacts are harvested. (packedId, attackers)
     void setInteriorAttackers(const std::vector<std::pair<uint32_t, uint16_t>>& a) { interiorAttackers_ = a; }
@@ -110,7 +112,7 @@ private:
     CrowdSim* sim_ = nullptr;
     std::vector<HordeSoldier> soldiers_;
     std::vector<HitRequest> hits_;
-    std::vector<Attractor> attractors_, entranceAttractors_;
+    std::vector<Attractor> attractors_, entranceAttractors_, directorAttractors_;
     std::vector<std::pair<uint32_t, uint16_t>> interiorAttackers_;
     bool vertical_ = false;
     ZombieField field_;

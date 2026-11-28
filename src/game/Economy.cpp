@@ -16,7 +16,7 @@ void Economy::reset(const BalanceConfig& cfg) {
     ledger_.clear();
     passiveAcc_ = passiveAccT_ = now_ = 0;
     territoryRate_ = territoryAcc_ = 0;
-    bucket_.fill(0.0);
+    bucket_.fill(0.0); killBucket_.fill(0.0); killCount_.fill(0);
     bucketSec_ = 0;
     add(0.0, LedgerKind::Start, funding_, "start");
 }
@@ -26,13 +26,34 @@ void Economy::add(double time, LedgerKind kind, double amount, const char* what)
     byKind_[(size_t)kind] += amount;
 }
 
-void Economy::addIncome(double time, double amount) {
+void Economy::addIncome(double time, double amount, bool kill, uint32_t kills) {
     const int64_t sec = (int64_t)std::floor(time);
     if (sec > bucketSec_) {   // advance the ring, clearing the seconds skipped
-        for (int64_t s = bucketSec_ + 1; s <= sec && s <= bucketSec_ + 60; ++s) bucket_[(size_t)(s % 60)] = 0.0;
+        for (int64_t s = bucketSec_ + 1; s <= sec && s <= bucketSec_ + 60; ++s) {
+            const size_t b = (size_t)(s % 60);
+            bucket_[b] = 0.0; killBucket_[b] = 0.0; killCount_[b] = 0;
+        }
         bucketSec_ = sec;
     }
-    if (sec > bucketSec_ - 60) bucket_[(size_t)((sec % 60 + 60) % 60)] += amount;
+    if (sec > bucketSec_ - 60) {
+        const size_t b = (size_t)((sec % 60 + 60) % 60);
+        bucket_[b] += amount;
+        if (kill) { killBucket_[b] += amount; killCount_[b] += kills; }
+    }
+}
+
+IncomeBreakdown Economy::incomeBreakdown() const {
+    IncomeBreakdown r;
+    r.basePerMin = cfg_ ? cfg_->economy.baseIncomePerMin : 0.0;
+    r.territoryPerMin = territoryRate_;
+    const double window = std::min(60.0, std::max(1.0, now_));
+    double k = 0;
+    uint64_t n = 0;
+    for (size_t b = 0; b < 60; ++b) { k += killBucket_[b]; n += killCount_[b]; }
+    r.killsPerMin = k * 60.0 / window;
+    r.killsLastMinute = n;
+    r.totalPerMin = r.basePerMin + r.territoryPerMin + r.killsPerMin;
+    return r;
 }
 
 bool Economy::spend(double price, const char* what, double time) {
@@ -54,7 +75,7 @@ bool Economy::creditKill(const KillEvent& k, double time) {
     const size_t c = (size_t)k.cause < 3 ? (size_t)k.cause : 2;
     ++killsByCause_[c];
     const double r = cfg_ ? cfg_->economy.killReward[c] : 0.0;
-    if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, c == 0 ? "kill" : c == 1 ? "kill (explosion)" : "kill (other)"); addIncome(time, r); }
+    if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, c == 0 ? "kill" : c == 1 ? "kill (explosion)" : "kill (other)"); addIncome(time, r, true, 1); }
     return true;
 }
 
@@ -63,7 +84,7 @@ void Economy::creditAnonymousKills(uint64_t n, double time) {
     kills_ += n;
     killsByCause_[2] += n;
     const double r = (cfg_ ? cfg_->economy.killReward[0] : 0.0) * (double)n;
-    if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, "kills (ring overflow)"); addIncome(time, r); }
+    if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, "kills (ring overflow)"); addIncome(time, r, true, (uint32_t)n); }
 }
 
 double Economy::passivePerMinute() const {
