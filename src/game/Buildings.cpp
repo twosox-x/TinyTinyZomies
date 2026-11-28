@@ -572,15 +572,17 @@ void BuildingRegistry::prepare(const std::function<float(float, float)>& heightA
                     // (>= 90 %) by facade within 0.1 m of the footprint plane and must not cross a recess or a
                     // pilaster step (any quad deeper than that) - else it is skipped, never floated
                     const float ym = 0.5f * (a + b);
-                    float cov = 0.f, depth = 0.f, wsum = 0.f;
+                    // (recessed shop fronts: seated at the probed depth when one consistent face, 0.1-1.5 m back, spans it)
+                    float cov = 0.f, depth = 0.f, wsum = 0.f, dmin = 1e9f, dmax = -1e9f;
                     for (const FacadeGlass& f : B.groundFaces) {
                         if (f.side != side || f.y0 > ym || f.y1 < ym) continue;
                         const float ov = std::min(f.s1, p1) - std::max(f.s0, p0);
-                        if (ov <= 0.f) continue;
-                        if (f.inset > 0.1f || f.inset < -0.1f) { if (ov > 0.05f) { skip = true; break; } continue; }
+                        if (ov <= 0.05f) continue;
+                        if (f.inset < -0.1f || f.inset > 1.5f) { skip = true; break; }
+                        dmin = std::min(dmin, f.inset); dmax = std::max(dmax, f.inset);
                         cov += ov; depth += f.inset * ov; wsum += ov;
                     }
-                    if (skip || cov < 0.9f * seg) continue;
+                    if (skip || cov < 0.9f * seg || dmax - dmin > 0.1f) continue;
                     WindowCover wc;
                     wc.floor = 0; wc.side = (uint8_t)side;
                     wc.c = facadeAt(side, 0.5f * (p0 + p1), depth / std::max(1e-4f, wsum), a);
