@@ -779,6 +779,27 @@ composition only; the approved prop files are unchanged.
 - Review screenshots: `tests/game/r16_fort_review.txt` / `r16_fort_review_night.txt` -> `docs/review/r16/`.
 - Debug: `TTZ_FORT_DEBUG=1` prints pieces placed and rejections per reason for each level.
 
+**Owner round 16, item 2, doctrine pass (first cut, for owner review; supersedes the wall layout above).** Owner: "better
+but still terrible and don't feel naturally placed by people for max protection". The layout now follows how defenders
+hold a building against a horde (approved props only):
+- *One kept entrance* (`BuildingPlay::keptDoor`: the first door, the street door). Every other door is walled up with
+  sandbags from L1 on (barricade health plate + sandbags), with two crates (`crate_ammo`, 0.55) piled in front of it.
+  Ground-floor windows get the planks (L1), plates (L2), steel (L3) as before.
+- *Kill zone* (L1): an L-shaped sandbag chicane at the kept door: a baffle 2.2 m out across the doorway (door width +
+  2.4 m) and a return from 0.2 m to 2.1 m out on its low side, so the only way in is round the high end, under the
+  window posts above the door. L2 adds a sandbag nest (`garrison_roof_position`, 0.8) 2.4 m out beside the chicane's
+  open end. The L1 / L2 walls are 1.2 m, L3 pieces 1.8 m.
+- *Perimeter yard* (L3): a wall on every side as far out as the lot / pavement allows (offsets 6, 5, 4, 3, 2.5 m; per
+  side the one with the most clear slots), on the building's ground level only (never in the road), front / back runs
+  carried past the corners so they are square, one gate (door width + 2 x 1.2 m) on the kept door's axis. A blocked
+  slot stays open (no jog, no trim): the parked car / neighbouring building in it closes the line. Corner strongpoints:
+  a sandbag nest inside each corner facing out diagonally. Roof: rings / roof positions at the roof posts (L2 / L3) and
+  the roof-post work lights at night; the gate's work light on the wall piece nearest the kept door.
+- Review: `tests/game/r16_fort2_day.txt` / `r16_fort2_night.txt` -> `docs/review/r16-fort2/` (mid-rise, tower lobby,
+  house; L1-L3 at 45 / 110 m, day and night, top-down at L3).
+- Known: on narrow downtown pavements (mid-rise, tower plaza with furniture) the yard is short / broken: most slots hit
+  parked cars, neighbours or street furniture.
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the

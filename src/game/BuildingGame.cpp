@@ -735,6 +735,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 10.f, 1.f, 0.74f, 0.42f, 3.0f});
                 continue;
             }
+            if (p.kind == 3) { putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy); continue; }   // crates piled at a sealed door
             const int prop = p.kind == 0 ? P.roofPos : P.slit;
             const float sy = p.kind == 0 ? p.scale : p.sy;
             putScaled(mil, prop, p.pos, p.yaw, p.scale, sy, 6);   // khaki draw-time tint: the walls stand out from the pavement

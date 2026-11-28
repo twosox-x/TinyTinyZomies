@@ -83,6 +83,9 @@ public:
 private:
     void capture(GameContext& ctx, float dt);
     void placeFortPieces(GameContext& ctx, Building& B);
+public:
+    static int keptDoor(const Building& B);   // the one entrance kept open by the fortification (doctrine), -1 none
+private:
     void approach(GameContext& ctx);
     void hospital(GameContext& ctx, float dt);
     void breachFallback(GameContext& ctx, float dt);
