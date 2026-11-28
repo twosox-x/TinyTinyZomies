@@ -666,7 +666,7 @@ void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, floa
 void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const BuildingPlay& bp, AppState* app) {
     struct Ids {
         bool init = false;
-        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp;
+        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp, heavy, post;
     };
     static Ids P;
     if (!P.init) {
@@ -684,6 +684,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         P.awning = mil.findProp("hospital_awning"); P.stretcher = mil.findProp("hospital_stretcher"); P.crate = mil.findProp("hospital_crate");
         P.cot = mil.findProp("hospital_cot");
         P.steel = mil.findProp("fort_steel_plate"); P.slit = mil.findProp("fort_slit_wall"); P.lamp = mil.findProp("crate_ammo");
+        P.heavy = mil.findProp("wall_reinforced_straight"); P.post = mil.findProp("wall_reinforced_corner");
     }
     // approved prop sizes (assets/military/props.json bounds): x width, height; back face at z = 0
     static const float kDoorW[3] = {1.7f, 1.4f, 1.4f}, kDoorH = 2.65f, kWinW[3] = {1.6f, 1.3f, 1.3f}, kWinH = 2.05f, kSteelW = 1.3f, kSteelH = 2.0f;
@@ -735,6 +736,8 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 10.f, 1.f, 0.74f, 0.42f, 3.0f});
                 continue;
             }
+            if (p.kind == 4) { putScaled(mil, P.heavy, p.pos, p.yaw, p.scale, p.sy); continue; }   // reinforced wall (perimeter / chicane)
+            if (p.kind == 5) { mil.addProp(P.post, p.pos, p.yaw); continue; }                       // reinforced corner post
             if (p.kind == 3) { putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy); continue; }   // crates piled at a sealed door
             const int prop = p.kind == 0 ? P.roofPos : P.slit;
             const float sy = p.kind == 0 ? p.scale : p.sy;

@@ -800,6 +800,25 @@ hold a building against a horde (approved props only):
 - Known: on narrow downtown pavements (mid-rise, tower plaza with furniture) the yard is short / broken: most slots hit
   parked cars, neighbours or street furniture.
 
+**Owner round 16, item 2, iteration 3 (supersedes the chicane / yard of the doctrine pass).**
+- *Heavy pieces:* the approved B2 `wall_reinforced_straight` (4 m x 1.3 m x 2.3 m, fort-piece kind 4, xz scale = length /
+  4 for shortened pieces, height kept) and `wall_reinforced_corner` posts (kind 5). Base = the lowest ground under the
+  piece's ends (kerbs allowed: baked-top tolerance 0.25 m). Collision / nav stamped through `addObstacle` like B2 walls.
+- *Runs (`heavyRun`):* 4 m pieces end to end with 2 cm joints along a straight line; a piece that would hit a parked car,
+  pole, street furniture or building is shortened in 0.25 m steps (>= 1 m) to end flush against it, and the run
+  resumes right after the obstacle. The obstacle closes the line.
+- *L1 kill zone: double-L chicane* at the kept door: wall A 1.52-2.82 m out from 2.6 m before the door to 0.6 m past it,
+  closed to the facade on the low side by a corner post; wall B 4.06-5.36 m out from 0.6 m before the door to 2.6 m past
+  it, its high end closed back towards A by a post. Way in: the 1.2 m lane between A and B from the low side, round A's
+  high end, back along the facade. (The doorway-corridor test is skipped for these pieces only.)
+- *L2:* a sandbag nest (0.6) by the facade on the door's high side, covering the last turn.
+- *L3 perimeter:* ONE rectangle 7.5 m out (it may take the parking lane / road), corner posts at the four corners, one
+  3 m gate aligned with the chicane's mouth (low side of the door).
+- Not done yet: the narrow-block facade-line fallback, gabion / container corner strongpoints (corner posts only),
+  planks across frames with props behind the glass, sills only at posted windows, pallet / tyre clutter (no such
+  approved props; crates are used at sealed doors).
+- Review: `tests/game/r16_fort3_day.txt` / `r16_fort3_night.txt` -> `docs/review/r16-fort3/`.
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the
