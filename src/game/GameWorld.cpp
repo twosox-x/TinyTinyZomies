@@ -84,6 +84,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ctx_.horde = &horde_;
     ctx_.animator = &animator_;
     ctx_.economy = &economy_;
+    ctx_.progression = &progression_;   // [UI HOOK] HUD day counter
     ctx_.logistics = &logistics_;
     ctx_.deploy = &deploy_;
     ctx_.registry = &buildings_.registry();

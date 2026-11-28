@@ -415,7 +415,6 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
             num(t, poor ? hs::kBad : hs::kGold);
             ImGui::PopFont();
         }
-        ImGui::EndGroup();
         ImGui::PopID();
     }
     // actions as tokens: Garrison [G], Leave, Fortify, switch role

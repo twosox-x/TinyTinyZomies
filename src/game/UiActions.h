@@ -34,7 +34,7 @@ const char* uiCategoryName(UiCategory c);
 enum class UiIcon : uint8_t {
     None, Rifle, MachineGun, Sniper, Flamethrower, Engineer, Container, Airdrop, Wall, WallTall, Gate, ClearCar,
     Tower, Light, Generator, Fuel, Crate, Barricade, Garrison, Hospital, Vehicle, Siphon, Disassemble, Halt, Run, Walk,
-    Burn, Build, Undo, Count
+    Burn, Build, Undo, ShootCar, TakeFuel, Count
 };
 // Custom painter: centre (cx, cy), box size in pixels, `enabled` false = greyed. Optional (overrides `icon`).
 using UiIconPainter = std::function<void(ImDrawList* dl, float cx, float cy, float size, bool enabled)>;

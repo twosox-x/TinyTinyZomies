@@ -123,6 +123,7 @@ const char* iconName(UiIcon i) {
     case UiIcon::Halt: return "halt";              case UiIcon::Run: return "run";
     case UiIcon::Walk: return "walk";              case UiIcon::Burn: return "burn";
     case UiIcon::Build: return "build";            case UiIcon::Undo: return "undo";
+    case UiIcon::ShootCar: return "target";        case UiIcon::TakeFuel: return "fuel";
     default: return nullptr;
     }
 }
@@ -161,24 +162,43 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     if (t.on) dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), IM_COL32(244, 183, 64, (int)(70 + 50 * std::sin(gTime * 2.6f))), rnd, 0, 3.f * S);
     if (t.ring >= 0.f) ring(dl, c, h + 2.f * S, (t.size < 36 ? 2.f : 3.f) * S, t.ring, t.ringCol ? t.ringCol : (t.ring > 0.6f ? kOk : t.ring > 0.3f ? kWarn : kBad));
     const ImU32 ic = t.on ? kInk : t.off ? kMute : kBone;
-    if (iconN && !icon(dl, iconN, c, sz * 0.62f, ic)) {   // atlas missing: a drawn diamond instead of an empty face
+    const float iconF = (t.key && *t.key && t.size < 34.f) ? 0.54f : 0.62f;   // small keyed tokens: glyph clear of the badge
+    if (iconN && !icon(dl, iconN, c, sz * iconF, ic)) {   // atlas missing: a drawn diamond instead of an empty face
         const float r = sz * 0.2f;
         dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), ic);
     }
     if (t.off) dl->AddLine(ImVec2(c.x - h * 0.55f, c.y + h * 0.45f), ImVec2(c.x + h * 0.55f, c.y - h * 0.45f), kBad, 2.f * S);
     ImFont* f = gBold ? gBold : ImGui::GetFont();
+    // corner badges sit half outside the token with their own dark rim; the clip rect is widened for them so a pane
+    // edge never cuts a badge (owner R16: clipped "H" / squad number), and any badge still clipped is reported once
+    const ImVec4 cr = dl->_ClipRectStack.Size ? dl->_ClipRectStack.back() : ImVec4(-1e9f, -1e9f, 1e9f, 1e9f);
+    const float m = 8 * S;
+    dl->PushClipRect(ImVec2(cr.x - m, cr.y - m), ImVec2(cr.z + m, cr.w + m), false);
+    auto checkClip = [&](ImVec2 p0, ImVec2 p1, const char* what) {
+        static int warned = 0;
+        if (warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
+            ++warned; std::fprintf(stderr, "hud: WARNING %s badge clipped at (%.0f, %.0f)\n", what, p0.x, p0.y);
+        }
+    };
     if (t.key && *t.key) {
         const float px = 10.f * S; const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0, t.key);
-        const ImVec2 ka(a.x - 3 * S, a.y - 3 * S), kb(ka.x + std::max(13 * S, ts.x + 6 * S), ka.y + 13 * S);
+        const float kw = std::max(13 * S, ts.x + 6 * S), kh = 13 * S;
+        const ImVec2 ka(a.x - kw * 0.45f, a.y - kh * 0.45f), kb(ka.x + kw, ka.y + kh);   // centred on the corner, outside the icon
+        dl->AddRectFilled(ImVec2(ka.x - 1, ka.y - 1), ImVec2(kb.x + 1, kb.y + 1), IM_COL32(0, 0, 0, 160), 3 * S);
         dl->AddRectFilled(ka, kb, t.off ? kMute : kBone, 2 * S);
         dl->AddText(f, px, ImVec2((ka.x + kb.x - ts.x) * 0.5f, (ka.y + kb.y - ts.y) * 0.5f), kInk, t.key);
+        checkClip(ka, kb, "key");
     }
     if (t.num && *t.num) {
         const float px = 10.f * S; const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0, t.num);
-        const ImVec2 nb(b.x + 3 * S, b.y + 3 * S), na(nb.x - ts.x - 6 * S, nb.y - 13 * S);
+        const float nw = ts.x + 6 * S, nh = 13 * S;
+        const ImVec2 nb(b.x + nw * 0.35f, b.y + nh * 0.35f), na(nb.x - nw, nb.y - nh);
+        dl->AddRectFilled(ImVec2(na.x - 1, na.y - 1), ImVec2(nb.x + 1, nb.y + 1), IM_COL32(0, 0, 0, 160), 3 * S);
         dl->AddRectFilled(na, nb, IM_COL32(12, 13, 10, 255), 2 * S);
         dl->AddText(f, px, ImVec2(na.x + 3 * S, (na.y + nb.y - ts.y) * 0.5f), kBone, t.num);
+        checkClip(na, nb, "number");
     }
+    dl->PopClipRect();
 }
 
 void frame(float dt) { gDt = std::clamp(dt, 0.f, 0.1f); gTime += gDt; }
