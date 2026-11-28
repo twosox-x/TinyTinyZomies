@@ -122,6 +122,36 @@ void installVehicles(GameWorld& w, AppState& app) {
         });
     };
     ui.registerAction(std::move(a));
+    ui.unregisterAction("veh.coming");   // [UI] the Vehicles tab is live: drop the "coming later" placeholder
+
+    // [UI] hover menu on a Humvee: Board (any selected squad not aboard), Repair (engineers; coming soon)
+    ui.registerHoverProvider("veh.hover", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
+        if (m.key) return false;
+        const Vehicles& vs = w.vehicles();
+        const int v = vs.at(g.x, g.z, 2.5f);
+        if (v < 0) return false;
+        const GameVehicle* V = nullptr;
+        for (const GameVehicle& x : vs.all()) if (x.id == v) V = &x;
+        if (!V) return false;
+        char t[96];
+        const int pct = (int)std::lround(100.f * std::clamp(V->hp / std::max(1.f, vs.cfg.hp), 0.f, 1.f));
+        std::snprintf(t, sizeof(t), "Humvee \xC2\xB7 %d / %d aboard \xC2\xB7 %d%%", vs.aboard(v), vs.cfg.capacity, pct);
+        m.title = t; m.anchor = {V->pos.x, V->pos.y + vs.def.height + 0.8f, V->pos.z}; m.key = 0x400000000ull | (uint64_t)v;
+        const bool any = !u.ui.selectionConst().squads.empty();
+        UiHoverEntry b;
+        b.label = "Board"; b.icon = UiIcon::Vehicle;
+        b.enabled = any && V->phase == VehiclePhase::Ready && selectionAboard(u, false) && vs.aboard(v) < vs.cfg.capacity;
+        b.why = !any ? "Select a squad first" : V->phase == VehiclePhase::Airdrop ? "Still landing" : V->phase == VehiclePhase::Wreck ? "Wrecked"
+              : vs.aboard(v) >= vs.cfg.capacity ? "No free seats" : "Already aboard";
+        const V3 at = V->pos;
+        b.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::BoardVehicle; c.squads = x.ui.selectionConst().squads; c.pos = at; x.out.push(c); };
+        if (b.enabled && m.primary < 0) m.primary = (int)m.entries.size();
+        m.entries.push_back(b);
+        UiHoverEntry r;
+        r.label = "Repair"; r.icon = UiIcon::Build; r.enabled = false; r.why = "Coming soon";
+        m.entries.push_back(r);
+        return true;
+    });
 
     UiSelectionAction board;
     board.id = "sel.veh.board"; board.label = "Board vehicle"; board.icon = UiIcon::Vehicle; board.order = 50;

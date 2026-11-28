@@ -4,6 +4,7 @@
 // --ui-scale) and is laid out from the window size every frame, so nothing clips or overlaps.
 #include "game/GameUI.h"
 #include "game/HudStyle.h"
+#include "game/Vehicles.h"
 #include "game/Progression.h"   // v2 "Counters" style: Archivo, game-icons atlas, tokens, tweens
 #include "audio/Audio.h"   // [SOUND HOOK]
 
@@ -392,7 +393,7 @@ void GameUI::registerBuiltinActions() {
     toolCard("sup.airdrop", UiCategory::Supplies, UiIcon::Airdrop, "Ammo drop", Tool::Airdrop, SDLK_B, 20,
              [](const UiCtx& u) { return u.ctx.cfg->economy.airdropPrice; },
              "Airdrop crate by parachute near your units (finite stock).\nEmpty crates disappear.", "LMB: drop  |  Shift: keep  |  Esc: cancel");
-    if (!has("veh.coming")) {
+    if (!has("veh.coming") && !has("veh.humvee")) {   // the placeholder only while no real vehicle card exists
         UiAction a;
         a.id = "veh.coming"; a.category = UiCategory::Vehicles; a.icon = UiIcon::Vehicle; a.label = "Vehicles"; a.comingLater = true;
         a.tooltip = [](const UiCtx&) { return std::string("Jeeps, supply trucks and helicopters.\nComing later."); };
@@ -1392,6 +1393,90 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             x += w + abGap;
         }
     }
+    ImGui::End();
+    drawVehiclePanel(app, ctx, out);
+}
+
+// ---- vehicle panel (14f Humvee): above the selection when the selected squad rides / boards a vehicle -------------
+// Humvee token with an HP ring, phase + drive mode, 6 crew seats (driver first), Fast / Quiet, Unload. Fixed size.
+void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueue& out) {
+    (void)app;
+    if (!ctx.vehicles || sel_.squads.size() != 1) return;
+    const int vid = ctx.vehicles->vehicleOf(sel_.squads[0]);
+    if (vid < 0) return;
+    const GameVehicle* V = nullptr;
+    for (const GameVehicle& g : ctx.vehicles->all()) if (g.id == vid) V = &g;
+    if (!V) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float H = io.DisplaySize.y;
+    const float pw = 344 * S, ph = 74 * S;   // seats (left) and buttons (right) never meet
+    const ImVec2 a(12 * S, H - 10 * S - 92 * S - 14 * S - ph), c(a.x + pw, a.y + ph);
+    hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
+    if (!beginPane("##hud_vehicle", ImVec2(a.x - 6 * S, a.y - 6 * S), ImVec2(c.x + 6 * S, c.y + 6 * S))) { ImGui::End(); return; }
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImFont* FB = hudFontBold() ? hudFontBold() : F;
+    panel(dl, a, c, 0.55f, 6.f);
+    const float maxHp = std::max(1.f, ctx.vehicles->cfg.hp), hpf = std::clamp(V->hp / maxHp, 0.f, 1.f);
+    hs::Tok vt; vt.size = 40; vt.round = true; vt.ring = hpf;
+    const ImVec2 vc(a.x + 28 * S, a.y + ph * 0.5f);
+    hs::token(dl, vc, vt, "vehicle", S);
+    if (ImGui::IsMouseHoveringRect(ImVec2(vc.x - 20 * S, vc.y - 20 * S), ImVec2(vc.x + 20 * S, vc.y + 20 * S))) {
+        tipBegin(); ImGui::TextColored(v4(kSand), "Humvee"); ImGui::TextColored(v4(kDim), "Armour %d%%", (int)std::lround(hpf * 100.f)); tipEnd();
+    }
+    const char* phase = V->phase == VehiclePhase::Airdrop ? "Landing" : V->phase == VehiclePhase::Wreck ? "Wrecked" : V->driving ? "Driving" : "Parked";
+    const ImU32 pc = V->phase == VehiclePhase::Wreck ? kBad : V->driving ? kOk : kDim;
+    const float tx = a.x + 56 * S;
+    hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, "Humvee");
+    const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, "Humvee").x + 12 * S;
+    text(dl, px, a.y + 9 * S, pc, 12.f, phase);
+    // seats: driver + up to 5 (owner: 6 aboard, passengers hidden)
+    const int cap = std::max(1, ctx.vehicles->cfg.capacity), aboard = (int)V->crew.size(), coming = (int)V->boarding.size();
+    for (int k = 0; k < cap; ++k) {
+        const ImVec2 sc(tx + 11 * S + k * 25 * S, a.y + 42 * S);
+        const bool in = k < aboard, walking = !in && k < aboard + coming;
+        if (in || walking) {
+            hs::Tok st; st.size = 20; st.round = true; st.ring = in ? 1.f : 0.35f; st.ringCol = in ? kOk : kAmber; st.off = false;
+            hs::token(dl, sc, st, k == 0 ? "vehicle" : "helmet", S);
+        } else {
+            dl->AddCircle(sc, 9 * S, IM_COL32(255, 255, 255, 60), 20, 1.f * S);
+        }
+        if (ImGui::IsMouseHoveringRect(ImVec2(sc.x - 11 * S, sc.y - 11 * S), ImVec2(sc.x + 11 * S, sc.y + 11 * S))) {
+            tipBegin();
+            ImGui::TextColored(v4(kSand), "%s", k == 0 ? "Driver seat" : "Passenger seat");
+            ImGui::TextColored(v4(kDim), "%s", in ? "Aboard" : walking ? "Walking to the doors" : "Empty");
+            tipEnd();
+        }
+    }
+    char cnt[24]; std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
+    text(dl, tx + cap * 25 * S + 2 * S, a.y + 35 * S, kDim, 12.f, cnt);
+    // Fast / Quiet + Unload, right column
+    const bool fast = V->mode == DriveMode::Fast;
+    const float bx = c.x - 86 * S, by = a.y + 22 * S;
+    auto btn = [&](const char* id, const char* ic, const char* key, bool on, bool off, ImVec2 cc, const char* tip, const char* why) {
+        bool hov = false;
+        const bool clicked = hit(id, ImVec2(cc.x - 14 * S, cc.y - 14 * S), ImVec2(cc.x + 14 * S, cc.y + 14 * S), &hov);
+        const ImGuiID tid = ImGui::GetID(id);
+        hoverSound(tid, hov && !off);
+        if (clicked) hs::kick(tid);
+        const float pl = hs::pulse(tid, 0.3f);
+        hs::Tok t; t.size = 28; t.on = on; t.off = off; t.key = key; t.lift = hs::tween(tid, hov && !off ? 1.f : 0.f);
+        if (off) t.shake = pl; else t.pop = pl;
+        hs::token(dl, cc, t, ic, S);
+        if (hov) { tipBegin(); ImGui::TextColored(v4(kSand), "%s", tip); if (off && why) ImGui::TextColored(v4(kBad), "%s", why); tipEnd(); }
+        return clicked && !off;
+    };
+    const bool ready = V->phase == VehiclePhase::Ready;
+    if (btn("##veh_fast", "run", nullptr, fast, !ready, ImVec2(bx, by), "Fast: quick but loud, the horde hears it", "Not while landing")) {
+        Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 0; out.push(cm); audio::ui("ui_select");
+    }
+    if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", "Not while landing")) {
+        Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 1; out.push(cm); audio::ui("ui_select");
+    }
+    if (btn("##veh_unload", "exit", nullptr, false, aboard == 0, ImVec2(bx + 64 * S, by), "Unload: everyone steps out at the doors", "Nobody aboard")) {
+        Command cm; cm.type = CommandType::UnloadVehicle; cm.squads = sel_.squads; out.push(cm); audio::ui("ui_select");
+    }
+    if (btn("##veh_clear", "disassemble", nullptr, false, true, ImVec2(bx + 16 * S, by + 32 * S), "Driver: clear the car ahead", "Coming soon")) {}
+    if (btn("##veh_repair", "wrench", nullptr, false, true, ImVec2(bx + 48 * S, by + 32 * S), "Repair (engineers)", "Coming soon")) {}
     ImGui::End();
 }
 

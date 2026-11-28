@@ -9,6 +9,7 @@ namespace ttz::game {
 
 struct BalanceConfig;
 class Progression;
+class Vehicles;
 struct SoldierPool;
 struct SquadList;
 struct TickEvents;
@@ -34,7 +35,8 @@ struct GameContext {
     HordeInterface* horde = nullptr;
     SoldierAnimator* animator = nullptr;
     Economy* economy = nullptr;
-    const Progression* progression = nullptr;      // R16 day / night director (HUD reads the day; [UI HOOK])
+    const Progression* progression = nullptr;
+    const Vehicles* vehicles = nullptr;            // 14f Humvee (HUD vehicle panel reads it; [UI HOOK])      // R16 day / night director (HUD reads the day; [UI HOOK])
     Logistics* logistics = nullptr;
     Deploy* deploy = nullptr;
     Walls* walls = nullptr;                         // B2 (Fortifications)
