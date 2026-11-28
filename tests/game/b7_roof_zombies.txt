@@ -1,0 +1,17 @@
+# Owner R16: "zombies on the roof get stuck too". Zombies standing on a roof with a soldier on the same roof must walk
+# to him and attack (roof plateau flow field: HordeBridge attractors + nav_relax). Podium roof (16.7 m) at (-3 80).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_roof_zombies.txt
+at 0.0  camera -3 80 0.6 0.9 60
+at 0.1  buy sniper -3 80
+at 30   expect squad 1 rooftop == 1
+at 30   setammo 1 0 0                          # TEST HOOK: the sniper cannot shoot (the zombies must reach him)
+at 30.5 roofzombies 6 8 80 3
+at 31   expect zombies_above 8 80 6 15 >= 3
+at 31   fieldsamples -3 80 20
+at 36   fieldsamples -3 80 20
+at 41   fieldsamples -3 80 20
+at 50   fieldsamples -3 80 20
+at 50   log
+at 50   expect damage > 0
+at 50   expect zombies_above -3 80 4 15 >= 2
+at 51   end
