@@ -712,7 +712,7 @@ bool MilitaryLibrary::loadAnims(const std::string& dir, const std::string& stem)
 bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
     SDL_PathInfo info;
     if (!SDL_GetPathInfo((dir + "/infantry.json").c_str(), &info) && !SDL_GetPathInfo((dir + "/props.json").c_str(), &info)) return false;
-    models.clear(); premeshed.clear(); infantry.clear(); props.clear(); ttzmPalette.clear();
+    models.clear(); premeshed.clear(); infantry.clear(); props.clear(); vehicles.clear(); ttzmPalette.clear();
     basePalette();
     buildLabHelpers();
     premeshed.resize(models.size());
@@ -723,6 +723,13 @@ bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
     const bool sp = loadTtzm(dir + "/specialists.json", dir + "/specialists.ttzm", true, bodyVoxel);
     // 14e structures (PENDING REVIEW): towers, generator, floodlight, fuel; own file, props only
     loadTtzm(dir + "/structures.json", dir + "/structures.ttzm", false, bodyVoxel);
+    // vehicles (Humvee variants + airdrop canopies, APPROVED): props like structures, plus the "vehicles" block
+    {
+        const size_t p0 = props.size();
+        if (loadTtzm(dir + "/vehicles.json", dir + "/vehicles.ttzm", false, bodyVoxel)) loadVehicles(dir + "/vehicles.json");
+        else SDL_Log("military: no vehicles.json / vehicles.ttzm (vehicles skipped)");
+        SDL_Log("military: vehicles %zu props, %zu vehicle defs", props.size() - p0, vehicles.size());
+    }
     addStructurePlaceholders();
     premeshed.resize(models.size());
     loadAnims(dir);
@@ -733,6 +740,68 @@ bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
     source = dir + " (" + std::to_string(infantry.size()) + " infantry, " + std::to_string(props.size()) + " props)";
     SDL_Log("military lab: loaded %s", source.c_str());
     return true;
+}
+
+const MilVehicleDef* MilitaryLibrary::findVehicle(const std::string& name) const {
+    for (const MilVehicleDef& v : vehicles) if (v.name == name) return &v;
+    return nullptr;
+}
+
+void MilitaryLibrary::loadVehicles(const std::string& jsonPath) {
+    std::vector<uint8_t> jt;
+    json::Value j;
+    if (!readAll(jsonPath, jt) || !json::parse(std::string(jt.begin(), jt.end()), j)) { SDL_Log("military: %s: parse error (vehicles)", jsonPath.c_str()); return; }
+    auto v3 = [](const json::Value& a, float* o) { for (size_t k = 0; k < 3; ++k) o[k] = a[k].f(o[k]); };
+    auto flag = [](const json::Value& a) { return a.type == json::Value::Bool ? a.b : a.n(0) != 0; };
+    static const char* kDims[MilVehicleDef::D_COUNT] = {"L", "W", "H", "wheelBase", "track", "wheelRadius", "groundClearance", "Wmirrors", "Hturret"};
+    for (const auto& [name, vj] : j["vehicles"].obj) {
+        MilVehicleDef V;
+        V.name = name;
+        for (int k = 0; k < MilVehicleDef::D_COUNT; ++k) V.dims[k] = vj["dims"][kDims[k]].f(0.f);
+        V.capacity = vj["capacity"].i(0);
+        for (const json::Value& s : vj["seats"].arr) {
+            MilVehicleDef::Seat S;
+            S.name = s["name"].str; v3(s["pos"], S.pos); S.yaw = s["yaw"].f(0.f); S.door = s["door"].str; S.pose = s["pose"].str;
+            V.seats.push_back(S);
+        }
+        if (!V.capacity) V.capacity = (int)V.seats.size();
+        for (const json::Value& d : vj["doors"].arr) {
+            MilVehicleDef::Door D;
+            D.part = d["part"].str; D.seat = d["seat"].str; D.side = d["side"].i(1); D.openAngle = d["openAngle"].f(0.f);
+            v3(d["entry"], D.entry); v3(d["hinge"], D.hinge); D.jammed = flag(d["jammed"]); D.missing = flag(d["missing"]);
+            V.doors.push_back(D);
+        }
+        for (const json::Value& w : vj["wheels"].arr) {
+            MilVehicleDef::Wheel W;
+            W.part = w["part"].str; v3(w["pos"], W.pos); W.radius = w["radius"].f(0.45f); W.steer = flag(w["steer"]);
+            V.wheels.push_back(W);
+        }
+        const json::Value& h = vj["hatch"];
+        if (h.type == json::Value::Object) { V.hatchPart = h["part"].str; v3(h["axis"], V.hatchAxis); V.hatchOpenAngle = h["openAngle"].f(0.f); }
+        const json::Value& t = vj["turretRing"];
+        if (t.type == json::Value::Object) { V.turretPart = t["part"].str; V.turretRadius = t["radius"].f(0.f); }
+        for (const char* kind : {"head", "tail"})
+            for (const json::Value& l : vj["lights"][kind].arr) {
+                std::array<float, 3> p{};
+                v3(l, p.data());
+                (kind[0] == 'h' ? V.headLights : V.tailLights).push_back(p);
+            }
+        for (size_t r = 0; r < 4; ++r) { v3(vj["chuteRig"][r], V.chuteRig[r]); v3(vj["chuteTilt"][r], V.chuteTilt[r]); }
+        for (const json::Value& s : vj["variants"].arr) V.variants.push_back(s.str);
+        for (const json::Value& s : vj["chutes"].arr) V.chutes.push_back(s.str);
+        for (const std::string& vn : V.variants) {
+            const json::Value& vi = vj["variantInfo"][vn];
+            std::vector<MilVehicleDef::VariantDoor> doors;
+            for (const json::Value& d : vi["doors"].arr) {
+                MilVehicleDef::VariantDoor D;
+                D.part = d["part"].str; D.openAngle = d["openAngle"].f(0.f); v3(d["entry"], D.entry); D.jammed = flag(d["jammed"]); D.missing = flag(d["missing"]);
+                doors.push_back(D);
+            }
+            V.variantDoors.push_back(std::move(doors));
+            V.variantWheelsFlat.push_back(flag(vi["wheelsFlat"]));
+        }
+        vehicles.push_back(std::move(V));
+    }
 }
 
 // flamer hoses (procedural, MILITARY_ASSETS.md): from a torso point (rest-pose body space) to a weapon point

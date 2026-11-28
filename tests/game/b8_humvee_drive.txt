@@ -1,0 +1,27 @@
+# 14f Humvee, first increment: airdrop under 4 canopies -> a rifle squad boards (hidden, safe inside) -> drives
+# (squad move order drives its vehicle) -> unloads at the doors. City seed1, default window (pivot -17 117). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_drive.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 0.3  expect vehicles == 1
+at 0.3  expect squads == 1
+at 5    expect vehicle 1 phase == 0                 # still under the canopies
+at 24   expect vehicles_landed == 1
+at 24   expect vehicle 1 phase == 1                 # ready on the ground
+at 24   expect vehicle 1 obstacle == 1              # parked: an obstacle
+at 25   board 1 -11 125
+at 45   expect squad_aboard 1 == 5
+at 45   expect vehicle 1 aboard == 5
+at 45   expect vehicles_boarded == 5
+at 46   move 1 -11 160                              # the squad is aboard: the Humvee drives there
+at 47.5 expect vehicle 1 speed > 1
+at 75   expect vehicle 1 dist -11 160 < 9
+at 75   expect vehicles_arrived >= 1
+at 75   expect squad_aboard 1 == 5
+at 76   drivemode 1 quiet
+at 77   expect vehicle 1 mode == 1
+at 78   unload 1
+at 86   expect squad_aboard 1 == 0
+at 86   expect vehicles_unloaded == 5
+at 86   log
+at 87   expect vehicle 1 aboard == 0

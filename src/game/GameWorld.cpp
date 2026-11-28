@@ -17,6 +17,10 @@ void installStructures(GameWorld& w, AppState& app);
 void installStructureHover(GameWorld& w);
 bool structureCommand(GameWorld& w, AppState& app, const Command& c);
 void drawStructures(MilitaryRenderer& mil, GameWorld& w, float frameDt);
+// [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp)
+void installVehicles(GameWorld& w, AppState& app);
+bool vehicleCommand(GameWorld& w, AppState& app, const Command& c);
+void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float frameDt);
 
 namespace {
 // Clip timings for the deploy / crate timelines from the approved clips (Deploy / Logistics stay library-free so the
@@ -123,6 +127,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ai_.workHook = [this](GameContext& c, uint32_t i) { return engineers_.work(c, i); };
     ai_.workFirstHook = [this](const GameContext& c, uint32_t i, V3 t, float d) { return engineers_.keepWorking(c, i, t, d); };
     installStructures(*this, app);                             // 14e: tower / generator / light / fuel jobs, car fuel, UI
+    installVehicles(*this, app);                               // [VEHICLES HOOK] 14f
     ctx_.events = &events_;
     ctx_.animEvents = &animEvents_;
     if (!opt.script.empty()) {
@@ -131,7 +136,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     }
     if (!render_.init(app)) SDL_Log("game: soldier renderer unavailable");
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
-    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); };
+    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); };
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_);
     installBuildingUI(ui_, buildings_);
@@ -213,6 +218,7 @@ void GameWorld::applyCommands(AppState& app) {
         }
         case CommandType::Move:
         case CommandType::Stop:
+            if (c.type == CommandType::Move && vehicles_.handleMove(ctx_, c.squads, c.pos)) break;   // [VEHICLES HOOK] squads aboard drive
             for (const SquadId& id : c.squads)
                 if (Squad* s = squads_.get(id)) {
                     s->order.active = c.type == CommandType::Move;
@@ -286,6 +292,12 @@ void GameWorld::applyCommands(AppState& app) {
         case CommandType::SiphonCar:
             if (!structureCommand(*this, app, c)) ++refused_;   // 14e (StructuresGame.cpp)
             break;
+        case CommandType::BuyVehicle:   // [VEHICLES HOOK] 14f
+        case CommandType::BoardVehicle:
+        case CommandType::UnloadVehicle:
+        case CommandType::VehicleMode:
+            if (!vehicleCommand(*this, app, c)) ++refused_;
+            break;
         case CommandType::Spawn:
             app.sim.requestSpawn({c.pos.x - c.facing, c.pos.z - c.facing, c.pos.x + c.facing, c.pos.z + c.facing}, (uint32_t)c.count);
             break;
@@ -308,6 +320,7 @@ void GameWorld::tick(AppState& app) {
     deploy_.tick(ctx_);                                        // c
     buildings_.preAi(ctx_);                                    // c'' B3a: a new order releases garrisoned soldiers
     structures_.preAi(ctx_);                                   // c'' 14e: a new order brings tower posts down the ladder
+    vehicles_.preAi(ctx_);                                     // [VEHICLES HOOK] 14f: passengers pinned, boarders
     engineers_.tick(ctx_);                                     // c3 14d: construction jobs -> engineer work spots
     ai_.tick(ctx_);                                            // d
     engineers_.postAi(ctx_);                                   // d2 14d: work clip for engineers at work
@@ -340,6 +353,10 @@ void GameWorld::tick(AppState& app) {
         fuel_.tick(ctx_, structures_);
         for (const NoiseEvent& n : structures_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }
         structures_.noise().clear();
+        vehicles_.tick(ctx_);                                  // [VEHICLES HOOK] 14f: airdrop, boarding, driving, noise
+        for (const NoiseEvent& n : vehicles_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }
+        vehicles_.noise().clear();
+        { std::vector<Vehicles::Notice> vn; vehicles_.takeNotices(vn); for (const auto& n : vn) ui_.notifyAt(n.text, n.bad, ctx_.time, n.pos); }
         std::vector<StructureNotice> sn;
         structures_.takeNotices(sn);
         for (const StructureNotice& n : sn) ui_.notifyAt(n.text, n.bad, ctx_.time, n.pos);

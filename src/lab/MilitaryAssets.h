@@ -107,12 +107,47 @@ struct MilProp {
     float footprint[2] = {1, 1};      // m (x, z)
 };
 
+// assets/military/vehicles.json "vehicles" block (tools/vehicle_lab/humvee_model.js via tools/convert_military.mjs).
+// Model space metres (Y up, front +Z, left +X, base at y = 0), angles in radians. The variant / chute props are
+// ordinary MilitaryLibrary::props (findProp), each part a separate model with its pivot.
+struct MilVehicleDef {
+    std::string name;                 // "humvee"
+    // dims: L, W, H, wheelBase, track, wheelRadius, groundClearance, Wmirrors, Hturret (m)
+    enum { D_L = 0, D_W, D_H, D_WHEELBASE, D_TRACK, D_WHEEL_RADIUS, D_GROUND_CLEARANCE, D_W_MIRRORS, D_H_TURRET, D_COUNT };
+    float dims[D_COUNT] = {};
+    int capacity = 0;                 // occupants (driver included); 0 = number of seats
+    struct Seat { std::string name; float pos[3] = {0, 0, 0}; float yaw = 0.f; std::string door, pose; };   // door "" = none
+    struct Door {
+        std::string part, seat;
+        int side = 1;                 // +1 left (+X), -1 right
+        float openAngle = 0.f;        // rotate Y about the hinge (part pivot)
+        float entry[3] = {0, 0, 0}, hinge[3] = {0, 0, 0};
+        bool jammed = false, missing = false;   // clean variant (see variantDoors)
+    };
+    struct Wheel { std::string part; float pos[3] = {0, 0, 0}; float radius = 0.45f; bool steer = false; };
+    std::vector<Seat> seats;
+    std::vector<Door> doors;
+    std::vector<Wheel> wheels;
+    std::string hatchPart; float hatchAxis[3] = {1, 0, 0}; float hatchOpenAngle = 0.f;   // hatchPart "" = none
+    std::string turretPart; float turretRadius = 0.f;                                     // turretPart "" = none
+    std::vector<std::array<float, 3>> headLights, tailLights;
+    float chuteRig[4][3] = {};        // lift-ring tops FL, FR, RL, RR
+    float chuteTilt[4][3] = {};       // suggested Euler XYZ per canopy
+    std::vector<std::string> variants, chutes;   // prop names: variants[damage], chutes[rig]
+    // per variant (parallel to variants): door flags / entry, flat tyres
+    struct VariantDoor { std::string part; float openAngle = 0.f; float entry[3] = {0, 0, 0}; bool jammed = false, missing = false; };
+    std::vector<std::vector<VariantDoor>> variantDoors;
+    std::vector<bool> variantWheelsFlat;
+};
+
 struct MilitaryLibrary {
     std::vector<CityMaterial> palette;   // city material model (linear albedo, emissive, roughness, flags)
     std::vector<MilVoxelModel> models;
     std::vector<CityMesh> premeshed;     // parallel to models: authored meshes (.ttzm parts); empty = mesh the voxels
     std::vector<MilInfantry> infantry;
     std::vector<MilProp> props;
+    std::vector<MilVehicleDef> vehicles;   // assets/military/vehicles.json (empty if absent)
+    const MilVehicleDef* findVehicle(const std::string& name) const;   // nullptr if unknown
     std::vector<MilKeyClip> keyClips;
     struct Slung { std::string cls; float grip[3]; float rot[3]; };
     std::vector<Slung> slungMounts;
@@ -157,6 +192,7 @@ struct MilitaryLibrary {
 private:
     void basePalette();
     bool loadTtzm(const std::string& json, const std::string& bin, bool infantryFile, float bodyVoxel);
+    void loadVehicles(const std::string& vehiclesJson);
 };
 
 // Visible-face voxel mesher (one quad per exposed voxel face, explicit indices), model space in metres:
