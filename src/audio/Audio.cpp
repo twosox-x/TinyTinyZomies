@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 #include <random>
+#include <cstring>
 #include <vector>
 
 #define STB_VORBIS_NO_PUSHDATA_API
@@ -127,7 +128,7 @@ struct State {
     double lastPlay[(size_t)Ev::Count] = {};
     double uiLast = -1;
     V3 lis; float camH = 30.f, yaw = 0.f, hn = 0.3f;
-    uint32_t live = 0;
+    uint32_t live = 0, hordeNear = 0;
     bool night = false;
     float stepRate = 0;               // footsteps per second (EMA) -> squad_march loop
     uint32_t stepsThisFrame = 0;
@@ -142,6 +143,20 @@ struct State {
     MusicDirector music;
     float musicVol = 1.f, duck = 1.f;
     Stats st;
+    // ---- threading (owner R16 #5 / #8): the mixer runs on SDL's audio thread. The game thread only queues commands and
+    // updates the control block under `lock` (a few microseconds); nothing on the game thread waits for mixing.
+    SDL_Mutex* lock = nullptr;
+    struct Cmd { enum K : uint8_t { Emit, Ui } k; Ev e; int sound; V3 pos; float intensity; };
+    std::vector<Cmd> cmds, cmdsAudio;
+    struct Ctl {
+        V3 lis; float camH = 30.f, yaw = 0.f;
+        uint32_t hordeNear = 0, live = 0; bool night = false; uint32_t steps = 0;
+        float busUser[(size_t)Bus::Count] = {1.f, 1.f, 1.f, 1.f, 1.f}; float master = 0.9f, musicVol = 1.f, musicOverride = -1.f;
+        std::vector<V3> sirens;
+    } ctl, ctlAudio;
+    bool nightMain = false; double mainNow = 0;
+    double lastAlertAny = -100;                 // global alert spacing (R16 #18)
+    int sirenVoice[4] = {-1, -1, -1, -1};
 };
 State* S = nullptr;
 
@@ -317,8 +332,28 @@ void mix(int frames) {
 
 float smooth01(float x, float a, float b) { const float t = std::clamp((x - a) / (b - a), 0.f, 1.f); return t * t * (3.f - 2.f * t); }
 
+void updateSirens(const std::vector<V3>& sirens) {
+    int pick[4] = {-1, -1, -1, -1}; float pd[4] = {1e18f, 1e18f, 1e18f, 1e18f};
+    for (int i = 0; i < (int)sirens.size(); ++i) {   // nearest four to the listener
+        const float dx = sirens[(size_t)i].x - S->lis.x, dz = sirens[(size_t)i].z - S->lis.z, d = dx * dx + dz * dz;
+        for (int k = 0; k < 4; ++k) if (d < pd[k]) { for (int j = 3; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
+    }
+    const int si = findSound("siren_loop");
+    for (int k = 0; k < 4; ++k) {
+        int& vi = S->sirenVoice[k];
+        if (pick[k] < 0 || si < 0) { if (vi >= 0) { S->voices[vi].alive = false; vi = -1; } continue; }
+        if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Weapon, 0.55f, 9, true, sirens[(size_t)pick[k]], true);
+        if (vi < 0) continue;
+        Voice& v = S->voices[vi];
+        v.p = sirens[(size_t)pick[k]]; v.base = 0.55f;
+        spatialise(v);
+    }
+}
+
 void updateLoops(float dt) {
-    const float hn = S->hn, n = (float)S->live;
+    // R16 #11: the horde follows the zombies the camera actually sees (renderer readback) or that are near soldiers,
+    // never the whole simulated population: no zombies in view -> silence.
+    const float hn = S->hn, n = (float)S->hordeNear;
     float* T = S->loopTarget;
     // owner feedback: from far away the horde must get quieter and muffled, never louder. The swarm layer replaces the
     // individual voices as the camera rises, but the overall level falls with height (and spatialise() lowpasses it).
@@ -334,7 +369,7 @@ void updateLoops(float dt) {
     S->flameOn = flame;
     T[L_Flame] = flame ? 0.9f : 0.f;
     for (int l = 0; l < L_Count; ++l) {
-        const float k = 1.f - std::exp(-dt / (l == L_Flame ? 0.05f : 0.6f));
+        const float k = 1.f - std::exp(-dt / (l == L_Flame ? 0.05f : l <= L_HordeL ? 0.25f : 0.6f));   // horde follows the camera quickly
         S->loopGain[l] += (T[l] - S->loopGain[l]) * k;
         int& vi = S->loopVoice[l];
         if (vi < 0 && S->loopGain[l] > 0.01f) {
@@ -348,6 +383,101 @@ void updateLoops(float dt) {
         v.base = S->loopGain[l]; v.p = S->flamePos;
         spatialise(v);
     }
+}
+
+// ---- audio-thread side ---------------------------------------------------------------------------------------------
+constexpr float kAlertKindGap = 25.f, kAlertAnyGap = 10.f;   // R16 #18: alerts are rare, never a stream
+
+void doEmit(Ev e, V3 pos, float intensity) {
+    switch (e) {   // music intensity inputs (only used in adaptive mode)
+        case Ev::ShotRifle: case Ev::ShotMG: case Ev::ShotSniper: case Ev::ShotCarbine: S->music.note(MusicIn::Shot); break;
+        case Ev::ZombieDeath: S->music.note(MusicIn::ZombieKill); break;
+        case Ev::Explosion: S->music.note(MusicIn::Explosion, intensity); break;
+        case Ev::SoldierDeath: case Ev::AlertCasualty: S->music.note(MusicIn::Casualty); break;
+        case Ev::AlertBreach: S->music.note(MusicIn::Breach); break;
+        default: break;
+    }
+    if (e == Ev::Flame) { S->lastFlame = S->now; S->flamePos = pos; return; }
+    const bool alert = e == Ev::AlertAttack || e == Ev::AlertBreach || e == Ev::AlertAmmo || e == Ev::AlertCasualty;
+    double& last = S->lastPlay[(size_t)e];
+    const double gap = alert ? kAlertKindGap : kMap[(size_t)e].minGap;
+    if (S->now - last < gap || (alert && S->now - S->lastAlertAny < kAlertAnyGap)) { ++S->st.rateLimited; return; }
+    last = S->now;
+    if (alert) S->lastAlertAny = S->now;
+    if (e == Ev::CalloutAmmo) playMapped(Ev::Radio, pos, 0.8f);   // "Ammo!" = radio squelch + the callout
+    if (e == Ev::Explosion) {
+        auto& b = S->blasts;
+        b.erase(std::remove_if(b.begin(), b.end(), [](double t) { return S->now - t > 2.0; }), b.end());
+        b.push_back(S->now);
+        if (b.size() >= 3 && S->now - S->lastChain > 3.0) {   // chain reaction: the deep layer is reserved for this
+            S->lastChain = S->now;
+            playMapped(e, pos, intensity, "chain_explosion");
+            playMapped(e, pos, 0.8f, "debris_rain");
+            return;
+        }
+        playMapped(e, pos, intensity);
+        playMapped(Ev::FireWhoosh, pos, intensity * 0.8f);
+        return;
+    }
+    playMapped(e, pos, intensity);
+}
+
+// Advance the audio world by `frames` (commands, loops, music, voices) and mix into out (null: no device, just advance).
+void process(int frames, float* out) {
+    const State::Ctl& c = S->ctlAudio;
+    for (size_t b = 0; b < (size_t)Bus::Count; ++b) S->busUser[b] = c.busUser[b];
+    S->master = c.master; S->musicVol = c.musicVol; S->music.setOverride(c.musicOverride);
+    S->lis = c.lis; S->camH = std::max(1.f, c.camH); S->yaw = c.yaw;
+    S->hn = std::clamp(std::sqrt(std::max(0.f, (S->camH - 4.f) / 116.f)), 0.f, 1.f);
+    S->hordeNear = c.hordeNear; S->live = c.live; S->night = c.night; S->music.setLiveZombies(c.live);
+    for (const State::Cmd& m : S->cmdsAudio) {
+        if (m.k == State::Cmd::Ui) { if (m.sound >= 0) start(m.sound, Bus::Ui, Cls::Ui, 1.f, 6, false, {}, false); }
+        else doEmit(m.e, m.pos, m.intensity);
+    }
+    S->cmdsAudio.clear();
+    const float dtAll = (float)frames / kRate;
+    const float rate = dtAll > 0 ? c.steps / dtAll : 0.f;
+    S->stepRate += (rate - S->stepRate) * (1.f - std::exp(-dtAll / 1.0f));
+    constexpr int kBlock = 256;   // ~5 ms sub-blocks: smooth gain ramps, O(voices) work per block
+    for (int done = 0; done < frames; done += kBlock) {
+        const int n = std::min(kBlock, frames - done);
+        const float dt = (float)n / kRate;
+        S->now += dt;
+        updateLoops(dt);
+        updateSirens(c.sirens);
+        S->music.update(dt);
+        for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
+        if (out) { mix(n); std::memcpy(out + (size_t)done * 2, S->mixBuf.data(), (size_t)n * 2 * sizeof(float)); }
+        else {
+            S->music.advance(n);
+            for (Voice& v : S->voices) if (v.alive && !v.loop) { v.pos += (uint32_t)n; if (v.pos >= v.clip->frames) v.alive = false; }
+        }
+    }
+}
+
+void takeControl() {   // copy the game thread's control block and commands (short lock)
+    SDL_LockMutex(S->lock);
+    S->ctlAudio = S->ctl;
+    S->ctl.steps = 0;
+    S->cmdsAudio.insert(S->cmdsAudio.end(), S->cmds.begin(), S->cmds.end());
+    S->cmds.clear();
+    SDL_UnlockMutex(S->lock);
+}
+
+void SDLCALL audioCallback(void*, SDL_AudioStream* stream, int additional, int) {
+    if (additional <= 0) return;
+    const int frames = (additional + 7) / 8;   // stereo float
+    static thread_local std::vector<float> buf;
+    buf.assign((size_t)frames * 2, 0.f);
+    takeControl();
+    process(frames, buf.data());
+    SDL_PutAudioStreamData(stream, buf.data(), frames * 8);
+}
+
+void push(const State::Cmd& c) {
+    SDL_LockMutex(S->lock);
+    if (S->cmds.size() < 4096) S->cmds.push_back(c);
+    SDL_UnlockMutex(S->lock);
 }
 
 } // namespace
@@ -367,6 +497,7 @@ bool init(const std::string& assetsRoot, bool on, bool headless) {
     S = new State();
     for (int& v : S->loopVoice) v = -1;
     S->enabled = on; S->st.enabled = on;
+    S->lock = SDL_CreateMutex();
     if (!on) { SDL_Log("audio: disabled (--no-audio)"); return true; }
     if (headless) SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     loadBank(assetsRoot);
@@ -375,13 +506,13 @@ bool init(const std::string& assetsRoot, bool on, bool headless) {
         SDL_Log("audio: SDL audio init failed (%s); events are still counted", SDL_GetError());
     } else {
         SDL_AudioSpec spec{SDL_AUDIO_F32, 2, kRate};
-        S->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        S->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioCallback, nullptr);
         if (S->stream) { SDL_ResumeAudioStreamDevice(S->stream); S->st.deviceOpen = true; }
         else SDL_Log("audio: cannot open playback device (%s)", SDL_GetError());
         const char* d = SDL_GetCurrentAudioDriver();
         S->st.driver = d ? d : "none";
     }
-    SDL_Log("audio: driver %s, device %s, %d sounds / %d clips from %s", S->st.driver.c_str(),
+    SDL_Log("audio: driver %s, device %s, %d sounds / %d clips from %s (mixing on the audio thread)", S->st.driver.c_str(),
             S->st.deviceOpen ? "open" : "closed", S->st.sounds, S->st.clips, assetsRoot.c_str());
     return true;
 }
@@ -390,44 +521,17 @@ void emit(Ev e, V3 pos, float intensity) {
     if (!S || (size_t)e >= (size_t)Ev::Count) return;
     ++S->st.emitted[(size_t)e];
     if (!S->enabled) return;
-    switch (e) {   // music intensity: only from what the game already reports (no separate threat model)
-        case Ev::ShotRifle: case Ev::ShotMG: case Ev::ShotSniper: case Ev::ShotCarbine: S->music.note(MusicIn::Shot); break;
-        case Ev::ZombieDeath: S->music.note(MusicIn::ZombieKill); break;
-        case Ev::Explosion: S->music.note(MusicIn::Explosion, intensity); break;
-        case Ev::SoldierDeath: case Ev::AlertCasualty: S->music.note(MusicIn::Casualty); break;
-        case Ev::AlertBreach: S->music.note(MusicIn::Breach); break;
-        case Ev::CalloutAmmo: playMapped(Ev::Radio, pos, 0.8f); break;   // "Ammo!" = radio squelch + the callout
-        default: break;
-    }
-    if (e == Ev::Footstep) { ++S->stepsThisFrame; return; }
-    if (e == Ev::Flame) { S->lastFlame = S->now; S->flamePos = pos; return; }
-    double& last = S->lastPlay[(size_t)e];
-    if (S->now - last < kMap[(size_t)e].minGap) { ++S->st.rateLimited; return; }
-    last = S->now;
-    if (e == Ev::Explosion) {
-        auto& b = S->blasts;
-        b.erase(std::remove_if(b.begin(), b.end(), [](double t) { return S->now - t > 2.0; }), b.end());
-        b.push_back(S->now);
-        if (b.size() >= 3 && S->now - S->lastChain > 3.0) {   // chain reaction: the deep layer is reserved for this
-            S->lastChain = S->now;
-            playMapped(e, pos, intensity, "chain_explosion");
-            playMapped(e, pos, 0.8f, "debris_rain");
-            return;
-        }
-        playMapped(e, pos, intensity);
-        playMapped(Ev::FireWhoosh, pos, intensity * 0.8f);
-        return;
-    }
-    playMapped(e, pos, intensity);
+    if (e == Ev::Footstep) { SDL_LockMutex(S->lock); ++S->ctl.steps; SDL_UnlockMutex(S->lock); return; }
+    push({State::Cmd::Emit, e, -1, pos, intensity});
 }
 
 void ui(const char* name) {
     if (!S) return;
     ++S->st.uiPlayed;
     if (!S->enabled) return;
-    const int si = findSound(name);
+    const int si = findSound(name);   // the bank is read-only after init
     if (si < 0) { ++S->st.missing; return; }
-    start(si, Bus::Ui, Cls::Ui, 1.f, 6, false, {}, false);
+    push({State::Cmd::Ui, Ev::Count, si, {}, 1.f});
 }
 
 void uiAction(const std::string& id, bool ok) {
@@ -443,47 +547,38 @@ void uiAction(const std::string& id, bool ok) {
     ui("ui_select");
 }
 
-void setHorde(uint32_t live) { if (S) { S->live = live; S->music.setLiveZombies(live); } }
-void setBusVolume(Bus b, float v) { if (S && (size_t)b < (size_t)Bus::Count) S->busUser[(size_t)b] = std::clamp(v, 0.f, 2.f); }
-float getBusVolume(Bus b) { return S && (size_t)b < (size_t)Bus::Count ? S->busUser[(size_t)b] : 1.f; }
-void setMasterVolume(float v) { if (S) S->master = 0.9f * std::clamp(v, 0.f, 2.f); }
-float getMasterVolume() { return S ? S->master / 0.9f : 1.f; }
-void setMusicVolume(float v) { if (S) S->musicVol = std::clamp(v, 0.f, 2.f); }
-void setMusicIntensity(float v) { if (S) S->music.setOverride(v); }
+#define TTZ_CTL(stmt) do { if (!S) break; SDL_LockMutex(S->lock); stmt; SDL_UnlockMutex(S->lock); } while (0)
+void setHorde(uint32_t live) { TTZ_CTL(S->ctl.live = live); }
+void setHordeNear(uint32_t n) { TTZ_CTL(S->ctl.hordeNear = n); }
+void setSirens(const std::vector<V3>& positions) { TTZ_CTL(S->ctl.sirens = positions); }
+void setBusVolume(Bus b, float v) { if ((size_t)b < (size_t)Bus::Count) TTZ_CTL(S->ctl.busUser[(size_t)b] = std::clamp(v, 0.f, 2.f)); }
+float getBusVolume(Bus b) { return S && (size_t)b < (size_t)Bus::Count ? S->ctl.busUser[(size_t)b] : 1.f; }
+void setMasterVolume(float v) { TTZ_CTL(S->ctl.master = 0.9f * std::clamp(v, 0.f, 2.f)); }
+float getMasterVolume() { return S ? S->ctl.master / 0.9f : 1.f; }
+void setMusicVolume(float v) { TTZ_CTL(S->ctl.musicVol = std::clamp(v, 0.f, 2.f)); }
+void setMusicIntensity(float v) { TTZ_CTL(S->ctl.musicOverride = v); }
 float musicIntensity() { return S ? S->music.intensity() : 0.f; }
 void setNight(bool night) {
     if (!S) return;
-    if (night != S->night && S->now > 1.0) emit(Ev::DayNight, S->lis);
-    S->night = night;
+    if (night != S->nightMain && S->mainNow > 1.0) emit(Ev::DayNight, S->ctl.lis);
+    S->nightMain = night;
+    TTZ_CTL(S->ctl.night = night);
 }
 
 void frame(V3 camTarget, float camHeight, float camYaw, float dt) {
     if (!S || !S->enabled) return;
     dt = std::clamp(dt, 0.f, 0.25f);
-    S->now += dt;
-    S->lis = camTarget; S->camH = std::max(1.f, camHeight); S->yaw = camYaw;
-    S->hn = std::clamp(std::sqrt(std::max(0.f, (S->camH - 4.f) / 116.f)), 0.f, 1.f);
-    const float rate = dt > 0 ? S->stepsThisFrame / dt : 0.f;
-    S->stepRate += (rate - S->stepRate) * (1.f - std::exp(-dt / 1.0f));
-    S->stepsThisFrame = 0;
-    updateLoops(dt);
-    S->music.update(dt);
-    for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
-    if (!S->stream) {   // no device: advance voices in time so the voice accounting stays realistic
-        const uint32_t adv = (uint32_t)(dt * kRate);
-        S->music.advance((int)adv);
-        for (Voice& v : S->voices) if (v.alive && !v.loop) { v.pos += adv; if (v.pos >= v.clip->frames) v.alive = false; }
-        return;
+    S->mainNow += dt;
+    TTZ_CTL(S->ctl.lis = camTarget; S->ctl.camH = camHeight; S->ctl.yaw = camYaw);
+    if (!S->stream) {   // no device: run the audio world here (same code, no mixing)
+        takeControl();
+        process((int)(dt * kRate), nullptr);
     }
-    const int queued = SDL_GetAudioStreamQueued(S->stream) / (int)(2 * sizeof(float));
-    const int want = 3072 - queued;   // keep ~64 ms queued
-    if (want <= 0) return;
-    mix(want);
-    SDL_PutAudioStreamData(S->stream, S->mixBuf.data(), want * 2 * (int)sizeof(float));
 }
 
 void shutdown() {
     if (!S) return;
+    if (S->stream) { SDL_DestroyAudioStream(S->stream); S->stream = nullptr; }   // stops the audio thread first
     const Stats& s = S->st;
     std::string line;
     for (size_t i = 0; i < (size_t)Ev::Count; ++i)
@@ -497,11 +592,10 @@ void shutdown() {
     if (S->music.loaded()) {
         std::string m;
         for (const MusicTrack& t : S->music.tracks()) { char b[96]; std::snprintf(b, sizeof(b), "%s=%.1fs ", t.id.c_str(), t.secondsPlayed); m += b; }
-        SDL_Log("audio: music %stransitions=%d maxIntensity=%.2f final=%.2f active=%s", m.c_str(), S->music.transitions(),
-                S->music.maxIntensity(), S->music.intensity(), S->music.tracks()[(size_t)S->music.activeTrack()].id.c_str());
+        SDL_Log("audio: music %sactive=%s", m.c_str(), S->music.tracks()[(size_t)S->music.activeTrack()].id.c_str());
     }
-    if (S->stream) SDL_DestroyAudioStream(S->stream);
     if (S->enabled) SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    if (S->lock) SDL_DestroyMutex(S->lock);
     delete S; S = nullptr;
 }
 

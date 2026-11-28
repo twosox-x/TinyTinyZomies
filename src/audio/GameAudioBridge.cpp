@@ -5,6 +5,7 @@
 #include "game/GameEvents.h"
 #include "game/Soldiers.h"
 #include "game/HordeInterface.h"
+#include "render/CharacterRenderer.h"
 
 #include <vector>
 
@@ -82,7 +83,9 @@ void bridgeTick(const AppState& app, game::TickEvents& ev, const game::SoldierPo
     // zombie aggro / attacks on soldiers from the horde's soldier contacts (no separate source on the bus)
     if (wasNear.size() < soldiers.capacity()) wasNear.resize(soldiers.capacity(), 0);
     ++attackTick;
+    uint32_t nearSoldiers = 0;
     for (const game::SoldierContact& c : contacts) {
+        nearSoldiers += c.nearby;
         const uint32_t i = c.packedId & 0xFFFFu;
         if (i >= wasNear.size() || !soldiers.alive(i)) continue;
         const V3 zp = c.nNear ? c.nearPos[0] : soldiers.pos[i];
@@ -100,6 +103,12 @@ void bridgeTick(const AppState& app, game::TickEvents& ev, const game::SoldierPo
     for (uint32_t n = st.reactivated > lastReactivated ? std::min(2u, st.reactivated - lastReactivated) : 0; n; --n) emit(Ev::ZombieReanimate, c);
     lastFallSplats = st.fallSplats; lastReactivated = st.reactivated;
     setHorde(st.live);
+    // R16 #11: the horde loops follow what is near: zombies the camera sees (renderer counters, async readback) or
+    // zombies within 8 m of soldiers, whichever is larger. Nothing in view and nothing near -> silence.
+    uint32_t visible = 0;
+    const auto& ex = app.sim.extraReadback();
+    if (ex.size() >= 9) visible = CharacterRenderer::parseCounters(ex.data()).visibleAgents;
+    setHordeNear(std::max(visible, nearSoldiers));
     const float h = app.renderSettings.tod.hours;
     setNight(h >= 18.f || h < 6.f);
 }

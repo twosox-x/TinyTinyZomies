@@ -683,17 +683,13 @@ def _(v):
 
 
 # ENVIRONMENT ---------------------------------------------------------------------------------
-@recipe("amb_day", "Environment", "Day city (loop)", "Wind x1.2 + birds x1.4 + far tiny car alarm + distant tiny scream - a quiet street.", 1, -26, "int")
+@recipe("amb_day", "Environment", "Day city (loop)", "Wind x1.2 + birds x1.4 - a quiet street. (R16: the distant scream and the car alarm were removed: no civilian events.)", 1, -26, "int")
 def _(v):
     D.seed(77)
     dur = 20.0
     w = D.stretch_loop(amb(L("wind", "Wind."), 1.2, 150), dur)
     b = amb(L("park-ambiences", "park_ambience_birds", 60, dur * 1.4 + 1), 1.4, 400)[:int(dur * SR)]
-    alarm = D.stretch_loop(foley(L("car-signal", ""), 1.5, 400), 3.0)
-    alarm = D.fadein(D.fadeout(LPm(alarm, 3500), 0.8), 0.3)
-    scream = LPm(voice(L("female-scream-1", "")), 3000)
-    return D.loopify(D.mix([(w, 0, -2), (b, 0, -6), (alarm, 6.0, -20), (ROOM(scream, 0.15, 0.4), 13.5, -22)], dur), 1.0)
-
+    return D.loopify(D.mix([(w, 0, -2), (b, 0, -6)], dur), 1.0)
 
 @recipe("amb_night", "Environment", "Night (loop)", "Crickets x1.3 + low wind + distant tiny howl and groan.", 1, -27, "int")
 def _(v):
@@ -730,6 +726,12 @@ def _(v):
     a = amb(L("gastric-distress", "", 0, 8), 1.3, 150)
     b = amb(D.stretch_loop(L("40-cc0-water", "loop_bubbles_1"), 6.5), 1.3, 150)
     return D.loopify(D.mix([(a, 0, 0), (b, 0, -6)], 5.0), 0.5)
+
+
+@recipe("siren_loop", "Environment", "Police / ambulance siren (loop)", "R16: siren wail (aquinn, CC0) x1.3, small and tinny, looped for 3D siren voices.", 2, -20, "int")
+def _(v):
+    x = L("sirens-and-alarm", "", 1.0 + 2.0 * v, 5.0)
+    return D.loopify(ROOM(HP(T(x, 1.3), 350), 0.06, 0.12), 0.5)
 
 
 # UI (tactile miniature: model-kit switches, little latches) -----------------------------------
@@ -840,17 +842,15 @@ def _(v): return ui_mix([(tk(L("interface-sounds", "maximize_001"), 1.2, 0.14), 
 def _(v): return ui_mix([(tk(L("interface-sounds", "minimize_001"), 1.2, 0.14), 0, 0), (tk(L("51-ui", "switch22."), 1.2, 0.05), 0, -4), (body(-8, 5, 0.12), 0, 0)], 0.15)
 
 
-@recipe("alert_attack", "UI", "Alert: under attack", "Tiny alarm blip (siren x1.4) over a latch snap.", 1, -16)
+@recipe("alert_attack", "UI", "Alert: under attack", "R16: soft rising two-note pluck (Kenney interface), short and pleasant.", 1, -20)
 def _(v):
-    a = D.cut(tk(L("sirens-and-alarm", "", 0, 1.2), 1.4, 0.6), 0.55, 0.15) if MINI else D.autotrim(L("sirens-and-alarm", "", 0, 1.2))
-    return ui_mix([(a, 0, 0), (tk(L(KL, "Key_Lock_Door_27"), 1.4, 0.1), 0, -4), (body(-6, 3), 0, 0)], 0.6)
+    a = D.autotrim(L("interface-sounds", "pluck_001")); b = D.autotrim(L("interface-sounds", "pluck_002"))
+    return ui_mix([(a, 0, 0), (b, 0.11, 0), (body(-12, 2), 0, 0)], 0.45)
 
-
-@recipe("alert_breach", "UI", "Alert: breach", "Glitchy double warning + metal clunk.", 1, -16)
+@recipe("alert_breach", "UI", "Alert: breach", "R16: soft falling two-note pluck (replaces the glitch double warning).", 1, -20)
 def _(v):
-    x = tk(L("interface-sounds", "glitch_003"), 1.1, 0.2)
-    return ui_mix([(x, 0, 0), (x, 0.2, 0), (tk(L("68-workshop", "workshop - clink thud"), 1.3, 0.12), 0, -4), (body(-6, 4), 0.2, 0)], 0.45)
-
+    a = D.autotrim(L("interface-sounds", "pluck_002")); b = D.autotrim(L("interface-sounds", "pluck_001"))
+    return ui_mix([(a, 0, 0), (b, 0.13, 0), (body(-12, 4), 0.13, 0)], 0.5)
 
 @recipe("alert_ammo", "UI", "Alert: out of ammo", "Question blip + tiny dry-fire click.", 1, -18)
 def _(v): return ui_mix([(tk(L("interface-sounds", "question_002"), 1.1, 0.25), 0, 0), (tk(L("war-on-water", "gunempty"), 1.5, 0.08), 0.22, -2), (body(-10, 1), 0.22, 0)], 0.4)

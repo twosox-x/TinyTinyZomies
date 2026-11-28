@@ -13,6 +13,7 @@ int main() {
     using namespace ttz::audio;
     using ttz::V3;
     SDL_Init(0);
+    // also exercised: commands from this (game) thread, mixing on the SDL audio thread
     init("assets/audio/sfx", true, true);
     const V3 at{0, 0, 0};
     uint64_t importantSent = 0;
@@ -25,6 +26,7 @@ int main() {
         if (f % 20 == 0) { emit(Ev::Explosion, at, 1.f); ui("ui_select"); ++importantSent; }
         if (f % 90 == 5) { emit(Ev::AlertAttack, at); ++importantSent; }
         frame(at, 6.f, 0.f, 1.f / 60.f);
+        SDL_Delay(16);   // real-time pacing: the audio thread mixes in parallel
     }
     const Stats s = stats();
     std::printf("peakVoices=%d started=%llu stolen=%llu dropped=%llu rateLimited=%llu stolenImportant=%llu droppedImportant=%llu (important sent %llu)\n",
