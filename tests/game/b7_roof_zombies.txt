@@ -1,5 +1,6 @@
 # Owner R16: "zombies on the roof get stuck too". Zombies standing on a roof with a soldier on the same roof must walk
-# to him and attack (roof plateau flow field: HordeBridge attractors + nav_relax). Podium roof (16.7 m) at (-3 80).
+# to him and attack (roof plateau flow field: HordeBridge attractors + nav_relax; R16: roof objects / steps taller than
+# VERT_ROOF_STEP above the local crowd are walked around, not pressed against). Podium roof (16.7 m) at (-3 80).
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_roof_zombies.txt
 at 0.0  camera -3 80 0.6 0.9 60
 at 0.1  buy sniper -3 80
@@ -14,4 +15,9 @@ at 50   fieldsamples -3 80 20
 at 50   log
 at 50   expect damage > 0
 at 50   expect zombies_above -3 80 4 15 >= 2
-at 51   end
+# B  no target left (the sniper is dead): the roof zombies keep wandering the roof (R16: no lurking at the roof edge /
+#    roof objects, which read as stuck); inspect the samples at 60 / 70 s - positions change, nobody walks off a deep drop
+at 60   fieldsamples -3 80 20
+at 70   fieldsamples -3 80 20
+at 70   expect zombies_above -3 80 20 15 >= 5
+at 71   end

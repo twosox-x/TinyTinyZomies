@@ -106,6 +106,9 @@ vec2 roamVelocity(vec3 p, float vary, uint seed, uint kind) {
     float th = 12.566 * vnoise1(t / 23.0 + vary * 11.0, seed);                     // own heading drifts slowly
     vec2 ind = vec2(cos(th), sin(th));
     vec2 sep = separation(p.xz);
+    // R16: on a roof (B3b plateau) nobody lurks at a "wall": the nearest one is the roof edge or a roof object, so a
+    // lurker / shuffler stood there motionless for good ("zombies on the roof get stuck"). Roof wanderers keep walking.
+    if ((gameFlags() & GAME_VERTICAL) != 0u && y > VERT_DROP_MAX) kind = 0u;
     if (kind == 1u) {   // lurker: goes to the nearest wall / door within a few metres and stands facing it
         vec2 best = vec2(0.0);
         float bestR = 1e9;

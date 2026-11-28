@@ -177,9 +177,38 @@ float cellCost(thread const int2& c, constant SimUniforms& _42, device CorpseH& 
             }
             if (enclosed)
             {
-                int2 param_7 = c;
-                float _296 = corpseAt(param_7, _42, _79);
-                climb = (s + _296) - fast::max(support, minTop);
+                float sup = fast::max(support, minTop);
+                int2 _308;
+                int2 _314;
+                for (int k_2 = 0; k_2 < 4; k_2++)
+                {
+                    if (k_2 == 0)
+                    {
+                        _308 = int2(1, 0);
+                    }
+                    else
+                    {
+                        if (k_2 == 1)
+                        {
+                            _314 = int2(-1, 0);
+                        }
+                        else
+                        {
+                            _314 = select(int2(0, -1), int2(0, 1), bool2(k_2 == 2));
+                        }
+                        _308 = _314;
+                    }
+                    int2 o_2 = _308;
+                    int2 param_7 = clamp(c + o_2, int2(0), int2(_42.grid.xy) - int2(1));
+                    sup = fast::max(sup, ((device float*)&_101.density[cellIndex(param_7, _42)])[1u] - 1.0);
+                }
+                int2 param_8 = c;
+                float _346 = corpseAt(param_8, _42, _79);
+                climb = (s + _346) - sup;
+                if (climb > 1.2000000476837158203125)
+                {
+                    return -1.0;
+                }
             }
         }
         if (climb > _42.navP.z)
@@ -197,24 +226,24 @@ float levelOf(thread const int2& c, constant SimUniforms& _42, device CorpseH& _
     int2 param = c;
     uint id = cellIndex(param, _42);
     int2 param_1 = c;
-    float _330 = corpseAt(param_1, _42, _79);
-    return fast::max(_123.staticH[id], 0.0) + _330;
+    float _384 = corpseAt(param_1, _42, _79);
+    return fast::max(_123.staticH[id], 0.0) + _384;
 }
 
-kernel void main0(constant SimUniforms& _42 [[buffer(0)]], device StaticH& _123 [[buffer(1)]], device CorpseH& _79 [[buffer(2)]], device Density& _101 [[buffer(3)]], device NavSeed& _442 [[buffer(4)]], device Dist& _427 [[buffer(5)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _42 [[buffer(0)]], device StaticH& _123 [[buffer(1)]], device CorpseH& _79 [[buffer(2)]], device Density& _101 [[buffer(3)]], device NavSeed& _496 [[buffer(4)]], device Dist& _481 [[buffer(5)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     int2 c = int2(gl_GlobalInvocationID.xy);
-    bool _346 = c.x >= int(_42.grid.x);
-    bool _356;
-    if (!_346)
+    bool _400 = c.x >= int(_42.grid.x);
+    bool _410;
+    if (!_400)
     {
-        _356 = c.y >= int(_42.grid.y);
+        _410 = c.y >= int(_42.grid.y);
     }
     else
     {
-        _356 = _346;
+        _410 = _400;
     }
-    if (_356)
+    if (_410)
     {
         return;
     }
@@ -227,28 +256,28 @@ kernel void main0(constant SimUniforms& _42 [[buffer(0)]], device StaticH& _123 
     float2 center = _42.world.xy + ((float2(c) + float2(0.5)) * _42.world.z);
     for (uint g = 0u; g < _42.counts.x; g++)
     {
-        bool _409 = _42.goals[g].w > 0.5;
-        bool _421;
-        if (_409)
+        bool _463 = _42.goals[g].w > 0.5;
+        bool _475;
+        if (_463)
         {
-            _421 = distance(center, _42.goals[g].xz) < _42.navP.w;
+            _475 = distance(center, _42.goals[g].xz) < _42.navP.w;
         }
         else
         {
-            _421 = _409;
+            _475 = _463;
         }
-        if (_421)
+        if (_475)
         {
-            _427.dist[id] = 0.0;
+            _481.dist[id] = 0.0;
             return;
         }
     }
     if ((gameFlags(_42) & 4u) != 0u)
     {
-        uint sd = _442.navSeed[id];
+        uint sd = _496.navSeed[id];
         if (sd != 4294967295u)
         {
-            _427.dist[id] = as_type<float>(sd);
+            _481.dist[id] = as_type<float>(sd);
             return;
         }
     }
@@ -256,114 +285,114 @@ kernel void main0(constant SimUniforms& _42 [[buffer(0)]], device StaticH& _123 
     float cost = cellCost(param_1, _42, _79, _101, _123);
     if (cost < 0.0)
     {
-        _427.dist[id] = 10000000.0;
+        _481.dist[id] = 10000000.0;
         return;
     }
-    float _472;
+    float _526;
     if (c.x > 0)
     {
         int2 param_2 = c - int2(1, 0);
-        _472 = _427.dist[cellIndex(param_2, _42)];
+        _526 = _481.dist[cellIndex(param_2, _42)];
     }
     else
     {
-        _472 = 10000000.0;
+        _526 = 10000000.0;
     }
-    float xm = _472;
-    float _491;
+    float xm = _526;
+    float _545;
     if (c.x < (int(_42.grid.x) - 1))
     {
         int2 param_3 = c + int2(1, 0);
-        _491 = _427.dist[cellIndex(param_3, _42)];
+        _545 = _481.dist[cellIndex(param_3, _42)];
     }
     else
     {
-        _491 = 10000000.0;
+        _545 = 10000000.0;
     }
-    float xp = _491;
-    float _506;
+    float xp = _545;
+    float _560;
     if (c.y > 0)
     {
         int2 param_4 = c - int2(0, 1);
-        _506 = _427.dist[cellIndex(param_4, _42)];
+        _560 = _481.dist[cellIndex(param_4, _42)];
     }
     else
     {
-        _506 = 10000000.0;
+        _560 = 10000000.0;
     }
-    float zm = _506;
-    float _525;
+    float zm = _560;
+    float _579;
     if (c.y < (int(_42.grid.y) - 1))
     {
         int2 param_5 = c + int2(0, 1);
-        _525 = _427.dist[cellIndex(param_5, _42)];
+        _579 = _481.dist[cellIndex(param_5, _42)];
     }
     else
     {
-        _525 = 10000000.0;
+        _579 = 10000000.0;
     }
-    float zp = _525;
+    float zp = _579;
     if ((gameFlags(_42) & 8u) != 0u)
     {
         int2 param_6 = c;
         float lv = levelOf(param_6, _42, _79, _123) + 4.5;
-        bool _549 = c.x > 0;
-        bool _558;
-        if (_549)
+        bool _603 = c.x > 0;
+        bool _612;
+        if (_603)
         {
             int2 param_7 = c - int2(1, 0);
-            _558 = levelOf(param_7, _42, _79, _123) > lv;
+            _612 = levelOf(param_7, _42, _79, _123) > lv;
         }
         else
         {
-            _558 = _549;
+            _612 = _603;
         }
-        if (_558)
+        if (_612)
         {
             xm = 10000000.0;
         }
-        bool _567 = c.x < (int(_42.grid.x) - 1);
-        bool _576;
-        if (_567)
+        bool _621 = c.x < (int(_42.grid.x) - 1);
+        bool _630;
+        if (_621)
         {
             int2 param_8 = c + int2(1, 0);
-            _576 = levelOf(param_8, _42, _79, _123) > lv;
+            _630 = levelOf(param_8, _42, _79, _123) > lv;
         }
         else
         {
-            _576 = _567;
+            _630 = _621;
         }
-        if (_576)
+        if (_630)
         {
             xp = 10000000.0;
         }
-        bool _581 = c.y > 0;
-        bool _590;
-        if (_581)
+        bool _635 = c.y > 0;
+        bool _644;
+        if (_635)
         {
             int2 param_9 = c - int2(0, 1);
-            _590 = levelOf(param_9, _42, _79, _123) > lv;
+            _644 = levelOf(param_9, _42, _79, _123) > lv;
         }
         else
         {
-            _590 = _581;
+            _644 = _635;
         }
-        if (_590)
+        if (_644)
         {
             zm = 10000000.0;
         }
-        bool _599 = c.y < (int(_42.grid.y) - 1);
-        bool _608;
-        if (_599)
+        bool _653 = c.y < (int(_42.grid.y) - 1);
+        bool _662;
+        if (_653)
         {
             int2 param_10 = c + int2(0, 1);
-            _608 = levelOf(param_10, _42, _79, _123) > lv;
+            _662 = levelOf(param_10, _42, _79, _123) > lv;
         }
         else
         {
-            _608 = _599;
+            _662 = _653;
         }
-        if (_608)
+        if (_662)
         {
             zp = 10000000.0;
         }
@@ -387,67 +416,67 @@ kernel void main0(constant SimUniforms& _42 [[buffer(0)]], device StaticH& _123 
             best = 0.5 * ((a + b) + sqrt(((2.0 * f) * f) - ((a - b) * (a - b))));
         }
     }
-    bool _668 = c.x == 0;
-    bool _675;
-    if (!_668)
+    bool _722 = c.x == 0;
+    bool _729;
+    if (!_722)
     {
-        _675 = c.y == 0;
+        _729 = c.y == 0;
     }
     else
     {
-        _675 = _668;
+        _729 = _722;
     }
-    bool _686;
-    if (!_675)
+    bool _740;
+    if (!_729)
     {
-        _686 = c.x == (int(_42.grid.x) - 1);
+        _740 = c.x == (int(_42.grid.x) - 1);
     }
     else
     {
-        _686 = _675;
+        _740 = _729;
     }
-    bool _697;
-    if (!_686)
+    bool _751;
+    if (!_740)
     {
-        _697 = c.y == (int(_42.grid.y) - 1);
+        _751 = c.y == (int(_42.grid.y) - 1);
     }
     else
     {
-        _697 = _686;
+        _751 = _740;
     }
-    if (_697)
+    if (_751)
     {
         float2 wlo = _42.world.xy;
         float2 whi = _42.world.xy + (float2(_42.grid.xy) * _42.world.z);
         for (uint g_1 = 0u; g_1 < _42.counts.x; g_1++)
         {
             float2 q = _42.goals[g_1].xz;
-            bool _734 = _42.goals[g_1].w > 0.5;
-            bool _749;
-            if (_734)
+            bool _788 = _42.goals[g_1].w > 0.5;
+            bool _803;
+            if (_788)
             {
-                bool _740 = any(q < wlo);
-                bool _748;
-                if (!_740)
+                bool _794 = any(q < wlo);
+                bool _802;
+                if (!_794)
                 {
-                    _748 = any(q > whi);
+                    _802 = any(q > whi);
                 }
                 else
                 {
-                    _748 = _740;
+                    _802 = _794;
                 }
-                _749 = _748;
+                _803 = _802;
             }
             else
             {
-                _749 = _734;
+                _803 = _788;
             }
-            if (_749)
+            if (_803)
             {
                 best = fast::min(best, distance(center, q));
             }
         }
     }
-    _427.dist[id] = fast::min(best, 10000000.0);
+    _481.dist[id] = fast::min(best, 10000000.0);
 }
 

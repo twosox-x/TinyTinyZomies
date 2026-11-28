@@ -157,6 +157,8 @@ float bodyHeight(float prone) { return mix(agentP.y, agentP.z, clamp(prone, 0.0,
 #define GAME_SEEDS    4u   // nav_relax seeds attractor sources
 #define GAME_VERTICAL 8u   // B3b: roof plateaus walkable, no flow up walls taller than VERT_PILE_REACH, roof attractors seed only their level
 #define VERT_PILE_REACH 4.5   // m: walls up to this height stay in the flow (corpse-pile climbing of low roofs, unchanged)
+#define VERT_ROOF_STEP 1.2    // m: R16 roof plateau steps / objects passable in the flow above the local support (a body
+                              // pressed against one still reaches a soldier on top; taller ones are walked around)
 #define VERT_DROP_MAX 3.0     // m: wanderers on a roof do not walk off a drop deeper than this
 #define FALL_EDGE_TIMER -100.0  // ST_FALL timer sentinel: a walker that went over a drop (roof edge), not thrown by a blast
 #define FALL_LETHAL_V 10.5     // m/s at impact (~5.6 m free fall): an edge faller dies on landing (gore splat, corpse)

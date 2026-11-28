@@ -43,7 +43,19 @@ float cellCost(ivec2 c) {
                 if (sn <= 0.0) { enclosed = false; break; }
                 minTop = min(minTop, sn + corpseAt(nc));
             }
-            if (enclosed) climb = (s + corpseAt(c)) - max(support, minTop);
+            if (enclosed) {
+                // R16: on a plateau there is no street crowd to pile on: a roof object / step is only passable within
+                // the reach of the bodies standing around it (crowd top of the neighbours) plus VERT_ROOF_STEP. Before,
+                // the street limit (navClimbLimit 4.5 m) led roof zombies into AC units / bulkheads / 3.5 m roof steps
+                // they cannot climb alone, where they stood motionless.
+                float sup = max(support, minTop);
+                for (int k = 0; k < 4; ++k) {
+                    ivec2 o = (k == 0) ? ivec2(1, 0) : (k == 1) ? ivec2(-1, 0) : (k == 2) ? ivec2(0, 1) : ivec2(0, -1);
+                    sup = max(sup, density[cellIndex(clamp(c + o, ivec2(0), ivec2(grid.xy) - 1))].y - 1.0);
+                }
+                climb = (s + corpseAt(c)) - sup;
+                if (climb > VERT_ROOF_STEP) return -1.0;
+            }
         }
         if (climb > navP.z) return -1.0;           // impassable
         cost += navP.y * max(climb, 0.0);
