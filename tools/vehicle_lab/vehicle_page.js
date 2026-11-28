@@ -66,13 +66,12 @@ function setVehicle(damage) {
 function setBody(heave, pitch, roll) { V.rig.position.y = CG_Y + heave; V.rig.rotation.set(-pitch, 0, roll, "YXZ"); }
 
 // doors: eased swing with a small cartoon overshoot (humveeDoorAngle from the motion library when present)
-function doorTo(d, open) { if (d.target === (open ? 1 : 0)) return; d.from = d.cur; d.target = open ? 1 : 0; d.t = 0; }
+function doorTo(d, open) { if (d.jammed || d.missing || d.target === (open ? 1 : 0)) return; d.target = open ? 1 : 0; d.since = 0; }
 function updateDoors(dt) {
   for (const d of V.doors) {
-    d.t = Math.min(1, d.t + dt / 0.55);
-    const k = typeof doorAngle === "function" ? doorAngle(d.t * 0.55, d.target === 1, 1) : easeBack(d.t);
-    d.cur = d.target === 1 ? (typeof doorAngle === "function" ? k : d.from + (1 - d.from) * k) : (typeof doorAngle === "function" ? k : d.from * (1 - k));
-    const g = V.G[d.part]; if (g) g.rotation.y = d.cur * d.openAngle;
+    if (d.since === undefined) d.since = 99; d.since += dt;
+    const amp = Math.abs(d.openAngle || 0), a = amp ? doorAngle(d.since, d.target === 1, amp) : 0;
+    const g = V.G[d.part]; if (g) g.rotation.y = Math.sign(d.openAngle || 0) * a;
   }
 }
 function easeBack(t) { const c = 1.9; t = Math.min(1, Math.max(0, t)); return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
@@ -111,12 +110,16 @@ let streetObjs = [];
 function buildStreet() {
   for (const o of streetObjs) scene.remove(o); streetObjs = [];
   const mat = c => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: 1 });
-  const add = (o) => { o.receiveShadow = true; o.castShadow = true; scene.add(o); streetObjs.push(o); return o; };
+  const add = (o, shadow) => { o.receiveShadow = true; o.castShadow = shadow !== false; scene.add(o); streetObjs.push(o); return o; };
   for (const s of TRACK.segments || []) {
-    if (s.kind === "road") { const m = add(new THREE.Mesh(cubeGeo, mat("#4a4a46"))); m.scale.set(s.w || 8, 0.02, s.len || 70); m.position.set(s.x || 0, 0.01, (s.z0 !== undefined ? s.z0 + (s.len || 70) / 2 : s.z || 0)); m.castShadow = false; }
-    else if (s.kind === "kerb") { const m = add(new THREE.Mesh(cubeGeo, mat("#9a978d"))); m.scale.set(s.w || 3, s.h || 0.15, s.d || 2); m.position.set(s.x || 0, (s.h || 0.15) / 2, s.z || 0); }
-    else if (s.kind === "bump") { const m = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, false, 0, PI), mat("#c9a930"))); m.rotation.set(0, 0, PI / 2); m.rotation.order = "ZYX"; m.scale.set(s.h || 0.12, s.w || 8, (s.d || 0.9) / 2); m.position.set(s.x || 0, 0, s.z || 0); m.rotation.set(PI / 2, 0, PI / 2); }
-    else if (s.kind === "cone") { const m = add(new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 10), mat("#d8682a"))); m.position.set(s.x, 0.275, s.z); }
+    if (s.kind === "road") { const m = add(new THREE.Mesh(cubeGeo, mat("#4a4a46")), false); m.scale.set(s.x1 - s.x0, 0.02, s.z1 - s.z0); m.position.set((s.x0 + s.x1) / 2, (s.y || 0) - 0.005, (s.z0 + s.z1) / 2);
+      for (let z = s.z0 + 2; z < s.z1; z += 6) { const d = add(new THREE.Mesh(cubeGeo, mat("#d8d2b8")), false); d.scale.set(0.15, 0.022, 2.5); d.position.set((s.x0 + s.x1) / 2 + (s.x1 - s.x0) * 0.25, (s.y || 0), z); } }
+    else if (s.kind === "kerb") { const m = add(new THREE.Mesh(cubeGeo, mat("#9a978d"))); m.scale.set(s.x1 - s.x0, s.height, s.z1 - s.z0); m.position.set((s.x0 + s.x1) / 2, s.height / 2, (s.z0 + s.z1) / 2); }
+    else if (s.kind === "bump") {   // cosine bump: draw it from the real ground function
+      const n = 12, g = new THREE.Group(); add(g, false);
+      for (let k = 0; k < n; k++) { const z0 = s.z - s.length / 2 + k * s.length / n, z1 = z0 + s.length / n, h = TRACK.groundHeight((s.x0 + s.x1) / 2, (z0 + z1) / 2);
+        const m = new THREE.Mesh(cubeGeo, mat(k % 2 ? "#c9a930" : "#2b2b2b")); m.scale.set(s.x1 - s.x0, Math.max(0.005, h), z1 - z0); m.position.set((s.x0 + s.x1) / 2, h / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; g.add(m); } }
+    else if (s.kind === "cone") { const m = add(new THREE.Mesh(new THREE.ConeGeometry(s.radius || 0.18, s.height || 0.7, 12), mat("#d8682a"))); m.position.set(s.x, (s.height || 0.7) / 2, s.z); }
   }
 }
 
@@ -140,17 +143,18 @@ function startScene() {
     buildRefs({ carX: -6, carZ: 4, carYaw: 0.4, soldiers: [["rifleman_a", 4.5, 3, -0.6]] });
     seatClearAll();
     chutes = CHUTES.map((c, i) => { const holder = new THREE.Group(); scene.add(holder); const can = makeCanopy(c.name, holder); return { holder, can, i }; });
-    camera.position.set(14, 9, 18); controls.target.set(0, 6, 0);
+    camera.position.set(24, 16, 30); controls.target.set(0, 24, 0);
     say("Airdrop: four canopies, touchdown, canopies collapse and dissolve.");
   } else if (VL.scene === "drive") {
     seatKeep();
     buildStreet();
-    sim = makeHumveeSim({ wheelBase: GEO.dims.wheelBase, track: GEO.dims.track, wheelRadius: (GEO.wheels[0] || {}).radius || 0.45 });
-    sim.reset([0, 0, 0], 0);
+    sim = makeHumveeSim({ wheelBase: GEO.dims.wheelBase, track: GEO.dims.track, wheelRadius: GEO.dims.wheelRadius || 0.45 });
+    VL.driveT = undefined;
+    camera.position.set(9, 5, -9); controls.target.set(0, 1, 0);
     buildRefs({ carX: 5.5, carZ: 18, carYaw: 0.15, soldiers: [["rifleman_a", -5, 10, 1.2], ["sniper_a", 5.2, 30, -1.4]] });
     say("Drive demo: hard launch, speed bump, kerb, slalom, braking, settle.");
   } else if (VL.scene === "board") {
-    buildRefs({ carX: -4.2, carZ: -4, carYaw: 0.2, soldiers: [] });
+    buildRefs({ carX: -6.2, carZ: -6.5, carYaw: 0.2, soldiers: [] });
     frameOn(V.outer, 1.4);
     say("Boarding: pick 1–5 soldiers, then Get in / Get out.");
   }
@@ -164,34 +168,32 @@ function updateDrop(dt) {
   dropT += dt;
   const s = humveeAirdrop(dropT, {});
   V.outer.position.set(s.bodyPos[0], s.bodyPos[1], s.bodyPos[2]);
-  setBody(s.bodyHeave || 0, s.bodyPitch || 0, s.bodyRoll || 0);
-  const ground = () => 0;
+  setBody(0, s.bodyPitch || 0, s.bodyRoll || 0);
+  for (const W of V.wheels) W.g.position.y = W.base.y + (s.wheelTravel || 0);   // -0.1 hanging in the air, + compressed on touchdown
   s.chutes.forEach((c, i) => {
     const ch = chutes[i]; if (!ch) return;
-    const rp = RIG[i % RIG.length], off = c.offset || [0, 0, 0];
-    const top = [s.bodyPos[0] + rp[0] + off[0], s.bodyPos[1] + rp[1] + off[1], s.bodyPos[2] + rp[2] + off[2]];
-    const inflate = c.inflate !== undefined ? c.inflate : 1, col = c.collapse || 0;
-    const rad = 0.25 + 0.75 * inflate + 0.25 * col, hs = Math.max(0.06, inflate * (1 - 0.94 * col));
-    const tilt = c.tilt || 0, ang = (i % 2 ? 1 : -1) * (0.18 + 1.2 * col) + tilt;
-    const fr = [top[0], top[1] - (col > 0 ? 3.5 * col : 0), top[2], (i < 2 ? -1 : 1) * 0.12 * (1 - col), 0, ang, rad, hs, col > 0.05 ? 1 : 0, (c.deploy === undefined || c.deploy > 0) ? 1 : 0, 0, 0];
-    deformCanopy(ch.can, fr, ground);
-    setDissolve(ch.can, c.dissolve || 0);
+    // spread the cluster: four separate canopies side by side while flying (+0.25 rad outward lean per axis, the
+    // model's suggested clearance), faded out as they collapse onto the ground (the library's lying angles take over)
+    const fr = c.canopy.slice(), k = 1 - Math.min(1, (c.collapse || 0) * 2);
+    fr[3] += Math.sign(fr[3] || (i < 2 ? 1 : -1)) * 0.25 * k; fr[5] += Math.sign(fr[5] || (i % 2 ? 1 : -1)) * 0.25 * k;
+    deformCanopy(ch.can, fr, () => 0); setDissolve(ch.can, c.dissolve || 0);
   });
-  say("Airdrop: " + (s.phase || "") + "  t = " + dropT.toFixed(1) + " s");
-  if (s.phase === "done" && dropT > 3) { if (!VL.dropHold) VL.dropHold = dropT; if (dropT - VL.dropHold > 2.5) { VL.dropHold = 0; startScene(); } }
-  controls.target.lerp(new THREE.Vector3(s.bodyPos[0], Math.max(1.2, s.bodyPos[1] + 1), s.bodyPos[2]), 0.08);
+  say("Airdrop · " + (s.phase || "") + " · t = " + dropT.toFixed(1) + " s");
+  if (dropT > (s.duration || 20) + 2.5) startScene();
+  controls.target.lerp(new THREE.Vector3(s.bodyPos[0], Math.max(2.5, s.bodyPos[1] + 5), s.bodyPos[2]), 0.06);
 }
 
 // drive: the motion library's sim + scripted demo input
 function updateDrive(dt) {
-  const n = Math.max(1, Math.round(dt / (1 / 120)));
-  for (let k = 0; k < n; k++) { const input = TRACK.script(VL.t + k * dt / n, sim); sim.step(dt / n, input, VL.mode, TRACK.groundHeight); }
-  V.outer.position.set(sim.pos[0], sim.pos[1] || 0, sim.pos[2]); V.outer.rotation.y = sim.yaw;
+  if (VL.driveT === undefined || VL.driveT > (TRACK.loopLength || 22)) { VL.driveT = 0; TRACK.reset && TRACK.reset(); sim.reset(TRACK.start ? TRACK.start.pos : [0, 0, 0], TRACK.start ? TRACK.start.yaw : 0, TRACK.groundHeight); }
+  VL.driveT += dt;
+  sim.step(dt, TRACK.script(VL.driveT, sim), VL.mode, TRACK.groundHeight);   // fixed 1/240 s substeps inside
+  V.outer.position.set(sim.pos[0], sim.pos[1], sim.pos[2]); V.outer.rotation.y = sim.yaw;
   setBody(sim.body.heave, sim.body.pitch, sim.body.roll);
-  sim.wheels.forEach((w, i) => { const W = V.wheels[i]; if (!W) return; W.g.position.y = W.base.y + (w.offset !== undefined ? w.offset : -w.compression * 0 + (w.contactY !== undefined ? w.contactY - (sim.pos[1] || 0) : 0)); W.g.rotation.set(w.spin, w.steer || 0, 0, "YXZ"); });
-  const p = V.outer.position, back = new THREE.Vector3(Math.sin(sim.yaw), 0, Math.cos(sim.yaw));
-  const want = new THREE.Vector3(p.x - back.x * 9 + back.z * 6, 4.5, p.z - back.z * 9 - back.x * 6);
-  camera.position.lerp(want, 0.06); controls.target.lerp(new THREE.Vector3(p.x, 1, p.z), 0.12);
+  sim.wheels.forEach((w, i) => { const W = V.wheels[i]; if (!W) return; W.g.position.y = w.centerY - sim.pos[1]; W.g.rotation.set(w.spin, w.steer || 0, 0, "YXZ"); });
+  const p = V.outer.position, fwd = new THREE.Vector3(Math.sin(sim.yaw), 0, Math.cos(sim.yaw));
+  const want = new THREE.Vector3(p.x - fwd.x * 8 + 6, 3.8, p.z - fwd.z * 8 + 3);
+  camera.position.lerp(want, 0.05); controls.target.lerp(new THREE.Vector3(p.x, 0.9, p.z), 0.15);
   say((VL.mode === "fast" ? "Fast" : "Quiet") + " · " + (Math.abs(sim.speed) * 3.6).toFixed(0) + " km/h · pitch " + (sim.body.pitch * 180 / PI).toFixed(1) + "° · roll " + (sim.body.roll * 180 / PI).toFixed(1) + "°");
 }
 
@@ -202,73 +204,64 @@ function doorFor(seat) { return V.doors.find(d => d.part === seat.door || d.seat
 function updateBoardInfo() { $("boardInfo").textContent = seated.length + " / 5 aboard"; }
 function seatClearAll() { for (const s of seated) { scene.remove(s.a.outer); actors.splice(actors.indexOf(s.a), 1); } seated = []; updateBoardInfo(); }
 function seatKeep() { for (const s of seated) attachSeated(s); }
-function attachSeated(s) { V.rig.add(s.a.outer); const p = s.seat.pos; s.a.outer.position.set(p[0], p[1] - CG_Y - (s.hip || 0), p[2]); s.a.outer.rotation.set(0, s.seat.yaw || 0, 0); }
-function boardClip(kind) { return CLIP["rifleman/" + kind] || null; }
+const BOARD_CLS = ["rifleman", "mg", "sniper"], BOARD_MODEL = { rifleman: "rifleman_a", mg: "mg_a", sniper: "sniper_a" };
+const STAND_SEAT = { pos: [0, 0.60, -0.20], yaw: 0, pose: "stand", grips: [0, 1.62, 0.25] };
+function seatClips(seatIdx) {   // bake get_in / get_out / seated / turret clips for one seat + its door (vehicle frame), cached
+  const key = VL.damage + ":" + seatIdx; seatClips.cache = seatClips.cache || {};
+  if (seatClips.cache[key]) return seatClips.cache[key];
+  const seat = seatFor(seatIdx), sitSeat = seat.pose === "stand" ? seatFor(2) : seat, d = doorFor(sitSeat);
+  const door = { hinge: d.hinge || [d.side * 1.1, 0.5, 0.8], entry: [d.entry[0] + Math.sign(d.entry[0] || d.side) * 0.2, 0, d.entry[2]], side: d.side, top: 1.6, floorY: 0.5 };
+  const seatArg = { pos: sitSeat.pos, yaw: sitSeat.yaw || 0, pose: "sit", wheel: sitSeat.name === "driver" ? [sitSeat.pos[0], 1.18, sitSeat.pos[2] + 0.55] : undefined };
+  const clips = [];
+  authorHumveeClips((cls, action, def) => clips.push(Object.assign({ name: cls + "/" + action, cls, action }, def)), door, seatArg, { classes: BOARD_CLS, standSeat: STAND_SEAT });
+  bakeClipList(clips, Object.fromEntries(BOARD_CLS.map(c => [c, null])));
+  const out = {}; for (const c of clips) out[c.name] = c;
+  return (seatClips.cache[key] = { clips: out, door, entry: door.entry });
+}
+function boardClip(kind, cls, seatIdx) { return seatClips(seatIdx).clips[cls + "/" + kind] || null; }
 function getIn() {
   if (VL.scene !== "board") setScene("board");
-  const want = VL.count;
-  for (let i = 0; i < 5 && seated.length + boarders.filter(b => b.dir > 0).length < want; i++) {
+  for (let i = 0; i < 5 && seated.length + boarders.filter(b => b.dir > 0).length < VL.count; i++) {
     if (seated.some(s => s.idx === i) || boarders.some(b => b.idx === i)) continue;
-    const seat = seatFor(i), door = seat.door ? doorFor(seat) : V.doors[1] || V.doors[0];
-    const a = makeActor(i === 4 ? "mg_a" : i === 0 ? "rifleman_a" : ["rifleman_a", "sniper_a", "engineer_a", "rifleman_a"][i % 4], 0, 0, 0);
-    boarders.push({ a, idx: i, seat, door, dir: 1, t: -0.25 * boarders.length });
+    const seat = seatFor(i), cls = i === 4 ? "mg" : i === 2 ? "sniper" : "rifleman";
+    const a = makeActor(BOARD_MODEL[cls], 0, 0, 0); scene.remove(a.outer); V.outer.add(a.outer); a.outer.position.set(0, 0, 0); a.outer.rotation.set(0, 0, 0);
+    const sitSeat = seat.pose === "stand" ? seatFor(2) : seat;
+    boarders.push({ a, cls, idx: i, seat, door: doorFor(sitSeat), dir: 1, t: -0.45 * boarders.filter(b => b.dir > 0).length });
   }
-  say("Get in: doors open, soldiers climb in to their seats.");
+  say("Get in: doors open, soldiers duck in to their seats (the 5th takes the turret).");
 }
 function getOut() {
   if (VL.scene !== "board") setScene("board");
   let k = 0;
-  for (const s of seated.slice()) {
-    seated.splice(seated.indexOf(s), 1);
-    scene.add(s.a.outer);
-    boarders.push({ a: s.a, idx: s.idx, seat: s.seat, door: doorFor(s.seat), dir: -1, t: -0.3 * k++ });
-  }
+  for (const s of seated.slice()) { seated.splice(seated.indexOf(s), 1); V.outer.add(s.a.outer); s.a.outer.position.set(0, 0, 0); s.a.outer.rotation.set(0, 0, 0); boarders.push({ a: s.a, cls: s.cls, idx: s.idx, seat: s.seat, door: doorFor(s.seat.pose === "stand" ? seatFor(2) : s.seat), dir: -1, t: -0.45 * k++ }); }
   updateBoardInfo();
-  say("Get out: doors open, soldiers hop down.");
+  say("Get out: doors open, soldiers hop down and draw their rifles.");
 }
 function updateBoard(dt) {
-  const busyDoors = new Set();
+  const busy = new Set();
   for (const b of boarders.slice()) {
     b.t += dt;
-    const dur = 1.9;
-    if (b.door) busyDoors.add(b.door.part);
-    if (b.t < 0) { b.a.outer.visible = b.dir < 0; if (b.dir < 0) poseSeated(b); else placeAtEntry(b, 0); continue; }
+    const clip = boardClip(b.dir > 0 ? "get_in_seat" : "get_out_seat", b.cls, b.seat.pose === "stand" ? 2 : b.idx);
+    const dur = clip ? clip.duration : 1.9;
+    if (b.door) busy.add(b.door.part);
+    if (b.t < 0) { b.a.outer.visible = b.dir < 0; if (clip) poseActor(b.a, clip, 0, 0); continue; }
     b.a.outer.visible = true;
-    const u = Math.min(1, b.t / dur);
-    poseBoarding(b, b.dir > 0 ? u : 1 - u);
-    if (b.t >= dur + 0.15) {
+    if (clip) poseActor(b.a, clip, Math.min(b.t, dur), dt);
+    if (b.t >= dur) {
       boarders.splice(boarders.indexOf(b), 1);
-      if (b.dir > 0) { seated.push({ a: b.a, idx: b.idx, seat: b.seat }); attachSeated(seated[seated.length - 1]); }
-      else { scene.remove(b.a.outer); actors.splice(actors.indexOf(b.a), 1); }
+      if (b.dir > 0) { const s = { a: b.a, cls: b.cls, idx: b.idx, seat: b.seat }; seated.push(s); attachSeated(s); }
+      else { b.a.outer.parent.remove(b.a.outer); actors.splice(actors.indexOf(b.a), 1); }
       updateBoardInfo();
     }
   }
-  if (VL.doors === "closed") for (const d of V.doors) doorTo(d, busyDoors.has(d.part));
-  for (const s of seated) poseSeated(s);
+  if (VL.doors === "closed") for (const d of V.doors) doorTo(d, busy.has(d.part));
+  for (const s of seated) poseSeated(s, dt);
 }
-// boarding pose: the motion library's humveeBoardPose (rig rotations + root) or its baked clips
-function poseBoarding(b, u) {
-  const kind = b.dir > 0 ? "get_in_seat" : "get_out_seat", tt = (b.dir > 0 ? u : 1 - u) * 1.9;
-  const clip = boardClip(kind);
-  if (clip) { placeAtEntry(b, 0); poseActor(b.a, clip, b.dir > 0 ? u * clip.duration : (1 - u) * clip.duration, 0); return; }
-  if (typeof humveeBoardPose === "function") { applyBoardPose(b.a, humveeBoardPose("get_in", u, worldDoor(b.door), b.seat)); return; }
-}
-function poseSeated(s) {
+function attachSeated(s) { V.rig.add(s.a.outer); s.a.outer.position.set(0, -CG_Y, 0); s.a.outer.rotation.set(0, 0, 0); }
+function poseSeated(s, dt) {
   if (s.a.outer.parent !== V.rig) attachSeated(s);
-  const kind = s.seat.pose === "stand" ? "turret_stand" : "seated_idle", clip = boardClip(kind);
-  if (clip) { s.a.outer.position.set(s.seat.pos[0], s.seat.pos[1] - CG_Y - (clip.hip || 0), s.seat.pos[2]); poseActor(s.a, clip, VL.t, 0); return; }
-  if (typeof humveeBoardPose === "function") { const P = humveeBoardPose(s.seat.pose === "stand" ? "turret_stand" : "seated_idle", 1, worldDoor(doorFor(s.seat)), s.seat); applyBoardPose(s.a, P, true); }
-}
-function placeAtEntry(b, u) { const e = b.door.entry; b.a.outer.position.set(e[0], 0, e[2]); b.a.outer.rotation.y = 0; }
-function worldDoor(d) { return { hinge: d.hinge || [0, 0, 0], entry: d.entry, side: d.side, part: d.part }; }
-function applyBoardPose(a, P, inVehicle) {
-  const G = a.G;
-  SLOTS.forEach(s => { const r = (P.rot && P.rot[s]) || [0, 0, 0]; G[s].rotation.set(r[0], r[1], r[2], "XYZ"); });
-  if (inVehicle) { if (a.outer.parent !== V.rig) V.rig.add(a.outer); a.outer.position.set(P.rootPos[0], P.rootPos[1] - CG_Y, P.rootPos[2]); }
-  else { if (a.outer.parent !== scene) scene.add(a.outer); a.outer.position.set(P.rootPos[0], P.rootPos[1], P.rootPos[2]); }
-  a.outer.rotation.set(0, P.rootYaw || 0, 0);
-  a.root.position.set(0, 0, 0); a.root.rotation.set(0, 0, 0);
-  if (G.weapon && P.weaponMount) G.weapon.rotation.set(P.weaponMount[0], P.weaponMount[1], P.weaponMount[2], "XYZ");
+  const clip = boardClip(s.seat.pose === "stand" ? "turret_stand" : "seated_idle", s.cls, s.seat.pose === "stand" ? 2 : s.idx);
+  if (clip) poseActor(s.a, clip, VL.t, dt || 0);
 }
 
 // ---------------------------------------------------------------- panel
