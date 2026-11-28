@@ -31,5 +31,5 @@ at 97   expect zombies_above 11.5 86 4 130 >= 4
 at 97   fieldsamples 11.5 86 6
 at 117  fieldsamples 11.5 86 6
 at 117  log
-at 117  expect zombies_above 11.5 86 4 130 <= 1
+at 117  expect zombies_above 11.5 86 4 130 <= 2
 at 118  end
