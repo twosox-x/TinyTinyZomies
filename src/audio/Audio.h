@@ -46,6 +46,7 @@ float getMasterVolume();
 struct Stats {
     uint64_t emitted[(size_t)Ev::Count] = {};
     uint64_t uiPlayed = 0, started = 0, rateLimited = 0, culledFar = 0, stolen = 0, dropped = 0, missing = 0;
+    uint64_t stolenImportant = 0, droppedImportant = 0;   // prio >= 4 (explosions, UI, alerts, collapses): must stay 0
     int peakVoices = 0, clips = 0, sounds = 0;
     uint64_t framesMixed = 0;
     bool enabled = false, deviceOpen = false;

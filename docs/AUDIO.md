@@ -71,3 +71,25 @@ All marked `// [SOUND HOOK]`, one line each:
 - "Ammo!": no CC0 recording exists (OpenGameArt searched again 2026-11-28). CalloutAmmo plays a short radio squelch with
   the miniaturised "Reloading!" / "Call for backup!" lines. Reload, EmptyClick, SoldierHurt and callouts are produced by
   session C in its own files.
+
+## How to test on a Mac
+Build (once): `cmake -S . -B build -G Xcode` then `cmake --build build --config Release`. Sound uses CoreAudio through
+SDL3; nothing else to install. Assets load from `assets/audio/sfx` (102 sounds) and `assets/audio/music` relative to the
+repo, so start the game from the repo root.
+
+- Play with sound: `./build/Release/ttz --map city --game`
+- Without sound: add `--no-audio` (every audio call becomes a no-op; gameplay is identical, see the counters below).
+- Hear a night base / day-night sting quickly: `--tod 17.9 --tod-speed 10` (crosses 18:00 within seconds).
+- Music: The Infection starts 5 s after launch, plays once (3:15), fades out, then 15 min without music (tune in
+  `assets/audio/music/music.json`: `playlist.gapSeconds`, `fadeOutSeconds`, `startDelaySeconds`, `musicVolumeDb`).
+- Volume: there are no volume hotkeys. The pause menu's settings have a Music slider; Master / Sfx / Voice / Ambience /
+  UI sliders come with session E's settings menu (API: `audio::setBusVolume`, `audio::setMasterVolume`). Use the macOS
+  volume keys for the overall level.
+- What to listen for: zoom in on a squad (individual squeaky voices, shots, footsteps), zoom out over a horde (the
+  swarm gets quieter and muffled), blow up cars (single pop vs. chain reaction with the deep layer), drop a supply
+  crate / container (plane, parachute, landing), build a generator + floodlight at night, let zombies hit a wall.
+- Headless check (no speakers needed): add `--headless --count 1 --game-sync --game-script tests/game/b1_combat_loop.txt`;
+  at exit the log prints `audio: stats ...` (voices, rate limits, stolen / dropped) and `audio: events ...` (one counter
+  per sound event). `tests/game/audio_horde_stress.txt` runs ~2000 zombies against three squads.
+- Unit tests (build lines inside the files): `tests/audio/music_director_test.cpp` (playlist timing) and
+  `tests/audio/voice_limit_test.cpp` (48-voice saturation: explosions / UI / alerts are never stolen or dropped).
