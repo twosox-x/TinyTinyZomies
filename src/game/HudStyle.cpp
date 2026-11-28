@@ -123,6 +123,7 @@ const char* iconName(UiIcon i) {
     case UiIcon::Halt: return "halt";              case UiIcon::Run: return "run";
     case UiIcon::Walk: return "walk";              case UiIcon::Burn: return "burn";
     case UiIcon::Build: return "build";            case UiIcon::Undo: return "undo";
+    case UiIcon::ShootCar: return "target";        case UiIcon::TakeFuel: return "fuel";
     default: return nullptr;
     }
 }

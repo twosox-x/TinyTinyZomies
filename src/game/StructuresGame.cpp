@@ -246,6 +246,32 @@ void installStructures(GameWorld& w, AppState& app) {
 // car hover menu (engineers selected): Disassemble (= the clearing job, fuel to the base) + Siphon fuel. Installed
 // after GameUI's built-ins so it replaces the plain "car.clear" provider (same id).
 void installStructureHover(GameWorld& w) {
+    // owner R16 #15: any selected squad can shoot a parked car to destroy it, or take one jerrycan of fuel to the stash
+    w.ui().registerHoverProvider("car.squad", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
+        const auto& sel = u.ui.selectionConst().squads;
+        if (sel.empty() || !u.ctx.cfg) return false;
+        const uint32_t v = u.app.vehicles.parkedAt(g.x, g.z, u.ctx.cfg->engineer.carSearch);
+        if (v == UINT32_MAX) return false;
+        const uint64_t key = 0x100000000ull | v;
+        if (m.key && m.key != key) return false;   // another object owns the menu
+        float cx, cz, hx, hz, yaw;
+        u.app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
+        if (!m.key) { m.title = "Parked vehicle"; m.anchor = {cx, g.y + 1.6f, cz}; m.key = key; }
+        const V3 at{cx, g.y, cz};
+        const float litres = w.fuel().litresLeft(u.ctx, v);
+        UiHoverEntry s;
+        s.label = "Shoot to destroy"; s.icon = UiIcon::ShootCar;
+        s.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::ShootCar; c.pos = at; c.squads = x.ui.selectionConst().squads; x.out.push(c); };
+        m.entries.push_back(s);
+        UiHoverEntry f;
+        f.label = "Take fuel (one jerrycan per squad)"; f.icon = UiIcon::TakeFuel;
+        f.enabled = litres > 0.f && w.structures().storeFor(at) >= 0;
+        f.why = litres <= 0.f ? "No fuel left in this car" : "Build a fuel store first";
+        f.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::TakeFuel; c.pos = at; c.squads = x.ui.selectionConst().squads; x.out.push(c); };
+        m.entries.push_back(f);
+        return true;
+    });
+
     // v2 HUD: info card at a hovered structure (tower / generator / floodlight / fuel store), shown when no action menu
     // owns the object. Read-only: the title carries the key numbers, nothing is clickable.
     w.ui().registerHoverProvider("struct.info", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
