@@ -108,6 +108,9 @@ public:
     // Q / E never turn the camera while a placement / targeting tool is active (they rotate the placement where it has one).
     bool rotatesWithQE() const { return tool_ != Tool::Select; }
     bool pauseMenuOpen() const { return pauseMenu_; }
+    // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
+    // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
+    void openMenu(int page) { menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
     float gateYaw() const { return gateYaw_; }
     void setWallMode(uint8_t type, bool gate) { tool_ = Tool::BuildWall; wallType_ = type; wallGate_ = gate; wallPts_.clear(); forced_ = false; }
     void forceWallPreview(const std::vector<V3>& pts, uint8_t type, bool gate);   // scripts / captures
@@ -148,6 +151,13 @@ private:
     bool mainMenu_ = false, mainMenuDone_ = false;   // main menu once at start (never headless)
     float busVol_[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}, uiScaleDrag_ = -1.f;   // pause settings: master + 5 audio buses
     bool busMute_[6] = {false, false, false, false, false, false};
+    bool menuForced_ = false;       // opened by a script (stays open while the sim runs)
+    bool settingsLoaded_ = false;   // settings.json applied (windowed runs only)
+    float uiScaleUser_ = 0.f;       // 0 = automatic (display scale), else the user's UI scale
+    std::string settingsSnap_;      // last saved settings text (save on change)
+    void loadSettings(AppState& app);
+    void saveSettings(AppState& app);
+    std::string settingsText(const AppState& app) const;
     const UiAction* cardForDigit(int n) const;   // n-th (0-based) card of the active tab (number keys)
     int digitOf(const UiAction& a) const;        // its number key 1-9 (0: none)
     std::vector<float> hudRects_;   // x0 y0 x1 y1 of this frame's HUD panels (labels never cover them)

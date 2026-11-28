@@ -236,7 +236,7 @@ void installStructureHover(GameWorld& w) {
         if (T.build < 1.f) std::snprintf(t, sizeof(t), "%s  building %d%%", structureName(T.kind), (int)(T.build * 100.f));
         else switch (T.kind) {
         case StructureKind::Tower:
-            std::snprintf(t, sizeof(t), "Defense tower  %d/%d  %d%%", w.structures().occupants(best), sc.towerCapacity, (int)(T.health * 100.f)); break;
+            std::snprintf(t, sizeof(t), "Defense tower  %d/%d  %d%%", w.structures().occupants(best), sc.towerCapacity, (int)std::lround(100.f * T.health / std::max(1.f, sc.towerHealth))); break;
         case StructureKind::Generator: {
             const float burn = sc.generatorBurn + sc.burnPerLight * (float)T.powered;
             std::snprintf(t, sizeof(t), "Generator  %.0f l  %.0f min  %d lights%s", T.tank, burn > 0.f ? T.tank / burn / 60.f : 0.f, T.powered, T.running ? "" : "  off");

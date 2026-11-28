@@ -397,10 +397,13 @@ bool GameScript::tick(GameWorld& world, double time) {
                 if (c < 0) { bad("ui tab: unknown category"); continue; }
                 ui.setCategory((UiCategory)c);
             } else if (a[0] == "tip" && a.size() >= 2) ui.forceTip = a[1] == "off" ? std::string() : a[1];
-            else if (a[0] == "hover" && a.size() >= 2) {
+            else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
+                ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
+            } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
                 V3 p{f(a, 1), 0, f(a, 2)};
-                const uint32_t v = app->vehicles.parkedAt(p.x, p.z, 8.f);   // snap onto the nearest parked vehicle (8 m)
+                const bool exact = a.size() >= 4 && a[3] == "exact";   // ui hover X Z exact: no snap onto a parked vehicle
+                const uint32_t v = exact ? UINT32_MAX : app->vehicles.parkedAt(p.x, p.z, 8.f);   // snap onto the nearest parked vehicle (8 m)
                 if (v != UINT32_MAX) { float hx, hz, yaw; app->vehicles.groundBox(v, p.x, p.z, hx, hz, yaw); }
                 if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
                 ui.forcePreview(Tool::Select, p);

@@ -9,6 +9,11 @@
 #include "app/App.h"
 #include "imgui.h"
 
+#include <SDL3/SDL.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -165,11 +170,78 @@ const std::vector<KGroup>& keyGroups() {
 }
 } // namespace
 
+// ---- persisted settings: <SDL pref path>/settings.json (volumes, mutes, UI scale, DOF, clouds) ---------------------
+// Windowed runs only: headless tests and captures always start from the defaults.
+static std::string settingsFile() {
+    char* d = SDL_GetPrefPath("TinyTinyZombies", "TinyTinyZombies");
+    if (!d) return std::string();
+    std::string p = std::string(d) + "settings.json";
+    SDL_free(d);
+    return p;
+}
+std::string GameUI::settingsText(const AppState& app) const {
+    std::ostringstream o;
+    o << "{\n  \"version\": 1,\n  \"volume\": [";
+    for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << busVol_[k];
+    o << "],\n  \"mute\": [";
+    for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << (busMute_[k] ? 1 : 0);
+    o << "],\n  \"uiScale\": " << uiScaleUser_ << ",\n  \"dof\": " << (app.renderSettings.tiltShift ? 1 : 0)
+      << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0) << "\n}\n";
+    return o.str();
+}
+static void applyAudio(const float* vol, const bool* mute) {
+    static const audio::Bus kBus[6] = {audio::Bus::Count, audio::Bus::Sfx, audio::Bus::Voice, audio::Bus::Amb, audio::Bus::Ui, audio::Bus::Music};
+    for (int k = 0; k < 6; ++k) {
+        const float v = mute[k] ? 0.f : vol[k];
+        if (k == 0) audio::setMasterVolume(v); else audio::setBusVolume(kBus[k], v);
+    }
+}
+void GameUI::loadSettings(AppState& app) {
+    settingsLoaded_ = true;
+    const std::string path = settingsFile();
+    std::ifstream f(path);
+    if (!f.good()) { settingsSnap_ = settingsText(app); return; }
+    std::stringstream ss; ss << f.rdbuf(); const std::string j = ss.str();
+    auto arr = [&](const char* key, float* out, int n) {   // tiny reader for this file's own format
+        const size_t p = j.find(std::string("\"") + key + "\"");
+        if (p == std::string::npos) return;
+        size_t q = j.find('[', p);
+        for (int k = 0; k < n && q != std::string::npos; ++k) { out[k] = std::strtof(j.c_str() + q + 1, nullptr); q = j.find(',', q + 1); if (q != std::string::npos && q > j.find(']', p)) break; }
+    };
+    auto num = [&](const char* key, float def) {
+        const size_t p = j.find(std::string("\"") + key + "\"");
+        if (p == std::string::npos) return def;
+        const size_t c = j.find(':', p);
+        return c == std::string::npos ? def : std::strtof(j.c_str() + c + 1, nullptr);
+    };
+    float vol[6] = {1, 1, 1, 1, 1, 1}, mute[6] = {0, 0, 0, 0, 0, 0};
+    arr("volume", vol, 6); arr("mute", mute, 6);
+    for (int k = 0; k < 6; ++k) { busVol_[k] = std::clamp(vol[k], 0.f, 1.f); busMute_[k] = mute[k] > 0.5f; }
+    applyAudio(busVol_, busMute_);
+    uiScaleUser_ = std::clamp(num("uiScale", 0.f), 0.f, 2.f);
+    if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
+    app.renderSettings.tiltShift = num("dof", app.renderSettings.tiltShift ? 1.f : 0.f) > 0.5f;
+    app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
+    settingsSnap_ = settingsText(app);
+    std::printf("settings: loaded %s\n", path.c_str());
+}
+void GameUI::saveSettings(AppState& app) {
+    const std::string t = settingsText(app);
+    if (t == settingsSnap_) return;
+    const std::string path = settingsFile();
+    if (path.empty()) return;
+    std::ofstream f(path, std::ios::trunc);
+    if (f.good()) { f << t; settingsSnap_ = t; }
+}
+
 void GameUI::drawMenus(AppState& app) {
+    if (!settingsLoaded_ && app.window) loadSettings(app);
+    if (app.window && settingsLoaded_ && pauseMenu_ && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
     // the main menu: once at the start of a windowed game (app.window null = headless: never)
     if (!mainMenuDone_) { mainMenuDone_ = true; if (app.window) { mainMenu_ = true; menuConfirm_ = 0; } }
     if (!mainMenu_) {
-        if (pauseMenu_ && !app.paused) pauseMenu_ = false;   // unpaused elsewhere (Space)
+        if (pauseMenu_ && !app.paused && !menuForced_) pauseMenu_ = false;   // unpaused elsewhere (Space)
+        if (!pauseMenu_) menuForced_ = false;
         if (pauseMenu_ != pauseWasOpen_) {
             audio::ui(pauseMenu_ ? "ui_pause_open" : "ui_pause_close");   // [UI SOUND via D's audio::ui]
             pauseWasOpen_ = pauseMenu_;
@@ -296,7 +368,7 @@ void GameUI::drawMenus(AppState& app) {
         float t = std::clamp((cur - lo) / (hi - lo), 0.f, 1.f);
         bool rel = false;
         if (slider(dl, "##set_uiscale", cx + labelW, sy, sw, t, false, &rel)) uiScaleDrag_ = std::round((lo + t * (hi - lo)) * 20.f) / 20.f;
-        if (rel && uiScaleDrag_ > 0.f) { ImGui::GetStyle().FontScaleMain = uiScaleDrag_; uiScaleDrag_ = -1.f; audio::ui("ui_select"); }
+        if (rel && uiScaleDrag_ > 0.f) { ImGui::GetStyle().FontScaleMain = uiScaleUser_ = uiScaleDrag_; uiScaleDrag_ = -1.f; audio::ui("ui_select"); }
         char sc[16]; std::snprintf(sc, sizeof(sc), "%.2fx", uiScaleDrag_ > 0.f ? uiScaleDrag_ : ImGui::GetStyle().FontScaleMain);
         mtext(dl, mF, cx + labelW + sw + 14 * mS, sy, hs::kDim, 14.f, sc);
         sy += 44 * mS;
@@ -311,7 +383,7 @@ void GameUI::drawMenus(AppState& app) {
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim)) { audio::ui("ui_select"); pausePage_ = 2; }
     } else if (pausePage_ == 2) {   // ---- key bindings (static reference) -----------------------------------------
         const auto& G = keyGroups();
-        const float colW = std::min(300 * mS, (D.x - cx - 16 * mS) / 3.f), keyW = 120 * mS;
+        const float colW = std::min(330 * mS, (D.x - cx - 16 * mS) / 3.f), keyW = std::min(165 * mS, colW * 0.5f);   // widest key run (Ctrl Shift 1 9) fits before the text
         float colY[3] = {top + 4 * mS, top + 4 * mS, top + 4 * mS};
         const int colOf[5] = {0, 0, 1, 2, 2};
         for (size_t gi = 0; gi < G.size(); ++gi) {
