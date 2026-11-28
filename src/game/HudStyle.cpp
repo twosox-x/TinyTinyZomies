@@ -163,8 +163,10 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     if (t.ring >= 0.f) ring(dl, c, h + 2.f * S, (t.size < 36 ? 2.f : 3.f) * S, t.ring, t.ringCol ? t.ringCol : (t.ring > 0.6f ? kOk : t.ring > 0.3f ? kWarn : kBad));
     const ImU32 ic = t.on ? kInk : t.off ? kMute : kBone;
     const bool keyed = t.key && *t.key;
-    const float iconF = keyed ? (t.size < 34.f ? 0.48f : 0.56f) : 0.62f;   // keyed tokens: smaller glyph, nudged off the badge
-    const ImVec2 ic0 = keyed ? ImVec2(c.x + sz * 0.08f, c.y + sz * 0.08f) : c;
+    const bool small = t.size < 34.f;
+    const float iconF = keyed ? (small ? 0.44f : 0.56f) : 0.62f;   // keyed tokens: smaller glyph, nudged off the badge
+    const float nud = keyed ? (small ? 0.13f : 0.08f) : 0.f;
+    const ImVec2 ic0(c.x + sz * nud, c.y + sz * nud);
     if (iconN && !icon(dl, iconN, ic0, sz * iconF, ic)) {   // atlas missing: a drawn diamond instead of an empty face
         const float r = sz * 0.2f;
         dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), ic);
