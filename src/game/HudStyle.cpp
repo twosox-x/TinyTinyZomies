@@ -162,8 +162,10 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     if (t.on) dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), IM_COL32(244, 183, 64, (int)(70 + 50 * std::sin(gTime * 2.6f))), rnd, 0, 3.f * S);
     if (t.ring >= 0.f) ring(dl, c, h + 2.f * S, (t.size < 36 ? 2.f : 3.f) * S, t.ring, t.ringCol ? t.ringCol : (t.ring > 0.6f ? kOk : t.ring > 0.3f ? kWarn : kBad));
     const ImU32 ic = t.on ? kInk : t.off ? kMute : kBone;
-    const float iconF = (t.key && *t.key && t.size < 34.f) ? 0.54f : 0.62f;   // small keyed tokens: glyph clear of the badge
-    if (iconN && !icon(dl, iconN, c, sz * iconF, ic)) {   // atlas missing: a drawn diamond instead of an empty face
+    const bool keyed = t.key && *t.key;
+    const float iconF = keyed ? (t.size < 34.f ? 0.48f : 0.56f) : 0.62f;   // keyed tokens: smaller glyph, nudged off the badge
+    const ImVec2 ic0 = keyed ? ImVec2(c.x + sz * 0.08f, c.y + sz * 0.08f) : c;
+    if (iconN && !icon(dl, iconN, ic0, sz * iconF, ic)) {   // atlas missing: a drawn diamond instead of an empty face
         const float r = sz * 0.2f;
         dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), ic);
     }
@@ -180,11 +182,11 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
             ++warned; std::fprintf(stderr, "hud: WARNING %s badge clipped at (%.0f, %.0f)\n", what, p0.x, p0.y);
         }
     };
-    if (t.key && *t.key) {
-        const float px = 10.f * S; const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0, t.key);
-        const float kw = std::max(13 * S, ts.x + 6 * S), kh = 13 * S;
-        const ImVec2 ka(a.x - kw * 0.45f, a.y - kh * 0.45f), kb(ka.x + kw, ka.y + kh);   // centred on the corner, outside the icon
-        dl->AddRectFilled(ImVec2(ka.x - 1, ka.y - 1), ImVec2(kb.x + 1, kb.y + 1), IM_COL32(0, 0, 0, 160), 3 * S);
+    if (t.key && *t.key) {   // key badge fully INSIDE the top-left corner (the glyph is nudged away from it)
+        const float px = 9.5f * S; const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0, t.key);
+        const float kw = std::max(12 * S, ts.x + 5 * S), kh = 12 * S, in = t.round ? h * 0.22f : 2 * S;
+        const ImVec2 ka(a.x + in, a.y + in), kb(ka.x + kw, ka.y + kh);
+        dl->AddRectFilled(ImVec2(ka.x - 1, ka.y - 1), ImVec2(kb.x + 1, kb.y + 1), IM_COL32(0, 0, 0, 170), 3 * S);
         dl->AddRectFilled(ka, kb, t.off ? kMute : kBone, 2 * S);
         dl->AddText(f, px, ImVec2((ka.x + kb.x - ts.x) * 0.5f, (ka.y + kb.y - ts.y) * 0.5f), kInk, t.key);
         checkClip(ka, kb, "key");

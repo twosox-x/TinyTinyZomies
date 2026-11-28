@@ -1026,7 +1026,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
                 text(dl, tc.x - sz.x * 0.5f, by, withA(A.comingLater ? kFaint : afford ? kKhaki : kBad, fade), 11.f, cs.c_str());
             }
             if ((hov || tipForced) && (fade > 0.5f)) {
-                if (tipForced) ImGui::SetNextWindowPos(ImVec2(x, cy0 - 8 * S), ImGuiCond_Always, ImVec2(0.f, 1.f));
+                ImGui::SetNextWindowPos(ImVec2(std::max(6 * S, x), a.y - 6 * S), ImGuiCond_Always, ImVec2(0.f, 1.f));   // always above the whole dock (tabs included), never over HUD chrome
                 tipBegin();
                 ImGui::PushFont(F, 14.f);
                 ImGui::TextColored(v4(kSand), "%s", A.label.c_str());
