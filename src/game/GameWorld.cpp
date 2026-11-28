@@ -114,6 +114,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
+    buildings_.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
     buildings_.bakedTop = [&app](float x, float z) { return app.vehicles.groundAt(x, z); };
     buildings_.propBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) { app.cityRenderer.propBoxes(x0, z0, x1, z1, o); };
     buildings_.resident = [&app](float x0, float z0, float x1, float z1) { return app.vehicles.windowCovers(x0, z0, x1, z1); };

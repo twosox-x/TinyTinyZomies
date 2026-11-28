@@ -152,7 +152,8 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
     footprintOutline(app, B, B.y0 + 0.1f, IM_COL32(232, 224, 190, 90), 1.f);
     for (const Opening& o : B.openings) {
         ImVec2 s;
-        if (o.type != OpeningType::Door || !project(app, o.pos + V3{0, 1.2f, 0}, s)) continue;
+        // open doors only: no ring marker over a barricade (owner round 16)
+        if (o.type != OpeningType::Door || !o.open() || !project(app, o.pos + V3{0, 1.2f, 0}, s)) continue;
         dl->AddCircle(s, 6.f, o.open() ? IM_COL32(232, 224, 190, 200) : IM_COL32(200, 150, 80, 230), 12, 2.f);
     }
     for (const FiringPosition& f : B.firing) {
@@ -642,7 +643,7 @@ void shutdownBuildingRender(AppState& app) {
 namespace {
 // Approved prop scaled to fit an opening (kind 2 deformed-prop instances: xz scale sxz, height scale sy; the prop's
 // local +z points out of the facade, its back face at z = 0 sits on the given plane point).
-// tint: 0 none, 1 light tan (planks), 2 plate grey, 3 heavy steel, 4 dark backing board - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
+// tint: 0 none, 1 light tan (planks), 2 plate grey, 3 heavy steel, 4 dark backing board, 5 warm work light (emissive) - draw-time palette in shaders/city.vert (pos.w = 4 + tint)
 void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, float sy, int tint = 0) {
     const MilitaryLibrary& lib = mil.library();
     if (prop < 0 || prop >= (int)lib.props.size()) return;
@@ -666,7 +667,7 @@ void putScaled(MilitaryRenderer& mil, int prop, V3 o, float yaw, float sxz, floa
 void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const BuildingPlay& bp, AppState* app) {
     struct Ids {
         bool init = false;
-        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit;
+        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp;
     };
     static Ids P;
     if (!P.init) {
@@ -683,7 +684,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         P.ammo = mil.findProp("garrison_ammo_stack"); P.antenna = mil.findProp("garrison_antenna");
         P.awning = mil.findProp("hospital_awning"); P.stretcher = mil.findProp("hospital_stretcher"); P.crate = mil.findProp("hospital_crate");
         P.cot = mil.findProp("hospital_cot");
-        P.steel = mil.findProp("fort_steel_plate"); P.slit = mil.findProp("fort_slit_wall");
+        P.steel = mil.findProp("fort_steel_plate"); P.slit = mil.findProp("fort_slit_wall"); P.lamp = mil.findProp("crate_ammo");
     }
     // approved prop sizes (assets/military/props.json bounds): x width, height; back face at z = 0
     static const float kDoorW[3] = {1.7f, 1.4f, 1.4f}, kDoorH = 2.65f, kWinW[3] = {1.6f, 1.3f, 1.3f}, kWinH = 2.05f, kSteelW = 1.3f, kSteelH = 2.0f;
@@ -730,9 +731,15 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         }
         // entrance sandbags / L3 perimeter: placed (clearance checked, re-placed) and stamped by BuildingPlay::fortify
         for (const Building::FortPiece& p : B.fortPieces) {
+            if (p.kind == 2) {   // work light: a small warm lamp housing (approved crate scaled down, emissive tint 5)
+                putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy, 5);
+                if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.6f, p.pos.z, 7.f, 1.f, 0.74f, 0.42f, 1.6f});
+                continue;
+            }
             const int prop = p.kind == 0 ? P.roofPos : P.slit;
-            if (p.scale == 1.f) mil.addProp(prop, p.pos, p.yaw);
-            else putScaled(mil, prop, p.pos, p.yaw, p.scale, p.scale);
+            const float sy = p.kind == 0 ? p.scale : p.sy;
+            if (p.scale == 1.f && sy == 1.f) mil.addProp(prop, p.pos, p.yaw);
+            else putScaled(mil, prop, p.pos, p.yaw, p.scale, sy);
         }
         // nests / roof rings at firing positions; occupied roof edges get the approved sandbag roof position. Window
         // nests stand on the room floor behind the reveal (front course against the wall, the soldier inside the U);

@@ -1,0 +1,62 @@
+# Owner round 16 item 2 (garrison fortifications): review screenshots of the redesigned composition (continuous sandbag
+# walls on the street frontage with door gaps, barricades in the openings, window covers, roof posts, L3 baffles and
+# the work light) on a house, a mid-rise and a 39-floor tower lobby, L0 and L3, at 45 m and 110 m.
+#   night: ./build/ttz --map city --game --headless --count 1 --game-sync --time 23 --tod-paused --game-script tests/game/r16_fort_review.txt
+# Screenshot verbs only plus a few structural checks (the b6_* tests carry the gameplay checks).
+at 0.1  camera 20 90 0.6 0.9 80
+# ---- mid-rise
+at 1    bselect 24 93.2
+at 1    bcapture
+at 1    camera 28 109 0.25 0.7 45
+at 3.1  camera 28 109 0.25 0.8 110
+at 5.1  bfortify free
+at 5.5  bfortify free
+at 6    bfortify free
+at 6.5  expect building defence == 3
+at 6.5  expect building fortpieces >= 6
+at 6.5  camera 28 109 0.25 0.7 45
+at 7.6   bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 8    shot docs/review/r16/night_midrise_L3_45.png
+at 8.02  bselect 24 93.2
+at 8.1  camera 28 109 0.25 0.8 110
+at 9.6   bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 10   shot docs/review/r16/night_midrise_L3_110.png
+at 10.02 bselect 24 93.2
+# ---- 39-floor tower lobby
+at 10.5 bselect 8.2 95.1
+at 10.5 bcapture
+at 10.5 camera 3.6 74.4 -2.6 0.7 45
+at 12.6 camera 3.6 74.4 -2.6 0.8 110
+at 14.6 bfortify free
+at 15   bfortify free
+at 15.5 bfortify free
+at 16   expect building defence == 3
+at 16   expect building fortpieces >= 6
+at 16   camera 3.6 74.4 -2.6 0.7 45
+at 17.6  bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 18   shot docs/review/r16/night_tower_L3_45.png
+at 18.02 bselect 8.2 95.1
+at 18.1 camera 3.6 74.4 -2.6 0.8 110
+at 19.6  bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 20   shot docs/review/r16/night_tower_L3_110.png
+at 20.02 bselect 8.2 95.1
+# ---- house (suburbs)
+at 20.5 camera -245 452 0.6 0.8 60
+at 24   bselect -252.5 453
+at 24   bcapture
+at 24   camera -252 452.8 1.4 0.7 45
+at 26.1 camera -252 452.8 1.4 0.8 110
+at 28.1 bfortify free
+at 28.5 bfortify free
+at 29   bfortify free
+at 29.5 expect building defence == 3
+at 29.5 expect building fortpieces >= 3
+at 29.5 camera -252 452.8 1.4 0.7 45
+at 30.6  bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 31   shot docs/review/r16/night_house_L3_45.png
+at 31.02 bselect -252.5 453
+at 31.1 camera -252 452.8 1.4 0.8 110
+at 32.6  bselect 9999 9999                        # nothing selected: no outline / card in the shot
+at 33   shot docs/review/r16/night_house_L3_110.png
+at 33.02 bselect -252.5 453
+at 34   end

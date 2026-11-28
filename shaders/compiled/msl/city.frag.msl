@@ -1233,6 +1233,10 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _157 [[buffer
         }
         col += (m.albedo.xyz * e);
     }
+    if (in.vPaint.w > 2.5)
+    {
+        col += (float3(1.0, 0.7200000286102294921875, 0.4000000059604644775390625) * (0.1500000059604644775390625 + (2.599999904632568359375 * _157.todP.x)));
+    }
     float3 param_36 = col;
     float3 param_37 = in.vWorld;
     out.outColor = finishA(param_36, param_37, _157);
