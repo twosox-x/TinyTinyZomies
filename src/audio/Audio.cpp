@@ -76,14 +76,14 @@ const Map kMap[(size_t)Ev::Count] = {
     {"chute_deploy", Bus::Sfx, Cls::Individual, -2, 0.15f, 3, 1},
     {"", Bus::Sfx, Cls::Weapon, 0, 0, 0, 0},                            // Flame: loop driven
     {"flame_stop", Bus::Sfx, Cls::Weapon, -2, 0.3f, 2, 2},
-    {"vo_contact", Bus::Voice, Cls::Individual, 0, 1.2f, 2, 3},
-    {"vo_ammo", Bus::Voice, Cls::Individual, 0, 1.2f, 2, 3},
-    {"vo_kill", Bus::Voice, Cls::Individual, 0, 1.0f, 2, 3},
-    {"vo_panic", Bus::Voice, Cls::Individual, 0, 1.2f, 2, 3},
-    {"vo_orders", Bus::Voice, Cls::Individual, 0, 0.8f, 2, 3},
-    {"vo_hurt", Bus::Voice, Cls::Individual, -1, 0.3f, 3, 2},
+    {"vo_contact", Bus::Voice, Cls::Individual, 0, 8.f, 1, 3},      // R16: global spacing, callouts are seasoning
+    {"vo_ammo", Bus::Voice, Cls::Individual, 0, 20.f, 1, 3},
+    {"vo_kill", Bus::Voice, Cls::Individual, 0, 6.f, 1, 3},
+    {"vo_panic", Bus::Voice, Cls::Individual, -2, 25.f, 1, 3},       // R16 #12 / #17: rare
+    {"vo_orders", Bus::Voice, Cls::Individual, 0, 4.f, 1, 3},
+    {"vo_hurt", Bus::Voice, Cls::Individual, -3, 3.f, 1, 2},
     {"vo_death", Bus::Voice, Cls::Individual, 0, 0.3f, 3, 3},
-    {"radio_chirp", Bus::Voice, Cls::Individual, -3, 2.f, 1, 2},
+    {"radio_chirp", Bus::Voice, Cls::Individual, -6, 30.f, 1, 2},
     {"gen_start", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
     {"gen_stop", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
     {"gen_out_of_fuel", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
@@ -361,7 +361,7 @@ void updateLoops(float dt) {
     T[L_HordeS] = smooth01(n, 0.f, 25.f) * (1.f - hn) * 0.8f;                       // a street group, close up
     T[L_HordeM] = smooth01(n, 15.f, 300.f) * (1.f - 0.6f * hn) * 0.75f * far;
     T[L_HordeL] = smooth01(n, 150.f, 2500.f) * (0.15f + 0.35f * hn) * far;        // the swarm roar from above
-    T[L_March] = std::clamp(S->stepRate / 25.f, 0.f, 1.f) * (0.35f + 0.65f * hn) * 0.7f;
+    T[L_March] = smooth01(S->stepRate, 6.f, 40.f) * (0.35f + 0.65f * hn) * 0.7f;   // a crowd on the move, not 2 soldiers
     T[L_Day] = S->night ? 0.f : 0.8f - 0.25f * hn;
     T[L_Night] = S->night ? 0.8f - 0.25f * hn : 0.f;
     const bool flame = S->now - S->lastFlame < 0.25;
@@ -404,7 +404,6 @@ void doEmit(Ev e, V3 pos, float intensity) {
     if (S->now - last < gap || (alert && S->now - S->lastAlertAny < kAlertAnyGap)) { ++S->st.rateLimited; return; }
     last = S->now;
     if (alert) S->lastAlertAny = S->now;
-    if (e == Ev::CalloutAmmo) playMapped(Ev::Radio, pos, 0.8f);   // "Ammo!" = radio squelch + the callout
     if (e == Ev::Explosion) {
         auto& b = S->blasts;
         b.erase(std::remove_if(b.begin(), b.end(), [](double t) { return S->now - t > 2.0; }), b.end());

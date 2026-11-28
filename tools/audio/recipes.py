@@ -486,11 +486,10 @@ def _(v):
     return voice(x)
 
 
-@recipe("vo_panic", "Soldiers", "Panic", "\"Please help somebody!\", \"Come on, let's run!\", \"No no no...\", yells (nocturnalvanguard / arcadeparty).", 5, -15)
+@recipe("vo_panic", "Soldiers", "Panic", "R16: male yells only (arcadeparty humanYell, \"Come on, let's run!\"); the pleading lines that read as a screaming girl were removed. Played rarely.", 3, -17)
 def _(v):
-    x = [L("please-help", ""), L("come-on-lets-run", ""), L("what-no-no", ""), L("zombie-skeleton", "humanYell2"), L("zombie-skeleton", "humanYell4")][v]
+    x = [L("come-on-lets-run", ""), L("zombie-skeleton", "humanYell2"), L("zombie-skeleton", "humanYell4")][v]
     return D.cut(voice(x), 2.2, 0.3)
-
 
 @recipe("vo_hurt", "Soldiers", "Hurt", "Pain grunts (qubodup strain/hurt) pitch x1.42.", 4, -16)
 def _(v): return voice(L("15-vocal", f"slightscream-{[1, 4, 8, 12][v]:02d}"))
