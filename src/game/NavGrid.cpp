@@ -32,7 +32,8 @@ void NavGrid::build(const std::vector<float>& heights, int gw, int gh, float ox,
     const size_t n = h_.size();
     g_.assign(n, 0.f); parent_.assign(n, 0); stamp_.assign(n, 0); closed_.assign(n, 0); searchStamp_ = 0;
     computeWalk(0, gh_);
-    computeIslands();
+    min5_.clear();   // new grid: min5 from scratch
+    computeIslands(0, gh_);
     edgeD_.assign(n, kRoofScan); obsD_.assign(n, kRoofScan);
     computeRoof(0, gh_);
     for (Query& q : queries_) q.started = false;   // grid changed: restart searches in flight
@@ -47,7 +48,7 @@ void NavGrid::updateRows(const std::vector<float>& heights, int z0, int rows) {
         for (int j = a; j < b; ++j)
             std::copy(heights.begin() + (size_t)j * gw_, heights.begin() + (size_t)(j + 1) * gw_, shotH_.begin() + (size_t)j * gw_);
     computeWalk(std::max(0, a - 1), std::min(gh_, b + 1));
-    computeIslands();
+    computeIslands(a, b);   // heights changed in rows [a, b) only
     const int R = (int)std::ceil(kRoofScan / cell_) + 3;   // clearances depend on cells up to kRoofScan (+ min5) away
     computeRoof(std::max(0, a - R), std::min(gh_, b + R));
     for (Query& q : queries_) if (!q.done) q.started = false;
@@ -115,12 +116,35 @@ bool NavGrid::vaultLeg(V3 a, V3 b, float& top) const {
     return true;
 }
 
-void NavGrid::computeIslands() {
+void NavGrid::computeIslands(int hz0, int hz1) {
     std::fill(island_.begin(), island_.end(), 0u);
-    computeMin5();
-    std::vector<uint32_t> stack, members, sizes(1, 0);
+    computeMin5(hz0, hz1);
+    std::vector<uint32_t>& stack = islStack_;
+    std::vector<uint32_t>& members = islMembers_;
+    std::vector<uint32_t> sizes(1, 0);
     islandRoof_.assign(1, 0);
     uint32_t next = 1;
+    const uint8_t* W = walk_.data();
+    const float* H = h_.data();
+    uint32_t* I = island_.data();
+    const float up = stepUp_;
+    const bool masked = mask_.size() == h_.size();
+    const uint8_t* M = mask_.data();
+    // step or vault link from cell c towards (di, dj): edge(ci, cj, di, dj) inlined (in bounds, both cells walkable,
+    // the height step within stepUp_), else a vault over a low wall to the landing vaultSpan + 1 cells away
+    auto link = [&](uint32_t c, int ci, int cj, int di, int dj, bool inBounds, uint32_t n) {
+        int s = 0;
+        if (!(inBounds && W[n] && W[c] && !(std::fabs(H[c] - H[n]) > up))) {
+            // vaultSpan's own first-cell rejects, inlined (most failed steps are no vault: a wall, a kerb, the edge)
+            if (!inBounds) return;
+            const float rise = H[n] - H[c];
+            if (rise <= up || rise > kVaultHeight || (masked && (M[n] & 1u))) return;
+            s = vaultSpan(ci, cj, di, dj);
+            if (s <= 0) return;
+            n = (uint32_t)((size_t)(cj + dj * (s + 1)) * gw_ + (size_t)(ci + di * (s + 1)));
+        }
+        if (!I[n]) { I[n] = next; stack.push_back(n); }
+    };
     for (int j = 0; j < gh_; ++j)
         for (int i = 0; i < gw_; ++i) {
             const size_t c0 = (size_t)j * gw_ + i;
@@ -131,15 +155,11 @@ void NavGrid::computeIslands() {
             while (!stack.empty()) {
                 const uint32_t c = stack.back(); stack.pop_back();
                 members.push_back(c);
-                const int ci = (int)(c % gw_), cj = (int)(c / gw_);
-                const int d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                for (auto& o : d) {
-                    int s = 0;
-                    if (edge(ci, cj, o[0], o[1]) || (s = vaultSpan(ci, cj, o[0], o[1])) > 0) {   // step or vault link
-                        const size_t n = (size_t)(cj + o[1] * (s + 1)) * gw_ + (ci + o[0] * (s + 1));
-                        if (!island_[n]) { island_[n] = next; stack.push_back((uint32_t)n); }
-                    }
-                }
+                const int ci = (int)(c % (uint32_t)gw_), cj = (int)(c / (uint32_t)gw_);
+                link(c, ci, cj, 1, 0, ci + 1 < gw_, c + 1);
+                link(c, ci, cj, -1, 0, ci > 0, c - 1);
+                link(c, ci, cj, 0, 1, cj + 1 < gh_, c + (uint32_t)gw_);
+                link(c, ci, cj, 0, -1, cj > 0, c - (uint32_t)gw_);
             }
             if ((int)members.size() < kMinIslandCells) {
                 for (uint32_t c : members) { walk_[c] = 0; island_[c] = 0; }
@@ -161,17 +181,25 @@ void NavGrid::computeIslands() {
     islandRoof_.resize(next, 0);
 }
 
-void NavGrid::computeMin5() {
-    // lowest height within 2 cells of every cell (separable min filter; parapet = a raised cell next to a drop)
-    min5_.assign(h_.size(), 0.f);
-    std::vector<float> rowMin(h_.size());
-    for (int j = 0; j < gh_; ++j)
+void NavGrid::computeMin5(int z0, int z1) {
+    // lowest height within 2 cells of every cell (separable min filter; parapet = a raised cell next to a drop).
+    // Heights changed in rows [z0, z1) only: their row minima, and min5 within 2 rows of them, are recomputed (rowMin_
+    // keeps every row's minima between calls); a size change recomputes everything.
+    std::vector<float>& rowMin = rowMin_;
+    if (min5_.size() != h_.size() || rowMin.size() != h_.size()) {
+        min5_.assign(h_.size(), 0.f);
+        rowMin.resize(h_.size());
+        z0 = 0; z1 = gh_;
+    }
+    z0 = std::max(0, z0); z1 = std::min(gh_, z1);
+    if (z0 >= z1) return;
+    for (int j = z0; j < z1; ++j)
         for (int i = 0; i < gw_; ++i) {
             float m = h_[(size_t)j * gw_ + i];
             for (int d = -2; d <= 2; ++d) { const int x = i + d; if (x >= 0 && x < gw_) m = std::min(m, h_[(size_t)j * gw_ + x]); }
             rowMin[(size_t)j * gw_ + i] = m;
         }
-    for (int j = 0; j < gh_; ++j)
+    for (int j = std::max(0, z0 - 2); j < std::min(gh_, z1 + 2); ++j)
         for (int i = 0; i < gw_; ++i) {
             float m = rowMin[(size_t)j * gw_ + i];
             for (int d = -2; d <= 2; ++d) { const int z = j + d; if (z >= 0 && z < gh_) m = std::min(m, rowMin[(size_t)z * gw_ + i]); }

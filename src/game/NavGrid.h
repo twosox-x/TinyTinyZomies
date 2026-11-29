@@ -156,8 +156,10 @@ private:
     std::vector<uint8_t> islandRoof_;   // per island id: elevated roof island
     std::vector<float> edgeD_, obsD_;   // roof clearances per cell (kRoofScan off roofs)
     std::vector<float> min5_;           // lowest height within 2 cells (parapet test)
+    std::vector<float> rowMin_;         // computeMin5 scratch
+    std::vector<uint32_t> islStack_, islMembers_;   // computeIslands scratch
     void computeRoof(int z0, int z1);
-    void computeMin5();
+    void computeMin5(int z0, int z1);   // heights changed in rows [z0, z1)
     float roofPenalty(size_t c) const;  // A* extra cost per step of a roof cell near the rim / an obstacle
     bool walkLinePen(V3 a, V3 b, float maxPen) const;   // walkLine that never crosses a cell with a higher penalty
     float clearanceAt(float x, float z, bool edge) const;
@@ -174,7 +176,7 @@ private:
     uint32_t searchStamp_ = 0;
     uint32_t goalCell_ = 0;
     void computeWalk(int z0, int z1);
-    void computeIslands();
+    void computeIslands(int hz0, int hz1);   // heights changed in rows [hz0, hz1) (min5 update)
     bool edge(int i, int j, int di, int dj) const;   // passable step from cell (i, j) to (i + di, j + dj)
     int vaultSpan(int i, int j, int di, int dj) const;   // raised cells of a vault link from (i, j) along (di, dj); 0: none
     bool cellOf(float x, float z, int& i, int& j) const;
