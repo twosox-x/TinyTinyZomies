@@ -9,6 +9,7 @@
 #include "game/HordeInterface.h"
 #include "game/HudStyle.h"
 #include "game/Logistics.h"
+#include "game/Vehicles.h"
 #include "game/NavGrid.h"
 #include "game/Soldiers.h"
 #include "game/Walls.h"
@@ -299,6 +300,7 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     case SDL_EVENT_KEY_DOWN: {
         if (e.key.repeat) return false;
         const SDL_Keycode k = e.key.key;
+        if (k == SDLK_ESCAPE && followKind_) { followKind_ = 0; return true; }   // R19 #12: Esc ends the follow first
         if (k == SDLK_H && !sel_.squads.empty()) {
             Command c; c.type = CommandType::Stop; c.squads = sel_.squads; out.push(c);
             return true;
@@ -358,7 +360,24 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
             lmbDown_ = false;
             closeCarMenu();   // a click elsewhere closes a car menu (selectAt reopens it on a car)
             if (boxing_) selectBox(app, ctx, boxX0_, boxY0_, e.button.x, e.button.y, shiftHeld(), out);
-            else selectAt(app, ctx, e.button.x, e.button.y, shiftHeld(), out);
+            else {
+                selectAt(app, ctx, e.button.x, e.button.y, shiftHeld(), out);
+                if (e.button.clicks >= 2) {   // owner R19 #12: double-click -> the camera follows that unit / Humvee
+                    V3 p;
+                    const bool ground = pickGround(app, ctx, e.button.x, e.button.y, p);
+                    int veh = 0; float best = 4.5f * 4.5f;
+                    if (ground && ctx.vehicles)
+                        for (const GameVehicle& v : ctx.vehicles->all()) {
+                            if (v.phase != VehiclePhase::Ready) continue;
+                            const float d = (v.pos.x - p.x) * (v.pos.x - p.x) + (v.pos.z - p.z) * (v.pos.z - p.z);
+                            if (d < best) { best = d; veh = v.id; }
+                        }
+                    if (veh) { followKind_ = 2; followVeh_ = veh; followName_ = "Humvee"; }
+                    else if (sel_.squads.size() == 1) {
+                        if (const Squad* q = ctx.squads ? ctx.squads->get(sel_.squads[0]) : nullptr) followSquad(*q);
+                    }
+                }
+            }
             boxing_ = false;
             return true;
         }
@@ -409,6 +428,24 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     }
 }
 
+void GameUI::followSquad(const Squad& q) {
+    followKind_ = 1; followSquad_ = q.id;
+    char nm[48]; std::snprintf(nm, sizeof(nm), "%s %u", squadName(q.type), q.number);
+    followName_ = nm;
+}
+bool GameUI::followPos(const GameContext& ctx, V3& out) {
+    if (followKind_ == 1 && ctx.squads && ctx.soldiers) {
+        const Squad* q = ctx.squads->get(followSquad_);
+        int alive = 0;
+        if (q) { out = squadCentre(*q, *ctx.soldiers, &alive); if (alive) return true; }
+    } else if (followKind_ == 2 && ctx.vehicles) {
+        for (const GameVehicle& v : ctx.vehicles->all())
+            if (v.id == followVeh_ && v.phase != VehiclePhase::Wreck) { out = v.pos; return true; }
+    }
+    followKind_ = 0;   // gone (dead / destroyed): stop
+    return false;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 void hudFrameBegin(const AppState& app);   // HudBar.cpp
 float hudScale();
@@ -445,6 +482,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
     drawTopBar(app, ctx);
+    drawFollowChip(app);   // R19 #12
     drawBuildBar(app, ctx, out);         // before the selection panel: it places itself against the bar
     drawSelection(app, ctx, out);
     drawNotices(app, ctx);

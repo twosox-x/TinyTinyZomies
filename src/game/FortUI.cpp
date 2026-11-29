@@ -7,6 +7,7 @@
 #include "game/Economy.h"
 #include "game/EngineerAI.h"
 #include "game/Fortify.h"
+#include "game/HudStyle.h"
 #include "game/NavGrid.h"
 #include "game/Territory.h"
 #include "game/Walls.h"
@@ -59,7 +60,83 @@ bool proj(const AppState& app, V3 p, ImVec2& out) {
 float groundY(const GameContext& ctx, float x, float z) { return ctx.nav && ctx.nav->ready() ? ctx.nav->surface(x, z) : 0.f; }
 ImU32 alpha(ImU32 c, float a) { return (c & 0x00FFFFFFu) | ((ImU32)(std::clamp(a, 0.f, 1.f) * 255.f) << 24); }
 ImU32 stateColor(RegionState s) {
-    return s == RegionState::Controlled ? kOk : s == RegionState::Threatened ? kBad : s == RegionState::Uncleared ? kAmber : kDim;
+    return s == RegionState::Controlled ? hs::kOk : s == RegionState::Threatened ? hs::kBad : s == RegionState::Uncleared ? hs::kWarn : hs::kDim;
+}
+
+// R19 #13 zone outline: cell-boundary loops of a region (region on the left) -> Douglas-Peucker (staircases become
+// straight / diagonal runs) -> Chaikin x2 (rounded corners) -> densified to <= 1.5 m (per-point occlusion test).
+using P2 = std::pair<float, float>;
+float segDist(const P2& p, const P2& a, const P2& b) {
+    const float vx = b.first - a.first, vz = b.second - a.second, l2 = vx * vx + vz * vz;
+    float t = l2 > 1e-9f ? ((p.first - a.first) * vx + (p.second - a.second) * vz) / l2 : 0.f;
+    t = std::clamp(t, 0.f, 1.f);
+    return std::hypot(p.first - a.first - vx * t, p.second - a.second - vz * t);
+}
+void dpRun(const std::vector<P2>& p, size_t a, size_t b, float eps, std::vector<char>& keep) {   // b may exceed n (wraps)
+    const size_t n = p.size();
+    float best = -1.f; size_t bi = a;
+    for (size_t k = a + 1; k < b; ++k) { const float d = segDist(p[k % n], p[a % n], p[b % n]); if (d > best) { best = d; bi = k; } }
+    if (best <= eps) return;
+    keep[bi % n] = 1;
+    dpRun(p, a, bi, eps, keep);
+    dpRun(p, bi, b, eps, keep);
+}
+std::vector<P2> dpClosed(const std::vector<P2>& p, float eps) {
+    const size_t n = p.size();
+    if (n < 4) return p;
+    size_t far = 0; float fd = -1.f;
+    for (size_t k = 1; k < n; ++k) { const float d = std::hypot(p[k].first - p[0].first, p[k].second - p[0].second); if (d > fd) { fd = d; far = k; } }
+    std::vector<char> keep(n, 0);
+    keep[0] = keep[far] = 1;
+    dpRun(p, 0, far, eps, keep);
+    dpRun(p, far, n, eps, keep);
+    std::vector<P2> o;
+    for (size_t k = 0; k < n; ++k) if (keep[k]) o.push_back(p[k]);
+    return o;
+}
+std::vector<P2> chaikin(const std::vector<P2>& p) {
+    std::vector<P2> o;
+    o.reserve(p.size() * 2);
+    for (size_t k = 0; k < p.size(); ++k) {
+        const P2& a = p[k]; const P2& b = p[(k + 1) % p.size()];
+        o.push_back({0.75f * a.first + 0.25f * b.first, 0.75f * a.second + 0.25f * b.second});
+        o.push_back({0.25f * a.first + 0.75f * b.first, 0.25f * a.second + 0.75f * b.second});
+    }
+    return o;
+}
+float loopArea(const std::vector<P2>& p) {
+    float a = 0;
+    for (size_t k = 0; k < p.size(); ++k) { const P2& u = p[k]; const P2& v = p[(k + 1) % p.size()]; a += u.first * v.second - v.first * u.second; }
+    return 0.5f * a;
+}
+// ear clipping of a simple CCW polygon (x, z): triangle index triples
+std::vector<int> earClip(const std::vector<P2>& p) {
+    std::vector<int> idx(p.size()), tri;
+    for (size_t k = 0; k < p.size(); ++k) idx[k] = (int)k;
+    auto cross = [&](int a, int b, int c) { return (p[b].first - p[a].first) * (p[c].second - p[a].second) - (p[b].second - p[a].second) * (p[c].first - p[a].first); };
+    int guard = 0;
+    while (idx.size() > 3 && guard++ < 100000) {
+        bool cut = false;
+        const size_t n = idx.size();
+        for (size_t k = 0; k < n; ++k) {
+            const int a = idx[(k + n - 1) % n], b = idx[k], c = idx[(k + 1) % n];
+            if (cross(a, b, c) <= 1e-6f) continue;   // reflex / degenerate
+            bool inside = false;
+            for (size_t m = 0; m < n && !inside; ++m) {
+                const int q = idx[m];
+                if (q == a || q == b || q == c) continue;
+                inside = cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0;
+            }
+            if (inside) continue;
+            tri.insert(tri.end(), {a, b, c});
+            idx.erase(idx.begin() + (long)k);
+            cut = true;
+            break;
+        }
+        if (!cut) break;   // not simple (numerical): leave the rest unfilled
+    }
+    if (idx.size() == 3) tri.insert(tri.end(), {idx[0], idx[1], idx[2]});
+    return tri;
 }
 const char* wallName(uint8_t type, bool gate) { return gate ? (type ? "Reinforced gate" : "Gate") : type ? "Wall 2.4 m" : "Wall 1.6 m"; }
 bool ctrlHeld() { return (SDL_GetModState() & SDL_KMOD_CTRL) != 0; }
@@ -497,24 +574,141 @@ void GameUI::drawTerritory(AppState& app, const GameContext& ctx) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float dist = app.camera.distance();
     const float pulse = 0.5f + 0.5f * std::sin((float)now_ * 5.f);
-    // perimeter: thin outline + a faint band just inside it (never a full-area fill)
-    for (const Territory::Edge& e : T.edges()) {
-        if (e.slot >= T.regions().size()) continue;
-        const Region& r = T.regions()[e.slot];
-        const bool hot = r.state == RegionState::Threatened || r.underAttack;
-        const ImU32 col = r.underAttack && r.state == RegionState::Controlled ? kAmber : stateColor(r.state);
-        const float lineA = hot ? 0.45f + 0.4f * pulse : 0.55f, bandA = hot ? 0.10f + 0.06f * pulse : 0.07f;
-        const float len = std::hypot(e.x1 - e.x0, e.z1 - e.z0);
-        const int n = std::max(1, (int)std::ceil(len / 6.f));
-        for (int k = 0; k < n; ++k) {
-            const float t0 = (float)k / n, t1 = (float)(k + 1) / n;
-            const float x0 = e.x0 + (e.x1 - e.x0) * t0, z0 = e.z0 + (e.z1 - e.z0) * t0, x1 = e.x0 + (e.x1 - e.x0) * t1, z1 = e.z0 + (e.z1 - e.z0) * t1;
-            const float y0 = groundY(ctx, x0 + e.nx * 0.5f, z0 + e.nz * 0.5f) + 0.06f, y1 = groundY(ctx, x1 + e.nx * 0.5f, z1 + e.nz * 0.5f) + 0.06f;
-            ImVec2 a, b, c, d;
-            if (!proj(app, {x0, y0, z0}, a) || !proj(app, {x1, y1, z1}, b)) continue;
-            if (proj(app, {x1 + e.nx * 1.6f, y1, z1 + e.nz * 1.6f}, c) && proj(app, {x0 + e.nx * 1.6f, y0, z0 + e.nz * 1.6f}, d))
-                dl->AddQuadFilled(a, b, c, d, alpha(col, bandA));
-            dl->AddLine(a, b, alpha(col, lineA), 1.5f);
+    // R19 #13: smoothed outline on the street + very faint fill, rebuilt only when the territory changes
+    if (zonesVersion_ != T.version()) {
+        zonesVersion_ = T.version();
+        zones_.assign(T.regions().size(), ZoneShape{});
+        const float c = T.cell(), ox = T.originX(), oz = T.originZ();
+        for (size_t slot = 0; slot < T.regions().size(); ++slot) {
+            const Region& r = T.regions()[slot];
+            ZoneShape& Z = zones_[slot];
+            const int i0 = (int)std::floor((r.x0 - ox) / c) - 2, j0 = (int)std::floor((r.z0 - oz) / c) - 2;
+            const int W = (int)std::ceil((r.x1 - ox) / c) + 2 - i0, H = (int)std::ceil((r.z1 - oz) / c) + 2 - j0;
+            if (W <= 0 || H <= 0 || (int64_t)W * H > 4000000) continue;
+            std::vector<char> in((size_t)W * H, 0);
+            std::vector<float> ys;
+            for (int j = 0; j < H; ++j)
+                for (int i = 0; i < W; ++i) {
+                    const float x = ox + (i0 + i + 0.5f) * c, z = oz + (j0 + j + 0.5f) * c;
+                    if (T.slotAt(x, z) != (int)slot) continue;
+                    in[(size_t)j * W + i] = 1;
+                    if (((i * 7 + j * 13) & 15) == 0 || ys.size() < 8) ys.push_back(groundY(ctx, x, z));
+                }
+            auto at = [&](int i, int j) { return i >= 0 && j >= 0 && i < W && j < H && in[(size_t)j * W + i]; };
+            if (!ys.empty()) { std::nth_element(ys.begin(), ys.begin() + ys.size() / 2, ys.end()); Z.y = ys[ys.size() / 2]; }   // street level (median)
+            // directed boundary edges, region on the left (CCW outer loop); vertex v = j * (W + 1) + i
+            const int VW = W + 1;
+            std::vector<std::pair<int, int>> edges;
+            for (int j = 0; j < H; ++j)
+                for (int i = 0; i < W; ++i) {
+                    if (!at(i, j)) continue;
+                    if (!at(i, j - 1)) edges.push_back({j * VW + i, j * VW + i + 1});
+                    if (!at(i + 1, j)) edges.push_back({j * VW + i + 1, (j + 1) * VW + i + 1});
+                    if (!at(i, j + 1)) edges.push_back({(j + 1) * VW + i + 1, (j + 1) * VW + i});
+                    if (!at(i - 1, j)) edges.push_back({(j + 1) * VW + i, j * VW + i});
+                }
+            std::unordered_map<int, std::vector<int>> out;
+            for (size_t e = 0; e < edges.size(); ++e) out[edges[e].first].push_back((int)e);
+            std::vector<char> used(edges.size(), 0);
+            std::vector<std::vector<P2>> loops;
+            for (size_t e0 = 0; e0 < edges.size(); ++e0) {
+                if (used[e0]) continue;
+                std::vector<P2> L;
+                int e = (int)e0;
+                while (e >= 0 && !used[(size_t)e]) {
+                    used[(size_t)e] = 1;
+                    const int v0 = edges[(size_t)e].first, v1 = edges[(size_t)e].second;
+                    L.push_back({ox + (i0 + v0 % VW) * c, oz + (j0 + v0 / VW) * c});
+                    const int dx = v1 % VW - v0 % VW, dz = v1 / VW - v0 / VW;
+                    int next = -1, bestTurn = -2;
+                    for (int cand : out[v1]) {   // at a pinch vertex prefer the left turn (keeps diagonal cells apart)
+                        if (used[(size_t)cand]) continue;
+                        const int w = edges[(size_t)cand].second, ex = w % VW - v1 % VW, ez = w / VW - v1 / VW;
+                        const int turn = dx * ez - dz * ex;   // +1 left, 0 straight, -1 right
+                        if (turn > bestTurn) { bestTurn = turn; next = cand; }
+                    }
+                    e = next;
+                }
+                if (L.size() >= 4) loops.push_back(std::move(L));
+            }
+            // simplify + smooth; outer = largest loop
+            size_t outer = 0; float best = 0;
+            std::vector<std::vector<P2>> sm;
+            for (auto& L : loops) {
+                std::vector<P2> q = dpClosed(L, 0.8f * c);
+                if (q.size() < 3) continue;
+                q = chaikin(chaikin(q));
+                const float ar = std::fabs(loopArea(q));
+                if (ar < 2.f) continue;
+                if (ar > best) { best = ar; outer = sm.size(); }
+                sm.push_back(std::move(q));
+            }
+            if (sm.empty()) continue;
+            std::swap(sm[0], sm[outer]);
+            if (loopArea(sm[0]) < 0) std::reverse(sm[0].begin(), sm[0].end());
+            const std::vector<int> tri = earClip(sm[0]);
+            for (size_t l = 0; l < sm.size(); ++l) {   // densify to <= 1.5 m (per-point occlusion)
+                std::vector<float> D;
+                std::vector<int> map(sm[l].size());
+                for (size_t k = 0; k < sm[l].size(); ++k) {
+                    const P2& p = sm[l][k]; const P2& q = sm[l][(k + 1) % sm[l].size()];
+                    map[k] = (int)(D.size() / 2);
+                    const int n = std::max(1, (int)std::ceil(std::hypot(q.first - p.first, q.second - p.second) / 1.5f));
+                    for (int s = 0; s < n; ++s) { const float t = (float)s / n; D.push_back(p.first + (q.first - p.first) * t); D.push_back(p.second + (q.second - p.second) * t); }
+                }
+                if (l == 0) for (int t : tri) Z.fill.push_back(map[(size_t)t]);
+                Z.loops.push_back(std::move(D));
+            }
+        }
+    }
+    {
+        const bool nav = ctx.nav && ctx.nav->ready();
+        const V3 eye = app.camera.eye();
+        auto visible = [&](float x, float y0, float z) {   // height-field ray to the eye (as drawSupplyZone): facades hide the line
+            if (!nav) return true;
+            const float dx = eye.x - x, dy = eye.y - y0, dz = eye.z - z, hl = std::sqrt(dx * dx + dz * dz);
+            if (hl < 1.f) return true;
+            for (float u = 2.f; u < std::min(hl, 220.f); u += 2.5f) {
+                const float f = u / hl;
+                if (ctx.nav->surface(x + dx * f, z + dz * f) > y0 + dy * f + 0.3f) return false;
+            }
+            return true;
+        };
+        const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+        std::vector<ImVec2> sp;
+        std::vector<char> ok;
+        for (size_t slot = 0; slot < zones_.size() && slot < T.regions().size(); ++slot) {
+            const Region& r = T.regions()[slot];
+            const ZoneShape& Z = zones_[slot];
+            const bool hot = r.state == RegionState::Threatened || r.underAttack;
+            const ImU32 col = r.underAttack && r.state == RegionState::Controlled ? hs::kWarn : stateColor(r.state);
+            const float lineA = hot ? 0.6f + 0.35f * pulse : 0.85f, fillA = hot ? 0.10f + 0.05f * pulse : 0.09f;
+            const float y = Z.y + 0.12f;
+            for (size_t l = 0; l < Z.loops.size(); ++l) {
+                const std::vector<float>& D = Z.loops[l];
+                const size_t n = D.size() / 2;
+                sp.assign(n, ImVec2(0, 0));
+                ok.assign(n, 0);
+                for (size_t k = 0; k < n; ++k) ok[k] = visible(D[2 * k], y, D[2 * k + 1]) && proj(app, {D[2 * k], y, D[2 * k + 1]}, sp[k]);
+                if (l == 0 && !Z.fill.empty()) {   // faint fill: raw triangles (no AA seams), only where all corners are seen
+                    const ImU32 fc = alpha(col, fillA);
+                    for (size_t t = 0; t + 2 < Z.fill.size(); t += 3) {
+                        const int a = Z.fill[t], b = Z.fill[t + 1], cc = Z.fill[t + 2];
+                        if (!ok[(size_t)a] || !ok[(size_t)b] || !ok[(size_t)cc]) continue;
+                        dl->PrimReserve(3, 3);
+                        dl->PrimVtx(sp[(size_t)a], uv, fc); dl->PrimVtx(sp[(size_t)b], uv, fc); dl->PrimVtx(sp[(size_t)cc], uv, fc);
+                    }
+                }
+                for (size_t k = 0; k < n; ++k) {
+                    const size_t m = (k + 1) % n;
+                    if (!ok[k] || !ok[m]) continue;
+                    dl->AddLine(ImVec2(sp[k].x + 1, sp[k].y + 1), ImVec2(sp[m].x + 1, sp[m].y + 1), IM_COL32(0, 0, 0, 90), 3.f);
+                }
+                for (size_t k = 0; k < n; ++k) {
+                    const size_t m = (k + 1) % n;
+                    if (ok[k] && ok[m]) dl->AddLine(sp[k], sp[m], alpha(col, lineA), 2.f);
+                }
+            }
         }
     }
     // region labels (only when reasonably close: no clutter at strategic zoom)

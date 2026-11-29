@@ -517,6 +517,12 @@ void App::frame(double dt) {
         if (d > 1e-3f) s.camera.setImmediate({p.x + dx / d * std::min(d, stepM), p.y, p.z + dz / d * std::min(d, stepM)}, s.camera.yaw(),
                                              s.camera.pitch(), s.camera.distance());
     }
+    if (s.game && !s.menuDrift) {   // [UI FOLLOW HOOK] owner R19 #12: follow a double-clicked unit until the camera is moved
+        const bool moved = mx != 0.f || mz != 0.f || turn != 0.f || wheel_ != 0.f || rotDx_ != 0.f || rotDy_ != 0.f;
+        V3 ft;
+        if (moved) s.game->ui().stopFollow();
+        else if (s.game->ui().followPos(s.game->context(), ft)) s.camera.setGoalTarget(V3{ft.x, s.camera.target().y, ft.z});
+    }
     if (s.menuDrift) { mx = mz = 0; wheel_ = rotDx_ = rotDy_ = 0; turn = 0.025f; }   // [UI MENU HOOK] main menu: slow orbit, no input
     if (s.opt.cityBench > 0) cityBenchStep();
     else s.camera.update((float)dt, mx, mz, wheel_, rotDx_ + turn * 300.f * (float)dt, rotDy_, boost);

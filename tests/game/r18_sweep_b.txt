@@ -1,0 +1,17 @@
+# R18 release sweep (UI, session E), part B: Humvee panel with a squad aboard, car menu on click, building card.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --game-script tests/game/r18_sweep_b.txt --width W --height H
+at 0.0  camera -14 120 0.6 0.9 70
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 0.1  buy engineer -14 129
+at 25   board 1 -11 125
+at 45   select 1
+at 45.3 shot sweep_b01_humvee.png
+at 45.5 select 2
+at 45.6 ui carclick -24 117
+at 45.9 shot sweep_b02_car_menu.png
+at 46   key esc
+at 46.2 camera 10 100 0.6 0.9 70
+at 46.3 bselect 24 93.2
+at 46.8 shot sweep_b03_building.png
+at 47   end

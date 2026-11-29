@@ -604,7 +604,8 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     segs.push_back({"troops", kSand, std::to_string(alive), kSand, total > alive ? "\xE2\x88\x92" + std::to_string(total - alive) : std::string(), kBad, "Troops alive", 1});
     if (ctx.territory) {
         const float area = ctx.territory->controlledArea();
-        std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
+        if (area > 0.f && area < 1000.f) std::snprintf(b, sizeof(b), "%.0f m\xC2\xB2", area);   // small holdings read in m² (not "0.0 ha")
+        else std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
         int threatened = 0, uncleared = 0;
         for (const Region& r : ctx.territory->regions()) { threatened += r.state == RegionState::Threatened; uncleared += r.state == RegionState::Uncleared; }
         char x[48] = "";
@@ -2096,6 +2097,30 @@ void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
             }
         }
     }
+}
+
+// ---- owner R19 #12: "Following <name>" chip (top centre, under the top bar) while the camera follows a unit ---------
+void GameUI::drawFollowChip(AppState& app) {
+    const float a = hs::tween(ImGui::GetID("##follow_chip"), followKind_ ? 1.f : 0.f, app.window ? 10.f : 1000.f);
+    if (a < 0.02f || followName_.empty()) return;
+    const float S = hudScale();
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* f = hudFontBold() ? hudFontBold() : ImGui::GetFont();
+    ImFont* fr = hudFont() ? hudFont() : f;
+    char t[80]; std::snprintf(t, sizeof(t), "Following %s", followName_.c_str());
+    const char* hint = "Esc / move camera";
+    const float px = 13.f * S, hpx = 11.f * S;
+    const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0.f, t), hs_ = fr->CalcTextSizeA(hpx, FLT_MAX, 0.f, hint);
+    const float W = ImGui::GetIO().DisplaySize.x, h = 26.f * S, w = 14.f * S + 18.f * S + ts.x + 12.f * S + hs_.x + 12.f * S;
+    const ImVec2 p0(std::round(W * 0.5f - w * 0.5f), std::round(44.f * S - (1.f - a) * 6.f * S)), p1(p0.x + w, p0.y + h);
+    dl->AddRectFilled(ImVec2(p0.x + S, p0.y + 2 * S), ImVec2(p1.x + S, p1.y + 2 * S), withA(kShadow, 0.5f * a), h * 0.5f);
+    dl->AddRectFilled(p0, p1, withA(IM_COL32(17, 19, 14, 235), a), h * 0.5f);
+    dl->AddRect(p0, p1, withA(hs::kGold, 0.55f * a), h * 0.5f, 0, 1.2f * S);
+    hs::icon(dl, "eye", ImVec2(p0.x + 14.f * S + 7.f * S, p0.y + h * 0.5f), 14.f * S, withA(hs::kGold, a));
+    float x = p0.x + 14.f * S + 18.f * S;
+    dl->AddText(f, px, ImVec2(x, p0.y + (h - ts.y) * 0.5f), withA(hs::kBone, a), t);
+    x += ts.x + 12.f * S;
+    dl->AddText(fr, hpx, ImVec2(x, p0.y + (h - hs_.y) * 0.5f), withA(hs::kDim, a), hint);
 }
 
 } // namespace ttz::game
