@@ -187,6 +187,10 @@ void GameUI::selectAt(AppState& app, const GameContext& ctx, float x, float y, b
             if (d < best) { best = d; hit = s.id; }
         }
     }
+    if (!hit.valid() && !additive) {   // R18 #17: a click on a parked car opens its menu (selection kept, no other order)
+        V3 g;
+        if (pickGround(app, ctx, x, y, g) && openCarMenu(app, ctx, out, g)) return;
+    }
     if (!hit.valid() && !additive && !sel_.squads.empty()) {   // a click on an object with a default action (a tower: occupy)
         V3 g;
         if (pickGround(app, ctx, x, y, g) && hoverPrimary(app, ctx, out, g, x, y)) return;
@@ -268,6 +272,9 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     }
     if (mainMenu_ && (e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
                       e.type == SDL_EVENT_MOUSE_BUTTON_UP || e.type == SDL_EVENT_MOUSE_WHEEL)) return true;   // [UI MENU HOOK] main menu: no game input or hotkeys
+    if (carPin_ && e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE && !pauseMenu_ && !e.key.repeat) {
+        closeCarMenu(); return true;   // R18 #17: Esc closes a clicked car menu before anything else (pause menu next)
+    }
     if (constructionKey(app, ctx, e, out)) return true;   // 14d engineers / gate / car clearing / Ctrl+Z (FortUI.cpp)
     if (tool_ == Tool::BuildWall && wallEvent(app, ctx, e, out)) return true;   // B2 wall tool (FortUI.cpp)
     if (tool_ == Tool::PlaceContainer && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {   // B2: rotate 15 deg
@@ -344,6 +351,7 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (e.button.button == SDL_BUTTON_LEFT && lmbDown_) {
             lmbDown_ = false;
+            closeCarMenu();   // a click elsewhere closes a car menu (selectAt reopens it on a car)
             if (boxing_) selectBox(app, ctx, boxX0_, boxY0_, e.button.x, e.button.y, shiftHeld(), out);
             else selectAt(app, ctx, e.button.x, e.button.y, shiftHeld(), out);
             boxing_ = false;
@@ -352,10 +360,13 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
         if (e.button.button == SDL_BUTTON_RIGHT && rmbDown_) {
             rmbDown_ = false;
             if (rmbTravel_ < 6.f) {   // a click, not a pan
+                closeCarMenu();
                 if (tool_ != Tool::Select) { tool_ = Tool::Select; forced_ = false; }
                 else if (!sel_.squads.empty()) {
                     V3 p;
-                    if (pickGround(app, ctx, e.button.x, e.button.y, p) && hoverPrimary(app, ctx, out, p, e.button.x, e.button.y)) {
+                    if (pickGround(app, ctx, e.button.x, e.button.y, p) && openCarMenu(app, ctx, out, p)) {
+                        // R18 #17: RMB on a parked car with squads selected opens its menu, not a move order
+                    } else if (pickGround(app, ctx, e.button.x, e.button.y, p) && hoverPrimary(app, ctx, out, p, e.button.x, e.button.y)) {
                         // RMB on an object with a default action (a tower: occupy), not a move order
                     } else if (pickGround(app, ctx, e.button.x, e.button.y, p)) {
                         // several squads: side by side across the move direction, 9 m apart

@@ -153,6 +153,8 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "landed") { out = (double)w.deploy().soldiersLanded(); return true; }
     if (m == "refused") { out = (double)w.purchasesRefused(); return true; }
     if (m == "time") { out = ctx.time; return true; }
+    if (m == "car_menu") { out = w.ui().carMenuOpen() ? 1 : 0; return true; }   // R18 #17: a car menu is open
+    if (m == "paused") { out = w.ui().pauseMenuOpen() ? 1 : 0; return true; }
     if (m == "selected") { out = (double)w.ui().selection().squads.size(); return true; }
     if (m == "game_over") { out = w.ui().gameOver() ? 1 : 0; return true; }   // [UI ENDGAME] loss rule fired
     if (m == "tool") { out = (double)w.ui().tool(); return true; }
@@ -445,6 +447,22 @@ bool GameScript::tick(GameWorld& world, double time) {
                 if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
                 ui.forcePreview(Tool::Select, p);
                 ui.forceHover = true;
+            } else if (a[0] == "carclick" && a.size() >= 3) {   // ui carclick X Z [right]: a real click on the parked car
+                V3 p{f(a, 1), 0, f(a, 2)};                        // nearest X Z (8 m) -> its car menu (R18 #17)
+                const uint32_t v = app->vehicles.parkedAt(p.x, p.z, 8.f);
+                if (v == UINT32_MAX) { bad("ui carclick: no parked vehicle there"); continue; }
+                float hx, hz, yaw; app->vehicles.groundBox(v, p.x, p.z, hx, hz, yaw);
+                if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
+                float sx, sy;
+                if (!GameUI::worldToScreen(*app, p, sx, sy)) { bad("ui carclick: car not on screen"); continue; }
+                const bool right = a.size() >= 4 && a[3] == "right";
+                SDL_Event e{};
+                e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+                e.button.button = right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+                e.button.x = sx; e.button.y = sy;
+                world.handleEvent(*app, e);
+                e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+                world.handleEvent(*app, e);
             } else if (a[0] == "hoverclick" && a.size() >= 4) {   // ui hoverclick X Z N: click entry N of the hover menu there
                 V3 p{f(a, 1), 0, f(a, 2)};
                 if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
