@@ -26,6 +26,11 @@ struct SupplyPoint {
     std::vector<V3> slots;                    // access points (world)
     std::vector<SoldierId> slotUser;          // reservation per slot
     std::vector<float> slotStale;             // s the slot's user has not been resupplying (stale reservations freed)
+    // r19 #5: every side + corner is a candidate slot; slotOk = usable now (walkable on the point's level, nothing
+    // blocked between it and the body: not behind a wall, not on a side pressed against one), refreshed each second.
+    // At most maxUsers (containerSlots / crateSlots) soldiers collect at once.
+    std::vector<uint8_t> slotOk;
+    int maxUsers = 1;
     bool landed = true;                       // airdrop crates: false while descending
     float descentT = 0.f, altitude = 0.f;     // crate descent (renderer reads these for the canopy / crate tracks)
     float emptyFor = 0.f;
@@ -53,7 +58,8 @@ public:
     SupplyId airdrop(GameContext& ctx, V3 pos);
     // Soldier side.
     SupplyId findNearest(const GameContext& ctx, V3 from, AmmoType type, float maxDist) const;
-    bool reserve(SupplyId sp, SoldierId soldier, V3& slotPos);          // false: full (queue / try another)
+    // false: full (queue / try another). from: the soldier's position (nearest usable slot on his island, r19 #4)
+    bool reserve(SupplyId sp, SoldierId soldier, V3& slotPos, const V3* from = nullptr);
     void releaseReservation(SupplyId sp, SoldierId soldier);
     int collect(SupplyId sp, AmmoType type, int wanted);                // on `grab`: rounds actually transferred
     void tick(GameContext& ctx);                                        // crate descents, landing events, cleanup
@@ -68,6 +74,9 @@ public:
     // Soldiers waiting for a slot register here (AI calls reserve() each tick until it succeeds; counted for the UI).
 private:
     SupplyPoint* getMut(SupplyId id);
+    void refreshSlots(const GameContext& ctx, SupplyPoint& p) const;   // r19 #5: slotOk from the current NavGrid
+    const NavGrid* nav_ = nullptr;                                     // last tick's grid (reserve: islands)
+    float slotT_ = 0.f;
     std::array<uint64_t, kAmmoTypes> delivered_{};
     std::vector<int> waiting_, waitingNow_;
     std::vector<SupplyPoint> points_;

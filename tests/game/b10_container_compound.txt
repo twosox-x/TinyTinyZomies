@@ -1,0 +1,21 @@
+# Owner round 19 #4 (s06): an MG squad right next to a full container shows "Low ammo" and never reloads. Layout like
+# s03/s04/s06: a sandbag compound against the facade west of the street (the b5_wall_seal U), the container pressed
+# into its south-east corner (door end against the south wall, one long side against the east wall), MG squad inside,
+# low on ammo.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_container_compound.txt
+at 0.0  cheat build 1
+at 0.1  camera -28 110 0.9 0.95 40
+at 0.2  wall cheap -31.5 104 -25.5 104 -25.5 116 -31.5 116
+at 0.8  expect regions == 1
+at 1.0  container -28.0 108.5 1.5708
+at 1.2  buy mg -29.5 114
+at 30   expect landed == 3
+at 30   setammo 1 20 40                    # TEST HOOK: 60 of 400 rounds each (below lowAmmoFraction 0.3)
+at 30.5 expect squad 1 lowammo == 1
+at 31   log
+at 31   expect squad 1 nosupply == 0       # the badge: ammo in reach
+at 75   log
+at 75   expect supply 1 delivered > 0
+at 75   expect squad 1 lowammo == 0
+at 75   expect squad 1 ammo >= 1100
+at 76   end

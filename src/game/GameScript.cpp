@@ -217,6 +217,15 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
         if (fld == "gas") { out = (s->flags & SQ_GAS) ? 1 : 0; return true; }
         if (fld == "noammo") { out = (s->flags & SQ_OUT_OF_AMMO) ? 1 : 0; return true; }   // r16 #16: the HUD "No ammo"
         if (fld == "lowammo") { out = (s->flags & SQ_LOW_AMMO) ? 1 : 0; return true; }   // 14d: a member stands in corpse gas
+        if (fld == "nosupply") {   // r19 #4: the red "no ammo in reach" badge test (GameUI pin / HudBar noSupplyInReach)
+            const GameContext& c = w.context();
+            V3 m{};
+            int n = 0;
+            for (const SoldierId& q : s->members) if (P.valid(q) && P.alive(q.index)) { m = m + P.pos[q.index]; ++n; }
+            const SoldierClass cls = c.cfg->squad[(size_t)s->type].cls;
+            out = n && c.logistics && !c.logistics->findNearest(c, m * (1.f / (float)n), ammoOf(cls), c.cfg->soldier[(size_t)cls].resupplySearchRadius).valid() ? 1 : 0;
+            return true;
+        }
         if (fld == "has_runner") { out = s->runner.valid() && P.valid(s->runner) && P.alive(s->runner.index) ? 1 : 0; return true; }
         if (fld == "ammo_start") { out = s->id.index < w.squadStarts().size() ? w.squadStarts()[s->id.index].ammo : 0; return true; }
         if (fld == "dist" || fld == "maxdist") {
@@ -285,6 +294,8 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
         else if (fld == "initial") out = p->initialTotal;
         else if (fld == "delivered") out = p->initialTotal - p->total();
         else if (fld == "landed") out = p->landed ? 1 : 0;
+        else if (fld == "usable") { out = 0; for (size_t q = 0; q < p->slotOk.size(); ++q) out += p->slotOk[q] ? 1 : 0; }   // r19 #5: free sides
+        else if (fld == "slots") out = (double)p->slots.size();
         else if (fld == "users") { out = 0; for (const SoldierId& u : p->slotUser) out += u.valid() ? 1 : 0; }
         else { err = "unknown supply field " + fld; return false; }
         return true;
@@ -631,6 +642,12 @@ bool GameScript::tick(GameWorld& world, double time) {
             for (const SupplyPoint& p : world.logistics().points())
                 if (p.alive) std::printf("    supply %s at (%.1f %.1f %.1f) %s stock %d/%d/%d\n", p.kind == SupplyKind::Container ? "container" : "crate", p.pos.x, p.pos.y, p.pos.z,
                                          p.landed ? "landed" : "descending", p.stock[0], p.stock[1], p.stock[2]);
+            for (const SupplyPoint& p : world.logistics().points())   // r19 #4/#5: access slots (island, user)
+                for (size_t k = 0; p.alive && k < p.slots.size(); ++k) {
+                    const NavGrid* nav = world.context().nav;
+                    std::printf("      slot (%.1f %.1f) island %u%s%s\n", p.slots[k].x, p.slots[k].z, nav && nav->ready() ? nav->island(p.slots[k].x, p.slots[k].z) : 0u,
+                                k < p.slotOk.size() && !p.slotOk[k] ? " blocked" : "", p.slotUser[k].valid() ? " taken" : "");
+                }
             std::fflush(stdout);
         } else if (L.verb == "killrunner") {   // TEST HOOK: killrunner N (the squad's current ammo runner dies)
             const Squad* s = a.empty() ? nullptr : squadN(world, std::atoi(a[0].c_str()));

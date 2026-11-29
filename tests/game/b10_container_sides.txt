@@ -1,0 +1,22 @@
+# Owner round 19 #5: container access must use ANY free side. A container in the street west of the road, then
+# sandbag walls hugging three of its sides (door end, back, east long side); only the west long side (toward the
+# facade) is free. A rifle squad north-east of it, low on ammo, walks round to the free side and collects there.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_container_sides.txt
+at 0.0  cheat build 1
+at 0.1  camera -26 110 0.9 0.95 40
+at 0.2  container -28.5 110 1.5708
+at 0.4  wall cheap -29.2 106 -26.4 106 -26.4 114 -29.2 114
+at 1.0  expect walls >= 3
+at 1.2  buy rifle -14 117
+at 30   expect landed == 5
+at 30   log
+at 30   expect supply 1 usable >= 1          # the free side
+at 30   expect supply 1 usable <= 6          # door end, back and east side are blocked
+at 30   setammo 1 10 20                      # TEST HOOK: 30 of 210 rounds each (squad below runnerTrigger)
+at 30.5 expect squad 1 lowammo == 1
+at 31   expect squad 1 nosupply == 0
+at 100  log
+at 140  log
+at 140  expect supply 1 delivered > 0
+at 140  expect squad 1 lowammo == 0
+at 141  end

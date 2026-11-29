@@ -37,7 +37,39 @@ bool slotAt(const GameContext& ctx, V3 want, float surfaceY, V3& out) {
     }
     return false;
 }
+
+// r19 #5 (owner: "units must reach any free side of a container"): candidate access slots, local (u along the body,
+// v across; container_supply body 6.1 x 2.5 m, doors at +u): both door slots, the back, both long sides at three
+// points each, the four corners. Listed door-first (the preferred slots when several are free at the same distance).
+constexpr float kContainerSlots[13][2] = {{4.4f, -0.8f}, {4.4f, 0.8f}, {0.f, 2.9f}, {0.f, -2.9f}, {-4.8f, 0.f}, {2.2f, 2.9f}, {-2.2f, 2.9f},
+                                          {2.2f, -2.9f}, {-2.2f, -2.9f}, {4.2f, 2.6f}, {4.2f, -2.6f}, {-4.4f, 2.6f}, {-4.4f, -2.6f}};
+constexpr float kSlotMargin = 0.6f;   // m around the body where blocked cells are the body itself (nav clearance)
+
+// A usable slot: walkable on the point's level, and the straight line from it to the body crosses no blocked cell
+// outside the body (+ kSlotMargin): a wall between them, or that side pressed against a wall, rejects it.
+bool slotUsable(const GameContext& ctx, const SupplyPoint& p, V3 s) {
+    if (!ctx.nav || !ctx.nav->ready()) return true;   // no grid: nothing to test against
+    const NavGrid& nav = *ctx.nav;
+    if (!nav.walkable(s.x, s.z) || std::fabs(nav.surface(s.x, s.z) - p.pos.y) > 0.4f) return false;
+    const bool cont = p.kind == SupplyKind::Container;
+    const float cs = std::cos(p.yaw), sn = std::sin(p.yaw);
+    const float dx0 = p.pos.x - s.x, dz0 = p.pos.z - s.z, len = std::sqrt(dx0 * dx0 + dz0 * dz0);
+    if (len < 1e-3f) return true;   // on the point itself (a crate on a tiny roof: the crate is no obstacle)
+    for (float t = 0.f; t <= len; t += 0.2f) {
+        const float x = s.x + dx0 / len * t, z = s.z + dz0 / len * t, dx = x - p.pos.x, dz = z - p.pos.z;
+        const bool body = cont ? std::fabs(dx * cs - dz * sn) <= 3.05f + kSlotMargin && std::fabs(dx * sn + dz * cs) <= 1.25f + kSlotMargin
+                               : dx * dx + dz * dz <= (kCrateHalf * 1.42f + kSlotMargin) * (kCrateHalf * 1.42f + kSlotMargin);
+        if (body) return true;
+        if (!nav.walkable(x, z)) return false;
+    }
+    return true;
+}
 } // namespace
+
+void Logistics::refreshSlots(const GameContext& ctx, SupplyPoint& p) const {
+    p.slotOk.resize(p.slots.size(), 1);
+    for (size_t k = 0; k < p.slots.size(); ++k) p.slotOk[k] = slotUsable(ctx, p, p.slots[k]) ? 1 : 0;
+}
 
 bool Logistics::canPlaceContainer(const GameContext& ctx, V3 pos, float yaw, const char** why) const {
     auto no = [&](const char* r) { if (why) *why = r; return false; };
@@ -51,9 +83,10 @@ bool Logistics::canPlaceContainer(const GameContext& ctx, V3 pos, float yaw, con
         if (p.alive && (p.pos.x - pos.x) * (p.pos.x - pos.x) + (p.pos.z - pos.z) * (p.pos.z - pos.z) < 7.f * 7.f) return no("too close to another supply point");
     int slots = 0;
     V3 s;
-    for (float v : {-0.8f, 0.8f}) slots += slotAt(ctx, local(pos, yaw, 4.4f, v), y, s) ? 1 : 0;
-    for (float v : {-2.9f, 2.9f}) slots += slotAt(ctx, local(pos, yaw, 0.f, v), y, s) ? 1 : 0;
-    if (!slots) return no("no access to the container doors");
+    SupplyPoint probe;
+    probe.kind = SupplyKind::Container; probe.pos = {pos.x, y, pos.z}; probe.yaw = yaw;
+    for (const auto& c : kContainerSlots) slots += slotAt(ctx, local(pos, yaw, c[0], c[1]), y, s) && slotUsable(ctx, probe, s) ? 1 : 0;
+    if (!slots) return no("no access to the container (every side blocked)");
     if (why) *why = "";
     return true;
 }
@@ -65,17 +98,16 @@ SupplyId Logistics::placeContainer(GameContext& ctx, V3 pos, float yaw) {
     sp.yaw = yaw;
     sp.pos = {pos.x, ctx.nav ? ctx.nav->surface(pos.x, pos.z) : pos.y, pos.z};
     for (size_t a = 0; a < kAmmoTypes; ++a) sp.stock[a] = ctx.cfg->logistics.containerStock[a];
-    const int want = std::max(1, ctx.cfg->logistics.containerSlots);
-    const V3 cand[6] = {local(sp.pos, yaw, 4.4f, -0.8f), local(sp.pos, yaw, 4.4f, 0.8f), local(sp.pos, yaw, 0.f, 2.9f),
-                        local(sp.pos, yaw, 0.f, -2.9f), local(sp.pos, yaw, -4.8f, 0.f), local(sp.pos, yaw, 2.2f, 2.9f)};
-    for (const V3& c : cand) {
-        if ((int)sp.slots.size() >= want) break;
+    sp.maxUsers = std::max(1, ctx.cfg->logistics.containerSlots);
+    for (const auto& k : kContainerSlots) {   // r19 #5: every side and corner (usability: refreshSlots)
+        const V3 c = local(sp.pos, yaw, k[0], k[1]);
         V3 s;
-        if (ctx.nav && slotAt(ctx, c, sp.pos.y, s)) sp.slots.push_back(s);
+        if (ctx.nav && slotAt(ctx, c, sp.pos.y, s)) { bool dup = false; for (const V3& o : sp.slots) dup |= dist2(o, s) < 0.5f * 0.5f; if (!dup) sp.slots.push_back(s); }
+        else if (!ctx.nav) sp.slots.push_back(c);
     }
-    if (sp.slots.empty()) sp.slots.push_back(cand[0]);
     sp.slotUser.assign(sp.slots.size(), SoldierId{});
     sp.slotStale.assign(sp.slots.size(), 0.f);
+    refreshSlots(ctx, sp);
     // B2 / GAME_DESIGN 14c: the container arrives by parachute (two cargo canopies, heavier descent than a crate) and
     // becomes usable (and a physical obstacle, Fortifications) once it has landed; it never disappears.
     sp.landed = false;
@@ -202,8 +234,8 @@ SupplyId Logistics::airdrop(GameContext& ctx, V3 pos) {
     sp.pos = land;
     sp.yaw = rand01(seed) * 2.f * kPi;
     for (size_t a = 0; a < kAmmoTypes; ++a) sp.stock[a] = L.crateStock[a];
-    const int want = std::max(1, L.crateSlots);
-    for (int k = 0; k < 8 && (int)sp.slots.size() < want; ++k) {
+    sp.maxUsers = std::max(1, L.crateSlots);
+    for (int k = 0; k < 8; ++k) {   // r19 #5: all eight sides / corners (usability: refreshSlots)
         static const float off[8] = {0.f, kPi, kPi / 2, -kPi / 2, kPi / 4, 3 * kPi / 4, -kPi / 4, -3 * kPi / 4};
         const float a = sp.yaw + off[k];
         V3 c{land.x + std::cos(a) * 1.1f, land.y, land.z + std::sin(a) * 1.1f}, s;
@@ -218,7 +250,9 @@ SupplyId Logistics::airdrop(GameContext& ctx, V3 pos) {
             for (const V3& o : sp.slots) dup |= dist2(o, s) < 0.6f * 0.6f;
             if (dup) continue;
         }
-        sp.slots.push_back(s);
+        bool dup = false;
+        for (const V3& o : sp.slots) dup |= dist2(o, s) < 0.5f * 0.5f;
+        if (!dup) sp.slots.push_back(s);
     }
     if (sp.slots.empty() && ctx.nav) {   // small roof: the nearest walkable cell on the crate's level
         V3 w;
@@ -228,6 +262,7 @@ SupplyId Logistics::airdrop(GameContext& ctx, V3 pos) {
     if (sp.slots.empty()) sp.slots.push_back({land.x + 1.1f, land.y, land.z});
     sp.slotUser.assign(sp.slots.size(), SoldierId{});
     sp.slotStale.assign(sp.slots.size(), 0.f);
+    refreshSlots(ctx, sp);
     sp.landed = false;
     sp.startAlt = sp.altitude = L.airdropAltitude;
     sp.phase = 0;
@@ -263,8 +298,8 @@ SupplyId Logistics::findNearest(const GameContext& ctx, V3 from, AmmoType type, 
         const float d = (p.pos.x - from.x) * (p.pos.x - from.x) + (p.pos.z - from.z) * (p.pos.z - from.z);
         if (d > bestD) continue;
         if (isl) {   // reachable = an access slot on the same island (other roof / street: no)
-            bool reach = p.slots.empty();
-            for (const V3& sl : p.slots) reach |= ctx.nav->island(sl.x, sl.z) == isl;
+            bool reach = false;   // r19 #4: only usable slots count (a slot behind a wall is no access); none: unreachable
+            for (size_t k = 0; k < p.slots.size(); ++k) reach |= k < p.slotOk.size() && p.slotOk[k] && ctx.nav->island(p.slots[k].x, p.slots[k].z) == isl;
             if (!reach) continue;
         } else if (std::fabs(p.pos.y - from.y) > 3.f) continue;
         bestD = d;
@@ -273,14 +308,30 @@ SupplyId Logistics::findNearest(const GameContext& ctx, V3 from, AmmoType type, 
     return best;
 }
 
-bool Logistics::reserve(SupplyId id, SoldierId soldier, V3& slotPos) {
+bool Logistics::reserve(SupplyId id, SoldierId soldier, V3& slotPos, const V3* from) {
     SupplyPoint* p = getMut(id);
     if (!p || !p->landed) return false;
     for (size_t k = 0; k < p->slots.size(); ++k)
         if (p->slotUser[k] == soldier) { slotPos = p->slots[k]; p->slotStale[k] = 0; return true; }   // already holds one
-    // nearest free slot to the soldier is not known here: take the first free (slots are listed door-first)
-    for (size_t k = 0; k < p->slots.size(); ++k)
-        if (!p->slotUser[k].valid()) { p->slotUser[k] = soldier; p->slotStale[k] = 0; slotPos = p->slots[k]; return true; }
+    // r19 #4 root cause: this took the FIRST free slot (door-first), also one behind a wall / on another island; the
+    // soldier's path there failed, he dropped the point and retried the same slot forever beside a full container.
+    // Now: a usable free slot on the soldier's island, the nearest to him (door-first among equals); at most maxUsers.
+    int users = 0;
+    for (const SoldierId& u : p->slotUser) users += u.valid() ? 1 : 0;
+    int best = -1;
+    float bd = 1e18f;
+    if (users < p->maxUsers) {
+        const bool nav = from && nav_ && nav_->ready();
+        uint32_t isl = nav ? nav_->island(from->x, from->z) : 0u;
+        if (nav && !isl) { V3 w; if (nav_->nearestWalkableLevel(*from, 2.f, from->y, 0.6f, w)) isl = nav_->island(w.x, w.z); }
+        for (size_t k = 0; k < p->slots.size(); ++k) {
+            if (p->slotUser[k].valid() || (k < p->slotOk.size() && !p->slotOk[k])) continue;
+            if (isl && nav_->island(p->slots[k].x, p->slots[k].z) != isl) continue;
+            const float d = from ? dist2(p->slots[k], *from) : (float)k;
+            if (d < bd - 0.25f) { bd = d; best = (int)k; }
+        }
+    }
+    if (best >= 0) { p->slotUser[(size_t)best] = soldier; p->slotStale[(size_t)best] = 0; slotPos = p->slots[(size_t)best]; return true; }
     if (id.index < waitingNow_.size()) ++waitingNow_[id.index];
     return false;
 }
@@ -305,6 +356,10 @@ int Logistics::queued(SupplyId id) const { return id.index < waiting_.size() ? w
 
 void Logistics::tick(GameContext& ctx) {
     const float dt = ctx.dt;
+    nav_ = ctx.nav;
+    slotT_ += dt;
+    const bool refresh = slotT_ >= 1.f;   // r19 #5: walls / gates / vehicles change which sides are free
+    if (refresh) slotT_ = 0.f;
     waiting_ = waitingNow_;
     waitingNow_.assign(points_.size(), 0);
     for (SupplyPoint& p : points_) {
@@ -350,6 +405,7 @@ void Logistics::tick(GameContext& ctx) {
                 }
             }
         }
+        if (refresh || p.slotOk.size() != p.slots.size()) refreshSlots(ctx, p);
         // stale reservations: the user died, was released, or stopped resupplying for > 1 s (orders, combat)
         for (size_t k = 0; k < p.slotUser.size(); ++k) {
             SoldierId u = p.slotUser[k];
