@@ -1259,7 +1259,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         if (P.state[i] == SoldierState::Forming && dist2D(P.goal[i], P.home[i]) > 0.5f) startPath(ctx, i, P.home[i]);
         // threat stop: a visible zombie within threatRadius (any direction) is fought first, then the order resumes
         // (never abandoned). Within mustFight it always wins; farther ones get at most moveStopMax s per stop.
-        if (!tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
+        // owner r18 #7: an engineer walking (back) to his work spot does not stop for zombies unless in self-defence
+        const bool toWork = workFirstHook && (P.phase[i] & PH_RETURNING) && workFirstHook(ctx, i, close, closeD);
+        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
             lockExact(close, closeVel);
             P.resume[i] = P.state[i];
             P.setState(i, SoldierState::Engaging);
@@ -1331,7 +1333,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         // an order resumes after moveStopMax s only while nothing is within mustFight (a close zombie is always fought)
         const bool capped = fromMove && P.stateTime[i] > tuning.moveStopMax && dl > tuning.mustFight && !(hasClose && closeD <= tuning.mustFight);
         // owner #12: the engineer kept on the job only fights a zombie within workerFight m (EngineerAI covers him)
-        const bool backToWork = workFirstHook && !fromMove && workFirstHook(ctx, i, close, std::min(closeD, L.active ? dl : 1e9f));
+        const bool backToWork = workFirstHook && (!fromMove || (P.phase[i] & PH_RETURNING)) && workFirstHook(ctx, i, close, std::min(closeD, L.active ? dl : 1e9f));
         if (backToWork || (P.stateTime[i] >= tuning.engageMinDwell && (threatGone || capped))) {
             L.active = L.active && !fromMove;
             leave(ctx, sup, i);
