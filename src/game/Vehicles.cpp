@@ -604,6 +604,18 @@ void Vehicles::tick(GameContext& ctx) {
         }
     for (GameVehicle& v : list_) {
         if (v.phase != VehiclePhase::Ready || v.attackers <= 0) { v.attackCue = 0.f; continue; }
+        v.shakeT += dt;
+        if (std::fabs(v.sim.speed) > cfg.shakeOffSpeed) {   // R19 (A): driving shakes them off: no damage, knocked down
+            if (fling && v.shakeT >= cfg.shakeOffInterval) {
+                v.shakeT = 0.f; ++stats_.shakeOffs;
+                for (int k = -1; k <= 1; ++k) {   // a light push at each body capsule: they fall (not killed)
+                    const V3 c = toWorld(v, {0.f, 0.f, (float)k * (0.5f * def.length - 0.5f * def.width)});
+                    fling({c.x, v.pos.y + 0.3f, c.z}, 0.5f * def.width + 1.0f, 4.f, 0.05f);
+                }
+            }
+            v.attackCue = 0.f;
+            continue;
+        }
         const float dmg = (float)v.attackers * cfg.zombieDps * dt;
         stats_.zombieDamage += dmg;
         v.attackCue -= dt;

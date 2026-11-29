@@ -11,7 +11,7 @@ at 45   expect vehicle 1 aboard == 5
 at 45.5 drivemode 1 fast
 at 46   drivestraight 1 -11 155                      # TEST HOOK: straight through the parked car
 at 56   expect vehicles_rams >= 1
-at 56   expect vehicle 1 hp < 600
+at 56   expect vehicle 1 hp < 800
 at 56   expect car 1 health < 100                    # the rammed car took damage (pushed aside)
 at 56   expect vehicle 1 z > 135                     # reached the van and hit it at speed
 at 56   expect car 1 state >= 1                      # dented (damaged variant); a car wedged against its neighbour stops the Humvee

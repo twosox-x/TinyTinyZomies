@@ -539,6 +539,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_three_point") { out = st.threePoint; return true; }    // R19 #10: 3-point turns started
     if (m == "vehicles_stuck") { out = st.stuckEvents; return true; }          // soak: 8 s without progress while driving
     if (m == "vehicles_gave_up") { out = st.gaveUp; return true; }
+    if (m == "vehicles_shake_offs") { out = st.shakeOffs; return true; }       // R19: zombies knocked off a moving Humvee
     if (m == "vehicles_backups") { out = st.backups; return true; }           // R19 #10: reversed straight to a goal behind
     if (m == "vehicles_pile_pushes") { out = st.pilePushes; return true; }    // R18: corpse piles pushed out of the path         // R18: street props knocked down
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it

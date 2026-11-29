@@ -46,7 +46,9 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float arriveRadius = 3.0f;         // m: path end reached
     float lookAhead = 5.5f;            // m: pure-pursuit look-ahead
     // 2b: zombies on the Humvee, run-over
-    float zombieDps = 1.0f;            // Humvee hp per second per zombie pressing on it (600 hp: 20 zombies ~30 s)
+    float zombieDps = 0.5f;            // R19 balance (A, UNAPPROVED): hp/s per zombie pressing on it (800 hp: 20 zombies ~80 s)
+    float shakeOffSpeed = 4.f;         // R19: above this (m/s) zombies on the hull do no damage and are knocked off
+    float shakeOffInterval = 0.4f;
     float runOverSpeed = 3.0f;         // m/s: Fast mode kills zombies in front of the bumper above this
     float runOverDamage = 10.f;        // per ray (a normal zombie has 1.0: always a kill)
     float runOverReach = 1.1f;         // m ahead of the bumper (+ the distance driven in two ticks)
@@ -120,6 +122,7 @@ struct GameVehicle {
     size_t crewWas = 0;
     uint32_t runOvers = 0;
     float sinceKnock = 99.f; V3 knockAt;   // R18: the prop just knocked (its cells are patched on the next city update)
+    float shakeT = 0.f;                // s since the last shake-off push
     float flingT = 0.f;                // s since the last run-over fling (rate limit)
     float pileT = 0.f;                 // s since the last corpse-pile push
     // 2c: the parked car that stopped it (~0u none) and the driver out clearing it
@@ -190,7 +193,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, stuckEvents = 0, gaveUp = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, shakeOffs = 0, stuckEvents = 0, gaveUp = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
