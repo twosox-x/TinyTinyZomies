@@ -126,14 +126,14 @@ public:
     float repairedHp() const { return repairedHp_; }
     static constexpr float autoLeash = 20.f;      // m from the squad's post: autonomous jobs only within this
     static constexpr float coverRadius = 10.f;    // m: zombies this close to the job -> 1 works, the others cover (owner r19 #3: was 25, UNAPPROVED)
-    static constexpr float coverLatch = 3.f;      // s the cover roles stay after the last zombie within coverRadius (no flicker)
+    static constexpr float coverLatch = 6.f;      // s the cover roles stay after the last zombie within coverRadius (no flicker)
     uint64_t roleFlips() const { return roleFlips_; }       // owner r19 #3 metrics: role changes of engineers
     uint64_t jobSwitches() const { return jobSwitches_; }   // an engineer's job changed while he had one
     uint64_t homeMoves() const { return homeMoves_; }       // work spot (home) moved while on the same job
     static constexpr float repairBelow = 0.9f;    // wall piece / structure hp fraction that makes a repair job
 
 private:
-    struct Assign { int job = -1; V3 spot; bool active = false; };
+    struct Assign { int job = -1; V3 spot; bool active = false; float side = 0.f; bool flipped = false; };   // side / flipped: sticky (owner r19 #3)
     std::vector<uint8_t> role_;                   // per soldier slot: 0 normal, 1 worker under threat, 2 cover
     std::vector<std::string> status_;             // per squad slot
     std::vector<int> worker_;                     // per squad slot: soldier slot of the worker (-1)

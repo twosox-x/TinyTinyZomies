@@ -539,7 +539,13 @@ void EngineerAI::tick(GameContext& ctx) {
                     if (P.valid(mm) && P.alive(mm.index)) votes += ((P.pos[mm.index].x - b.cx) * zx + (P.pos[mm.index].z - b.cz) * zz) >= 0.f ? 1.f : -1.f;
                 side = votes != 0.f ? (votes > 0.f ? 1.f : -1.f) : ((centre.x - b.cx) * zx + (centre.z - b.cz) * zz >= 0.f ? 1.f : -1.f);
             }
-            if (j.kind == JobKind::Piece && std::find(flip_.begin(), flip_.end(), j.index) != flip_.end()) side = -side;
+            const bool flipped = j.kind == JobKind::Piece && std::find(flip_.begin(), flip_.end(), j.index) != flip_.end();
+            // owner r19 #3: the side is sticky while the engineer stays on this job (the vote moved with the cover
+            // engineers and the spot jumped across the wall); a trap flip still turns it over
+            if (a.active && a.job == pick && a.side != 0.f) side = a.flipped == flipped ? a.side : -a.side;
+            else if (flipped) side = -side;
+            const bool keepSpot = a.active && a.job == pick && a.side == side && a.flipped == flipped;
+            a.side = side; a.flipped = flipped;
             const float along = (float)(k - 1) * std::min(1.4f, b.hx * 0.6f);
             V3 spot;
             b.at(along, side * (b.hz + 1.3f), spot.x, spot.z);
@@ -553,7 +559,9 @@ void EngineerAI::tick(GameContext& ctx) {
                 else if (!ctx.nav->walkable(spot.x, spot.z) && ctx.nav->nearestWalkable(spot, 3.f, o, isl)) spot = o;
                 spot.y = ctx.nav->surface(spot.x, spot.z);
             }
-            // owner r19 #3: the work spot only moves for a real change (> 1 m), not for a reserved cell flickering
+            // owner r19 #3: same job and side -> the same work spot (recomputing it every tick made it jitter between
+            // candidate cells as other soldiers moved: engineers kept walking instead of working)
+            if (keepSpot) spot = a.spot;
             if (a.active && a.job != pick) ++jobSwitches_;
             if (!a.active || a.job != pick || dist2(a.spot, spot) > 1.0f) {
                 if (a.active && a.job == pick) ++homeMoves_;
