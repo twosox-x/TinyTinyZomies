@@ -41,8 +41,14 @@ void main() {
     vec3 lp = vec3(float(int(w & 127u) - 64), float(int((w >> 7) & 127u) - 64), float(int((w >> 14) & 127u) - 64)) * 0.5;
     uint ni = (w >> 21) & 7u;
     vec4 q; vec3 t;
+    float segScale = 1.0;
     if (draw.y == 0u || (floatBitsToUint(s.b.w) & REF_GIB) != 0u) {
-        q = normalize(vec4(unpackHalf2x16(s.a.x), unpackHalf2x16(s.a.y)));
+        // R18 #15: a non-unit quaternion carries a uniform scale (decaying corpses / body parts, char_pose.comp):
+        // scale = |q|^2; unit quaternions (half-precision noise ~1e-3) stay exactly 1
+        vec4 qr = vec4(unpackHalf2x16(s.a.x), unpackHalf2x16(s.a.y));
+        float n2 = dot(qr, qr);
+        q = qr * inversesqrt(max(n2, 1e-8));
+        if (abs(n2 - 1.0) > 0.004) segScale = n2;
         t = s.b.xyz;
     } else {
         // comparison mode: evaluate the hierarchy per vertex (no pose pass)
@@ -70,7 +76,7 @@ void main() {
         q = qmul(qy, qs[slot]);
         t = s.b.xyz + qrot(qy, ts[slot]);
     }
-    vWorld = t + qrot(q, lp * dparams.x);
+    vWorld = t + qrot(q, lp * (dparams.x * segScale));
     vNormal = qrot(q, NRM[ni]);
     vRest = lp + ZP_PIVOT[slot];
     vAO = AOV[(w >> 24) & 3u];

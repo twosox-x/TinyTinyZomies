@@ -16,6 +16,16 @@
 #define GAS_STAT_CORPSES 3u     // per update: corpses in the window
 #define GAS_STAT_FLAMED 4u      // reserved (zombie flame damage goes through HordeBridge hit rays, FlameAI::coneRays)
 #define GAS_STAT_IGNITED 5u     // corpses ignited (session total)
+#define GAS_STAT_ALIVE 6u       // R18 #15, per update: stored corpses (all slots, not only the window)
+#define GAS_STAT_DECAYING 7u    // per update: corpses with decay level > 0
+#define GAS_STAT_GIBS 8u        // per update: body parts in use (flying or resting)
+#define GAS_STAT_GIBS_DECAYING 9u // per update: resting body parts with decay > 0
+#define GAS_STAT_DECAYED 10u    // session total: corpses decayed away (slot freed)
+#define GAS_STAT_GIBS_DECAYED 11u // session total: body parts decayed away
+#define GAS_STAT_FREED 12u      // session total: corpse slots pushed on the free list (decayed, burnt, reactivated)
+#define GAS_STAT_MAXJUMP 13u    // session max: largest decay step in one update (corpse levels; gibs in 1/127)
+#define GAS_STAT_NAN 14u        // session total: NaN / Inf positions seen by the decay passes
+#define GAS_STAT_DROPPED 15u    // session total: updates where a body / part settled lower (pile under it decayed)
 #define GAS_STAT_WORDS 16u
 layout(std140, set = 2, binding = 1) uniform GasUniforms {
     uvec4 gdim;     // x gasW, y gasH, z cells, w number of flame cones
@@ -27,6 +37,8 @@ layout(std140, set = 2, binding = 1) uniform GasUniforms {
     vec4  coneA[GAS_MAX_CONES];   // xyz nozzle, w range (m)
     vec4  coneB[GAS_MAX_CONES];   // xyz unit direction, w cos(half angle)
     uvec4 coneC[GAS_MAX_CONES];   // x shooter packed id, y spray seconds (float bits)
+    vec4  decayP;   // R18 #15 decay: x game days now, y start (days after death), z duration (days, <= 0 off), w jitter
+    vec4  decayQ;   // x settle speed (m/s: bodies / parts drop as the pile under them decays), yzw unused
 };
 uint gasIndex(ivec2 g) { return uint(g.y) * gdim.x + uint(g.x); }
 ivec2 gasCoord(vec2 xz) {

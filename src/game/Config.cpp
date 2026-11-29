@@ -148,6 +148,8 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         num(ro, "damageThreshold", R.damageThreshold); num(ro, "damagePerSecond", R.damagePerSecond);
         num(ro, "maxDamagePerSecond", R.maxDamagePerSecond); num(ro, "warnLevel", R.warnLevel);
         num(ro, "navAvoidLevel", R.navAvoidLevel); num(ro, "navCost", R.navCost);
+        num(ro, "decayStartDays", R.decayStartDays); num(ro, "decayDays", R.decayDays); num(ro, "decayJitter", R.decayJitter);
+        num(ro, "decaySettleSpeed", R.decaySettleSpeed);
         const json::Value& fl = root["flame"];
         FlameConfig& F = flame;
         num(fl, "coneDeg", F.coneDeg); num(fl, "zombieDps", F.zombieDps); num(fl, "groundFireTime", F.groundFireTime);

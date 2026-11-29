@@ -23,6 +23,7 @@ Gib gibs[1];   // spawnGib is not used here
 #include "gore_write.glsl"
 #define TTZ_CORPSE_WRITABLE
 #include "fields.glsl"
+#include "decay.glsl"
 
 float lerpAngle(float a, float b, float t) {
     float d = mod(b - a + 3.14159265, 6.2831853) - 3.14159265;
@@ -127,7 +128,11 @@ void main() {
             if ((misc.w & FLAG_CORPSES) != 0u) {
                 float yaw = a.dirs.z;                      // no pop: the body keeps the heading it fell with
                 vec2 fwd = vec2(sin(yaw), cos(yaw));
-                uint idx = atomicAdd(counters[C_CORPSES], 1u);
+                // R18 #15: reuse a slot freed by decay / burning (free-list stack after the counters, pushed by
+                // game_gas_corpse; empty in the showcase), else append
+                uint ft = atomicAdd(counters[C_CORPSE_FREE], 0xFFFFFFFFu), idx;
+                if (ft > 0u && ft < 0x80000000u) idx = counters[C_CORPSE_FREE_BASE + ft - 1u];
+                else { atomicAdd(counters[C_CORPSE_FREE], 1u); idx = atomicAdd(counters[C_CORPSES], 1u); }
                 float h = corpseP.y;
                 Corpse cp;
                 cp.pos = vec4(x.x, ground, x.z, yaw);
