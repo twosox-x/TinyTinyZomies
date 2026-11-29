@@ -387,6 +387,7 @@ void GameUI::drawConstruction(AppState& app, const GameContext& ctx) {
         if (j.kind == EngineerAI::JobKind::Car && j.workers > 0) t = "Clearing car";
         if (j.kind == EngineerAI::JobKind::GateConvert && j.workers > 0) t = "Fitting gate";
         if (j.kind == EngineerAI::JobKind::External && j.workers > 0) t = "Working";   // 14e structures / siphoning
+        if (j.kind == EngineerAI::JobKind::External && isDismantleJob && isDismantleJob(j.box)) t = j.workers > 0 ? "Dismantling" : "Waiting for engineers";   // R19 #6
         if (!t) continue;
         {   // A R18: job notices say it briefly, then fade (the coloured bar stays); short words
             static std::unordered_map<uint64_t, std::pair<std::string, double>> seen;   // job (position) -> text, since

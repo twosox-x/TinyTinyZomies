@@ -1,0 +1,27 @@
+# R19 #6 UI (session E): engineers selected, hovering a finished wall piece / structure offers 'Dismantle · refund $N'
+# (wrench); the click orders it (engineer job 'Dismantling'). Positions as b10_dismantle.txt. Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_dismantle.txt
+at 0.1  camera -14 127 0.5 0.95 55
+at 0.5  buy engineer -14 129
+at 0.6  buy sniper -6 134
+at 1.0  wall cheap -22 125 -14 125                     # two 4 m pieces (40 each)
+at 1.2  structure tower -9 130 0
+at 1.5  expect walls == 2
+at 1.5  expect structures_placed tower == 1
+at 1.6  dismantle -18 125                              # a blueprint: nothing built there yet -> refused
+at 1.8  expect dismantle_orders == 0
+at 60   expect walls_built == 2
+at 60   expect structures_alive tower == 1
+at 60   expect open_cells -21.5 125 -14.5 125 == 0     # the wall closes its axis for zombies
+at 60.5 select 1
+at 60.6 ui hover -18 125 exact
+at 61   shot ui_dismantle_menu.png                     # "Wall" card: Dismantle (refund)
+at 61.2 ui hoverclick -18 125 0                        # the entry: an engineer job
+at 61.5 ui hover off
+at 61.8 shot ui_dismantle_progress.png                 # "Dismantling" + progress bar
+at 62   ui hover -9 130 exact
+at 62.3 shot ui_dismantle_tower.png                    # the tower's card gets the entry too
+at 62.5 ui hover off
+at 75   expect dismantled >= 1
+at 75   expect refunded > 0
+at 75.5 end
