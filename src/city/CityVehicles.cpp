@@ -291,6 +291,32 @@ void CityVehicles::clearBakedFootprint(const Vehicle& v) {
         float& b = base_[(size_t)cz * gw_ + cx];
         if (b <= top) b = std::min(b, ground);   // a building edge in the same cell stays
     });
+    // Owner R19 #9 (invisible obstacles where a car stood): the bake stamps every 0.5 m HGT0 sample whose CENTRE lies
+    // within the vehicle's ground box grown by 0.1 m (tools/city_lab/bake stampVehicles) into the sim cell containing
+    // that centre. Such a sample just outside the box can raise a cell no point of the box itself falls in (a corner
+    // poking 1 cm short of a cell): the samples above never clear it, the cell keeps the car's height after the car
+    // is thrown away (seed1: car 34's corner left a 2.3 m pillar at -9.1 141.4). So every cell overlapping the box
+    // grown by kBakeMargin (0.1 m + slack for the bake's own box) is cleared too (same height rule).
+    constexpr float kBakeMargin = 0.15f;
+    const F3 ax = rot(v.bq, {1, 0, 0}), az = rot(v.bq, {0, 0, 1});
+    float ux = ax.x, uz = ax.z, wx = az.x, wz = az.z;
+    const float ul = std::hypot(ux, uz), wl = std::hypot(wx, wz);
+    if (ul < 1e-3f || wl < 1e-3f) return;   // standing on end: the box samples above cover it
+    ux /= ul; uz /= ul; wx /= wl; wz /= wl;
+    const F3 c = ld(v.bp) + rot(v.bq, {0.5f * (M.bmin[0] + M.bmax[0]), 0.f, 0.5f * (M.bmin[2] + M.bmax[2])});
+    const float hx = 0.5f * (M.bmax[0] - M.bmin[0]) + kBakeMargin, hz = 0.5f * (M.bmax[2] - M.bmin[2]) + kBakeMargin;
+    const float ex = std::fabs(ux) * hx + std::fabs(wx) * hz, ez = std::fabs(uz) * hx + std::fabs(wz) * hz;   // world AABB
+    const int x0 = std::max(0, (int)std::floor((c.x - ex - ox_) / cell_)), x1 = std::min(gw_ - 1, (int)std::floor((c.x + ex - ox_) / cell_));
+    const int z0 = std::max(0, (int)std::floor((c.z - ez - oz_) / cell_)), z1 = std::min(gh_ - 1, (int)std::floor((c.z + ez - oz_) / cell_));
+    const float hc = 0.5f * cell_;
+    for (int z = z0; z <= z1; ++z)
+        for (int x = x0; x <= x1; ++x) {   // separating axes: world x / z (the AABB above) and the box axes
+            const float dx = ox_ + (x + 0.5f) * cell_ - c.x, dz = oz_ + (z + 0.5f) * cell_ - c.z;
+            if (std::fabs(dx * ux + dz * uz) > hx + hc * (std::fabs(ux) + std::fabs(uz))) continue;
+            if (std::fabs(dx * wx + dz * wz) > hz + hc * (std::fabs(wx) + std::fabs(wz))) continue;
+            float& b = base_[(size_t)z * gw_ + x];
+            if (b <= top) b = std::min(b, ground);
+        }
 }
 
 void CityVehicles::stamp(const Vehicle& v, std::vector<float>& grid, const int* rows, float inset) const {
@@ -726,7 +752,7 @@ void CityVehicles::update(SDL_GPUCommandBuffer* cmd, float dt, CrowdSim& sim, co
     const double tick = 1000.0 / (double)SDL_GetPerformanceFrequency();
     uint64_t tA = SDL_GetPerformanceCounter();
     auto lap = [&](float& out) { uint64_t t = SDL_GetPerformanceCounter(); out = (float)((t - tA) * tick); tA = t; };
-    if (!enabled || gw_ <= 0) { sim.takeExplosionLog(); runs_.clear(); return; }
+    if (!enabled || gw_ <= 0) { sim.takeExplosionLog(); runs_.clear(); dirtyRuns_.clear(); return; }
     // 1. blasts accepted by the simulation since the last frame
     for (const CrowdSim::ExplosionEvent& e : sim.takeExplosionLog())
         for (uint32_t i : window_) blast(i, e.x, e.y, e.z, e.scale);
@@ -804,10 +830,12 @@ void CityVehicles::update(SDL_GPUCommandBuffer* cmd, float dt, CrowdSim& sim, co
     // 5. obstacle grid, dirty rows only: obst_ (base + sleeping vehicles) + every active vehicle near the ground (whole
     // box); the rows that differ from what the simulation has go up in one copy pass
     runs_.clear();
+    dirtyRuns_.clear();
     for (int z0 = 0; z0 < gh_;) {
         if (!rowDirty_[(size_t)z0]) { ++z0; continue; }
         int z1 = z0;
         while (z1 + 1 < gh_ && rowDirty_[(size_t)z1 + 1]) ++z1;
+        dirtyRuns_.push_back({(uint32_t)z0, (uint32_t)(z1 - z0 + 1)});
         std::memcpy(&simH_[(size_t)z0 * gw_], &obst_[(size_t)z0 * gw_], (size_t)(z1 - z0 + 1) * gw_ * 4);
         const int rows[2] = {z0, z1};
         for (uint32_t i : act) {
