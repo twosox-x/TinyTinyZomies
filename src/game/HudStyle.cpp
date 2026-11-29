@@ -128,7 +128,21 @@ const char* iconName(UiIcon i) {
     }
 }
 
+// rings and tokens draw with the pane's clip rect widened by this margin (ring stroke + glow + hover lift): a panel
+// edge never cuts a ring (owner R16 "circles are cropped"); anything still outside is reported once by checkUnclipped
+static float clipMargin(float S) { return 12.f * S; }
+static void checkUnclipped(const ImVec4& cr, float m, ImVec2 p0, ImVec2 p1, const char* what) {
+    static int warned = 0;
+    if (warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
+        ++warned; std::fprintf(stderr, "hud: WARNING %s clipped at (%.0f, %.0f)-(%.0f, %.0f)\n", what, p0.x, p0.y, p1.x, p1.y);
+    }
+}
 void ring(ImDrawList* dl, ImVec2 c, float r, float thick, float frac, ImU32 col) {
+    const ImVec4 cr = dl->_ClipRectStack.Size ? dl->_ClipRectStack.back() : ImVec4(-1e9f, -1e9f, 1e9f, 1e9f);
+    const float m = std::max(thick + 2.f, 12.f);
+    dl->PushClipRect(ImVec2(cr.x - m, cr.y - m), ImVec2(cr.z + m, cr.w + m), false);
+    checkUnclipped(cr, m, ImVec2(c.x - r - thick, c.y - r - thick), ImVec2(c.x + r + thick, c.y + r + thick), "ring");
+    struct Pop { ImDrawList* d; ~Pop() { d->PopClipRect(); } } pop{dl};
     dl->AddCircle(c, r, IM_COL32(0, 0, 0, 150), 40, thick);
     frac = std::clamp(frac, 0.f, 1.f);
     if (frac <= 0.f) return;
@@ -151,6 +165,10 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     c.x += shakeX(t.shake) * S;
     const float h = sz * 0.5f, rnd = t.round ? h : 4.f * S;
     const ImVec2 a(c.x - h, c.y - h), b(c.x + h, c.y + h);
+    const ImVec4 cr0 = dl->_ClipRectStack.Size ? dl->_ClipRectStack.back() : ImVec4(-1e9f, -1e9f, 1e9f, 1e9f);
+    const float mTok = clipMargin(S);
+    dl->PushClipRect(ImVec2(cr0.x - mTok, cr0.y - mTok), ImVec2(cr0.z + mTok, cr0.w + mTok), false);
+    checkUnclipped(cr0, mTok, ImVec2(a.x - 6 * S, a.y - 6 * S), ImVec2(b.x + 6 * S, b.y + 6 * S), "token");
     ImU32 face = t.on ? kGold : (t.lift > 0.5f && !t.off ? kTokHi : kTok);
     // drop shadow, face, top highlight, bottom bevel
     dl->AddRectFilled(ImVec2(a.x, a.y + 2 * S + 2 * S * t.lift), ImVec2(b.x, b.y + 2 * S + 2 * S * t.lift), IM_COL32(0, 0, 0, 110), rnd);
@@ -175,8 +193,8 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     ImFont* f = gBold ? gBold : ImGui::GetFont();
     // corner badges sit half outside the token with their own dark rim; the clip rect is widened for them so a pane
     // edge never cuts a badge (owner R16: clipped "H" / squad number), and any badge still clipped is reported once
-    const ImVec4 cr = dl->_ClipRectStack.Size ? dl->_ClipRectStack.back() : ImVec4(-1e9f, -1e9f, 1e9f, 1e9f);
-    const float m = 8 * S;
+    const ImVec4 cr = cr0;
+    const float m = mTok;
     dl->PushClipRect(ImVec2(cr.x - m, cr.y - m), ImVec2(cr.z + m, cr.w + m), false);
     auto checkClip = [&](ImVec2 p0, ImVec2 p1, const char* what) {
         static int warned = 0;
@@ -202,7 +220,8 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
         dl->AddText(f, px, ImVec2(na.x + 3 * S, (na.y + nb.y - ts.y) * 0.5f), kBone, t.num);
         checkClip(na, nb, "number");
     }
-    dl->PopClipRect();
+    dl->PopClipRect();   // badge widen
+    dl->PopClipRect();   // token widen
 }
 
 void frame(float dt) { gDt = std::clamp(dt, 0.f, 0.1f); gTime += gDt; }
