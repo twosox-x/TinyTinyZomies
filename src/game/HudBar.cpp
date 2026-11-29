@@ -42,8 +42,8 @@ constexpr float kPi = 3.14159265f;
 // HUD sizes in one place (unscaled px; multiplied by the UI scale S). Panels have FIXED sizes (owner round 15 #2):
 // content scrolls / truncates inside, the panels never grow or shrink with what they show.
 namespace hudsz {
-constexpr float cardW = 48, cardH = 62, cardGap = 6;   // v2 dock slot: 46 pt token + price line (preview .dock .slot)
-constexpr float dockW = 412, dockH = 92;           // preview .dock
+constexpr float cardW = 48, cardH = 62, cardGap = 8;   // dock slot: 42 pt token + price line; owner: clear gap ~0.3 x token (14 pt)
+constexpr float dockW = 424, dockH = 92;           // 7 slots x 48 + 6 gaps x 8 + arrows
 constexpr int barCards = 7;                        // command bar width = 7 card slots (keys 1-7)
 constexpr float selW = 372;                        // selection panel width
 constexpr int selRows = 8;                         // member rows (single squad) in the fixed list area
@@ -980,8 +980,8 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
         const float startX = viewX0 + 3 * S - (scroll ? barScroll_ : 0.f);
         for (int k = n; k < hudsz::barCards; ++k) {   // empty slots keep the 7-slot strip
             const ImVec2 ec(startX + k * (cardW + gap) + cardW * 0.5f, cy0 + 26 * S);
-            dl->AddRectFilled(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(0, 0, 0, 46), 4 * S);
-            dl->AddRect(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(255, 255, 255, 18), 4 * S, 0, S);
+            dl->AddRectFilled(ImVec2(ec.x - 21 * S, ec.y - 21 * S), ImVec2(ec.x + 21 * S, ec.y + 21 * S), IM_COL32(0, 0, 0, 46), 4 * S);
+            dl->AddRect(ImVec2(ec.x - 21 * S, ec.y - 21 * S), ImVec2(ec.x + 21 * S, ec.y + 21 * S), IM_COL32(255, 255, 255, 18), 4 * S, 0, S);
         }
         for (int k = 0; k < n; ++k) {
             const UiAction& A = *cards[(size_t)k];
@@ -1005,7 +1005,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             if (act && !wasActive_.count(A.id)) hs::kick(tid);
             if (act) wasActive_.insert(A.id); else wasActive_.erase(A.id);
             hs::Tok t;
-            t.size = 46; t.on = act; t.off = !en;
+            t.size = 42; t.on = act; t.off = !en;
             t.lift = hs::tween(tid, hov && en ? 1.f : 0.f);
             t.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
             const float pl = hs::pulse(tid, 0.32f);
