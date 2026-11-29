@@ -344,11 +344,11 @@ bool vehicleInsidePose(GameWorld& w, uint32_t soldier, float al, V3& pos, float&
         const float bodyYaw = v.prev.yaw + dy * al;
         const V3 base{lerp(v.prev.pos.x, v.cur.pos.x), lerp(v.prev.pos.y, v.cur.pos.y), lerp(v.prev.pos.z, v.cur.pos.z)};
         const float ty = bodyYaw + v.turretYaw;
-        const V3 ring{0.f, 1.95f, -0.30f};                       // vehicle space (see VehiclesTurret.cpp)
+        const V3 ring = gunHumveeGeom().ringCentre;              // vehicle model space (converted vehicles.json)
         const float c = std::cos(bodyYaw), s = std::sin(bodyYaw);
         const V3 rw{base.x + ring.x * c + ring.z * s, base.y + ring.y + lerp(v.prev.heave, v.cur.heave), base.z - ring.x * s + ring.z * c};
         const float c2 = std::cos(ty), s2 = std::sin(ty);
-        const V3 feet{0.f, -0.55f, -0.2f};                       // turret frame
+        const V3 feet = gunHumveeGeom().gunnerFeet;              // turret frame
         pos = {rw.x + feet.x * c2 + feet.z * s2, rw.y + feet.y, rw.z - feet.x * s2 + feet.z * c2};
         yaw = ty;
         return true;
@@ -408,7 +408,7 @@ void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     auto lerpAng = [al](float a, float b) { float d = b - a; while (d > kPi) d -= 2 * kPi; while (d < -kPi) d += 2 * kPi; return a + d * al; };
     for (const GameVehicle& v : vs.all()) {
         if (v.kind == 1) {   // [GUN HUMVEE ASSETS] gun Humvee: own props + turret / gun (pose: TEST HOOK `gunpose` until gameplay owns it)
-            drawGunHumvee(mil, v, al, g_gunTest.yaw, g_gunTest.pitch, g_gunTest.recoil);
+            drawGunHumvee(mil, v, al, v.turretYaw, v.gunPitch, v.recoil);   // R20 gameplay turret pose
             continue;
         }
         const int dmg = std::clamp(v.damageState(), 0, 2);
@@ -612,8 +612,8 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.commands().push(c);
         return true;
     }
-    if (L.verb == "gunhumvee") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunhumvee X Z [YAW_DEG]: free airdrop of a kind 1 (gun) Humvee
-        if (a.size() < 2) { err = "gunhumvee X Z [YAW]"; return true; }
+    if (L.verb == "gunhumveebare") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunhumveebare X Z [YAW_DEG]: free airdrop of a crewless gun Humvee
+        if (a.size() < 2) { err = "gunhumveebare X Z [YAW]"; return true; }
         const char* why = "";
         if (!w.vehicles().canDrop(ctx, ground(w, fa(a, 0), fa(a, 1)), &why)) { err = std::string("gunhumvee: drop refused: ") + why; return true; }
         const int id = w.vehicles().airdrop(ctx, ground(w, fa(a, 0), fa(a, 1)), fa(a, 2) * kPi / 180.f);
@@ -623,6 +623,8 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (L.verb == "gunpose") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunpose TURRET_YAW_DEG GUN_PITCH_DEG [RECOIL_M] (drawn for kind 1)
         if (a.size() < 2) { err = "gunpose YAW_DEG PITCH_DEG [RECOIL_M]"; return true; }
         g_gunTest.yaw = fa(a, 0) * kPi / 180.f; g_gunTest.pitch = fa(a, 1) * kPi / 180.f; g_gunTest.recoil = fa(a, 2);
+        for (const GameVehicle& g : w.vehicles().all())   // a crewless gun Humvee shows the pose (a manned turret aims itself)
+            if (g.kind == 1 && !g.gunner.valid()) { GameVehicle& m = const_cast<GameVehicle&>(g); m.turretYaw = g_gunTest.yaw; m.gunPitch = g_gunTest.pitch; m.recoil = g_gunTest.recoil; }
         return true;
     }
     if (L.verb == "board") {
