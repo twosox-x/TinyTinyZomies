@@ -140,7 +140,9 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         BuildingHordeConfig& H = horde;
         num(ho, "infestedFraction", H.infestedFraction); num(ho, "seed", H.seed); num(ho, "residentialMax", H.residentialMax);
         num(ho, "residentialRefVolume", H.residentialRefVolume); num(ho, "commercialMax", H.commercialMax);
-        num(ho, "commercialRefVolume", H.commercialRefVolume); num(ho, "minCap", H.minCap); num(ho, "regenPerMinute", H.regenPerMinute);
+        num(ho, "commercialRefVolume", H.commercialRefVolume); num(ho, "minCap", H.minCap); num(ho, "commercialMinCap", H.commercialMinCap);
+        num(ho, "smallVolume", H.smallVolume); num(ho, "houseMax", H.houseMax); num(ho, "smallCap", H.smallCap);
+        num(ho, "smallTrickleTime", H.smallTrickleTime); num(ho, "upperWindowMinFloors", H.upperWindowMinFloors); num(ho, "regenPerMinute", H.regenPerMinute);
         num(ho, "wakeRadius", H.wakeRadius); num(ho, "minWakeFraction", H.minWakeFraction); num(ho, "cooldown", H.cooldown);
         num(ho, "maxEmitters", H.maxEmitters); num(ho, "spawnBudgetPerSecond", H.spawnBudgetPerSecond);
         num(ho, "maxRequestsPerTick", H.maxRequestsPerTick); num(ho, "maxPendingSpawns", H.maxPendingSpawns);

@@ -1443,6 +1443,25 @@ properly and do not sit on the edge; they must understand the supply crate on th
 
 `src/game/BuildingHorde.{h,cpp}`, config `config/balance.json` "buildingHorde" (UNAPPROVED), test `tests/game/b7_building_horde.txt`.
 
+**R19 #1 (owner: "houses spit zombies from mid-air in bursts that fly all over"; a small house holds at most 10).**
+Root causes: every spawn request put up to 48 zombies (doors, wave 4 ring) or 8 (windows) into one small rect, so the
+crowd solver pushed the overlapping bodies apart in a burst; the wave-4 "everywhere" ring and the 1.4 m door offset put
+them on lawns / porches rather than at openings; upper-window spawns happened on 1-2 storey houses with a 1.2-2 m/s
+outward + 0.6 m/s upward launch; houses held up to ~100 (linear cap). Now:
+* **Caps:** `minCap + (max - minCap) x t^2`, `t = clamp((m2 x floors - smallVolume) / (refVolume - smallVolume))`:
+  houses / small buildings 10 (kind House never more than `houseMax` 10), a 2000 m2-floor mid-rise ~570, >= 3000 -> 1500
+  residential; commercial 5 .. 600 over 6000.
+* **Small buildings** (cap <= `smallCap` 40): only a trickle, half from the door then half from the ground-floor windows,
+  one zombie per request over `smallTrickleTime` (6 s) each; no roof, no "everywhere" wave.
+* **Openings only:** door (ground spawn in a 0.6-1.0 m rect at the first open ground cell 0.7-2.5 m in front: porch
+  roofs are solid in the height grid), ground-floor windows (Window openings on floor 0 and the ground-floor glass rects,
+  `Building::covers`), roof hatch (only flat roofs WITH a hatch), upper-floor Window openings only for buildings with
+  >= `upperWindowMinFloors` (3) floors and open street below (airborne at the sill, 0.25-0.45 m/s outward, no lift).
+  Wave 4 uses all of these. Batches: 1 (small), else 2-4 per request; requests 6 per tick, CrowdSim takes up to 4 per
+  sim step (`kSpawnRequestsPerStep`). Buildings outside the simulation window do not spawn (paused).
+* Test `tests/game/r19_house_horde.txt`: metrics `hnear count|maxy|maxspeed|bad R` (sync GPU scan of the walkers
+  within R m of the footprint) and the spawn audit `hbuilding spawnoffset|spawnhalf|spawnbatch|spawny|spawnkind K`.
+
 * **Selection.** A building is infested when `hash(bakeId ^ seed) < infestedFraction` (0.5): deterministic per bake,
   independent of load order. Entries are created when the building is prepared (openings known).
 * **Population.** A CPU number per building (no agents while inside). Cap = `residentialMax` (1500) x

@@ -53,7 +53,8 @@ void main() {
         // edge-fall landing rules (lethal: splat + corpse, else sim_finalize lets it walk on)
         float yo = -lookB.z - 1.0;
         a.pos.y = max(-lookB.w - 1.0, sh);
-        a.vel.xyz = vec3(sin(yo) * (0.8 + 0.8 * rand01(rng)), 0.6, cos(yo) * (0.8 + 0.8 * rand01(rng)));
+        float out_ = 0.25 + 0.2 * rand01(rng);      // R19: a slow step out of the sill, no lift (no visible flinging)
+        a.vel.xyz = vec3(sin(yo) * out_, 0.0, cos(yo) * out_);
         a.prev.xyz = a.pos.xyz;
         a.dirs.z = yo;
         state = ST_FALL;

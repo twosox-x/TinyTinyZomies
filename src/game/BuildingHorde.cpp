@@ -6,6 +6,8 @@
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
 #include "sim/CrowdSim.h"
+#include "sim/GpuTypes.h"
+#include "gpu/GpuContext.h"
 
 #include <SDL3/SDL_log.h>
 #include <algorithm>
@@ -21,9 +23,7 @@ uint32_t hash32(uint32_t x) {
     return x;
 }
 float frac01(uint32_t h) { return (float)(h & 0xFFFFFF) / 16777216.f; }
-constexpr int kChunk = 48;           // max zombies per spawn request (one rect)
-constexpr int kMinBatch = 12;        // min per request (the CrowdSim queue takes one request per sim step)
-constexpr int kWindowChunk = 8, kWindowMinBatch = 4;   // wave 3: per window opening
+constexpr int kChunk = 48;           // spawn budget burst floor
 const char* kStateName[] = {"dormant", "wave1-entrance", "wave2-roof", "wave3-windows", "wave4-all", "alerted", "cooldown"};
 } // namespace
 
@@ -32,11 +32,17 @@ bool BuildingHorde::isInfested(const Building& b) const {
 }
 
 int BuildingHorde::capOf(const Building& b) const {
+    // R19: minCap + (max - minCap) x t^2 over the volume (footprint m2 x floors) between smallVolume and refVolume:
+    // small houses hold the minimum (10), large residential blocks up to 1500, commercial lower; kind House <= houseMax
     const float vol = std::max(b.area(), 1.f) * (float)std::max<int>(b.floors, 1);
     const bool res = residentialKind(b.kind);
     const float ref = res ? cfg.residentialRefVolume : cfg.commercialRefVolume;
     const int mx = res ? cfg.residentialMax : cfg.commercialMax;
-    return std::clamp((int)std::lround((float)mx * std::min(1.f, vol / std::max(ref, 1.f))), std::min(cfg.minCap, mx), mx);
+    const int mn = std::min(res ? cfg.minCap : cfg.commercialMinCap, mx);
+    const float t = std::clamp((vol - cfg.smallVolume) / std::max(ref - cfg.smallVolume, 1.f), 0.f, 1.f);
+    int cap = (int)std::lround((float)mn + (float)(mx - mn) * t * t);
+    if (b.kind == BuildingKind::House) cap = std::min(cap, cfg.houseMax);
+    return std::clamp(cap, mn, mx);
 }
 
 void BuildingHorde::initEntry(Entry& e, const Building& b) {
@@ -55,58 +61,87 @@ void BuildingHorde::wake(BuildingId id) {
     ++st_.wakes;
 }
 
-// One spawn request for `wave` of building b (n zombies). Returns false when the wave has no spawn points.
-bool BuildingHorde::spawnFor(const Building& b, Entry& e, int wave, int n, CrowdSim& sim) {
+// One spawn request for `wave` of building b: at most nMax zombies at ONE real opening (R19: no mid-air bursts):
+//   1 door      ground spawn in a tight rect just outside the door (walk out)
+//   2 roof      level spawn around the roof hatch (flat roofs with a hatch only)
+//   3 windows   ground-floor windows (glass rects / Window openings on floor 0): ground spawn just outside (walk out);
+//               upper-floor Window openings only for multi-storey buildings with open street below: airborne at the
+//               sill (CrowdSim::requestSpawnAir, slow step out, edge-fall rules on landing)
+//   4 all       any of the above openings
+// Returns the number requested (0: no usable opening for this wave).
+int BuildingHorde::spawnFor(const Building& b, Entry& e, int wave, int nMax, CrowdSim& sim) {
     const uint32_t h = hash32(b.bakeId * 31u + e.rr * 7919u + (uint32_t)wave);
     ++e.rr;
-    auto req = [&](float x, float z, float half) { sim.requestSpawn({x - half, z - half, x + half, z + half}, (uint32_t)n); };
-    std::vector<const Opening*> pts;
-    if (wave == 1 || wave == 3) {
-        const OpeningType t = wave == 1 ? OpeningType::Door : OpeningType::Window;
-        for (const Opening& o : b.openings) if (o.type == t) pts.push_back(&o);
-        if (pts.empty() && wave == 1) return false;
-        if (!pts.empty() && wave == 1) {
-            const Opening& o = *pts[h % pts.size()];
-            req(o.pos.x + o.nx * 1.6f, o.pos.z + o.nz * 1.6f, 1.0f);
-            return true;
+    struct Pt { float x, y, z, nx, nz, half; uint8_t kind; };   // kind 0 door, 1 ground window, 2 upper window
+    static thread_local std::vector<Pt> pts;
+    pts.clear();
+    const bool upperOk = (int)b.floors >= cfg.upperWindowMinFloors;
+    for (const Opening& o : b.openings) {
+        if (o.type == OpeningType::Door && (wave == 1 || wave == 4))
+            pts.push_back({o.pos.x, o.pos.y, o.pos.z, o.nx, o.nz, std::clamp(o.width * 0.35f, 0.3f, 0.5f), 0});
+        if (o.type == OpeningType::Window && (wave == 3 || wave == 4)) {
+            if (o.floor == 0) pts.push_back({o.pos.x, o.pos.y, o.pos.z, o.nx, o.nz, 0.3f, 1});
+            else if (upperOk) pts.push_back({o.pos.x, o.pos.y, o.pos.z, o.nx, o.nz, 0.25f, 2});
         }
-        // windows: airborne spawn in the opening at sill height, just outside the glass, climbing out along the facade
-        // normal in the roof-edge fall state (CrowdSim::requestSpawnAir): high floors splat, low ones land and walk on.
-        // Only windows with open ground below (street / kerb, not a neighbour's wall or roof): up to 8 random tries.
-        const float off = 0.85f, half = 0.35f;
-        for (uint32_t t = 0; t < 8 && !pts.empty(); ++t) {
-            const Opening& o = *pts[hash32(h + t * 0x9E37u) % pts.size()];
-            const float x = o.pos.x + o.nx * off, z = o.pos.z + o.nz * off;
-            if (surface) { const float sy = surface(x, z); if (std::isfinite(sy) && sy > b.y0 + 1.5f) continue; }
-            sim.requestSpawnAir({x - half, z - half, x + half, z + half}, (uint32_t)n, o.pos.y + 0.15f, std::atan2(o.nx, o.nz));
-            ++windowRequests_;
-            return true;
-        }
-        // no usable window: fall through to the facade ring (wave 4 points)
-        // no window openings: fall through to the facade ring (wave 4 points)
     }
+    if (wave == 3 || wave == 4)
+        for (const WindowCover& c : b.covers)
+            if (c.floor == 0) pts.push_back({c.c.x, c.c.y, c.c.z, c.nx, c.nz, 0.3f, 1});
     if (wave == 2) {
-        if (!b.flatRoof) return false;
-        V3 c = b.toWorld(b.w * 0.5f, b.d * 0.5f, b.roofY);
-        for (const Opening& o : b.openings) if (o.type == OpeningType::RoofHatch) { c.x = o.pos.x; c.z = o.pos.z; c.y = std::max(o.pos.y, b.roofY); }
-        // spread over the roof (level spawn: only cells of the roof height within the rect)
-        const float half = std::max(1.5f, std::min(b.w, b.d) * 0.5f - 1.f);
-        float y = c.y;
-        if (surface) { const float sy = surface(c.x, c.z); if (std::isfinite(sy) && sy > b.y0 + 1.f) y = sy; }   // the walkable roof cell
-        sim.requestSpawnLevel({c.x - half, c.z - half, c.x + half, c.z + half}, (uint32_t)n, y);
-        return true;
+        if (!b.flatRoof) return 0;
+        for (const Opening& o : b.openings) {
+            if (o.type != OpeningType::RoofHatch) continue;
+            float y = std::max(o.pos.y, b.roofY);
+            if (surface) { const float sy = surface(o.pos.x, o.pos.z); if (std::isfinite(sy) && sy > b.y0 + 1.f) y = sy; }   // the walkable roof cell
+            const int n = std::min(nMax, 4);
+            const float half = 1.0f;
+            sim.requestSpawnLevel({o.pos.x - half, o.pos.z - half, o.pos.x + half, o.pos.z + half}, (uint32_t)n, y);
+            note(e, 0.f, half, n, y - b.y0, 3);
+            return n;
+        }
+        return 0;
     }
-    // ring around the footprint: a random point on a random side, 2.5 m out
-    const int side = (int)(h % 4u);
-    const float t = frac01(hash32(h));
-    float u = 0, v = 0, nu = 0, nv = 0;
-    if (side == 0) { u = t * b.w; v = 0; nv = -1; }
-    else if (side == 1) { u = b.w; v = t * b.d; nu = 1; }
-    else if (side == 2) { u = t * b.w; v = b.d; nv = 1; }
-    else { u = 0; v = t * b.d; nu = -1; }
-    const V3 p = b.toWorld(u + nu * 2.5f, v + nv * 2.5f, b.y0);
-    req(p.x, p.z, 1.5f);
-    return true;
+    // every opening with open ground in front (street / kerb / lawn, not a neighbour's wall or roof), then one at random
+    // (a deterministic scan: random tries could miss on buildings whose sides face neighbours and drop the wave)
+    static thread_local std::vector<std::pair<uint32_t, float>> ok;   // (index into pts, offset)
+    ok.clear();
+    static const float kOffDoor[] = {0.7f, 1.2f, 1.8f, 2.5f}, kOffWin[] = {0.6f, 1.0f}, kOffUp[] = {0.7f};
+    for (uint32_t i = 0; i < pts.size(); ++i) {
+        const Pt& p = pts[i];
+        // the first open ground cell in front of the opening (a porch roof / steps in the height grid push it out a bit)
+        const float* offs = p.kind == 0 ? kOffDoor : p.kind == 1 ? kOffWin : kOffUp;
+        const int nOff = p.kind == 0 ? 4 : p.kind == 1 ? 2 : 1;
+        for (int q = 0; q < nOff; ++q) {
+            const float sy = surface ? surface(p.x + p.nx * offs[q], p.z + p.nz * offs[q]) : NAN;
+            if (!std::isfinite(sy) || sy <= b.y0 + (p.kind == 2 ? 1.5f : 0.6f)) { ok.push_back({i, offs[q]}); break; }
+        }
+    }
+    if (!ok.empty()) {
+        const auto [i, off] = ok[h % ok.size()];
+        const Pt& p = pts[i];
+        const float x = p.x + p.nx * off, z = p.z + p.nz * off;
+        const int n = std::min(nMax, p.kind == 0 ? 3 : 2);
+        const Rect r{x - p.half, z - p.half, x + p.half, z + p.half};
+        if (p.kind == 2) {
+            sim.requestSpawnAir(r, (uint32_t)n, p.y + 0.15f, std::atan2(p.nx, p.nz));
+            ++windowRequests_;
+            note(e, off, p.half, n, p.y + 0.15f - b.y0, 2);
+        } else {
+            sim.requestSpawn(r, (uint32_t)n);   // ground: they simply walk out
+            if (p.kind == 1) ++windowRequests_;
+            note(e, off, p.half, n, 0.f, p.kind);
+        }
+        return n;
+    }
+    return 0;
+}
+
+void BuildingHorde::note(Entry& e, float off, float half, int n, float yAboveGround, int kind) {
+    e.spawnMaxOffset = std::max(e.spawnMaxOffset, off);
+    e.spawnMaxHalf = std::max(e.spawnMaxHalf, half);
+    e.spawnMaxCount = std::max(e.spawnMaxCount, n);
+    e.spawnMaxY = std::max(e.spawnMaxY, yAboveGround);
+    e.spawnByKind[std::clamp(kind, 0, 3)] += n;
 }
 
 void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt, double time) {
@@ -152,7 +187,14 @@ void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt,
         int left = e.eventPop;
         for (int k = 0; k < 4; ++k) { e.quota[k] = std::min(left, (int)std::lround(cfg.waveShare[k] * (float)e.eventPop)); left -= e.quota[k]; e.emitted[k] = 0; }
         e.quota[3] += left;                                         // rounding: the rest goes out with wave 4
-        if (!B[(size_t)best].flatRoof) { e.quota[2] += e.quota[1]; e.quota[1] = 0; }   // no walkable roof: windows instead
+        const Building& bw = B[(size_t)best];
+        bool hatch = false;
+        for (const Opening& o : bw.openings) hatch |= o.type == OpeningType::RoofHatch;
+        if (!bw.flatRoof || !hatch) { e.quota[2] += e.quota[1]; e.quota[1] = 0; }   // no flat roof with a hatch: windows instead
+        e.small = e.cap <= cfg.smallCap;
+        if (e.small) {   // R19: small buildings only trickle out of the door and the ground-floor windows
+            e.quota[0] = (e.eventPop + 1) / 2; e.quota[1] = 0; e.quota[2] = e.eventPop - e.quota[0]; e.quota[3] = 0;
+        }
         e.state = Wave1; e.waveT = 0; e.want = 0; e.batchT = 0; e.nOrder = 0;
         e.order[e.nOrder++] = 1;
         ++e.events;
@@ -170,22 +212,29 @@ void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt,
         const V3 c = b.centre();
         const float dist = std::hypot(c.x - cam.x, c.z - cam.z);
         if (dist > cfg.lodFar) { ++paused; continue; }            // off-screen: keeps its count, resumes when near
+        {   // R19: never spawn outside the simulation window (agents there are clamped to its edge / parked)
+            const float W = (float)sim.params().gridW * sim.params().cellSize, Hh = (float)sim.params().gridH * sim.params().cellSize, m = 6.f;
+            const float x0 = sim.originX(), z0 = sim.originZ();
+            if (c.x - 0.5f * std::max(b.w, b.d) - m < x0 || c.x + 0.5f * std::max(b.w, b.d) + m > x0 + W ||
+                c.z - 0.5f * std::max(b.w, b.d) - m < z0 || c.z + 0.5f * std::max(b.w, b.d) + m > z0 + Hh) { ++paused; continue; }
+        }
         const bool batch = dist > cfg.lodNear;
         batched += batch ? 1 : 0;
         int w = e.state - 1;
         e.waveT += dt;
         e.batchT += dt;
-        e.want += (float)e.quota[w] / std::max(cfg.waveTime[w], 0.1f) * dt;
+        e.want += (float)e.quota[w] / std::max(e.small ? cfg.smallTrickleTime : cfg.waveTime[w], 0.1f) * dt;
         if (batch && e.batchT < cfg.lodInterval) continue;
         e.batchT = 0;
         while (requests < cfg.maxRequestsPerTick && (int)sim.pendingSpawnCount() < cfg.maxPendingSpawns) {
             const int remain = e.quota[w] - e.emitted[w];
-            // windows: small batches from many openings (one window per request), the others up to kChunk per rect
-            const int chunk = w == 2 ? kWindowChunk : kChunk, minBatch = w == 2 ? kWindowMinBatch : kMinBatch;
-            const int n = std::min({(int)e.want, remain, (int)budget_, chunk});
-            if (remain > 0 && (n <= 0 || n < std::min(remain, minBatch))) break;
+            // R19: small batches (1..4) at one opening per request, spread over time (emitted as soon as one is due)
+            const int chunk = e.small ? 1 : (w == 1 ? 4 : w == 0 ? 3 : 2);
+            int n = std::min({(int)e.want, remain, (int)budget_, chunk});
+            if (remain > 0 && n <= 0) break;
             if (remain > 0) {
-                if (!spawnFor(b, e, w + 1, n, sim)) {   // no spawn point for this wave (no door): the next wave takes it
+                n = spawnFor(b, e, w + 1, n, sim);
+                if (n <= 0) {   // no usable opening for this wave: the next wave takes it (the last one: dropped)
                     if (w < 3) e.quota[w + 1] += remain;
                     e.quota[w] = e.emitted[w];
                 } else {
@@ -202,7 +251,7 @@ void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt,
                 e.order[e.nOrder++ & 3] = w + 2;
                 e.waveT = 0; e.want = 0;
                 ++w;
-            } else break;
+            }
         }
     }
     // ---- regeneration / cooldown / totals (every tick: cost ~ buildings, a few hundred adds) -------------------------
@@ -240,15 +289,17 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (L.verb == "hpick") {
         if (a.size() < 3) { err = "hpick X Z R [residential|commercial]"; return true; }
         const float x = (float)std::atof(a[0].c_str()), z = (float)std::atof(a[1].c_str()), r = (float)std::atof(a[2].c_str());
-        const int want = a.size() > 3 ? (a[3] == "residential" ? 1 : 0) : -1;
+        const bool house = a.size() > 3 && a[3] == "house";   // R19: kind House (suburbs), flat roof not required
+        const int want = a.size() > 3 ? (a[3] == "residential" || house ? 1 : 0) : -1;
         BuildingId best; float bd = 1e30f;
         for (uint32_t i = 0; i < reg.size(); ++i) {
             const Building& b = reg.all()[i];
             const BuildingHorde::Entry* e = H.entry(BuildingId{i});
-            if (!e || !e->infested || !b.flatRoof || (want >= 0 && (int)e->residential != want)) continue;
+            if (!e || !e->infested || (!b.flatRoof && !house) || (want >= 0 && (int)e->residential != want)) continue;
+            if (house && b.kind != BuildingKind::House) continue;
             int doors = 0, wins = 0;
             for (const Opening& o : b.openings) { doors += o.type == OpeningType::Door; wins += o.type == OpeningType::Window; }
-            if (!doors || !wins) continue;
+            if (!doors || (!wins && !house)) continue;
             const V3 c = b.centre();
             const float d = std::hypot(c.x - x, c.z - z);
             if (d < r && d < bd) { bd = d; best = BuildingId{i}; }
@@ -258,6 +309,14 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         const Building& b = reg.all()[best.v];
         const BuildingHorde::Entry* e = H.entry(best);
         const V3 c = b.centre();
+        for (const Opening& o : b.openings)
+            if (o.type == OpeningType::Door || o.floor == 0)
+                std::printf("    opening %s floor %d at (%.1f %.2f %.1f) n (%.2f %.2f) w %.1f, ground in front %.2f (y0 %.2f)\n", o.type == OpeningType::Door ? "door" : "window",
+                            (int)o.floor, o.pos.x, o.pos.y, o.pos.z, o.nx, o.nz, o.width,
+                            H.surface ? H.surface(o.pos.x + o.nx * 0.7f, o.pos.z + o.nz * 0.7f) : -1.f, b.y0);
+        int gc = 0;
+        for (const WindowCover& cv : b.covers) gc += cv.floor == 0;
+        std::printf("    ground-floor glass covers %d\n", gc);
         std::printf("  hpick: building %u (%s, %s) centre (%.1f %.1f) %.0fx%.0f m x %d floors, roof %.1f m, cap %d, pop %.0f\n", best.v,
                     kindName(b.kind), e->residential ? "residential" : "commercial", c.x, c.z, b.w, b.d, (int)b.floors, b.roofY, e->cap, e->pop);
         return true;
@@ -273,8 +332,8 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     s.buildings, s.infested, s.population, s.emitting, s.batched, s.paused, s.alerted, s.spawnRate, (unsigned long long)s.emitted,
                     (unsigned long long)s.perWave[0], (unsigned long long)s.perWave[1], (unsigned long long)s.perWave[2], (unsigned long long)s.perWave[3],
                     (unsigned long long)s.requests, (unsigned long long)s.wakes);
-        if (w.app()) std::printf("  bhorde: window requests %llu, edge falls: splats %u, landings %u, live %u\n", (unsigned long long)H.windowRequests(),
-                                 w.app()->sim.stats().fallSplats, w.app()->sim.stats().fallLandings, w.app()->sim.stats().live);
+        if (w.app()) std::printf("  bhorde: window requests %llu, edge falls: splats %u, landings %u, live %u, sim window origin (%.1f %.1f)\n", (unsigned long long)H.windowRequests(),
+                                 w.app()->sim.stats().fallSplats, w.app()->sim.stats().fallLandings, w.app()->sim.stats().live, w.app()->sim.originX(), w.app()->sim.originZ());
         if (const BuildingHorde::Entry* e = H.entry(bp.selected))
             std::printf("  selected %u: %s, cap %d, pop %.0f, events %d, wave quotas %d %d %d %d emitted %d %d %d %d\n", bp.selected.v,
                         kStateName[e->state], e->cap, e->pop, e->events, e->quota[0], e->quota[1], e->quota[2], e->quota[3],
@@ -302,6 +361,36 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else { err = "unknown hstat " + f; return false; }
         return true;
     }
+    if (m == "hnear") {   // hnear count|maxy|maxspeed|bad|dump R: live agents within R m of the selected building's footprint (sync GPU scan)
+        if (k + 2 > a.size()) { err = "hnear count|maxy|maxspeed|bad R"; return false; }
+        const std::string f = a[k++];
+        const float R = (float)std::atof(a[k++].c_str());
+        const Building* b = w.buildings().registry().get(w.buildings().selected);
+        AppState* app = w.app();
+        if (!b || !app) { err = "hnear: no building selected (hpick)"; return false; }
+        out = f == "maxy" ? -1e9 : 0;
+        const uint32_t live = app->sim.stats().live;
+        if (!live) { if (f == "maxy") out = 0; return true; }
+        std::vector<GpuAgent> ag(live);
+        SDL_WaitForGPUIdle(app->gpu.device());
+        if (!app->gpu.downloadNow(app->sim.agents(), ag.data(), live * (uint32_t)sizeof(GpuAgent))) { err = "hnear: readback failed"; return false; }
+        int n = 0, bad = 0; float maxy = -1e9f, maxv = 0.f;
+        for (const GpuAgent& g : ag) {
+            const float* fv = &g.pos.x;
+            bool ok = true;
+            for (int q = 0; q < 16; ++q) ok = ok && std::isfinite(fv[q]);
+            if (!ok) { ++bad; continue; }
+            if ((g.info.x & 0xFFu) >= 3u) continue;          // dying / dead bodies are not walkers
+            if (!b->contains(g.pos.x, g.pos.z, R)) continue;   // within R m of the footprint
+            if (f == "dump" && n < 24) std::printf("    hnear agent state %u pos (%.2f %.2f %.2f) vel (%.2f %.2f %.2f)\n", g.info.x & 0xFFu, g.pos.x, g.pos.y, g.pos.z, g.vel.x, g.vel.y, g.vel.z);
+            ++n;
+            maxy = std::max(maxy, g.pos.y - b->roofY);        // height above the roof / eave
+            maxv = std::max(maxv, std::sqrt(g.vel.x * g.vel.x + g.vel.z * g.vel.z));   // horizontal (kerb step-ups pop vertically)
+        }
+        if (f == "count" || f == "dump") out = n; else if (f == "maxy") out = n ? maxy : 0; else if (f == "maxspeed") out = maxv; else if (f == "bad") out = bad;
+        else { err = "unknown hnear " + f; return false; }
+        return true;
+    }
     if (m == "hbuilding") {
         if (k >= a.size()) { err = "hbuilding FIELD"; return false; }
         const std::string f = a[k++];
@@ -318,6 +407,11 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else if (f == "wave") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 1; out = n >= 1 && n <= 4 ? e->emitted[n - 1] : 0; }
         else if (f == "quota") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 1; out = n >= 1 && n <= 4 ? e->quota[n - 1] : 0; }
         else if (f == "order") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 1; out = n >= 1 && n <= 4 && n <= e->nOrder ? e->order[n - 1] : 0; }
+        else if (f == "spawnoffset") out = e->spawnMaxOffset; else if (f == "spawnhalf") out = e->spawnMaxHalf;
+        else if (f == "spawnbatch") out = e->spawnMaxCount; else if (f == "spawny") out = e->spawnMaxY;
+        else if (f == "spawnkind") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 0; out = n >= 0 && n < 4 ? e->spawnByKind[n] : 0; }
+        else if (f == "small") out = e->small ? 1 : 0;
+        else if (f == "roofy") out = b->roofY - b->y0;
         else if (f == "capscale") out = (double)e->cap / (double)(e->residential ? H.cfg.residentialMax : H.cfg.commercialMax);
         else { err = "unknown hbuilding " + f; return false; }
         return true;
