@@ -1,0 +1,35 @@
+# [GUN HUMVEE ASSETS] R20 gun Humvee assets check (docs/R20_APPROVED.md 1): a plain Humvee and a gun Humvee (TEST HOOK
+# `gunhumvee`: free airdrop, GameVehicle kind 1) land side by side; drawGunHumvee draws the turret + MG on the roof,
+# posed by the TEST HOOK `gunpose` (turret yaw deg, gun pitch deg, recoil m); gunMuzzleWorld is checked headless
+# (metric `gunmuzzle K x|y|z|dx|dy|dz|ok|kind`). City seed1. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_gun_humvee_assets.txt
+at 0.1  humvee -11 125 0
+at 0.2  gunhumvee -11 112 0
+at 0.3  expect vehicles == 2
+at 0.3  expect gunmuzzle 1 kind == 0
+at 0.3  expect gunmuzzle 2 kind == 1
+at 5    expect gunmuzzle 2 ok == 0                  # still under the canopies: turret not live
+at 24   expect vehicles_landed == 2
+at 24   expect vehicle 2 phase == 1
+# rest pose: turret front, gun level -> muzzle 1.45 m ahead of the trunnion, ~2.3 m up, bore along +Z (yaw 0)
+at 24.5 expect gunmuzzle 2 ok == 1
+at 24.5 expect gunmuzzle 2 dz > 0.99
+at 24.5 expect gunmuzzle 2 z > 113.4
+at 24.5 expect gunmuzzle 2 z < 113.8
+at 24.5 log
+at 25   gunpose 0 0 0
+at 25   camera -11 112 0.75 0.4 10                 # gun Humvee at the screen centre
+at 26   shot gun_humvee_rest.png
+# turret 90 deg left (+X), gun raised 20 deg (negative pitch = up): bore ~ (cos 20, sin 20, 0)
+at 27   gunpose 90 -20 0.04
+at 27.5 expect gunmuzzle 2 dx > 0.92
+at 27.5 expect gunmuzzle 2 dy > 0.32
+at 27.5 expect gunmuzzle 2 dz < 0.05
+at 27.5 expect gunmuzzle 2 dz > -0.05
+at 27.5 expect gunmuzzle 2 x > -10
+at 28   shot gun_humvee_traverse.png
+# pitch beyond the limits is clamped (-0.35 rad up / +0.18 rad down)
+at 29   gunpose 0 -60 0
+at 29.5 expect gunmuzzle 2 dy < 0.35
+at 29.5 expect gunmuzzle 2 dy > 0.33
+at 30   end

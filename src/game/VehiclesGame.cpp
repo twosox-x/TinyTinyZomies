@@ -5,6 +5,7 @@
 #include "game/GameScript.h"
 #include "game/GameUI.h"
 #include "game/GameWorld.h"
+#include "game/GunHumvee.h"   // [GUN HUMVEE ASSETS]
 #include "game/NavGrid.h"
 #include "game/Vehicles.h"
 #include "lab/MilitaryRenderer.h"
@@ -83,6 +84,44 @@ void resolve(MilitaryRenderer& mil) {
     SDL_Log("vehicles: humvee props %d/%d/%d, chutes %d", g_hv.variant[0], g_hv.variant[1], g_hv.variant[2], g_hv.chute[0]);
 }
 
+// ---- [GUN HUMVEE ASSETS] R20 gun Humvee props (humvee_gun_*): same part roles as the plain Humvee (no hatch) plus
+// role 5 turret (parent body), 6 gun (parent turret); turret geometry from vehicles.json "humvee_gun".turret.
+GunHumveeGeom g_gunGeom;
+HumveeProps g_ghv;
+struct GunTestPose { float yaw = 0.f, pitch = 0.f, recoil = 0.f; };
+GunTestPose g_gunTest;   // TEST HOOK (`gunpose`): pose drawn for kind == 1 vehicles until gameplay supplies its own
+void resolveGun(MilitaryRenderer& mil) {
+    if (g_ghv.init) return;
+    g_ghv.init = true;
+    const MilitaryLibrary& lib = mil.library();
+    if (const MilVehicleDef* d = lib.findVehicle("humvee_gun"); d && d->hasTurret) {
+        g_gunGeom.ringCentre = d->ringCentre; g_gunGeom.trunnion = d->trunnion; g_gunGeom.muzzle = d->muzzle; g_gunGeom.gunnerFeet = d->gunnerFeet;
+        g_gunGeom.gunMinPitch = d->gunMinPitch; g_gunGeom.gunMaxPitch = d->gunMaxPitch; g_gunGeom.rpm = d->rpm; g_gunGeom.fromAssets = true;
+    }
+    const char* names[3] = {"humvee_gun_clean", "humvee_gun_damaged", "humvee_gun_wreck"};
+    int turrets = 0, guns = 0;
+    for (int d = 0; d < 3; ++d) {
+        g_ghv.variant[d] = mil.findProp(names[d]);
+        if (g_ghv.variant[d] < 0) continue;
+        for (const auto& [m, pv] : lib.props[(size_t)g_ghv.variant[d]].parts) {
+            HumveeProps::Part p; p.model = m; p.pivot = {pv[0], pv[1], pv[2]};
+            const std::string n = partName(lib, m);
+            static const char* doors[4] = {"doorFL", "doorFR", "doorRL", "doorRR"};
+            static const char* wheels[4] = {"wheelFL", "wheelFR", "wheelRL", "wheelRR"};
+            for (int k = 0; k < 4; ++k) { if (n == doors[k]) { p.role = 1; p.index = k; } if (n == wheels[k]) { p.role = 2; p.index = k; } }
+            if (n.rfind("arm", 0) == 0) p.role = 4;
+            if (n == "turret") { p.role = 5; ++turrets; }
+            if (n == "gun") { p.role = 6; ++guns; }
+            g_ghv.parts[d].push_back(p);
+        }
+    }
+    for (int k = 0; k < 4; ++k) g_ghv.chute[k] = g_hv.chute[k];   // the same four canopies
+    SDL_Log("vehicles: gun humvee props %d/%d/%d (turret parts %d, gun parts %d), geometry %s: ring (%.3f %.3f %.3f) trunnion (%.3f %.3f %.3f) muzzle (%.3f %.3f %.3f) pitch %.2f..%.2f",
+            g_ghv.variant[0], g_ghv.variant[1], g_ghv.variant[2], turrets, guns, g_gunGeom.fromAssets ? "vehicles.json" : "built-in",
+            g_gunGeom.ringCentre.x, g_gunGeom.ringCentre.y, g_gunGeom.ringCentre.z, g_gunGeom.trunnion.x, g_gunGeom.trunnion.y, g_gunGeom.trunnion.z,
+            g_gunGeom.muzzle.x, g_gunGeom.muzzle.y, g_gunGeom.muzzle.z, g_gunGeom.gunMinPitch, g_gunGeom.gunMaxPitch);
+}
+
 void putModel(MilitaryRenderer& mil, int model, V3 p, Q q, float dissolve = 0.f, const float* paint = nullptr) {
     MilitaryRenderer::Inst gi{};
     gi.pos[0] = p.x; gi.pos[1] = p.y; gi.pos[2] = p.z; gi.pos[3] = 2.f + 0.9f * std::clamp(dissolve, 0.f, 1.f);
@@ -92,6 +131,21 @@ void putModel(MilitaryRenderer& mil, int model, V3 p, Q q, float dissolve = 0.f,
     mil.addInstance(model, gi);
 }
 constexpr float kCgY = 0.85f;   // body rig pivot height (Vehicle Lab CG_Y)
+// [GUN HUMVEE ASSETS] Body rig pose (vehicle origin, yaw, heave / pitch / roll) -> turret and gun frames in world space.
+// ringC = turret pivot (model space), trun = gun pivot from ringC (turret frame); recoil slides the gun back along its bore.
+struct GunFrames { V3 turretPos, gunPos; Q qt, qg; };
+GunFrames gunFrames(V3 base, float yaw, float heave, float pitch, float roll, V3 ringC, V3 trun, float turretYaw, float gunPitch, float recoil) {
+    const Q qy = qaxis(0, 1, 0, yaw), qb = qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll));
+    const V3 rb = qrot(qb, {ringC.x, ringC.y - kCgY, ringC.z});
+    const V3 tp = qrot(qy, {rb.x, rb.y + kCgY + heave, rb.z});
+    GunFrames f;
+    f.turretPos = {base.x + tp.x, base.y + tp.y, base.z + tp.z};
+    f.qt = qmul(qmul(qy, qb), qaxis(0, 1, 0, turretYaw));
+    f.qg = qmul(f.qt, qaxis(1, 0, 0, gunPitch));
+    const V3 g0 = qrot(f.qt, trun), back = qrot(f.qg, {0.f, 0.f, -recoil});
+    f.gunPos = {f.turretPos.x + g0.x + back.x, f.turretPos.y + g0.y + back.y, f.turretPos.z + g0.z + back.z};
+    return f;
+}
 
 bool selectionAboard(const UiCtx& u, bool wantAboard) {
     const GameWorld* w = u.app.game;
@@ -353,6 +407,10 @@ void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     auto lerp = [al](float a, float b) { return a + (b - a) * al; };
     auto lerpAng = [al](float a, float b) { float d = b - a; while (d > kPi) d -= 2 * kPi; while (d < -kPi) d += 2 * kPi; return a + d * al; };
     for (const GameVehicle& v : vs.all()) {
+        if (v.kind == 1) {   // [GUN HUMVEE ASSETS] gun Humvee: own props + turret / gun (pose: TEST HOOK `gunpose` until gameplay owns it)
+            drawGunHumvee(mil, v, al, g_gunTest.yaw, g_gunTest.pitch, g_gunTest.recoil);
+            continue;
+        }
         const int dmg = std::clamp(v.damageState(), 0, 2);
         const int var = g_hv.variant[dmg] >= 0 ? dmg : 0;
         if (g_hv.variant[var] < 0) continue;
@@ -405,6 +463,90 @@ void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
             }
         }
     }
+}
+
+// ---- [GUN HUMVEE ASSETS] R20 gun Humvee drawing + CPU muzzle (GunHumvee.h). The body rig, wheels, doors and canopies
+// are posed exactly like the plain Humvee above; the turret / gun parts get the extra traverse / elevation / recoil.
+const GunHumveeGeom& gunHumveeGeom() { return g_gunGeom; }
+
+void drawGunHumvee(MilitaryRenderer& mil, const GameVehicle& v, float alpha, float turretYaw, float gunPitch, float recoil) {
+    resolve(mil);
+    resolveGun(mil);
+    static const VehicleDef kDef = VehicleDef::humvee();   // door hinges / open angles (the gun variant keeps the doors)
+    const float al = std::clamp(alpha, 0.f, 1.f);
+    auto lerp = [al](float a, float b) { return a + (b - a) * al; };
+    auto lerpAng = [al](float a, float b) { float d = b - a; while (d > kPi) d -= 2 * kPi; while (d < -kPi) d += 2 * kPi; return a + d * al; };
+    const int dmg = std::clamp(v.damageState(), 0, 2);
+    const int var = g_ghv.variant[dmg] >= 0 ? dmg : 0;
+    if (g_ghv.variant[var] < 0) return;
+    const GameVehicle::Pose &A = v.prev, &Bp = v.cur;
+    const float yaw = lerpAng(A.yaw, Bp.yaw);
+    const V3 base{lerp(A.pos.x, Bp.pos.x), lerp(A.pos.y, Bp.pos.y), lerp(A.pos.z, Bp.pos.z)};
+    const Q qy = qaxis(0, 1, 0, yaw);
+    const bool air = v.phase == VehiclePhase::Airdrop && v.drop.phase < 2;
+    const bool wreck = v.phase == VehiclePhase::Wreck;
+    const float heave = wreck ? 0.f : lerp(A.heave, Bp.heave);
+    const float pitch = wreck ? 0.f : lerp(A.pitch, Bp.pitch), roll = wreck ? 0.f : lerp(A.roll, Bp.roll);
+    const Q qb = qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll));
+    const HumveeProps::Part* turret = nullptr;
+    for (const HumveeProps::Part& p : g_ghv.parts[var]) if (p.role == 5) turret = &p;
+    const float gp = std::clamp(gunPitch, g_gunGeom.gunMinPitch, g_gunGeom.gunMaxPitch);
+    for (const HumveeProps::Part& p : g_ghv.parts[var]) {
+        if (p.role == 2) {
+            const int k = p.index;
+            float wy = p.pivot.y;
+            if (air) wy = p.pivot.y + std::min(0.f, v.drop.wheelTravel);
+            else if (!wreck && A.wheelY[k] > -1e8f && Bp.wheelY[k] > -1e8f) wy = lerp(A.wheelY[k], Bp.wheelY[k]);
+            const V3 wp = qrot(qy, {p.pivot.x, wy, p.pivot.z});
+            const Q q = qmul(qy, qmul(qaxis(0, 1, 0, lerp(A.steer[k], Bp.steer[k])), qaxis(1, 0, 0, lerp(A.spin[k], Bp.spin[k]))));
+            putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
+            continue;
+        }
+        if (p.role == 5 || p.role == 6) {   // turret about the ring centre, gun about the trunnion (from the part pivots)
+            const V3 ringC = turret ? turret->pivot : g_gunGeom.ringCentre;
+            const V3 trun = turret && p.role == 6 ? V3{p.pivot.x - ringC.x, p.pivot.y - ringC.y, p.pivot.z - ringC.z} : g_gunGeom.trunnion;
+            const GunFrames f = gunFrames(base, yaw, heave, pitch, roll, ringC, trun, turretYaw, gp, std::max(0.f, recoil));
+            if (p.role == 5) putModel(mil, p.model, f.turretPos, f.qt);
+            else putModel(mil, p.model, f.gunPos, f.qg);
+            continue;
+        }
+        const V3 rb = qrot(qb, {p.pivot.x, p.pivot.y - kCgY, p.pivot.z});
+        const V3 wp = qrot(qy, {rb.x, rb.y + kCgY + heave, rb.z});
+        Q q = qmul(qy, qb);
+        if (p.role == 1 && p.index < (int)kDef.doors.size() && p.index < (int)v.doorOpen.size()) {
+            const VehicleDoorDef& d = kDef.doors[(size_t)p.index];
+            const float a = d.jammed || d.missing || wreck ? 0.f : doorAngle(v.doorSince[(size_t)p.index], v.doorOpen[(size_t)p.index], std::fabs(d.openAngle));
+            q = qmul(q, qaxis(0, 1, 0, (d.openAngle < 0 ? -1.f : 1.f) * a));
+        }
+        putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
+    }
+    if (v.phase == VehiclePhase::Airdrop) {   // the same four canopies as the plain Humvee
+        const MilitaryLibrary& lib = mil.library();
+        for (int k = 0; k < 4; ++k) {
+            const int prop = g_ghv.chute[k];
+            const AirdropChute& c = v.drop.chutes[k];
+            if (prop < 0 || c.canopy[9] < 0.5f || c.dissolve >= 1.f) continue;
+            const V3 off = qrot(qy, {c.canopy[0], c.canopy[1], c.canopy[2]});
+            const V3 pivot{v.dropAt.x + off.x, v.dropAt.y + off.y, v.dropAt.z + off.z};
+            const Q q = qmul(qy, qeulerXYZ(c.canopy[3], c.canopy[4], c.canopy[5]));
+            const uint32_t sh = (uint32_t)toHalf(c.canopy[10]) | ((uint32_t)toHalf(c.canopy[11]) << 16);
+            float shf; std::memcpy(&shf, &sh, 4);
+            const float paint[4] = {c.canopy[6], c.canopy[7], shf, c.canopy[8] > 0.5f ? v.dropAt.y : -1e4f};
+            for (const auto& [m, pv] : lib.props[(size_t)prop].parts) { (void)pv; putModel(mil, m, pivot, q, c.dissolve, paint); }
+        }
+    }
+}
+
+bool gunMuzzleWorld(const GameVehicle& v, float turretYaw, float gunPitch, V3& pos, V3& dir) {
+    const GunHumveeGeom& G = g_gunGeom;
+    const bool wreck = v.phase == VehiclePhase::Wreck;
+    const GameVehicle::Pose& P = v.cur;
+    const float gp = std::clamp(gunPitch, G.gunMinPitch, G.gunMaxPitch);
+    const GunFrames f = gunFrames(P.pos, P.yaw, wreck ? 0.f : P.heave, wreck ? 0.f : P.pitch, wreck ? 0.f : P.roll, G.ringCentre, G.trunnion, turretYaw, gp, 0.f);
+    const V3 m = qrot(f.qg, G.muzzle);
+    pos = {f.gunPos.x + m.x, f.gunPos.y + m.y, f.gunPos.z + m.z};
+    dir = qrot(f.qg, {0.f, 0.f, 1.f});
+    return !wreck && v.hp > 0.f && !(v.phase == VehiclePhase::Airdrop && v.drop.phase < 2);
 }
 
 // ---- owner r18 #3: head / tail lights. On while the crew is aboard (engine running) and the Humvee is not wrecked.
@@ -468,6 +610,19 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (a.size() < 2) { err = "humvee X Z [YAW]"; return true; }
         Command c; c.type = CommandType::BuyVehicle; c.pos = ground(w, fa(a, 0), fa(a, 1)); c.facing = fa(a, 2) * kPi / 180.f;
         w.commands().push(c);
+        return true;
+    }
+    if (L.verb == "gunhumvee") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunhumvee X Z [YAW_DEG]: free airdrop of a kind 1 (gun) Humvee
+        if (a.size() < 2) { err = "gunhumvee X Z [YAW]"; return true; }
+        const char* why = "";
+        if (!w.vehicles().canDrop(ctx, ground(w, fa(a, 0), fa(a, 1)), &why)) { err = std::string("gunhumvee: drop refused: ") + why; return true; }
+        const int id = w.vehicles().airdrop(ctx, ground(w, fa(a, 0), fa(a, 1)), fa(a, 2) * kPi / 180.f);
+        if (GameVehicle* g = w.vehicles().get(id)) g->kind = 1;
+        return true;
+    }
+    if (L.verb == "gunpose") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunpose TURRET_YAW_DEG GUN_PITCH_DEG [RECOIL_M] (drawn for kind 1)
+        if (a.size() < 2) { err = "gunpose YAW_DEG PITCH_DEG [RECOIL_M]"; return true; }
+        g_gunTest.yaw = fa(a, 0) * kPi / 180.f; g_gunTest.pitch = fa(a, 1) * kPi / 180.f; g_gunTest.recoil = fa(a, 2);
         return true;
     }
     if (L.verb == "board") {
@@ -648,6 +803,20 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
         if (!s) { err = "squad_aboard N"; return true; }
         ++k; out = 0;
         for (const SoldierId& id : s->members) if (w.context().soldiers->valid(id) && vehiclePost(w.context().soldiers->building[id.index])) out += 1;
+        return true;
+    }
+    if (m == "gunmuzzle") {   // [GUN HUMVEE ASSETS] gunmuzzle K x|y|z|dx|dy|dz|ok|kind: gunMuzzleWorld at the `gunpose` pose
+        const int n = k < a.size() ? std::atoi(a[k].c_str()) : 0;
+        if (n < 1 || n > (int)vs.all().size() || k + 1 >= a.size()) { err = "gunmuzzle K x|y|z|dx|dy|dz|ok|kind"; return true; }
+        const GameVehicle& v = vs.all()[(size_t)n - 1];
+        const std::string f = a[k + 1];
+        k += 2;
+        V3 p, d;
+        const bool ok = gunMuzzleWorld(v, g_gunTest.yaw, g_gunTest.pitch, p, d);
+        if (f == "x") out = p.x; else if (f == "y") out = p.y; else if (f == "z") out = p.z;
+        else if (f == "dx") out = d.x; else if (f == "dy") out = d.y; else if (f == "dz") out = d.z;
+        else if (f == "ok") out = ok ? 1 : 0; else if (f == "kind") out = v.kind;
+        else err = "field x|y|z|dx|dy|dz|ok|kind";
         return true;
     }
     if (m == "vehicle") {
