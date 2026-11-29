@@ -1,0 +1,63 @@
+# Giants G1 (GiantNav / GiantSystem steering): each tier walks a downtown route (Main Street east, then north up Division
+# Street) and a suburban route (Willow Bend Court, a 10 m lane the Colossus does not fit, then south down Briar Lane).
+# Checks: the footprint never enters a building / water cell (maxpen == 0 every tick), every giant arrives, never stuck
+# for 5 s, yaw rate bounded (60 / 40 / 30 deg/s by tier). Placeholder boxes (giant debugdraw) until D's drawGiants.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_nav.txt
+at 0.0  camera -70 20 0.6 0.9 110
+at 0.1  giant debugdraw on
+# downtown: ids 1 Hulk, 2 Behemoth, 3 Colossus (one behind the other on Main Street, heading east)
+at 0.2  giant spawn hulk -88 15 75
+at 0.2  giant spawn behemoth -103 19 75
+at 0.2  giant spawn colossus -125 24 75
+at 0.3  giant goto 1 -24 62
+at 0.3  giant goto 2 -27 46
+at 0.3  giant goto 3 -31 30
+# suburbs: ids 4 Hulk, 5 Behemoth, 6 Colossus on Willow Bend Court, heading east to Briar Lane, then south
+at 0.2  giant spawn hulk -268 441 75
+at 0.2  giant spawn behemoth -284 444 75
+at 0.2  giant spawn colossus -300 447 75
+at 0.3  giant goto 4 -231 500
+at 0.3  giant goto 5 -233 484
+at 0.3  giant goto 6 -235 468
+at 1.0  expect giants count == 6
+at 1.0  giant log
+at 30   giant camera 1 0.6 0.75 45
+at 30.2 shot docs/review/giants/nav_downtown_45m.png
+at 31   giant camera 2 0.6 0.9 110
+at 31.2 shot docs/review/giants/nav_downtown_110m.png
+at 40   giant camera 4 0.6 0.75 45
+at 40.2 shot docs/review/giants/nav_suburb_45m.png
+at 41   giant camera 5 0.6 0.9 110
+at 41.2 shot docs/review/giants/nav_suburb_110m.png
+at 60   giant log
+at 60   expect giants maxpen == 0
+at 120  giant log
+at 120  expect giants maxpen == 0
+at 120  expect giant 1 hasgoal == 0
+at 120  expect giant 1 dist -24 62 < 2
+at 120  expect giant 4 hasgoal == 0
+at 120  expect giant 4 dist -231 500 < 2
+at 180  giant log
+at 180  expect giants maxpen == 0
+at 180  expect giants pathfails == 0
+at 180  expect giant 2 hasgoal == 0
+at 180  expect giant 2 dist -27 46 < 2.5
+at 180  expect giant 3 hasgoal == 0
+at 180  expect giant 3 dist -31 30 < 2.5
+at 180  expect giant 5 hasgoal == 0
+at 180  expect giant 5 dist -233 484 < 2.5
+at 180  expect giant 6 hasgoal == 0
+at 180  expect giant 6 dist -235 468 < 2.5
+at 180  expect giant 1 stuck < 5
+at 180  expect giant 2 stuck < 5
+at 180  expect giant 3 stuck < 5
+at 180  expect giant 4 stuck < 5
+at 180  expect giant 5 stuck < 5
+at 180  expect giant 6 stuck < 5
+at 180  expect giant 1 maxyawrate <= 60.5
+at 180  expect giant 4 maxyawrate <= 60.5
+at 180  expect giant 2 maxyawrate <= 40.5
+at 180  expect giant 5 maxyawrate <= 40.5
+at 180  expect giant 3 maxyawrate <= 30.5
+at 180  expect giant 6 maxyawrate <= 30.5
+at 180.5 end

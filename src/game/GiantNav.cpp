@@ -197,7 +197,7 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
             }
         return bd < 1e17f;
     };
-    if (clr_[(size_t)gj * W + gi] < need && !nearestCell(gi, gj, 40.f, need, gi, gj)) {
+    if (clr_[(size_t)gj * W + gi] < need && !nearestCell(gi, gj, std::max(40.f, 4.f * r), need, gi, gj)) {
         ++st_.failed;
         st_.lastMs = nowMs() - t0; st_.maxMs = std::max(st_.maxMs, st_.lastMs);
         return false;

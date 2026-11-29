@@ -19,10 +19,12 @@ namespace ttz::game {
 namespace {
 // docs/GIANTS_APPROVED.md (numbers marked open are UNAPPROVED proposals; balance.json "giants" overrides)
 GiantTierSpec g_spec[3] = {
+    // footprint = the bounding radius of the approved voxel model at rest (tools/giant_lab/giant_model.js buildGiant: Hulk
+    // club arm 3.0 m, Behemoth 5.8 m, Colossus 12.4 m with the extra arm): the whole body stays clear of facades
     // name       h      hp     speed cycle atk   impact splash unit  struct foot reach sacs sacR  sacU  sacS  fallR fallU fallS  coreR coreU coreS
-    {"Hulk",     5.25f, 400.f, 1.3f, 1.7f, 2.2f, 0.56f, 3.0f, 100.f, 400.f, 1.6f, 3.5f, 7,  2.0f, 40.f, 100.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
-    {"Behemoth", 10.5f, 1500.f, 1.0f, 2.6f, 3.2f, 0.60f, 5.0f, 150.f, 1000.f, 3.4f, 6.0f, 12, 3.5f, 60.f, 250.f, 5.5f, 999.f, 3000.f, 0.f, 0.f, 0.f},
-    {"Colossus", 21.0f, 6000.f, 0.8f, 4.6f, 4.2f, 0.58f, 9.0f, 250.f, 2400.f, 4.6f, 7.5f, 19, 5.5f, 90.f, 500.f, 9.8f, 999.f, 3000.f, 12.f, 200.f, 1500.f},
+    {"Hulk",     5.25f, 400.f, 1.3f, 1.7f, 2.2f, 0.56f, 3.0f, 100.f, 400.f, 3.0f, 3.5f, 7,  2.0f, 40.f, 100.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+    {"Behemoth", 10.5f, 1500.f, 1.0f, 2.6f, 3.2f, 0.60f, 5.0f, 150.f, 1000.f, 5.8f, 6.5f, 12, 3.5f, 60.f, 250.f, 5.5f, 999.f, 3000.f, 0.f, 0.f, 0.f},
+    {"Colossus", 21.0f, 6000.f, 0.8f, 4.6f, 4.2f, 0.58f, 9.0f, 250.f, 2400.f, 12.5f, 9.0f, 19, 5.5f, 90.f, 500.f, 9.8f, 999.f, 3000.f, 12.f, 200.f, 1500.f},
 };
 constexpr float kMaxTurn[3] = {1.05f, 0.70f, 0.52f};   // rad/s yaw rate (60 / 40 / 30 deg/s)
 int ti(GiantTier t) { return std::clamp((int)t - 1, 0, 2); }

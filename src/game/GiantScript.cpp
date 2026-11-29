@@ -76,6 +76,18 @@ bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         app->camera.setImmediate({g->pos.x, g->pos.y + g->height() * 0.4f, g->pos.z}, fa(a, 2, app->camera.yaw()), fa(a, 3, app->camera.pitch()), fa(a, 4, app->camera.distance()));
         return true;
     }
+    if (sub == "map") {   // debug: ASCII map of clearance around X Z (R m, STEP m): '#' solid, digits = clearance / 2 m
+        const float x0 = fa(a, 1), z0 = fa(a, 2), R = fa(a, 3, 60.f), st = fa(a, 4, 2.f);
+        for (float z = z0 - R; z <= z0 + R; z += st) {
+            std::string row;
+            for (float x = x0 - R; x <= x0 + R; x += st) {
+                const float c = gs.nav().clearance(x, z, 18.f);
+                row += c <= 0.f ? '#' : c >= 18.f ? '.' : (char)('0' + std::min(8, (int)(c / 2.f)));
+            }
+            std::printf("  %7.1f %s\n", z, row.c_str());
+        }
+        return true;
+    }
     if (sub == "debugdraw") {
         extern bool g_giantDebugDraw;
         g_giantDebugDraw = a.size() < 2 || a[1] != "off";

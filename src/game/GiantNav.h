@@ -36,7 +36,7 @@ public:
     bool ready() const { return city_ != nullptr; }
 
     // Plan from -> to for a footprint radius r. out = smoothed waypoints (world, y = ground), excluding `from`.
-    // `to` is moved to the nearest cell where the giant fits (within 40 m) when it does not fit there.
+    // `to` is moved to the nearest cell where the giant fits (within max(40, 4 r) m) when it does not fit there.
     // Returns false when no route exists (out then holds a straight fallback towards to, never into a building).
     bool plan(V3 from, V3 to, float r, std::vector<V3>& out);
     // Ground height (street level) at x z (0 outside the city / unloaded).
