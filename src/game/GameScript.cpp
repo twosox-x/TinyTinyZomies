@@ -534,6 +534,7 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
                 else if (a[1] == "howto") ui.openMenu(3);   // the How to play page
+                else if (a[1] == "newgame") { ui.openMainMenu(); ui.openMenuConfirm(2); }   // the main menu with the New game confirm open
                 else ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
             } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
