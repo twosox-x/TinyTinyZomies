@@ -203,7 +203,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
     render_.insidePose = [this](uint32_t i, float al, V3& pos, float& yaw) { return vehicleInsidePose(*this, i, al, pos, yaw); };   // [VEHICLES HOOK] R20 gunner
     render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); drawAbilities(mil, *this, fdt);
-        drawGiants(mil, giants_.fx(), tickAlpha()); drawGiantsDebug(mil, *this, fdt); };   // [GIANT ASSETS] giants (GiantsGame.cpp); G1 debug boxes (off by default)
+        drawGiants(mil, giants_.fx(), tickAlpha()); giantFxDraw(mil, giants_.fx(), *app_, fdt); drawGiantsDebug(mil, *this, fdt); };   // [GIANT ASSETS] giants (GiantsGame.cpp); G1 debug boxes (off by default)
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
     installBuildingUI(ui_, buildings_);
@@ -490,6 +490,7 @@ void GameWorld::tick(AppState& app) {
             gasWarned_ = g ? gasWarned_ | (1ull << k) : gasWarned_ & ~(1ull << k);
         }
     }
+    giantFx().tick(ctx_);                                    // f4 [GIANT FX] giant FX events -> draw queue, radiation pools hurt soldiers
     logistics_.tick(ctx_);                                     // g
     fort_.tick(app, ctx_);                                     // g' B2: walls, breaches, obstacles, territory, income rate
     {

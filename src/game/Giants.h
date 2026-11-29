@@ -15,7 +15,7 @@
 #include <string>   // [GIANT ASSETS]
 #include <vector>
 
-namespace ttz { class MilitaryRenderer; }
+namespace ttz { class MilitaryRenderer; struct AppState; }
 
 namespace ttz::game {
 
@@ -73,6 +73,7 @@ public:
     const std::vector<Pool>& pools() const { return pools_; }
     struct Stats { uint64_t events[8] = {}; uint64_t poolTicks = 0; double poolDamage = 0; };
     const Stats& stats() const { return stats_; }
+    void clearFx() { pools_.clear(); drawQueue.clear(); }   // [GIANT FX] test hook (`giantfx clear`): pools and queued FX gone
     std::vector<GiantFxEvent> drawQueue;      // D internal: events the renderer turns into voxel FX this frame
 private:
     std::vector<Pool> pools_;
@@ -81,6 +82,11 @@ private:
 
 // Drawing (App side, D): every pose of GiantFx::poses, called from the game's extra draw pass.
 void drawGiants(MilitaryRenderer& mil, const GiantFx& fx, float alpha);
+// [GIANT FX] (D, src/game/GiantFxRender.cpp): consumes fx.drawQueue (filled by GiantFx::tick) into voxel FX (dust,
+// rings, cracks, splashes, gore, drips), green flash / pool lights, the core-burst blast volume and camera shake; draws
+// the radiation pools and drip puddles every frame. Called from the game's extra draw pass (after drawVehicles).
+void giantFxDraw(MilitaryRenderer& mil, GiantFx& fx, AppState& app, float frameDt);
+const char* giantFxKindName(GiantFxKind k);   // "footfall" .. "coreburst" (script verb / metric names)
 
 // ---- [GIANT ASSETS] converted models + baked clips (assets/military/giants.{ttzm,json}, giants_anims.bin; converter:
 // tools/convert_military.mjs bakeGiants from tools/giant_lab/giant_model.js + giant_scene.js). CPU side, no renderer needed

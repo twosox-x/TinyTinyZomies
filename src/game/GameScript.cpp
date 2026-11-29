@@ -23,6 +23,8 @@ bool verticalMetric(GameWorld& w, const std::string& m, const std::vector<std::s
 // 14e structures + fuel (StructuresGame.cpp)
 bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool giantFxVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT FX] (GiantFx.cpp)
+bool giantFxMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
 bool abilityVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // R20 abilities (Abilities.cpp)
 bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
@@ -316,6 +318,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();
     if (giantsCoreMetric(w, m, a, k, out, err)) return err.empty();   // Giants (GiantScript.cpp; G2 / G3 metrics chain from it)
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
+    if (giantFxMetric(w, m, a, k, out, err)) return err.empty();     // [GIANT FX] giant_pools / giant_pool_damage / giant_fx KIND
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
     if (abilityMetric(w, m, a, k, out, err)) return err.empty();     // R20 abilities (Abilities.cpp)
@@ -830,6 +833,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string aerr; abilityVerb(world, L, aerr)) {   // R20 abilities (Abilities.cpp)
             if (!aerr.empty()) bad(aerr.c_str());
+        } else if (std::string gferr; giantFxVerb(world, L, gferr)) {   // [GIANT FX] giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE] (GiantFx.cpp)
+            if (!gferr.empty()) bad(gferr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
