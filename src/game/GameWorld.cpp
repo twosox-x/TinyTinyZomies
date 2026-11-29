@@ -118,6 +118,14 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     };
     combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
     ai_.igniteCar = igniteCar;
+    // owner r18 #6: burning cars (about to explode) are danger zones; posted / boarded soldiers take no blast damage
+    ai_.dangerZones = [&app](std::vector<V3>& out) {
+        for (uint32_t i = 0; i < app.vehicles.count() && out.size() < 32; ++i) {
+            const Vehicle& c = app.vehicles.vehicle(i);
+            if (c.state == VehState::Burning && !c.removed) out.push_back({c.p[0], c.p[1], c.p[2]});
+        }
+    };
+    combat_.sheltered = [this](uint32_t i) { return vehicles_.inside(i) || soldiers_.post[i] != POST_NONE; };
     // r17: engineers repair damaged Humvees (EngineerAI external jobs, owner 3)
     engineers_.vehicleJobs = [this](const GameContext&, std::vector<EngineerAI::ExternalJob>& out) {
         const VehicleConfig& C = vehicles_.cfg;

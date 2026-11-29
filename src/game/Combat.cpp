@@ -249,6 +249,30 @@ void Combat::tick(GameContext& ctx) {
         }
 
     cues(ctx);
+    // owner r18 #6: blasts of the last frame(s) hurt soldiers in range (falloff), like zombies
+    for (const Blast& b : blasts_) {
+        const float R = kBlastRadius * std::max(0.3f, b.scale);
+        for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+            if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending || P.post[i] == POST_INSIDE) continue;
+            if (sheltered && sheltered(i)) continue;
+            const float d = std::sqrt((P.pos[i].x - b.p.x) * (P.pos[i].x - b.p.x) + (P.pos[i].z - b.p.z) * (P.pos[i].z - b.p.z) +
+                                      0.25f * (P.pos[i].y - b.p.y) * (P.pos[i].y - b.p.y));
+            if (d >= R) continue;
+            const float f = 1.f - d / R;
+            const float dmg = kBlastDamage * std::min(b.scale, 2.f) * f * f;
+            P.health[i] -= dmg;
+            blastDamage_ += dmg;
+            ++blastsTaken_;
+            if (ctx.events) ctx.events->cues.push_back({AudioCueKind::SoldierHurt, P.pos[i], 1.f});
+            if (P.health[i] > 0.f && (P.state[i] == SoldierState::Idle || P.state[i] == SoldierState::Engaging || P.state[i] == SoldierState::Moving)) {
+                if (P.state[i] == SoldierState::Moving) P.resume[i] = SoldierState::Moving;
+                P.vel[i] = {};
+                P.setState(i, SoldierState::Hit);
+                P.hitCooldown[i] = hitCooldown;
+            }
+        }
+    }
+    blasts_.clear();
     auto canFire = [&](uint32_t i) {
         return P.alive(i) && P.state[i] == SoldierState::Engaging && (P.phase[i] & PH_ACQUIRED) && P.target[i].active && P.mag[i] > 0;
     };
