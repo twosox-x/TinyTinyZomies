@@ -173,6 +173,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         num(fo["wallHeight"], kv, fort.wallHeight[(size_t)v]);
     }
     num(fo, "gatePriceMul", fort.gatePriceMul); num(fo, "damagePerZombie", fort.damagePerZombie);
+    num(fo, "wideGatePriceMul", fort.wideGatePriceMul);   // [GATE HOOK] R19 #11
     num(fo, "pressureThreshold", fort.pressureThreshold); num(fo, "buildTime", fort.buildTime);
     num(fo, "territoryCell", fort.territoryCell); num(fo, "minRegionArea", fort.minRegionArea);
     num(fo, "incomePerHectarePerMin", fort.incomePerHectarePerMin); num(fo, "clearDelay", fort.clearDelay);
@@ -181,6 +182,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     if (fo.has("containerNeedsTerritory")) fort.containerNeedsTerritory = fo["containerNeedsTerritory"].n(0) != 0;
     const json::Value& en = root["engineers"];
     num(en, "radius", engineer.radius); num(en, "pieceTime", engineer.pieceTime); num(en, "gateTime", engineer.gateTime);
+    num(en, "wideGateTime", engineer.wideGateTime);   // [GATE HOOK] R19 #11
     num(en, "carTime", engineer.carTime); num(en, "carPrice", engineer.carPrice); num(en, "workRange", engineer.workRange);
     num(en, "carSearch", engineer.carSearch);
     const json::Value& sr = root["structures"];

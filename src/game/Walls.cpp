@@ -56,12 +56,13 @@ float jointAngle(float jx, float jz, float px, float pz, float qx, float qz) {
 
 void Walls::configure(const FortConfig& c) {
     for (int t = 0; t < 2; ++t) { height_[t] = c.wallHeight[(size_t)t]; health_[t] = c.wallHealth[(size_t)t]; price_[t] = c.wallPrice[(size_t)t]; }
-    gateMul_ = c.gatePriceMul; dmgPerZombie_ = c.damagePerZombie; threshold_ = c.pressureThreshold; buildTime_ = c.buildTime;
+    gateMul_ = c.gatePriceMul; wideGateMul_ = c.wideGatePriceMul; dmgPerZombie_ = c.damagePerZombie; threshold_ = c.pressureThreshold; buildTime_ = c.buildTime;
 }
 
 int Walls::piecePrice(WallType t, bool gate) const { return (int)std::lround(price_[(size_t)t] * (gate ? gateMul_ : 1.f)); }
-int Walls::piecePrice(WallType t, bool gate, float len) const {
-    if (gate) return piecePrice(t, true);
+int Walls::gatePrice(WallType t, bool wide) const { return (int)std::lround(price_[(size_t)t] * (wide ? wideGateMul_ : gateMul_)); }
+int Walls::piecePrice(WallType t, bool gate, float len, bool wide) const {
+    if (gate) return gatePrice(t, wide);
     return std::max(1, (int)std::lround(price_[(size_t)t] * std::clamp(len / kPieceLen, 0.25f, 1.f)));
 }
 
@@ -183,9 +184,9 @@ Obb Walls::postBox(uint32_t node) const {
     return o;
 }
 
-WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, const WallEnv& env) const {
+WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, const WallEnv& env, bool wide) const {
     WallPlan P;
-    P.type = type; P.gate = gate;
+    P.type = type; P.gate = gate; P.wide = gate && wide;
     if (ptsIn.size() < 2) { P.reason = "click to add points, double-click / Enter to confirm"; return P; }
     // Sealing (GAME_DESIGN 14e: walls meet facades with no gap): a free end inside a building, or within kSealReach in
     // front of a facade / a container / a wall piece along the run, is moved onto it (see Walls.h).
@@ -311,7 +312,7 @@ WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, con
         // cuts along the leg: walls = whole 4 m pieces + an auto-fill end piece (>= 1 m), gates = n equal pieces
         std::vector<float> cut{0.f};
         if (gate) {
-            const int n = std::max(1, (int)std::lround(L / kPieceLen));
+            const int n = P.wide ? 1 : std::max(1, (int)std::lround(L / kPieceLen));   // vehicle gate: one piece
             for (int j = 1; j <= n; ++j) cut.push_back(L * (float)j / (float)n);
         } else {
             // whole 4 m pieces + one filler piece for the remainder (>= 0.5 m: 0.5 m granularity, GAME_DESIGN 14e); a
@@ -348,7 +349,7 @@ WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, con
         const float len = std::hypot(q.bx - q.ax, q.bz - q.az);
         const Obb box = boxOf(q.ax, q.az, q.bx, q.bz, type, height_[(size_t)type]);
         const float wq = 2.f * box.hz;
-        q.price = piecePrice(type, gate, len);
+        q.price = piecePrice(type, gate, len, P.wide);
         P.price += q.price;
         if (!q.ok) continue;
         auto fail = [&](const char* why) { if (q.ok) { q.ok = false; q.why = why; } };
@@ -456,9 +457,94 @@ WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, con
     return P;
 }
 
-WallPlan Walls::planGate(V3 c, float yaw, WallType type, const WallEnv& env) const {
+// [GATE HOOK] R19 #11: a vehicle gate over a straight wall. The 6 m span is centred on the cursor along the collinear
+// chain of pieces through `e` (joints of degree 2 only), its ends on joints or >= kSplitEnd from them (so the split
+// never leaves a sliver); the pieces inside the span are merged into the gate piece on commit.
+WallPlan Walls::planWideInWall(V3 c, int e, const WallEnv& env) const {
+    WallPlan P;
+    const WallPiece& p0 = pieces_[(size_t)e];
+    P.type = p0.type; P.gate = true; P.wide = true;
+    P.replacePiece = e;
+    const WallNode &n0 = nodes_[p0.a], &n1 = nodes_[p0.b];
+    const float l0 = std::max(1e-3f, std::hypot(n1.x - n0.x, n1.z - n0.z)), ux = (n1.x - n0.x) / l0, uz = (n1.z - n0.z) / l0;
+    std::vector<uint32_t> chain{p0.a, p0.b}, cp{(uint32_t)e};
+    auto pieceAtNode = [&](uint32_t node, uint32_t& other) -> int {
+        for (uint32_t i = 0; i < pieces_.size(); ++i) {
+            const WallPiece& p = pieces_[i];
+            if (!p.alive || (p.a != node && p.b != node) || std::find(cp.begin(), cp.end(), i) != cp.end()) continue;
+            other = p.a == node ? p.b : p.a;
+            return (int)i;
+        }
+        return -1;
+    };
+    for (int dir = 1; dir >= -1; dir -= 2)
+        for (int guard = 0; guard < 64; ++guard) {
+            const uint32_t end = dir > 0 ? chain.back() : chain.front();
+            if (nodes_[end].degree != 2) break;
+            uint32_t other = 0;
+            const int nx = pieceAtNode(end, other);
+            if (nx < 0) break;
+            const float dx = nodes_[other].x - nodes_[end].x, dz = nodes_[other].z - nodes_[end].z, l = std::max(1e-3f, std::hypot(dx, dz));
+            if ((dx * ux + dz * uz) / l * (float)dir < 0.9975f) break;   // not straight on (> 4 deg)
+            cp.push_back((uint32_t)nx);
+            if (dir > 0) chain.push_back(other); else chain.insert(chain.begin(), other);
+        }
+    const WallNode& s0 = nodes_[chain.front()];
+    std::vector<float> ts;
+    for (uint32_t n : chain) ts.push_back((nodes_[n].x - s0.x) * ux + (nodes_[n].z - s0.z) * uz);
+    const float Lc = ts.back(), gl = kWideGateLen;
+    auto refuse = [&](const char* why) { P.valid = false; P.reason = why; return P; };
+    if (Lc < gl - 0.5f) return refuse("wall too short for a 6 m vehicle gate");
+    auto valid = [&](float t0, float t1) {
+        if (t0 < -0.01f || t1 > Lc + 0.01f) return false;
+        for (float s : ts) for (float t : {t0, t1}) { const float d = std::fabs(t - s); if (d > 0.05f && d < kSplitEnd) return false; }
+        return true;
+    };
+    const float t = std::round(((c.x - s0.x) * ux + (c.z - s0.z) * uz) * 2.f) * 0.5f;
+    const float base = std::clamp(t - 0.5f * gl, 0.f, std::max(0.f, Lc - gl));
+    float t0 = -1.f, t1 = -1.f, best = 1e9f;
+    std::vector<float> cand{base, 0.f, Lc - gl};
+    for (float s : ts) { cand.push_back(s); cand.push_back(s - gl); }
+    for (float k : cand) if (valid(k, k + gl) && std::fabs(k - base) < best) { best = std::fabs(k - base); t0 = k; t1 = k + gl; }
+    if (t0 < 0.f && Lc <= gl + 1.5f) { t0 = 0.f; t1 = Lc; }   // the whole (short) run
+    if (t0 < 0.f) return refuse("no room for a 6 m vehicle gate here");
+    for (size_t k = 0; k + 1 < ts.size(); ++k)   // pieces inside the span: no gate there already
+        if (ts[k + 1] > t0 + 0.05f && ts[k] < t1 - 0.05f)
+            for (uint32_t i : cp) {
+                const WallPiece& p = pieces_[i];
+                if ((p.a == chain[k] && p.b == chain[k + 1]) || (p.b == chain[k] && p.a == chain[k + 1]))
+                    if (p.gate || p.toGate) return refuse("a gate is already there");
+            }
+    WallPlanPiece q;
+    q.ax = s0.x + ux * t0; q.az = s0.z + uz * t0; q.bx = s0.x + ux * t1; q.bz = s0.z + uz * t1;
+    float ymin = 1e9f;
+    for (size_t k = 0; k < ts.size(); ++k) {
+        if (std::fabs(ts[k] - t0) <= 0.05f) q.nodeA = (int)chain[k];
+        if (std::fabs(ts[k] - t1) <= 0.05f) q.nodeB = (int)chain[k];
+        if (ts[k] > t0 - 4.5f && ts[k] < t1 + 4.5f) ymin = std::min(ymin, nodes_[chain[k]].y);
+    }
+    if (q.nodeA < 0) q.splitA = pieceAt(q.ax, q.az, 0.3f);
+    if (q.nodeB < 0) q.splitB = pieceAt(q.bx, q.bz, 0.3f);
+    if ((q.nodeA < 0 && q.splitA < 0) || (q.nodeB < 0 && q.splitB < 0)) return refuse("no room for a 6 m vehicle gate here");
+    q.y = ymin < 1e8f ? ymin : c.y;
+    q.price = gatePrice(P.type, true);
+    if (env.buildable && !env.buildable(0.5f * (q.ax + q.bx), 0.5f * (q.az + q.bz))) {
+        q.ok = false;
+        q.why = env.buildableWhy ? env.buildableWhy(0.5f * (q.ax + q.bx), 0.5f * (q.az + q.bz)) : "outside engineer range";
+    }
+    P.price = q.price;
+    P.length = std::hypot(q.bx - q.ax, q.bz - q.az);
+    P.pieces.push_back(q);
+    P.valid = q.ok;
+    P.reason = q.ok ? "" : q.why;
+    return P;
+}
+
+WallPlan Walls::planGate(V3 c, float yaw, WallType type, const WallEnv& env, bool wide) const {
+    const float gl = wide ? kWideGateLen : kPieceLen;
     // 1. over an existing wall piece: aligned to it, that part of the piece becomes the gate
     const int e = nearestPiece(c.x, c.z, 1.5f);
+    if (wide && e >= 0 && !pieces_[(size_t)e].gate) return planWideInWall(c, e, env);   // [GATE HOOK] R19 #11
     if (e >= 0 && !pieces_[(size_t)e].gate) {
         const WallPiece& p = pieces_[(size_t)e];
         const WallNode &a = nodes_[p.a], &b = nodes_[p.b];
@@ -492,10 +578,10 @@ WallPlan Walls::planGate(V3 c, float yaw, WallType type, const WallEnv& env) con
         P.reason = q.ok ? "" : q.why;
         return P;
     }
-    if (e >= 0) { WallPlan P; P.gate = true; P.type = type; P.reason = "a gate is already there"; return P; }
+    if (e >= 0) { WallPlan P; P.gate = true; P.wide = wide; P.type = type; P.reason = "a gate is already there"; return P; }
     // 2. an end on an existing joint (within 1.2 m): connect there (both ends: between the two joints)
     float dx = std::cos(yaw), dz = -std::sin(yaw);
-    V3 A{c.x - dx * 0.5f * kPieceLen, c.y, c.z - dz * 0.5f * kPieceLen}, B{c.x + dx * 0.5f * kPieceLen, c.y, c.z + dz * 0.5f * kPieceLen};
+    V3 A{c.x - dx * 0.5f * gl, c.y, c.z - dz * 0.5f * gl}, B{c.x + dx * 0.5f * gl, c.y, c.z + dz * 0.5f * gl};
     const int na = nearestNode(A.x, A.z, 1.2f), nb = nearestNode(B.x, B.z, 1.2f);
     auto at = [&](int n) { return V3{nodes_[(size_t)n].x, nodes_[(size_t)n].y, nodes_[(size_t)n].z}; };
     if (na >= 0 && nb >= 0 && na != nb) { A = at(na); B = at(nb); }
@@ -521,13 +607,13 @@ WallPlan Walls::planGate(V3 c, float yaw, WallType type, const WallEnv& env) con
                     break;
                 }
             A = {n.x, n.y, n.z};
-            B = {n.x + dx * kPieceLen, c.y, n.z + dz * kPieceLen};
+            B = {n.x + dx * gl, c.y, n.z + dz * gl};
             const int nb2 = nearestNode(B.x, B.z, 1.f);
             if (nb2 >= 0) B = at(nb2);
         }
         // 4. otherwise on its own (end posts)
     }
-    return plan({A, B}, type, true, env);
+    return plan({A, B}, type, true, env, wide);
 }
 
 uint32_t Walls::addNode(float x, float z, float y) {
@@ -572,6 +658,56 @@ std::vector<uint32_t> Walls::commit(const WallPlan& plan, bool instant) {
     std::vector<uint32_t> added;
     if (!plan.valid) return added;
     ++batch_;
+    if (plan.wide && plan.replacePiece >= 0 && plan.pieces.size() == 1) {   // [GATE HOOK] R19 #11 vehicle gate into a wall
+        const WallPlanPiece& q = plan.pieces[0];
+        const uint32_t a = q.nodeA >= 0 ? (uint32_t)q.nodeA : splitAt(q.ax, q.az, q.y);
+        const uint32_t b = q.nodeB >= 0 ? (uint32_t)q.nodeB : splitAt(q.bx, q.bz, q.y);
+        if (a == b) return added;
+        // the pieces inside the span (both joints on the segment a-b) are merged into one gate piece a-b
+        const float ax = nodes_[a].x, az = nodes_[a].z, L = std::max(1e-3f, std::hypot(nodes_[b].x - ax, nodes_[b].z - az));
+        const float ux = (nodes_[b].x - ax) / L, uz = (nodes_[b].z - az) / L;
+        auto onSpan = [&](uint32_t n) {
+            const float dx = nodes_[n].x - ax, dz = nodes_[n].z - az, t = dx * ux + dz * uz;
+            return std::fabs(dx * uz - dz * ux) < 0.15f && t > -0.05f && t < L + 0.05f;
+        };
+        bool anySolid = false;
+        int price = q.price;
+        float hp = 0.f, maxHp = 0.f;
+        for (uint32_t i = 0; i < pieces_.size(); ++i) {
+            WallPiece& p = pieces_[i];
+            if (!p.alive || !onSpan(p.a) || !onSpan(p.b)) continue;
+            const bool solid = p.solid();
+            anySolid |= solid;
+            price += p.price;
+            hp += p.hp; maxHp += p.maxHp;
+            p.alive = false; p.toGate = false;
+            detach(p.a, solid);
+            detach(p.b, solid);
+        }
+        nodes_[a].alive = nodes_[b].alive = true;   // (an end joint left without pieces is kept: the gate attaches to it)
+        WallPiece p;
+        p.a = a; p.b = b;
+        p.type = plan.type; p.wide = true;
+        p.alive = true;
+        p.maxHp = health_[(size_t)plan.type];
+        p.hp = maxHp > 0.f ? p.maxHp * std::clamp(hp / maxHp, 0.f, 1.f) : p.maxHp;
+        p.build = instant || anySolid ? 1.f : 0.f;
+        p.gate = instant || !anySolid;               // a solid wall stays one until the engineers fit the gate
+        p.toGate = !p.gate;
+        if (p.gate) p.hp = p.maxHp;
+        p.batch = batch_;
+        p.price = price;
+        uint32_t idx = (uint32_t)pieces_.size();
+        for (uint32_t i = 0; i < pieces_.size(); ++i)
+            if (!pieces_[i].alive && pieces_[i].obstacle == ~0u) { idx = i; break; }
+        if (idx == pieces_.size()) pieces_.push_back(p);
+        else { p.gen = pieces_[idx].gen + 1; pieces_[idx] = p; }
+        ++nodes_[a].degree; ++nodes_[b].degree;
+        if (p.build >= 1.f) { ++nodes_[a].solidDeg; ++nodes_[b].solidDeg; }
+        added.push_back(idx);
+        changed_ = true;
+        return added;
+    }
     if (plan.replacePiece >= 0 && plan.pieces.size() == 1) {   // gate placed into a wall piece
         const WallPlanPiece& q = plan.pieces[0];
         const uint32_t a = q.nodeA >= 0 ? (uint32_t)q.nodeA : splitAt(q.ax, q.az, q.y);
@@ -598,7 +734,7 @@ std::vector<uint32_t> Walls::commit(const WallPlan& plan, bool instant) {
         if (a == b) continue;
         WallPiece p;
         p.a = a; p.b = b;
-        p.type = plan.type; p.gate = plan.gate;
+        p.type = plan.type; p.gate = plan.gate; p.wide = plan.wide;
         p.alive = true;
         p.hp = p.maxHp = health_[(size_t)plan.type];
         p.build = instant ? 1.f : 0.f;
@@ -641,7 +777,7 @@ void Walls::finishGate(uint32_t i) {
 bool Walls::cancel(uint32_t i) {
     if (i >= pieces_.size() || !pieces_[i].alive) return false;
     WallPiece& p = pieces_[i];
-    if (p.toGate) { p.toGate = false; return true; }
+    if (p.toGate) { p.toGate = false; p.wide = false; return true; }
     if (p.solid()) return false;
     p.alive = false;
     detach(p.a, false);
@@ -684,7 +820,7 @@ bool Walls::destroy(uint32_t i) {
     p.toGate = false;
     const float y = 0.5f * (nodes_[p.a].y + nodes_[p.b].y);
     if (wasSolid) rubble_.push_back({box, p.type, p.gate, y, 0.f});
-    if (wasSolid) breaches_.push_back({nodes_[p.a].x, nodes_[p.a].z, nodes_[p.a].y, nodes_[p.b].x, nodes_[p.b].z, nodes_[p.b].y, p.type, p.gate, 0.f});
+    if (wasSolid) breaches_.push_back({nodes_[p.a].x, nodes_[p.a].z, nodes_[p.a].y, nodes_[p.b].x, nodes_[p.b].z, nodes_[p.b].y, p.type, p.gate, 0.f, p.gate && p.wide});
     if (rubble_.size() > 512) rubble_.erase(rubble_.begin());
     detach(p.a, wasSolid);
     detach(p.b, wasSolid);
@@ -705,7 +841,7 @@ int Walls::reseal(size_t k) {
     if (a == b) return -1;
     WallPiece p;
     p.a = a; p.b = b;
-    p.type = br.type; p.gate = br.gate;
+    p.type = br.type; p.gate = br.gate; p.wide = br.gate && br.wide;
     p.alive = true;
     p.hp = p.maxHp = health_[(size_t)br.type];
     p.build = 0.f;
@@ -722,7 +858,7 @@ int Walls::reseal(size_t k) {
     return (int)idx;
 }
 
-void Walls::tick(float dt, const std::function<bool(float, float, float)>& soldierNear) {
+void Walls::tick(float dt, const std::function<bool(float, float, float)>& soldierNear, const std::function<bool(float, float, float)>& vehicleNear) {
     // breaches: forgotten after breachMemory s, or once a piece stands in the gap again (the player rebuilt it)
     for (Breach& b : breaches_) b.t += dt;
     breaches_.erase(std::remove_if(breaches_.begin(), breaches_.end(), [&](const Breach& b) {
@@ -735,7 +871,11 @@ void Walls::tick(float dt, const std::function<bool(float, float, float)>& soldi
         p.damageRate *= std::exp(-dt * 0.5f);
         if (p.gate) {
             const Obb b = pieceBox((uint32_t)i);
-            const bool open = soldierNear && soldierNear(b.cx, b.cz, 5.f);
+            bool open = soldierNear && soldierNear(b.cx, b.cz, 5.f);
+            if (p.wide && vehicleNear && vehicleNear(b.cx, b.cz, kWideGateLen)) {   // [GATE HOOK] R19 #11: opens for vehicles
+                if (!open && p.gateOpen <= 0.f) ++vehicleOpens_;
+                open = true;
+            }
             p.gateOpen = std::clamp(p.gateOpen + (open ? dt : -dt) / 1.2f, 0.f, 1.f);
         }
     }
@@ -745,6 +885,7 @@ void Walls::tick(float dt, const std::function<bool(float, float, float)>& soldi
 uint32_t Walls::alivePieces() const { uint32_t n = 0; for (const WallPiece& p : pieces_) n += p.alive ? 1 : 0; return n; }
 uint32_t Walls::solidPieces() const { uint32_t n = 0; for (const WallPiece& p : pieces_) n += p.solid() ? 1 : 0; return n; }
 uint32_t Walls::aliveGates() const { uint32_t n = 0; for (const WallPiece& p : pieces_) n += p.alive && p.gate ? 1 : 0; return n; }
+uint32_t Walls::aliveWideGates() const { uint32_t n = 0; for (const WallPiece& p : pieces_) n += p.alive && p.gate && p.wide ? 1 : 0; return n; }
 float Walls::totalLength() const {
     float l = 0;
     for (const WallPiece& p : pieces_) if (p.alive) l += std::hypot(nodes_[p.b].x - nodes_[p.a].x, nodes_[p.b].z - nodes_[p.a].z);
