@@ -63,7 +63,7 @@ bool project(const AppState& app, V3 p, ImVec2& out) {
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
-void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h, const BalanceConfig& cfg) {
+void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h, const BalanceConfig& cfg, const std::function<void(const TileCPU&)>& onTile) {
     const Sandbox& sb = app.sandbox;
     if (!app.city.loaded() || h.size() != (size_t)sb.gridW * (size_t)sb.gridH) return;
     const float x0 = sb.originX, z0 = sb.originZ, x1 = x0 + sb.gridW * sb.cellSize, z1 = z0 + sb.gridH * sb.cellSize;
@@ -93,6 +93,7 @@ void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h,
                 app.city.decodeTileNow(i, j, t);
                 t.i = i; t.j = j;
                 reg.addTile(t);
+                if (onTile) onTile(t);
             }
     auto heightAt = [&](float x, float z) -> float {
         const int ci = (int)std::floor((x - x0) / sb.cellSize), cj = (int)std::floor((z - z0) / sb.cellSize);

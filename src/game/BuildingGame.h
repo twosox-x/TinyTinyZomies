@@ -5,11 +5,13 @@
 // awning / stretcher / crate), and the script verbs / metrics.
 #include "game/BuildingPlay.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
 namespace ttz {
 struct AppState;
+struct TileCPU;
 class MilitaryRenderer;
 }
 
@@ -21,7 +23,9 @@ struct BalanceConfig;
 struct ScriptLine;
 
 // Adds the tiles under the window and prepares buildings whose footprint the height grid (window cells) covers.
-void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& heights, const BalanceConfig& cfg);
+// onTile: every tile decoded here (once each), e.g. parking-lot cars for FuelLogistics (owner R19 #7)
+void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& heights, const BalanceConfig& cfg,
+                   const std::function<void(const TileCPU&)>& onTile = {});
 // GameUI hooks (click selection, G = garrison the selected squads, Esc deselects, panel + markers).
 void installBuildingUI(GameUI& ui, BuildingPlay& bp);
 // 3D props (GameRender::extraDraw). With app: garrison window posts (opened windows: facade cutouts + rooms + interior
