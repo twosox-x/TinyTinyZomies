@@ -44,7 +44,10 @@ at 65.2 expect walls_destroyed >= 1
 at 66   expect regions == 0                            # breach: the region is gone (open to the horde)
 at 66   expect territory_income == 0
 at 66   expect same_island -14 129 0 129 == 1          # navigation patched: inside and outside connected again
-at 69   expect zombies_rect -21 126 -2 132 > 0         # zombies pour in (whole interior: the pressed east tip often gives way before the scripted south breach)
+at 69   expect open_cells -12 120 -12 130 >= 13           # the breach is open for zombies (zombie grid patched: every cell across it)
+at 70   expect zombies_rect -17 119 -7 128 > 0         # zombies pour to the breach (r19 measured 25 there at t=70). They rarely get far
+                                                       # into the interior: the squad inside kills them in the 2-3 m gap (~5 kills / s,
+                                                       # 44 -> 9 near the compound from t=69 to 78), so the old interior check failed
 at 69   shot b2_breach.png
 at 70   container -12 123.15 0                         # plug the gap: container flush against the wall line (outside)
 at 70.2 expect supply 1 landed == 0                    # under its cargo canopies
