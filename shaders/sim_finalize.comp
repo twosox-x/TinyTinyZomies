@@ -92,8 +92,19 @@ void main() {
             addBloodPool(x.xz, 1.3, 600u);
         }
         timer += dt;
+        // Settle hardening (R16): the first ~1.4 s after death are free (launch, ragdoll fall); after that the body is
+        // damped hard (sliding, bouncing; the roll in the tumble block below) and from DYING_FORCE_REST s it is put to
+        // rest as soon as it lies on the ground or on bodies. Airborne bodies keep falling under gravity (v.y < 0 is
+        // never damped) until they touch something: no corpse freezes in mid-air.
+        const float DYING_DAMP_FROM = 1.4, DYING_FORCE_REST = 2.3;
+        bool onSomething = grounded || supported;
+        if (timer > DYING_DAMP_FROM) {
+            float k = exp(-dt * 10.0);
+            v.xz *= k;
+            if (v.y > 0.0) v.y *= k;
+        }
         float spd = length(v);
-        bool resting = (grounded || supported) && spd < max(corpseP.z * 3.0, 1.2);
+        bool resting = onSomething && spd < max(corpseP.z * 3.0, 1.2);
         // angle of repose: bodies do not come to rest on steep corpse slopes, they slide down first
         float hx = corpseBilinear(x.xz + vec2(0.4, 0.0)) - corpseBilinear(x.xz - vec2(0.4, 0.0));
         float hz = corpseBilinear(x.xz + vec2(0.0, 0.4)) - corpseBilinear(x.xz - vec2(0.0, 0.4));
@@ -103,7 +114,8 @@ void main() {
         if (steep && grounded && timer < 8.0) v.xz -= grad / max(slope, 1e-3) * min(slope, 2.0) * 4.0 * dt * 10.0;
         // Settle when at rest on the ground, or when lying still on other bodies / jammed against a wall
         // (those used to keep tumbling for the full timeout); the timeout is the last resort.
-        bool settled = (grounded && !steep && spd < corpseP.z && timer > 0.35) || (resting && timer > 1.5) || timer > 4.0;
+        bool settled = (grounded && !steep && spd < corpseP.z && timer > 0.35) || (resting && timer > 1.5)
+                    || (onSomething && timer > DYING_FORCE_REST) || timer > 12.0;   // 12 s: last resort (stuck in the air)
         uint sevD = agentSevered(a.info.z);
         if (settled && sevD == SEVER_ALL) {            // torn apart: nothing left to lie there, only a blood pool
             st = ST_DEAD;
@@ -141,6 +153,7 @@ void main() {
     if (st == ST_FALL || st == ST_DYING) {
         bool touching = supported || aux.w >= 1.0 || aux.z > 0.5;
         tumble.y *= exp(-dt * (touching ? goreQ.x : 0.3));
+        if (st == ST_DYING && timer > 1.4) tumble.y *= exp(-dt * 10.0);   // settle hardening: the roll dies out too
         tumble.x += tumble.y * dt;
         if (touching) {
             float rest = round(tumble.x / 3.14159265) * 3.14159265;
