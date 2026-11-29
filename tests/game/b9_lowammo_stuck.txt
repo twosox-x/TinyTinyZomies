@@ -1,0 +1,18 @@
+# Owner round 18 #11 (bug): "One unit won't load ammo, the whole squad is stuck on 'Low ammo' forever". Repro: rifle
+# squad of 5 beside a container, ONE member low (30 of 210 rounds, below lowAmmoFraction, not dry), the other four
+# full. The ammo runner was only sent when the SQUAD total fell below runnerTrigger (here 83 %) and a member fetched
+# for himself only when dry, so nobody fetched and SQ_LOW_AMMO stayed up for good. Now a member below his low-ammo
+# line calls the runner too.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_lowammo_stuck.txt
+at 0.1  camera -18 117 0.7 0.95 50
+at 0.1  buy rifle -11 117
+at 0.2  container -29 117 1.57
+at 22   expect landed == 5
+at 22   setammo 1 10 20 0                  # TEST HOOK: member 0 at 30 rounds, the other four full
+at 22.5 expect squad 1 lowammo == 1
+at 24   expect squad 1 has_runner == 1     # someone goes for him
+at 60   log
+at 60   expect supply 1 delivered > 0
+at 60   expect squad 1 lowammo == 0        # the flag clears
+at 60   expect squad 1 total >= 1000       # (no shooting here) everyone back near full load
+at 61   end
