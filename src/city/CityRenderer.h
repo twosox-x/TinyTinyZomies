@@ -226,6 +226,11 @@ private:
     std::vector<GpuMesh> models_[3];             // [full / mid / box][vehicle variants..., props...]; vb null = use a finer one
     struct VDraw { uint32_t model, first, count, lod; };
     std::vector<VDraw> vdraws_;
+    // per-frame scratch of update(), kept between frames so the lists keep their capacity (no per-frame allocations)
+    std::vector<std::vector<GpuInstance>> byModel_[3];
+    std::vector<GpuInstance> allInst_;
+    std::vector<SDL_GPUIndexedIndirectDrawCommand> cmds_;
+    std::vector<uint8_t> want_;
     float frustum_[6][4];
     V3 eye_{}, focus_{};   // LOD reference: min(distance to eye, distance to the camera target)
     CityRenderStats stats_;

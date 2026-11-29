@@ -499,7 +499,8 @@ void CityRenderer::update(SDL_GPUCommandBuffer* cmd, const Camera& cam, float as
         pending_[k] = true;
     }
     // collect decoded tiles (stale ones are dropped)
-    std::vector<uint8_t> want(asset_->ni * asset_->nj, 0);
+    std::vector<uint8_t>& want = want_;
+    want.assign((size_t)asset_->ni * asset_->nj, 0);
     for (int k : wanted_) want[k] = 1;
     TileCPU t;
     while (asset_->pop(t)) {
@@ -539,8 +540,11 @@ void CityRenderer::update(SDL_GPUCommandBuffer* cmd, const Camera& cam, float as
     stats_.visible = stats_.lod1Tiles = stats_.lod2Tiles = stats_.visibleChunks = stats_.lod1Chunks = stats_.tileDraws = 0;
     stats_.triangles = stats_.tileTriangles = stats_.vehicles = stats_.gpuBytes = 0;
     const size_t nModels = models_[0].size();
-    std::vector<std::vector<GpuInstance>> byModel[3];
-    for (auto& b : byModel) b.resize(nModels);
+    auto& byModel = byModel_;
+    for (auto& b : byModel) {
+        b.resize(nModels);
+        for (auto& l : b) l.clear();
+    }
     const float h = settings.lodHyst;
     // LOD distance: the nearer of the eye and the camera's focus (RTS pivot). Zoomed out, the eye is 200-300 m from
     // everything on screen, but the area the player looks at (around the pivot) must stay at full detail; the
@@ -645,7 +649,8 @@ void CityRenderer::update(SDL_GPUCommandBuffer* cmd, const Camera& cam, float as
         }
     stats_.triangles = stats_.tileTriangles;
     vdraws_.clear();
-    std::vector<GpuInst> all;
+    std::vector<GpuInst>& all = allInst_;
+    all.clear();
     for (size_t m = 0; m < nModels; ++m)
         for (uint32_t lod = 0; lod < 3; ++lod) {
             auto& list = byModel[lod][m];
@@ -660,7 +665,8 @@ void CityRenderer::update(SDL_GPUCommandBuffer* cmd, const Camera& cam, float as
             stats_.triangles += (uint64_t)n * (mesh.idxCount / 3);
         }
     // indirect commands: every visible tile's ranges, contiguous per tile
-    std::vector<SDL_GPUIndexedIndirectDrawCommand> cmds;
+    std::vector<SDL_GPUIndexedIndirectDrawCommand>& cmds = cmds_;
+    cmds.clear();
     if (settings.indirect)
         for (auto& [k, g] : tiles_) {
             g.indFirst = (uint32_t)cmds.size();
