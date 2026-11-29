@@ -2174,7 +2174,7 @@ void GameUI::drawFollowChip(AppState& app) {
 // R20 HUD (docs/R20_APPROVED.md): Abilities tab + targeting + banners, gun Humvee panel, runner alerts. Gameplay data
 // comes from the hooks in UiR20.h (C abilities, D gun Humvee, B runners); r20Stub fills them with preview data.
 // =====================================================================================================================
-static const char* kRunHint = "LMB: mark the target \xC2\xB7 wheel: turn the run \xC2\xB7 Esc: cancel";   // approved wording
+static const char* kRunHint = "LMB: mark the target  |  wheel: turn the run (Shift: 15°)  |  Esc: cancel";   // approved wording
 static std::string mmss(float s) { const int t = std::max(0, (int)std::ceil(s)); char b[16]; std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
 
 bool GameUI::abilityList(const GameContext& ctx, std::vector<UiAbility>& out) {
