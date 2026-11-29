@@ -172,6 +172,7 @@ private:
     std::vector<int> zombieMat_;    // palette index -> zombie variant material (-1: unchanged)
     std::vector<uint8_t> zombieCloth_;   // palette index is cloth / gear fabric (blood patches)
     int zombieBlood_ = -1;           // dried blood material
+    int zombieEyes_ = -1;            // library model: the two glowing eye voxels (attached to the head)
     std::vector<int> zombieMesh_;   // library model -> zombie variant mesh (meshes_ index; -1: none / unchanged)
 
     MilitaryLibrary lib_;
