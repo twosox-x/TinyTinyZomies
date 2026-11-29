@@ -1411,7 +1411,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     if (!V) return;
     const ImGuiIO& io = ImGui::GetIO();
     const float H = io.DisplaySize.y;
-    const float pw = 380 * S, ph = 74 * S;   // seats (left) and buttons (right) never meet
+    const float pw = 380 * S, ph = 82 * S;   // seats (left) and buttons (right) never meet; armour bar under the seats
     const ImVec2 a(12 * S, H - 10 * S - 92 * S - 14 * S - ph), c(a.x + pw, a.y + ph);
     hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
     if (!beginPane("##hud_vehicle", ImVec2(a.x - 6 * S, a.y - 6 * S), ImVec2(c.x + 6 * S, c.y + 6 * S))) { ImGui::End(); return; }
@@ -1419,14 +1419,19 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     ImFont* FB = hudFontBold() ? hudFontBold() : F;
     panel(dl, a, c, 0.55f, 6.f);
     const float maxHp = std::max(1.f, ctx.vehicles->cfg.hp), hpf = std::clamp(V->hp / maxHp, 0.f, 1.f);
-    hs::Tok vt; vt.size = 40; vt.round = true; vt.ring = hpf;
+    const bool destroyed = V->phase == VehiclePhase::Wreck || V->hp <= 0.f;
+    const ImU32 hpCol = destroyed ? kBad : hpf > 0.6f ? kOk : hpf > 0.3f ? kAmber : kBad;
+    hs::Tok vt; vt.size = 40; vt.round = true; vt.ring = destroyed ? 0.f : hpf; vt.ringCol = hpCol; vt.off = destroyed;   // destroyed: slashed token
     const ImVec2 vc(a.x + 28 * S, a.y + ph * 0.5f);
     hs::token(dl, vc, vt, "vehicle", S);
     if (ImGui::IsMouseHoveringRect(ImVec2(vc.x - 20 * S, vc.y - 20 * S), ImVec2(vc.x + 20 * S, vc.y + 20 * S))) {
-        tipBegin(); ImGui::TextColored(v4(kSand), "Humvee"); ImGui::TextColored(v4(kDim), "Armour %d%%", (int)std::lround(hpf * 100.f)); tipEnd();
+        tipBegin(); ImGui::TextColored(v4(kSand), "Humvee");
+        if (destroyed) ImGui::TextColored(v4(kBad), "Destroyed: the crew must get out and walk");
+        else ImGui::TextColored(v4(kDim), "Armour %d%%%s", (int)std::lround(hpf * 100.f), hpf < 0.5f ? " (damaged)" : "");
+        tipEnd();
     }
-    const char* phase = V->phase == VehiclePhase::Airdrop ? "Landing" : V->phase == VehiclePhase::Wreck ? "Wrecked" : V->driving ? "Driving" : "Parked";
-    const ImU32 pc = V->phase == VehiclePhase::Wreck ? kBad : V->driving ? kOk : kDim;
+    const char* phase = destroyed ? "Destroyed" : V->phase == VehiclePhase::Airdrop ? "Landing" : V->driving ? "Driving" : "Parked";
+    const ImU32 pc = destroyed ? kBad : V->driving ? kOk : kDim;
     const float tx = a.x + 56 * S;
     hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, "Humvee");
     const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, "Humvee").x + 12 * S;
@@ -1466,7 +1471,24 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         }
     }
     char cnt[24]; std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
-    text(dl, px + tsize(12.f, phase).x + 12 * S, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
+    const float cx2 = px + tsize(12.f, phase).x + 12 * S;
+    text(dl, cx2, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
+    if (!destroyed && V->phase == VehiclePhase::Ready) {   // drive mode in words: loud and quick, or slow and quiet
+        const bool fastMode = V->mode == DriveMode::Fast;
+        const float mx = cx2 + tsize(12.f, cnt).x + 12 * S;
+        hs::icon(dl, fastMode ? "run" : "walk", ImVec2(mx + 6 * S, a.y + 16 * S), 12 * S, fastMode ? kAmber : kBlue, true);
+        text(dl, mx + 15 * S, a.y + 9 * S, fastMode ? kAmber : kBlue, 12.f, fastMode ? "Fast" : "Quiet");   // short: clear of the button column
+    }
+    {   // armour bar under the seats (red when destroyed)
+        const float bx0 = tx, bx1 = tx + 150 * S, by0 = a.y + 66 * S;   // bar + % text end left of the button column
+        dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx1, by0 + 4 * S), IM_COL32(0, 0, 0, 150), 2 * S);
+        if (!destroyed) dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx0 + (bx1 - bx0) * hpf, by0 + 4 * S), hpCol, 2 * S);
+        char hp[24]; std::snprintf(hp, sizeof(hp), destroyed ? "Destroyed" : "%d%%", (int)std::lround(hpf * 100.f));
+        text(dl, bx1 + 6 * S, by0 - 5 * S, hpCol, 11.f, hp);
+        if (ImGui::IsMouseHoveringRect(ImVec2(bx0, by0 - 4 * S), ImVec2(bx1 + 40 * S, by0 + 8 * S))) {
+            tipBegin(); ImGui::TextColored(v4(kSand), "Armour"); ImGui::TextColored(v4(kDim), "Zombies and ramming wear it down."); tipEnd();
+        }
+    }
     // Fast / Quiet + Unload, right column
     const bool fast = V->mode == DriveMode::Fast;
     const float bx = c.x - 86 * S, by = a.y + 22 * S;
@@ -1483,11 +1505,12 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         if (hov) { tipBegin(); ImGui::TextColored(v4(kSand), "%s", tip); if (off && why) ImGui::TextColored(v4(kBad), "%s", why); tipEnd(); }
         return clicked && !off;
     };
-    const bool ready = V->phase == VehiclePhase::Ready;
-    if (btn("##veh_fast", "run", nullptr, fast, !ready, ImVec2(bx, by), "Fast: quick but loud, the horde hears it", "Not while landing")) {
+    const bool ready = V->phase == VehiclePhase::Ready && !destroyed;
+    const char* notReady = destroyed ? "Destroyed" : "Not while landing";
+    if (btn("##veh_fast", "run", nullptr, fast, !ready, ImVec2(bx, by), "Fast: quick but loud, the horde hears it", notReady)) {
         Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 0; out.push(cm); audio::ui("ui_select");
     }
-    if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", "Not while landing")) {
+    if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", notReady)) {
         Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 1; out.push(cm); audio::ui("ui_select");
     }
     char utip[64];
