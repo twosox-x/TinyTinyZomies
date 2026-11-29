@@ -181,6 +181,7 @@ void CorpseGas::harvest() {
     stats_.maxGas = 0.f; stats_.totalGas = 0.f; stats_.fireCells = 0; stats_.gasCells = 0;
     const float avoid = rot_ ? rot_->navAvoidLevel : 0.35f;
     for (uint32_t c = 0; c < cells_; ++c) {
+        if (!cpu_[c]) { navCost_[c] = 0u; continue; }   // empty cell (most of the grid): adds nothing to any statistic
         const float g = (float)(cpu_[c] & 0xFFu) / 64.f;
         stats_.maxGas = std::max(stats_.maxGas, g);
         stats_.totalGas += g;

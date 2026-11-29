@@ -126,11 +126,14 @@ void CityVehicles::initModels(std::vector<VehicleModel> models) {
         if (models_[k].damaged < 0) models_[k].damaged = (int)k;
         if (models_[k].burnt < 0) models_[k].burnt = models_[k].damaged;
     }
+    sirenModel_.resize(models_.size());
+    for (size_t k = 0; k < models_.size(); ++k) sirenModel_[k] = models_[k].kind == "police" || models_[k].kind == "ambulance";
     clear();
 }
 
 void CityVehicles::clear() {
     all_.clear();
+    sirenKind_.clear();
     tiles_.clear();
     custom_.clear();
     window_.clear();
@@ -205,6 +208,7 @@ void CityVehicles::registerTile(int key, const std::vector<CityInstance>& instan
         st(v.p, ld(v.bp) + rot(v.q, ld(c)));
         st(v.ro, ld(v.bp));
         if (!models_[v.variant].dynamic || in.variant >= models_.size()) v.health = -1e9f;   // never simulated
+        if (sirenModel_[v.bakedVariant]) sirenKind_.push_back((uint32_t)all_.size());
         all_.push_back(v);
         ++n;
     }
@@ -416,6 +420,14 @@ uint32_t CityVehicles::parkedAt(float x, float z, float maxR) const {
     for (uint32_t i : window_) {
         const Vehicle& v = all_[i];
         if (v.removed || v.active || v.health < -1e8f) continue;
+        {   // cheap reject without trig: the box distance is >= centre distance - half diagonal, so a vehicle whose centre
+            // is beyond bd + half diagonal (+ margin) never wins the exact test below (same result, far fewer atan2 / hypot)
+            const VehicleModel& M = models_[v.variant];
+            const F3 c = ld(v.ro) + rot(v.q, {0.5f * (M.bmin[0] + M.bmax[0]), 0.f, 0.5f * (M.bmin[2] + M.bmax[2])});
+            const float hx = 0.5f * (M.bmax[0] - M.bmin[0]), hz = 0.5f * (M.bmax[2] - M.bmin[2]);
+            const float dx = x - c.x, dz = z - c.z, reach = bd + std::sqrt(hx * hx + hz * hz) + 0.05f;
+            if (reach > 0.f && dx * dx + dz * dz > reach * reach) continue;
+        }
         float cx, cz, hx, hz, yaw;
         groundBox(i, cx, cz, hx, hz, yaw);
         const float c = std::cos(yaw), s = std::sin(yaw), dx = x - cx, dz = z - cz;
@@ -845,8 +857,7 @@ namespace ttz {
 bool CityVehicles::sirenCapable(uint32_t i) const {
     if (i >= all_.size()) return false;
     const Vehicle& v = all_[i];
-    const std::string& k = models_[v.bakedVariant < models_.size() ? v.bakedVariant : v.variant].kind;
-    if (k != "police" && k != "ambulance") return false;
+    if (!sirenModel_[v.bakedVariant < models_.size() ? v.bakedVariant : v.variant]) return false;
     uint32_t h = i * 2654435761u ^ 0x5bd1e995u;   // stable per vehicle (same city -> same siren cars)
     h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
     return (float)(h & 0xFFFFFFu) / 16777216.f < sirenFraction;
@@ -860,7 +871,7 @@ bool CityVehicles::isSiren(uint32_t i) const {
 
 void CityVehicles::sirenCars(std::vector<uint32_t>& out) const {
     out.clear();
-    for (uint32_t i = 0; i < (uint32_t)all_.size(); ++i)
+    for (uint32_t i : sirenKind_)   // only police / ambulance models can be sirens (ascending, as a scan of all_)
         if (isSiren(i)) out.push_back(i);
 }
 
