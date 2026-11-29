@@ -129,6 +129,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         c.fuse = 1.5f;
         return true;
     };
+    giants_.init(*this, app, opt.balancePath);                 // Giants (session B)
     combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
     ai_.igniteCar = igniteCar;
     // owner r18 #6: burning cars (about to explode) are danger zones; posted / boarded soldiers take no blast damage
@@ -437,6 +438,7 @@ void GameWorld::tick(AppState& app) {
         structures_.preCombat(ctx_, combat_.extraCapsules);
         vehicles_.preCombat(ctx_, combat_.extraCapsules, combat_.extraHits);   // [VEHICLES HOOK] 14f: body capsules, run-over rays
     }
+    giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
     runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)

@@ -166,6 +166,12 @@ add_executable(ttz
   src/game/SoldierZombieScript.cpp   # R19 #2
   src/game/Runners.cpp               # R20 runner zombies
   src/game/RunnerScript.cpp          # R20 runner test verbs / metrics
+  src/game/GiantSystem.cpp           # Giants G1 core (registry, tick, steering)
+  src/game/GiantNav.cpp              # Giants G1 per-tier pathfinding
+  src/game/GiantScript.cpp           # Giants G1 verbs / metrics
+  src/game/GiantsWorld.cpp           # Giants G2 (horde plough, car shove)
+  src/game/GiantsCombat.cpp          # Giants G3 (combat)
+  src/game/GiantsSpawn.cpp           # Giants G3 (spawning)
   src/game/BuildingHorde.cpp
   src/game/CorpseGasRender.cpp
   src/game/TerritoryGpu.cpp)

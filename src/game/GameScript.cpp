@@ -29,6 +29,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 void roofWatchTick(GameWorld& w);
+bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // Giants (GiantScript.cpp)
 void runnerTick(GameWorld& w); bool runnerVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool runnerMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R20 runners (RunnerScript.cpp)
 void soldierZombieTick(GameWorld& w); bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soldierZombieMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R19 #2 (SoldierZombieScript.cpp)
 void soakTick(GameWorld& w); bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soakMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // QA soak (SoakScript.cpp)
@@ -309,6 +310,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
     if (soakMetric(w, m, a, k, out, err)) return err.empty();        // QA soak (SoakScript.cpp)
     if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();
+    if (giantMetric(w, m, a, k, out, err)) return err.empty();   // Giants (GiantScript.cpp; G2 / G3 metrics chain from it)
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
@@ -809,6 +811,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
             if (!zerr.empty()) bad(zerr.c_str());
+        } else if (std::string gerr; giantVerb(world, L, gerr)) {   // Giants (GiantScript.cpp; G2 / G3 verbs chain from it)
+            if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string nerr; runnerVerb(world, L, nerr)) {   // R20 runner zombies (RunnerScript.cpp)
             if (!nerr.empty()) bad(nerr.c_str());
         } else if (std::string rerr; roofVerb(world, L, rerr)) {      // 14e rooftop verbs (RoofScript.cpp)

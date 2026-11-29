@@ -50,6 +50,7 @@
 #include "game/GameRender.h"
 #include "game/GameScript.h"
 #include "game/GameUI.h"
+#include "game/GiantSystem.h"   // Giants (session B)
 #include "game/HordeBridge.h"
 #include "game/HordeVertical.h"
 #include "game/BuildingHorde.h"
@@ -129,6 +130,8 @@ public:
     void structureLights(const AppState& app, std::vector<PointLight>& out) const;   // 14e lit floodlights (App)
     void vehicleLights(const AppState& app, std::vector<PointLight>& out) const;     // [VEHICLES HOOK] Humvee head / tail lights (VehiclesGame.cpp)
     BuildingPlay& buildings() { return buildings_; }            // B3a
+    GiantSystem& giants() { return giants_; }                   // Giants (session B, GiantSystem.h)
+    const GiantSystem& giants() const { return giants_; }
     const BuildingPlay& buildings() const { return buildings_; }
     struct SquadStart { int ammo = 0; };          // per squad (purchase order): total rounds when the squad was bought
     const std::vector<SquadStart>& squadStarts() const { return squadStarts_; }
@@ -175,6 +178,7 @@ private:
     FlameAI flame_;                  // 14d: flamethrower squads (corpse burning, flame rounds)
     Structures structures_;          // 14e: towers, generators, floodlights, fuel stores (StructuresGame.cpp: App side)
     Vehicles vehicles_;              // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp: App side)
+    GiantSystem giants_;             // Giants (session B): registry, nav, hooks (GiantSystem.h)
     FuelLogistics fuel_;             // 14e: siphon / disassemble -> jerrycans carried to the fuel store
     bool structUi_ = false;          // 14e hover menus installed after GameUI's built-ins
     uint64_t gasWarned_ = 0;         // squads (bit per squad index < 64) already warned about gas
