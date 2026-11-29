@@ -593,7 +593,7 @@ void GameUI::drawEndgame(AppState& app, const GameContext& ctx) {
     if (!endShown_) {
         endShown_ = true;
         shownAt = ImGui::GetTime();
-        audio::ui("ui_pause_open");   // [UI SOUND via D's audio::ui] PLACEHOLDER: needs a game-over stinger from the sound design session
+        audio::ui("sting_gameover");   // [UI SOUND via D's audio::ui] game-over stinger (sound design session)
         if (windowed && settingsLoaded_) saveSettings(app);
     }
     if (!windowed && !endEnabled_) return;   // headless tests: the rule is logged, the run continues (scripts: 'ui endgame on')
