@@ -117,6 +117,25 @@ const Map kMap[(size_t)Ev::Count] = {
     {"incendiary_whoosh", Bus::Sfx, Cls::Big, -2, 0.06f, 4, 5},        // IncendiaryBlast
     {"fire_pool", Bus::Sfx, Cls::Weapon, -3, 0.f, 0, 0},               // FirePool: managed loops (nearest 3), level x intensity
     {"zattack_flesh", Bus::Sfx, Cls::Individual, -1, 0.15f, 3, 1},    // RunnerBite: a runner's lunge + bite (own rate limit; R20)
+    // Giants (docs/AUDIO.md "Giants"). Footfalls are rate-limited per tier AND share a 0.1 s gap across tiers (doEmit), so a
+    // group of giants walking is at most ~10 thuds / s whatever their number; roars at most one voice per tier.
+    {"giant_step_hulk", Bus::Sfx, Cls::Weapon, -4, 0.25f, 3, 1},       // GiantStepHulk
+    {"giant_step_behemoth", Bus::Sfx, Cls::Weapon, -3, 0.3f, 3, 2},    // GiantStepBehemoth
+    {"giant_step_colossus", Bus::Sfx, Cls::Big, -3, 0.45f, 2, 3},      // GiantStepColossus
+    {"giant_roar_hulk", Bus::Voice, Cls::Weapon, -1, 2.f, 1, 3},       // GiantRoarHulk
+    {"giant_roar_behemoth", Bus::Voice, Cls::Big, -2, 2.5f, 1, 3},     // GiantRoarBehemoth
+    {"giant_roar_colossus", Bus::Voice, Cls::Big, -1, 3.f, 1, 4},      // GiantRoarColossus
+    {"giant_slam_hulk", Bus::Sfx, Cls::Big, -3, 0.3f, 2, 4},           // GiantSlamHulk (the attack impact)
+    {"giant_slam_behemoth", Bus::Sfx, Cls::Big, -2, 0.4f, 2, 4},       // GiantSlamBehemoth
+    {"giant_slam_colossus", Bus::Sfx, Cls::Big, -1, 0.5f, 2, 5},       // GiantSlamColossus
+    {"giant_fall_hulk", Bus::Sfx, Cls::Big, -3, 0.3f, 2, 4},           // GiantFallHulk (death: the body lands)
+    {"giant_fall_behemoth", Bus::Sfx, Cls::Big, -2, 0.5f, 2, 4},       // GiantFallBehemoth
+    {"giant_fall_colossus", Bus::Sfx, Cls::Big, -1, 1.f, 1, 5},        // GiantFallColossus
+    {"giant_sac_burst", Bus::Sfx, Cls::Weapon, -2, 0.07f, 4, 2},       // GiantSacBurst (death pops are staggered 0.09 s)
+    {"giant_drip", Bus::Sfx, Cls::Individual, -8, 0.6f, 1, 0},         // GiantDrip: very quiet, audible drips only (doEmit)
+    {"giant_hit", Bus::Sfx, Cls::Individual, -6, 0.08f, 3, 1},         // GiantHit: meaty thwack, below the gun
+    {"giant_core_burst", Bus::Sfx, Cls::Big, -2, 1.f, 2, 5},           // GiantCoreBurst (Colossus death)
+    {"giant_pool", Bus::Sfx, Cls::Weapon, -4, 0.f, 0, 0},              // GiantPool: managed loops (nearest 2), level x intensity
 };
 
 const char* kEvNames[(size_t)Ev::Count] = {
@@ -129,7 +148,10 @@ const char* kEvNames[(size_t)Ev::Count] = {
     "AlertAttack", "AlertBreach", "AlertAmmo", "AlertCasualty", "DayNight",
     "ZombieAttackWood", "ZombieAttackMetal", "ZombieAttackSandbag", "TowerClimb",
     "VehicleStart", "VehicleStop", "VehicleDoorOpen", "VehicleDoorClose", "VehicleRam", "VehicleRunOver",
-    "ShotTurretMG", "RunnerShriek", "RunnerFootfall", "BomberFlyover", "BombWhistle", "BombBlast", "IncendiaryBlast", "FirePool", "RunnerBite"};
+    "ShotTurretMG", "RunnerShriek", "RunnerFootfall", "BomberFlyover", "BombWhistle", "BombBlast", "IncendiaryBlast", "FirePool", "RunnerBite",
+    "GiantStepHulk", "GiantStepBehemoth", "GiantStepColossus", "GiantRoarHulk", "GiantRoarBehemoth", "GiantRoarColossus",
+    "GiantSlamHulk", "GiantSlamBehemoth", "GiantSlamColossus", "GiantFallHulk", "GiantFallBehemoth", "GiantFallColossus",
+    "GiantSacBurst", "GiantDrip", "GiantHit", "GiantCoreBurst", "GiantPool"};
 static_assert(sizeof(kMap) / sizeof(kMap[0]) == (size_t)Ev::Count && sizeof(kEvNames) / sizeof(kEvNames[0]) == (size_t)Ev::Count,
               "kMap / kEvNames must have one row per Ev");
 
@@ -191,6 +213,10 @@ struct State {
     int poolVoice[3] = {-1, -1, -1};
     std::vector<double> bombs;                  // recent HE bomb impacts (one debris rain per stick)
     double lastBombDebris = -10;
+    // Giants
+    std::vector<Pool> gpools;                   // glowing radiation pools (GiantPool cues), nearest 2 play `giant_pool`
+    int gpoolVoice[3] = {-1, -1, -1};
+    double lastGiantStep = -10;                 // shared footfall gap across the three tiers
 };
 State* S = nullptr;
 
@@ -407,19 +433,19 @@ void updateMoving(Voice& v, float dt) {
     v.rate += (want - v.rate) * (1.f - std::exp(-dt / 0.05f));
 }
 
-// R20: incendiary fire pools (FirePool cues): the nearest three burning pools play `fire_pool` loops. Level = kMap dB x
-// intensity (radius / 3.4 m) x envelope (0.6 s rise, the last 5 s burn down to nothing).
-void updateFirePools() {
-    auto& P = S->pools;
+// Burning / glowing pools: the nearest `n` (<= 3) pools of a list play `sound` loops. Level = kMap dB of `e` x intensity x
+// envelope (`rise` s fade-in, the last `fall` s fade to nothing). R20 fire pools (FirePool: 3, 0.6 s, 5 s) and the giants'
+// radiation pools (GiantPool: 2, 0.4 s, 3 s).
+void updatePools(std::vector<State::Pool>& P, int* voices, int n, const char* sound, Ev e, double rise, double fall) {
     P.erase(std::remove_if(P.begin(), P.end(), [](const State::Pool& q) { return q.end <= S->now; }), P.end());
     int pick[3] = {-1, -1, -1}; float pd[3] = {1e18f, 1e18f, 1e18f};
     for (int i = 0; i < (int)P.size(); ++i) {
         const float dx = P[(size_t)i].p.x - S->lis.x, dz = P[(size_t)i].p.z - S->lis.z, d = dx * dx + dz * dz;
-        for (int k = 0; k < 3; ++k) if (d < pd[k]) { for (int j = 2; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
+        for (int k = 0; k < n; ++k) if (d < pd[k]) { for (int j = n - 1; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
     }
-    const int si = findSound("fire_pool");
-    for (int k = 0; k < 3; ++k) {
-        int& vi = S->poolVoice[k];
+    const int si = findSound(sound);
+    for (int k = 0; k < n; ++k) {
+        int& vi = voices[k];
         if (pick[k] < 0 || si < 0) {   // burnt out: fade (~0.3 s) instead of a hard cut
             if (vi >= 0) {
                 Voice& v = S->voices[vi];
@@ -430,8 +456,8 @@ void updateFirePools() {
             continue;
         }
         const State::Pool& q = P[(size_t)pick[k]];
-        const float env = (float)(std::min(1.0, (S->now - q.t0) / 0.6) * std::clamp((q.end - S->now) / 5.0, 0.0, 1.0));
-        const float g = dbToLin(kMap[(size_t)Ev::FirePool].db) * q.k * env;
+        const float env = (float)(std::min(1.0, (S->now - q.t0) / rise) * std::clamp((q.end - S->now) / fall, 0.0, 1.0));
+        const float g = dbToLin(kMap[(size_t)e].db) * q.k * env;
         if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Weapon, g, 3, true, q.p, true);
         if (vi < 0) continue;
         Voice& v = S->voices[vi];
@@ -439,6 +465,8 @@ void updateFirePools() {
         spatialise(v);
     }
 }
+
+void updateFirePools() { updatePools(S->pools, S->poolVoice, 3, "fire_pool", Ev::FirePool, 0.6, 5.0); }
 
 // R20 runner shriek: only a shriek the listener can actually hear uses up the 4 s spacing ("within earshot")
 bool audible(Ev e, V3 pos, float intensity, float thr) {
@@ -557,7 +585,8 @@ void doEmit(Ev e, V3 pos, float intensity, V3 vel = {}, float seconds = 0.f) {
     switch (e) {   // music intensity inputs (only used in adaptive mode)
         case Ev::ShotRifle: case Ev::ShotMG: case Ev::ShotSniper: case Ev::ShotCarbine: case Ev::ShotTurretMG: S->music.note(MusicIn::Shot); break;
         case Ev::ZombieDeath: S->music.note(MusicIn::ZombieKill); break;
-        case Ev::Explosion: case Ev::BombBlast: case Ev::IncendiaryBlast: S->music.note(MusicIn::Explosion, intensity); break;
+        case Ev::Explosion: case Ev::BombBlast: case Ev::IncendiaryBlast: case Ev::GiantCoreBurst: case Ev::GiantFallColossus:
+            S->music.note(MusicIn::Explosion, intensity); break;
         case Ev::SoldierDeath: case Ev::AlertCasualty: S->music.note(MusicIn::Casualty); break;
         case Ev::AlertBreach: S->music.note(MusicIn::Breach); break;
         default: break;
@@ -574,12 +603,22 @@ void doEmit(Ev e, V3 pos, float intensity, V3 vel = {}, float seconds = 0.f) {
         S->pools.push_back({pos, S->now, S->now + (seconds > 0.f ? (double)seconds : 15.0), std::clamp(intensity, 0.2f, 2.f)});
         return;
     }
+    if (e == Ev::GiantPool) {   // Giants: a glowing radiation pool (loop managed by updatePools, nearest 2)
+        if (findSound("giant_pool") < 0) { ++S->st.missing; return; }
+        if (S->gpools.size() >= 64) S->gpools.erase(S->gpools.begin());
+        S->gpools.push_back({pos, S->now, S->now + (seconds > 0.f ? (double)seconds : 12.0), std::clamp(intensity, 0.2f, 2.f)});
+        return;
+    }
     if (e == Ev::RunnerShriek && !audible(e, pos, intensity, 0.1f)) { ++S->st.culledFar; return; }   // out of earshot: free
+    if (e == Ev::GiantDrip && !audible(e, pos, intensity, 0.01f)) { ++S->st.culledFar; return; }      // only drips you can hear
+    const bool giantStep = e == Ev::GiantStepHulk || e == Ev::GiantStepBehemoth || e == Ev::GiantStepColossus;
+    if (giantStep && S->now - S->lastGiantStep < 0.1) { ++S->st.rateLimited; return; }   // all tiers share 0.1 s
     double& last = S->lastPlay[(size_t)e];
     const double gap = alert ? kAlertKindGap : kMap[(size_t)e].minGap;
     if (S->now - last < gap || (alert && S->now - S->lastAlertAny < kAlertAnyGap)) { ++S->st.rateLimited; return; }
     last = S->now;
     if (alert) S->lastAlertAny = S->now;
+    if (giantStep) S->lastGiantStep = S->now;
     if (e == Ev::Explosion) {
         auto& b = S->blasts;
         b.erase(std::remove_if(b.begin(), b.end(), [](double t) { return S->now - t > 2.0; }), b.end());
@@ -632,6 +671,7 @@ void process(int frames, float* out) {
         updateEngines(c.engines, dt);
         updateGenerators(c.generators);
         updateFirePools();
+        updatePools(S->gpools, S->gpoolVoice, 2, "giant_pool", Ev::GiantPool, 0.4, 3.0);
         for (Voice& v : S->voices) if (v.alive && v.moving) updateMoving(v, dt);
         S->music.update(dt);
         for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
