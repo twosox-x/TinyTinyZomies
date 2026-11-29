@@ -45,7 +45,7 @@ float Vehicles::groundAt(const GameContext& ctx, const GameVehicle& v, float x, 
     return (std::fabs(s - v.pos.y) < 0.45f) ? s : v.pos.y;
 }
 
-bool Vehicles::footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw) const {
+bool Vehicles::footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedPt) const {
     if (!ctx.nav || !ctx.nav->ready()) return true;
     const float c = std::cos(yaw), s = std::sin(yaw), hw = 0.5f * def.width - 0.15f, hl = 0.5f * def.length - 0.1f;
     const bool own = v.obstacle != ~0u || v.stampGhost > 0.f;
@@ -59,8 +59,15 @@ bool Vehicles::footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p,
         const bool walk = ctx.nav->walkable(x, z), obst = ctx.nav->onObstacle(x, z);
         const float sd = std::fabs(ctx.nav->surface(x, z) - p.y);
         if (!walk || sd > 0.6f) {
-            static int logged = 0;
-            if (logged++ < 6) SDL_Log("vehicles: footprint blocked at %.2f %.2f (local %.2f %.2f) walkable %d obstacle %d dy %.2f own %d", x, z, fx, fz, (int)walk, (int)obst, sd, (int)(v.obstacle != ~0u));
+            // the car rammed a moment ago is being pushed away: plough on through it (Fast mode)
+            // (an awake / burning car is no longer "parked" and its old cells stay in the grid until the next patch:
+            // during the grace any car-like blocker counts as the rammed car)
+            if (v.sinceRam < cfg.ramGrace && v.lastRamCar != ~0u) {
+                const float d = ctx.nav->surface(x, z) - p.y;
+                if (!ctx.nav->onRoof(x, z) && d > 0.6f && d < 2.6f) continue;   // (parked cars are in the obstacle mask too)
+            }
+            (void)obst;
+            if (blockedPt) *blockedPt = {x, p.y, z};
             return false;
         }
     }
@@ -82,7 +89,7 @@ bool Vehicles::canDrop(const GameContext& ctx, V3 p, const char** why) const {
 int Vehicles::airdrop(GameContext& ctx, V3 p, float yaw) {
     GameVehicle v;
     v.id = list_.empty() ? 1 : list_.back().id + 1;
-    v.hp = cfg.hp;
+    v.hp = cfg.hp; v.maxHp = cfg.hp;
     v.dropAt = p;
     if (ctx.nav && ctx.nav->ready()) {
         v.dropAt.y = ctx.nav->surface(p.x, p.z);
@@ -107,20 +114,32 @@ void Vehicles::buildVNav(const GameContext& ctx) {
     VNav& g = vnav_;
     g.cell = 1.f; g.ox = N.originX(); g.oz = N.originZ();
     g.w = (int)(N.width() * N.cell() / g.cell); g.h = (int)(N.height() * N.cell() / g.cell);
-    g.free.assign((size_t)g.w * g.h, 0); g.near.assign((size_t)g.w * g.h, 0);
+    g.free.assign((size_t)g.w * g.h, 0); g.near.assign((size_t)g.w * g.h, 0); g.car.assign((size_t)g.w * g.h, 0);
+    // car-like blocker (Fast mode may ram it): 0.6 .. 2.6 m above the street, not a gameplay obstacle (wall /
+    // container / structure), not a roof
+    auto carLike = [&](float sx, float sz, float y) { const float d = N.surface(sx, sz) - y; return !N.onRoof(sx, sz) && !N.onObstacle(sx, sz) && d > 0.6f && d < 2.6f; };
     const float R = 0.5f * def.width + 0.2f;   // clearance disc (half width + margin)
     static const float ring[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.707f, 0.707f}, {-0.707f, 0.707f}, {0.707f, -0.707f}, {-0.707f, -0.707f}};
     for (int j = 0; j < g.h; ++j) for (int i = 0; i < g.w; ++i) {
         const float x = g.ox + (i + 0.5f) * g.cell, z = g.oz + (j + 0.5f) * g.cell;
-        if (!N.walkable(x, z) || N.onRoof(x, z)) continue;
-        const float y = N.surface(x, z);
-        bool ok = true;
+        const size_t ci = (size_t)j * g.w + i;
+        float y;
+        if (N.walkable(x, z) && !N.onRoof(x, z)) y = N.surface(x, z);
+        else {   // the centre itself may be a parked car: street level from the cars' base heights around it
+            y = 1e9f;
+            for (const auto& r : ring) { const float sx = x + r[0] * 2.5f, sz = z + r[1] * 2.5f; if (N.walkable(sx, sz) && !N.onRoof(sx, sz)) y = std::min(y, N.surface(sx, sz)); }
+            if (y > 1e8f || !carLike(x, z, y)) continue;
+        }
+        bool ok = true, viaCar = !(N.walkable(x, z) && !N.onRoof(x, z));
         for (const auto& r : ring) for (float k : {0.55f, 1.f}) {
             const float sx = x + r[0] * R * k, sz = z + r[1] * R * k;
-            if (!N.walkable(sx, sz) || std::fabs(N.surface(sx, sz) - y) > 0.35f) { ok = false; break; }
+            if (N.walkable(sx, sz) && std::fabs(N.surface(sx, sz) - y) <= 0.35f) continue;
+            if (carLike(sx, sz, y)) { viaCar = true; continue; }
+            ok = false; break;
         }
         if (!ok) continue;
-        g.free[(size_t)j * g.w + i] = 1;
+        if (viaCar) { g.car[ci] = 1; continue; }   // passable only when ramming (Fast)
+        g.free[ci] = 1;
         int nearCnt = 0;   // obstacles within ~2.6 m: a cost (keep to the middle of the road)
         for (const auto& r : ring) { const float sx = x + r[0] * 2.6f, sz = z + r[1] * 2.6f; if (!N.walkable(sx, sz) || std::fabs(N.surface(sx, sz) - y) > 0.35f) ++nearCnt; }
         g.near[(size_t)j * g.w + i] = (uint8_t)nearCnt;
@@ -128,18 +147,19 @@ void Vehicles::buildVNav(const GameContext& ctx) {
     g.builtAt = ctx.time;
 }
 
-bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out) {
+bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast) {
     out.clear();
     if (!ctx.nav || !ctx.nav->ready()) { out = {to}; return true; }
     if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
     VNav& g = vnav_;
+    auto open_ = [&](size_t c) { return g.free[c] || (fast && g.car[c]); };
     auto idx = [&](float x, float z, int& i, int& j) { i = (int)std::floor((x - g.ox) / g.cell); j = (int)std::floor((z - g.oz) / g.cell); return i >= 0 && j >= 0 && i < g.w && j < g.h; };
     auto snap = [&](V3 p, int& si, int& sj) {   // nearest free cell (spiral, 6 m)
         int i, j; if (!idx(p.x, p.z, i, j)) return false;
         for (int r = 0; r <= 6; ++r) for (int dj = -r; dj <= r; ++dj) for (int di = -r; di <= r; ++di) {
             if (std::max(std::abs(di), std::abs(dj)) != r) continue;
             const int a = i + di, b = j + dj;
-            if (a >= 0 && b >= 0 && a < g.w && b < g.h && g.free[(size_t)b * g.w + a]) { si = a; sj = b; return true; }
+            if (a >= 0 && b >= 0 && a < g.w && b < g.h && g.free[(size_t)b * g.w + a]) { si = a; sj = b; return true; }   // ends on free street
         }
         return false;
     };
@@ -165,9 +185,9 @@ bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>&
             const int a = ci + d[0], b = cj + d[1];
             if (a < 0 || b < 0 || a >= g.w || b >= g.h) continue;
             const int nb = b * g.w + a;
-            if (!g.free[(size_t)nb]) continue;
-            if (d[0] && d[1] && (!g.free[(size_t)cj * g.w + a] || !g.free[(size_t)b * g.w + ci])) continue;   // no corner cutting
-            const float step = (d[0] && d[1] ? 1.4142f : 1.f) * (1.f + 0.6f * (float)g.near[(size_t)nb]);
+            if (!open_((size_t)nb)) continue;
+            if (d[0] && d[1] && (!open_((size_t)cj * g.w + a) || !open_((size_t)b * g.w + ci))) continue;   // no corner cutting
+            const float step = (d[0] && d[1] ? 1.4142f : 1.f) * (1.f + 0.6f * (float)g.near[(size_t)nb]) + (g.car[(size_t)nb] ? 4.f : 0.f);
             const float nc = cost[(size_t)c] + step;
             if (nc < cost[(size_t)nb]) { cost[(size_t)nb] = nc; prev[(size_t)nb] = c; open.push({nc + std::hypot((float)(a - gi), (float)(b - gj)), nb}); }
         }
@@ -180,7 +200,7 @@ bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>&
     auto lineFree = [&](int a, int b) {   // straight segment over free cells only
         const V3 A = ctr(a), Bp = ctr(b);
         const int steps = (int)(std::hypot(Bp.x - A.x, Bp.z - A.z) / (0.5f * g.cell)) + 1;
-        for (int k = 0; k <= steps; ++k) { int i, j; const float t = (float)k / steps; if (!idx(A.x + (Bp.x - A.x) * t, A.z + (Bp.z - A.z) * t, i, j) || !g.free[(size_t)j * g.w + i]) return false; }
+        for (int k = 0; k <= steps; ++k) { int i, j; const float t = (float)k / steps; if (!idx(A.x + (Bp.x - A.x) * t, A.z + (Bp.z - A.z) * t, i, j) || !open_((size_t)j * g.w + i)) return false; }
         return true;
     };
     size_t k = 0;   // string pulling
@@ -312,10 +332,49 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
     if (!v || v->phase != VehiclePhase::Ready) return false;
     if (v->crew.empty()) { notice("The Humvee needs a driver", true, v->pos); return false; }
     std::vector<V3> path;
-    if (!planPath(ctx, v->pos, goal, path) || path.empty()) { notice("No route for the Humvee", true, goal); return false; }
+    if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast) || path.empty()) { notice("No route for the Humvee", true, goal); return false; }
     v->path = path;
     v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f;
     for (size_t d = 0; d < 4; ++d) if (v->doorOpen[d]) { v->doorOpen[d] = false; v->doorSince[d] = 0.f; }
+    ++stats_.drives;
+    return true;
+}
+
+void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* why) {
+    if (v.phase == VehiclePhase::Wreck || hp <= 0.f) return;
+    v.hp -= hp;
+    if (v.hp > 0.f) return;
+    // destroyed: explodes, everyone inside dies (owner 14f), the burnt wreck stays as an obstacle
+    v.hp = 0.f; v.phase = VehiclePhase::Wreck; v.driving = false; v.path.clear(); v.sim.setSpeed(0.f);
+    ++stats_.destroyed;
+    if (ctx.soldiers) {
+        SoldierPool& P = *ctx.soldiers;
+        int k = 0;
+        auto kill = [&](const SoldierId& s) {
+            if (!P.valid(s) || !P.alive(s.index)) return;
+            const uint32_t i = s.index;
+            const float a = 1.3f * (float)k++;   // bodies thrown around the wreck
+            P.post[i] = POST_NONE; P.building[i] = ~0u;
+            P.pos[i] = toWorld(v, {1.6f * std::cos(a), 0.f, 1.8f * std::sin(a)});
+            if (ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(P.pos[i], 3.f, o)) P.pos[i] = o; P.pos[i].y = ctx.nav->surface(P.pos[i].x, P.pos[i].z); }
+            P.health[i] = 0.f;   // SoldierAI turns it into Dying (death clip, reanimation rules as for any soldier)
+            ++stats_.crewKilled;
+        };
+        for (const SoldierId& s : v.crew) kill(s);
+        for (const auto& b : v.boarding) if (b.atDoor >= 0.f) kill(b.s);
+    }
+    v.crew.clear(); v.boarding.clear(); v.leaving.clear(); v.squad = SquadId{};
+    if (exploded) exploded(v);
+    if (ctx.events) ctx.events->cues.push_back({AudioCueKind::AlertCasualty, v.pos, 1.f});
+    NoiseEvent n; n.pos = v.pos; n.intensity = 2.f; n.radius = 120.f; n.duration = 6.f;
+    noise_.push_back(n);
+    notice(std::string("Humvee destroyed") + (why ? std::string(" (") + why + ")" : std::string()), true, v.pos);
+}
+
+bool Vehicles::driveStraight(GameContext&, int id, V3 goal) {   // TEST HOOK
+    GameVehicle* v = get(id);
+    if (!v || v->phase != VehiclePhase::Ready || v->crew.empty()) return false;
+    v->path = {goal}; v->pathI = 0; v->goal = goal; v->driving = true; v->blocked = false; v->blockedFor = 0.f;
     ++stats_.drives;
     return true;
 }
@@ -362,6 +421,8 @@ void Vehicles::tick(GameContext& ctx) {
     for (GameVehicle& v : list_) {
         for (float& d : v.doorSince) d += dt;
         v.stampGhost = std::max(0.f, v.stampGhost - dt);
+        v.sinceRam += dt;
+        v.prev = v.cur;
         GroundFn ground = [&](float x, float z) { return groundAt(ctx, v, x, z); };
         // ---- airdrop: VehicleSim timeline (descent under 4 canopies, touchdown kick, canopies collapse / dissolve)
         if (v.phase == VehiclePhase::Airdrop) {
@@ -378,9 +439,13 @@ void Vehicles::tick(GameContext& ctx) {
             if (v.drop.phase >= 2 && v.sim.time == 0.f) { v.sim.reset(v.dropAt, v.yaw, ground); v.sim.impulse(v.drop.kickVy, v.drop.kickPitchRate, v.drop.kickRollRate); }
             if (v.drop.phase >= 2) { v.sim.step(dt, {}, v.mode, ground); v.pos = v.sim.pos; }
             if (v.drop.phase >= 4) { v.phase = VehiclePhase::Ready; v.pos = v.sim.pos; }
+            v.cur.pos = v.pos; v.cur.yaw = v.yaw;
+            v.cur.heave = v.drop.phase >= 2 ? v.sim.heave : 0.f; v.cur.pitch = v.drop.phase >= 2 ? v.sim.pitch : v.drop.bodyPitch; v.cur.roll = v.drop.phase >= 2 ? v.sim.roll : v.drop.bodyRoll;
+            for (int w = 0; w < 4; ++w) { v.cur.wheelY[w] = v.drop.phase >= 2 ? v.sim.wheels[w].centerY - v.pos.y : -1e9f; v.cur.spin[w] = 0.f; v.cur.steer[w] = 0.f; }
+            if (v.dropT <= dt + 1e-4f) v.prev = v.cur;
             continue;
         }
-        if (v.phase == VehiclePhase::Wreck) continue;
+        if (v.phase == VehiclePhase::Wreck) { v.prev = v.cur; continue; }
         // ---- boarding: at the door -> open it -> climb in (staggered per door)
         if (P) {
             for (size_t k = 0; k < v.boarding.size();) {
@@ -454,7 +519,29 @@ void Vehicles::tick(GameContext& ctx) {
         const V3 before = v.sim.pos;
         const float yawBefore = v.sim.yaw;
         v.sim.step(dt, in, v.mode, ground);
-        if (!footprintFree(ctx, v, v.sim.pos, v.sim.yaw)) {   // building, wall or a parked car in the way: stop
+        V3 hit;
+        bool free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw, &hit);
+        if (!free && v.mode == DriveMode::Fast && v.sim.speed > cfg.ramMinSpeed && carAt && ramCar) {
+            // owner 14f: Fast mode rams through parked cars (pushed, damaged, maybe set burning); every ram costs the
+            // Humvee hp by impact energy and some speed
+            const uint32_t car = carAt(hit.x, hit.z);
+            if (car != ~0u) {
+                const float sp = v.sim.speed, dx = std::sin(v.sim.yaw), dz = std::cos(v.sim.yaw);
+                if (ramCar(car, dx, dz, 0.8f * sp, cfg.carDamageBase + cfg.carDamagePerV2 * sp * sp, v.sim.pos)) {
+                    const float dmg = cfg.ramDamageBase + cfg.ramDamagePerV2 * sp * sp;
+                    v.lastRamCar = car; v.sinceRam = 0.f; ++v.rams; ++stats_.rams; stats_.ramDamage += dmg;
+                    v.sim.setSpeed(sp * cfg.ramKeepSpeed);
+                    v.sim.impulse(-0.6f, -0.08f * sp / 10.f, 0.f);   // the nose kicks down, then the body rocks back
+                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(2.f, sp / 6.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
+                    NoiseEvent n; n.pos = hit; n.intensity = 1.2f; n.radius = 70.f; n.duration = 3.f;
+                    noise_.push_back(n);
+                    damage(ctx, v, dmg, "rammed too many cars");
+                    free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw);   // the rammed car no longer blocks (grace)
+                }
+            }
+        }
+        if (v.phase == VehiclePhase::Wreck) { v.cur.pos = v.pos; continue; }
+        if (!free) {   // building, wall (or a parked car in Quiet mode / too slow to ram): stop
             v.sim.pos.x = before.x; v.sim.pos.z = before.z; v.sim.yaw = yawBefore; v.sim.setSpeed(0.f);
             v.blockedFor += dt;
             if (!v.blocked) { v.blocked = true; ++stats_.blocked; }
@@ -465,12 +552,14 @@ void Vehicles::tick(GameContext& ctx) {
                 v.blockedFor = 0.f;
                 vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
                 std::vector<V3> pth;
-                if (planPath(ctx, v.sim.pos, v.goal, pth) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
+                if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
                 notice("Humvee blocked", true, v.sim.pos);
             }
         } else { v.blocked = false; v.blockedFor = 0.f; }
         stats_.driven += dist2D(before, v.sim.pos);
         v.pos = v.sim.pos; v.yaw = v.sim.yaw;
+        v.cur.pos = v.pos; v.cur.yaw = v.yaw; v.cur.heave = v.sim.heave; v.cur.pitch = v.sim.pitch; v.cur.roll = v.sim.roll;
+        for (int w = 0; w < 4; ++w) { v.cur.wheelY[w] = v.sim.wheels[w].centerY - v.pos.y; v.cur.spin[w] = v.sim.wheels[w].spin; v.cur.steer[w] = v.sim.wheels[w].steer; }
         // engine noise for the horde (owner: Fast is loud, Quiet low)
         const bool moving = v.sim.speed > 0.5f;
         v.noiseT -= dt;
@@ -482,7 +571,7 @@ void Vehicles::tick(GameContext& ctx) {
             noise_.push_back(n);
         }
         // parked: a gameplay obstacle once it has stood still for a moment
-        v.parkedFor = moving ? 0.f : v.parkedFor + dt;
+        v.parkedFor = (moving || v.driving) ? 0.f : v.parkedFor + dt;   // never stamp itself while it still drives
         if (v.parkedFor > 0.6f && v.obstacle == ~0u && v.leaving.empty()) park(v, true);
     }
 }

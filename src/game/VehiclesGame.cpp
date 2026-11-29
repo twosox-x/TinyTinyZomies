@@ -1,6 +1,7 @@
 // GAME_DESIGN 14f vehicles, App side: obstacles, HUD card + selection actions, commands, drawing (approved Humvee
 // props from assets/military/vehicles.*, parts posed by the VehicleSim body / wheels / doors), script verbs / metrics.
 #include "app/App.h"
+#include "audio/Audio.h"
 #include "game/GameScript.h"
 #include "game/GameUI.h"
 #include "game/GameWorld.h"
@@ -109,6 +110,22 @@ void installVehicles(GameWorld& w, AppState& app) {
     };
     vs.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
     vs.blockedAt = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
+    // blocked nav cells include the soldiers' 0.35 m clearance: look a bit beyond the car's box
+    vs.carAt = [&app](float x, float z) { const uint32_t c = app.vehicles.parkedAt(x, z, 0.9f); return c == UINT32_MAX ? ~0u : c; };
+    vs.ramCar = [&app](uint32_t car, float dx, float dz, float speed, float damage, V3 from) {
+        // deflect it to the side its centre is on (a glancing shove clears the lane; straight ahead it would be bulldozed)
+        float cx, cz, hx, hz, yaw;
+        app.vehicles.groundBox(car, cx, cz, hx, hz, yaw);
+        const float lx = dz, lz = -dx;   // vehicle left (heading (dx, dz))
+        float side = (cx - from.x) * lx + (cz - from.z) * lz;
+        side = side >= 0.f ? 1.f : -1.f;
+        return app.vehicles.ram(car, 0.55f * dx + side * lx, 0.55f * dz + side * lz, speed, damage);
+    };
+    vs.exploded = [&app](const GameVehicle& v) {   // the existing blast path: zombies, nearby cars (chain), FX, sound
+        app.sim.requestExplosion(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
+        app.renderer.addBlast(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
+        audio::emit(audio::Ev::Explosion, {v.pos.x, v.pos.y, v.pos.z}, 1.5f);
+    };
 
     GameUI& ui = w.ui();
     UiAction a;
@@ -224,34 +241,40 @@ bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
 void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     resolve(mil);
     const Vehicles& vs = w.vehicles();
+    const float al = std::clamp(w.tickAlpha(), 0.f, 1.f);
+    auto lerp = [al](float a, float b) { return a + (b - a) * al; };
+    auto lerpAng = [al](float a, float b) { float d = b - a; while (d > kPi) d -= 2 * kPi; while (d < -kPi) d += 2 * kPi; return a + d * al; };
     for (const GameVehicle& v : vs.all()) {
         const int dmg = std::clamp(v.damageState(), 0, 2);
         const int var = g_hv.variant[dmg] >= 0 ? dmg : 0;
         if (g_hv.variant[var] < 0) continue;
-        const Q qy = qaxis(0, 1, 0, v.yaw);
+        const GameVehicle::Pose &A = v.prev, &Bp = v.cur;   // interpolated between the last two ticks
+        const float yaw = lerpAng(A.yaw, Bp.yaw);
+        const V3 base{lerp(A.pos.x, Bp.pos.x), lerp(A.pos.y, Bp.pos.y), lerp(A.pos.z, Bp.pos.z)};
+        const Q qy = qaxis(0, 1, 0, yaw);
         const bool air = v.phase == VehiclePhase::Airdrop && v.drop.phase < 2;
-        const float heave = air ? 0.f : v.sim.heave, pitch = air ? v.drop.bodyPitch : v.sim.pitch, roll = air ? v.drop.bodyRoll : v.sim.roll;
+        const float heave = v.phase == VehiclePhase::Wreck ? 0.f : lerp(A.heave, Bp.heave);
+        const float pitch = v.phase == VehiclePhase::Wreck ? 0.f : lerp(A.pitch, Bp.pitch), roll = v.phase == VehiclePhase::Wreck ? 0.f : lerp(A.roll, Bp.roll);
         const Q qb = qmul(qaxis(1, 0, 0, -pitch), qaxis(0, 0, 1, roll));   // Lab: rig.rotation(-pitch, 0, roll, "YXZ")
-        const V3 base = v.pos;
         for (const HumveeProps::Part& p : g_hv.parts[var]) {
             if (p.role == 2) {   // wheel: follows the road (sim) or hangs (airdrop); spins about X, front wheels steer
-                const WheelState& ws = v.sim.wheels[p.index];
-                const float wy = air ? p.pivot.y + std::min(0.f, v.drop.wheelTravel) : (v.phase == VehiclePhase::Airdrop && v.sim.time == 0.f ? p.pivot.y : ws.centerY - v.pos.y);
-                const V3 local{p.pivot.x, wy, p.pivot.z};
-                const V3 wp = qrot(qy, local);
-                const Q q = qmul(qy, qmul(qaxis(0, 1, 0, ws.steer), qaxis(1, 0, 0, ws.spin)));
+                const int k = p.index;
+                float wy = p.pivot.y;
+                if (air) wy = p.pivot.y + std::min(0.f, v.drop.wheelTravel);
+                else if (v.phase != VehiclePhase::Wreck && A.wheelY[k] > -1e8f && Bp.wheelY[k] > -1e8f) wy = lerp(A.wheelY[k], Bp.wheelY[k]);
+                const V3 wp = qrot(qy, {p.pivot.x, wy, p.pivot.z});
+                const Q q = qmul(qy, qmul(qaxis(0, 1, 0, lerp(A.steer[k], Bp.steer[k])), qaxis(1, 0, 0, lerp(A.spin[k], Bp.spin[k]))));
                 putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
                 continue;
             }
             // body rig: rotate about the centre of mass, heave on the springs
             const V3 rel{p.pivot.x, p.pivot.y - kCgY, p.pivot.z};
             const V3 rb = qrot(qb, rel);
-            const V3 local{rb.x, rb.y + kCgY + heave, rb.z};
-            const V3 wp = qrot(qy, local);
+            const V3 wp = qrot(qy, {rb.x, rb.y + kCgY + heave, rb.z});
             Q q = qmul(qy, qb);
             if (p.role == 1 && p.index < (int)vs.def.doors.size()) {
                 const VehicleDoorDef& d = vs.def.doors[(size_t)p.index];
-                const float a = d.jammed || d.missing ? 0.f : doorAngle(v.doorSince[(size_t)p.index], v.doorOpen[(size_t)p.index], std::fabs(d.openAngle));
+                const float a = d.jammed || d.missing || v.phase == VehiclePhase::Wreck ? 0.f : doorAngle(v.doorSince[(size_t)p.index], v.doorOpen[(size_t)p.index], std::fabs(d.openAngle));
                 q = qmul(q, qaxis(0, 1, 0, (d.openAngle < 0 ? -1.f : 1.f) * a));
             }
             putModel(mil, p.model, {base.x + wp.x, base.y + wp.y, base.z + wp.z}, q);
@@ -298,6 +321,32 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.commands().push(c);
         return true;
     }
+    if (L.verb == "drivestraight") {   // TEST HOOK: drivestraight N X Z (squad N's vehicle, straight line: ram tests)
+        const Squad* s = squadNo(ctx, (int)fa(a, 0));
+        const int v = s ? w.vehicles().vehicleOf(s->id) : -1;
+        if (v < 0 || a.size() < 3) { err = "drivestraight SQUAD X Z (squad aboard a vehicle)"; return true; }
+        if (!w.vehicles().driveStraight(ctx, v, ground(w, fa(a, 1), fa(a, 2)))) err = "vehicle cannot drive";
+        return true;
+    }
+    if (L.verb == "damagevehicle") {   // TEST HOOK: damagevehicle K HP
+        const int k = (int)fa(a, 0);
+        auto& all = const_cast<std::vector<GameVehicle>&>(w.vehicles().all());
+        if (k < 1 || k > (int)all.size() || a.size() < 2) { err = "damagevehicle K HP"; return true; }
+        w.vehicles().damage(ctx, all[(size_t)k - 1], fa(a, 1), "test");
+        return true;
+    }
+    if (L.verb == "cars") {   // cars X Z R: print the parked city cars near (X, Z) (test authoring)
+        AppState* app = w.app();
+        if (!app || a.size() < 3) { err = "cars X Z R"; return true; }
+        const float x = fa(a, 0), z = fa(a, 1), r = fa(a, 2);
+        for (uint32_t i = 0; i < app->vehicles.count(); ++i) {
+            const auto& c = app->vehicles.vehicle(i);
+            if (c.removed || std::hypot(c.p[0] - x, c.p[2] - z) > r) continue;
+            float cx, cz, hx, hz, yaw; app->vehicles.groundBox(i, cx, cz, hx, hz, yaw);
+            std::printf("  car %u at %.1f %.1f half %.1f x %.1f yaw %.2f state %d\n", i, cx, cz, hx, hz, yaw, (int)c.state);
+        }
+        return true;
+    }
     if (L.verb == "unload" || L.verb == "drivemode") {
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         if (!s) { err = L.verb + " SQUAD"; return true; }
@@ -326,6 +375,9 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_arrived") { out = st.arrived; return true; }
     if (m == "vehicles_blocked") { out = st.blocked; return true; }
     if (m == "vehicles_driven") { out = st.driven; return true; }
+    if (m == "vehicles_rams") { out = st.rams; return true; }
+    if (m == "vehicles_destroyed") { out = st.destroyed; return true; }
+    if (m == "vehicles_crew_killed") { out = st.crewKilled; return true; }
     if (m == "squad_aboard") {
         const Squad* s = k < a.size() ? squadNo(w.context(), std::atoi(a[k].c_str())) : nullptr;
         if (!s) { err = "squad_aboard N"; return true; }

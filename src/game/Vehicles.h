@@ -32,6 +32,11 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float boardReach = 1.2f;           // m from the door entry point
     float doorTime = 0.5f;             // s a door takes to swing
     float boardStep = 0.6f;            // s between two soldiers climbing in through the same door
+    float ramMinSpeed = 2.f;           // m/s: Fast mode rams parked cars above this (Quiet never rams, it stops)
+    float ramDamageBase = 6.f, ramDamagePerV2 = 1.2f;  // Humvee hp lost per ram: base + k v^2 (impact energy)
+    float carDamageBase = 10.f, carDamagePerV2 = 0.6f; // parked car health (100) lost per ram: dented at speed, burns on a 2nd hit
+    float ramKeepSpeed = 0.7f;         // fraction of speed kept through a ram
+    float ramGrace = 1.5f;             // s: plough on through the car just rammed while it is pushed away
     float noiseFast = 1.4f, noiseFastRadius = 110.f;   // engine noise pulse (every noiseInterval s while moving)
     float noiseQuiet = 0.15f, noiseQuietRadius = 18.f;
     float noiseInterval = 0.6f;
@@ -82,7 +87,14 @@ struct GameVehicle {
     uint32_t obstacle = ~0u;           // gameplay obstacle while parked (App hook)
     V3 stampPos; float stampYaw = 0.f; // the stamped (parked) box: its nav cells are the vehicle itself, never "blocked"
     float stampGhost = 0.f;            // s the removed stamp may still be in the nav grid (patched within ~1 s)
-    int damageState() const { return hp <= 0.f ? 2 : hp < 0.5f * 600.f ? 1 : 0; }
+    float maxHp = 600.f;
+    int damageState() const { return hp <= 0.f ? 2 : hp < 0.5f * maxHp ? 1 : 0; }
+    // render interpolation (30 Hz ticks, drawn every frame): pose at the previous and the current tick
+    struct Pose { V3 pos; float yaw = 0, heave = 0, pitch = 0, roll = 0; float wheelY[4] = {}, spin[4] = {}, steer[4] = {}; };
+    Pose prev, cur;
+    uint32_t lastRamCar = ~0u;
+    float sinceRam = 99.f;
+    uint32_t rams = 0;
 };
 
 class Vehicles {
@@ -91,6 +103,10 @@ public:
     std::function<uint32_t(const GameVehicle&)> addObstacle;   // stamp the parked footprint (returns an obstacle id)
     std::function<void(uint32_t)> removeObstacle;
     std::function<bool(float x, float z, float r)> blockedAt;   // parked car / prop / building under a point (drop spot)
+    std::function<uint32_t(float x, float z)> carAt;             // parked city car whose box covers (x, z) (~0u none)
+    std::function<bool(uint32_t car, float dx, float dz, float speed, float damage, V3 from)> ramCar;   // push + damage it
+    std::function<void(const GameVehicle&)> exploded;            // FX: blast, car chain, sound (App)
+    void damage(GameContext& ctx, GameVehicle& v, float hp, const char* why);   // collisions, zombies; 0 -> explodes
 
     VehicleConfig cfg;
     VehicleDef def = VehicleDef::humvee();
@@ -117,7 +133,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0; double driven = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0; double driven = 0, ramDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
@@ -125,13 +141,14 @@ public:
     // Vehicle navigation (owner: road-preferring paths): a 1 m grid over the NavGrid window; a cell is free when a disc of
     // the vehicle's half width is open street level (no buildings, walls, parked cars, roofs, steps). A* cost grows near
     // obstacles, so routes keep to the middle of roads. Built on demand when the NavGrid changed (lazy, ~ms).
-    bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out);
+    bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast = false);   // fast: through parked cars
+    bool driveStraight(GameContext& ctx, int vehicle, V3 goal);   // TEST HOOK: straight line, no planner (ram tests)
 private:
-    struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; std::vector<uint8_t> free, near; };
+    struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; std::vector<uint8_t> free, near, car; };
     VNav vnav_;
     void buildVNav(const GameContext& ctx);
     float groundAt(const GameContext& ctx, const GameVehicle& v, float x, float z) const;
-    bool footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw) const;
+    bool footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr) const;
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
     void stepOut(GameContext& ctx, GameVehicle& v, uint32_t i, int door);
     void park(GameVehicle& v, bool on);

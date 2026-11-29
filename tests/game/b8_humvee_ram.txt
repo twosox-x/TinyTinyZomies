@@ -1,0 +1,24 @@
+# 14f Humvee, increment 2a: Fast mode rams a parked car (car pushed + damaged, Humvee hp lost by impact energy, keeps
+# going), then the Humvee is destroyed: it explodes and everyone inside dies. City seed1 (pivot -17 117); car 34 parks
+# in the street north of the drop (-11.2 139.2). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_ram.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 1    markcar -11.2 139.2
+at 24   expect vehicle 1 phase == 1
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45.5 drivemode 1 fast
+at 46   drivestraight 1 -11 155                      # TEST HOOK: straight through the parked car
+at 56   expect vehicles_rams >= 1
+at 56   expect vehicle 1 hp < 600
+at 56   expect car 1 health < 100                    # the rammed car took damage (pushed aside)
+at 56   expect vehicle 1 z > 135                     # reached the van and hit it at speed
+at 56   expect car 1 state >= 1                      # dented (damaged variant); a car wedged against its neighbour stops the Humvee
+at 56   log
+at 57   damagevehicle 1 10000                        # TEST HOOK
+at 58   expect vehicles_destroyed == 1
+at 58   expect vehicles_crew_killed == 5             # owner: everyone inside dies
+at 58   expect vehicle 1 phase == 2                  # wreck
+at 58   expect squad_aboard 1 == 0
+at 62   end
