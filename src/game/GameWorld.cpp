@@ -452,6 +452,9 @@ void GameWorld::tick(AppState& app) {
         for (const GameVehicle& v : vehicles_.all())
             if (v.phase == VehiclePhase::Ready && !v.crew.empty()) eng.push_back({v.pos, std::clamp(std::fabs(v.sim.speed) / 16.f + (v.driving ? 0.15f : 0.f), 0.f, 1.f)});
         audio::setEngines(eng);
+        std::vector<V3> gens;                                  // [SOUND HOOK] R18 #4: running generators hum
+        for (const Structure& st : structures_.all()) if (st.kind == StructureKind::Generator && st.running) gens.push_back({st.pos.x, st.pos.y + 0.5f, st.pos.z});
+        audio::setGenerators(gens);
     }
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i
     audio::bridgeTick(app, events_, soldiers_, horde_.contacts());                           // [SOUND HOOK] TickEvents -> audio (consumes cues)

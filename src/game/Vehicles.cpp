@@ -8,6 +8,7 @@
 #include <SDL3/SDL_log.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <queue>
 
@@ -715,7 +716,9 @@ void Vehicles::tick(GameContext& ctx) {
             if (toGoal < cfg.arriveRadius && v.pathI + 1 >= v.path.size()) { v.driving = false; v.path.clear(); ++stats_.arrived; in = {}; in.brake = 1.f; }
             if (v.reverseT > 0.f) {   // backing out: opposite lock swings the nose towards the route
                 v.reverseT -= dt;
-                in = {}; in.reverse = 1.f; in.steer = -std::clamp(err / VehicleSim::kMaxSteer, -1.f, 1.f);
+                in = {}; in.reverse = 1.f;
+                const float lock = err >= 0.f ? 1.f : -1.f;   // opposite lock swings the nose to the route; every 3rd try the other way
+                in.steer = (v.reverses % 3 == 0) ? lock : -lock;
                 if (v.reverseT <= 0.f) {
                     std::vector<V3> pth;
                     if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
@@ -762,16 +765,18 @@ void Vehicles::tick(GameContext& ctx) {
                 // B's soak: never park nose-against the obstacle (no forward step would be free): back off 0.4 m
                 const V3 back{v.sim.pos.x - std::sin(v.sim.yaw) * 0.4f, v.sim.pos.y, v.sim.pos.z - std::cos(v.sim.yaw) * 0.4f};
                 if (footprintFree(ctx, v, back, v.sim.yaw)) { v.sim.pos.x = back.x; v.sim.pos.z = back.z; }
-            } else if (v.driving && !v.straight && v.reverses < 3 && v.blockedFor > 0.4f) {   // nose in: back out first
-                v.reverseT = 1.6f; ++v.reverses; v.blockedFor = 0.f; ++stats_.reverses;
+            } else if (v.driving && !v.straight && v.reverses < 8 && v.blockedFor > 0.4f) {   // owner R18: never stuck: back out, re-plan
+                v.reverseT = 1.2f + 0.25f * (float)v.reverses; ++v.reverses; v.blockedFor = 0.f; ++stats_.reverses;
+                if (getenv("TTZ_VDBG")) SDL_Log("vehicles: reverse #%d at %.1f %.1f yaw %.2f (blocked at %.1f %.1f)", v.reverses, v.sim.pos.x, v.sim.pos.z, v.sim.yaw, hit.x, hit.z);
             }
             if (v.blockedFor > 2.5f && v.driving && v.straight) { v.driving = false; v.path.clear(); }   // TEST HOOK: just stops
             if (v.blockedFor > 2.5f && v.driving) {   // re-plan once, then give up
                 v.blockedFor = 0.f;
                 vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
                 std::vector<V3> pth;
-                if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
-                notice("Humvee blocked", true, v.sim.pos);
+                if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
+                else if (v.reverses >= 8) { v.driving = false; notice("Humvee blocked", true, v.sim.pos); }
+                if (getenv("TTZ_VDBG")) SDL_Log("vehicles: re-plan at %.1f %.1f -> %s (reverses %d)", v.sim.pos.x, v.sim.pos.z, v.driving ? "driving" : "gave up", v.reverses);
             }
         } else { v.blocked = false; v.blockedFor = 0.f; if (v.sim.speed > 1.f) v.blockCar = ~0u; }
         stats_.driven += dist2D(before, v.sim.pos);
