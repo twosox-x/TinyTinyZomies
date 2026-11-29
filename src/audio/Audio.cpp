@@ -46,6 +46,7 @@ struct Voice {
     float gl = 0, gr = 0, tl = 0, tr = 0;   // current / target channel gains
     float lpA = 1.f, zl = 0, zr = 0;  // one-pole lowpass
     float rate = 1.f, frac = 0.f;      // playback rate (engines: pitch follows load); 1 = the plain integer path
+    V3 vel; bool moving = false;       // R20: a travelling one-shot (bomber flyover): p += vel * dt, doppler on `rate`
 };
 
 struct Map { const char* sound; Bus bus; Cls cls; float db; float minGap; int maxInst; int prio; };
@@ -106,6 +107,15 @@ const Map kMap[(size_t)Ev::Count] = {
     {"veh_door_close", Bus::Sfx, Cls::Individual, -2, 0.12f, 3, 1},    // VehicleDoorClose
     {"container_land", Bus::Sfx, Cls::Big, -3, 0.25f, 2, 3},           // VehicleRam (heavy metal crunch)
     {"gore_splat", Bus::Sfx, Cls::Individual, -2, 0.08f, 4, 1},        // VehicleRunOver
+    // R20 (docs/AUDIO.md "R20 sounds")
+    {"turret_mg", Bus::Sfx, Cls::Weapon, -4, 0.1f, 4, 3},              // ShotTurretMG: one round per cue; 500 rpm = 0.12 s
+    {"runner_shriek", Bus::Voice, Cls::Individual, -1, 4.f, 1, 3},     // RunnerShriek: >= 4 s between AUDIBLE shrieks (doEmit)
+    {"runner_step", Bus::Sfx, Cls::Individual, -6, 0.06f, 4, 0},       // RunnerFootfall: capped ~16 / s whatever the runner count
+    {"bomber_flyover", Bus::Sfx, Cls::Big, 2, 5.f, 2, 5},              // BomberFlyover: travelling voice + doppler
+    {"bomb_whistle", Bus::Sfx, Cls::Big, 2, 0.12f, 3, 4},             // BombWhistle: 1.6 s, ends at the impact
+    {"bomb_blast", Bus::Sfx, Cls::Big, -2, 0.06f, 5, 5},               // BombBlast (+ debris rain once per stick)
+    {"incendiary_whoosh", Bus::Sfx, Cls::Big, -2, 0.06f, 4, 5},        // IncendiaryBlast
+    {"fire_pool", Bus::Sfx, Cls::Weapon, -3, 0.f, 0, 0},               // FirePool: managed loops (nearest 3), level x intensity
 };
 
 const char* kEvNames[(size_t)Ev::Count] = {
@@ -117,7 +127,10 @@ const char* kEvNames[(size_t)Ev::Count] = {
     "GenStart", "GenStop", "GenOutOfFuel", "StructureCollapse", "TowerCreak",
     "AlertAttack", "AlertBreach", "AlertAmmo", "AlertCasualty", "DayNight",
     "ZombieAttackWood", "ZombieAttackMetal", "ZombieAttackSandbag", "TowerClimb",
-    "VehicleStart", "VehicleStop", "VehicleDoorOpen", "VehicleDoorClose", "VehicleRam", "VehicleRunOver"};
+    "VehicleStart", "VehicleStop", "VehicleDoorOpen", "VehicleDoorClose", "VehicleRam", "VehicleRunOver",
+    "ShotTurretMG", "RunnerShriek", "RunnerFootfall", "BomberFlyover", "BombWhistle", "BombBlast", "IncendiaryBlast", "FirePool"};
+static_assert(sizeof(kMap) / sizeof(kMap[0]) == (size_t)Ev::Count && sizeof(kEvNames) / sizeof(kEvNames[0]) == (size_t)Ev::Count,
+              "kMap / kEvNames must have one row per Ev");
 
 // managed loops (aggregation + ambience)
 enum LoopId { L_HordeS, L_HordeM, L_HordeL, L_March, L_Day, L_Night, L_Flame, L_Count };
@@ -155,7 +168,7 @@ struct State {
     // ---- threading (owner R16 #5 / #8): the mixer runs on SDL's audio thread. The game thread only queues commands and
     // updates the control block under `lock` (a few microseconds); nothing on the game thread waits for mixing.
     SDL_Mutex* lock = nullptr;
-    struct Cmd { enum K : uint8_t { Emit, Ui } k; Ev e; int sound; V3 pos; float intensity; };
+    struct Cmd { enum K : uint8_t { Emit, Ui } k; Ev e; int sound; V3 pos; float intensity; V3 vel{}; float seconds = 0.f; };
     std::vector<Cmd> cmds, cmdsAudio;
     struct Ctl {
         V3 lis; float camH = 30.f, yaw = 0.f;
@@ -171,6 +184,12 @@ struct State {
     int engineVoice[3] = {-1, -1, -1};
     int genVoice[3] = {-1, -1, -1};
     float engineLoad[3] = {0, 0, 0};
+    // R20
+    struct Pool { V3 p; double t0, end; float k; };
+    std::vector<Pool> pools;                    // burning fire pools (FirePool cues), nearest 3 play `fire_pool`
+    int poolVoice[3] = {-1, -1, -1};
+    std::vector<double> bombs;                  // recent HE bomb impacts (one debris rain per stick)
+    double lastBombDebris = -10;
 };
 State* S = nullptr;
 
@@ -240,7 +259,8 @@ void spatialise(Voice& v) {
     const float hn = S->hn;
     if (v.positional) {
         const float dx = v.p.x - S->lis.x, dz = v.p.z - S->lis.z;
-        const float d = std::sqrt(dx * dx + dz * dz);
+        const float dy = v.moving ? v.p.y - S->lis.y : 0.f;   // R20: the bomber's altitude counts
+        const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
         const float ref = 10.f + 0.5f * S->camH;              // audible radius grows with camera height
         g *= 1.f / (1.f + (d / ref) * (d / ref));
         if (d > 0.5f) pan = std::clamp((dx * std::cos(S->yaw) - dz * std::sin(S->yaw)) / d, -1.f, 1.f) * std::min(1.f, d / 6.f);
@@ -275,12 +295,12 @@ int allocVoice(int prio, float loud) {
     return -1;
 }
 
-int start(int si, Bus bus, Cls cls, float gain, int prio, bool positional, V3 p, bool loop) {
+int start(int si, Bus bus, Cls cls, float gain, int prio, bool positional, V3 p, bool loop, bool keepFar = false) {
     const Clip* c = pickVar(si);
     if (!c) return -1;
     Voice tmp; tmp.base = gain; tmp.positional = positional; tmp.p = p; tmp.cls = cls; tmp.bus = bus;
     spatialise(tmp);
-    if (!loop && positional && tmp.tl + tmp.tr < 0.004f) { ++S->st.culledFar; return -1; }   // inaudible: not a voice
+    if (!loop && !keepFar && positional && tmp.tl + tmp.tr < 0.004f) { ++S->st.culledFar; return -1; }   // inaudible: not a voice
     const int i = allocVoice(prio, tmp.tl + tmp.tr);
     if (i < 0) { ++S->st.dropped; return -1; }
     Voice& v = S->voices[i];
@@ -313,9 +333,10 @@ void mix(int frames) {
         const float bg = S->busGain[(size_t)v.bus] * S->busUser[(size_t)v.bus] * S->master;
         const float dl = (v.tl - v.gl) / frames, dr = (v.tr - v.gr) / frames;   // per-block linear ramp
         const int16_t* s = v.clip->s.data();
-        if (v.rate != 1.f) {   // resampled (linear interpolation), looping only (engines)
+        if (v.rate != 1.f || v.moving) {   // resampled (linear interpolation): engines (loops), R20 flyover (one-shot)
             const uint32_t nf = v.clip->frames;
             for (int i = 0; i < frames && nf > 1; ++i) {
+                if (!v.loop && v.pos + 1 >= nf) { v.alive = false; break; }
                 const uint32_t a = v.pos % nf, b = (a + 1) % nf;
                 const float l = (s[a * 2] + (s[b * 2] - s[a * 2]) * v.frac) * (1.f / 32768.f);
                 const float r = (s[a * 2 + 1] + (s[b * 2 + 1] - s[a * 2 + 1]) * v.frac) * (1.f / 32768.f);
@@ -360,6 +381,70 @@ void mix(int frames) {
         for (int c = 0; c < 2; ++c) { float& x = out[(size_t)i * 2 + c]; x = std::tanh(x * S->limEnv); }
     }
     S->st.framesMixed += (uint64_t)frames;
+}
+
+// R20: a travelling one-shot (bomber flyover). Distance / pan / lowpass follow the moving position (spatialise), the
+// playback rate follows the radial speed (doppler, c = 343 m/s), smoothed over ~50 ms.
+int playMoving(Ev e, V3 pos, V3 vel, float intensity) {
+    const Map& m = kMap[(size_t)e];
+    const int si = findSound(m.sound);
+    if (si < 0) { ++S->st.missing; return -1; }
+    int inst = 0;
+    for (const Voice& v : S->voices) inst += v.alive && v.sound == si;
+    if (inst >= m.maxInst) { ++S->st.rateLimited; return -1; }
+    const int i = start(si, m.bus, m.cls, dbToLin(m.db) * std::clamp(intensity, 0.2f, 2.f), m.prio, true, pos, false, true);
+    if (i >= 0) { S->voices[i].vel = vel; S->voices[i].moving = true; }
+    return i;
+}
+
+void updateMoving(Voice& v, float dt) {
+    v.p = v.p + v.vel * dt;
+    const float dx = v.p.x - S->lis.x, dy = v.p.y - S->lis.y, dz = v.p.z - S->lis.z;
+    const float d = std::max(1.f, std::sqrt(dx * dx + dy * dy + dz * dz));
+    const float vr = (v.vel.x * dx + v.vel.y * dy + v.vel.z * dz) / d;   // > 0: moving away
+    const float want = std::clamp(343.f / (343.f + vr), 0.75f, 1.33f);
+    v.rate += (want - v.rate) * (1.f - std::exp(-dt / 0.05f));
+}
+
+// R20: incendiary fire pools (FirePool cues): the nearest three burning pools play `fire_pool` loops. Level = kMap dB x
+// intensity (radius / 3.4 m) x envelope (0.6 s rise, the last 5 s burn down to nothing).
+void updateFirePools() {
+    auto& P = S->pools;
+    P.erase(std::remove_if(P.begin(), P.end(), [](const State::Pool& q) { return q.end <= S->now; }), P.end());
+    int pick[3] = {-1, -1, -1}; float pd[3] = {1e18f, 1e18f, 1e18f};
+    for (int i = 0; i < (int)P.size(); ++i) {
+        const float dx = P[(size_t)i].p.x - S->lis.x, dz = P[(size_t)i].p.z - S->lis.z, d = dx * dx + dz * dz;
+        for (int k = 0; k < 3; ++k) if (d < pd[k]) { for (int j = 2; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
+    }
+    const int si = findSound("fire_pool");
+    for (int k = 0; k < 3; ++k) {
+        int& vi = S->poolVoice[k];
+        if (pick[k] < 0 || si < 0) {   // burnt out: fade (~0.3 s) instead of a hard cut
+            if (vi >= 0) {
+                Voice& v = S->voices[vi];
+                if (!v.alive || v.sound != si) { vi = -1; continue; }
+                v.base *= 0.85f; spatialise(v);
+                if (v.base < 0.01f) { v.alive = false; vi = -1; }
+            }
+            continue;
+        }
+        const State::Pool& q = P[(size_t)pick[k]];
+        const float env = (float)(std::min(1.0, (S->now - q.t0) / 0.6) * std::clamp((q.end - S->now) / 5.0, 0.0, 1.0));
+        const float g = dbToLin(kMap[(size_t)Ev::FirePool].db) * q.k * env;
+        if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Weapon, g, 3, true, q.p, true);
+        if (vi < 0) continue;
+        Voice& v = S->voices[vi];
+        v.p = q.p; v.base = g;
+        spatialise(v);
+    }
+}
+
+// R20 runner shriek: only a shriek the listener can actually hear uses up the 4 s spacing ("within earshot")
+bool audible(Ev e, V3 pos, float intensity, float thr) {
+    const Map& m = kMap[(size_t)e];
+    Voice t; t.base = dbToLin(m.db) * std::clamp(intensity, 0.2f, 2.f); t.positional = true; t.p = pos; t.cls = m.cls; t.bus = m.bus;
+    spatialise(t);
+    return t.tl + t.tr >= thr;
 }
 
 float smooth01(float x, float a, float b) { const float t = std::clamp((x - a) / (b - a), 0.f, 1.f); return t * t * (3.f - 2.f * t); }
@@ -467,11 +552,11 @@ void updateLoops(float dt) {
 // ---- audio-thread side ---------------------------------------------------------------------------------------------
 constexpr float kAlertKindGap = 25.f, kAlertAnyGap = 10.f;   // R16 #18: alerts are rare, never a stream
 
-void doEmit(Ev e, V3 pos, float intensity) {
+void doEmit(Ev e, V3 pos, float intensity, V3 vel = {}, float seconds = 0.f) {
     switch (e) {   // music intensity inputs (only used in adaptive mode)
-        case Ev::ShotRifle: case Ev::ShotMG: case Ev::ShotSniper: case Ev::ShotCarbine: S->music.note(MusicIn::Shot); break;
+        case Ev::ShotRifle: case Ev::ShotMG: case Ev::ShotSniper: case Ev::ShotCarbine: case Ev::ShotTurretMG: S->music.note(MusicIn::Shot); break;
         case Ev::ZombieDeath: S->music.note(MusicIn::ZombieKill); break;
-        case Ev::Explosion: S->music.note(MusicIn::Explosion, intensity); break;
+        case Ev::Explosion: case Ev::BombBlast: case Ev::IncendiaryBlast: S->music.note(MusicIn::Explosion, intensity); break;
         case Ev::SoldierDeath: case Ev::AlertCasualty: S->music.note(MusicIn::Casualty); break;
         case Ev::AlertBreach: S->music.note(MusicIn::Breach); break;
         default: break;
@@ -482,6 +567,13 @@ void doEmit(Ev e, V3 pos, float intensity) {
     // owner R18 #5: the alert beeps are gone for good (they still feed the music director above); the HUD notices and
     // the diegetic sounds (death cry, impacts) carry the information
     if (alert) { ++S->st.rateLimited; return; }
+    if (e == Ev::FirePool) {   // R20: a burning pool (loop managed by updateFirePools)
+        if (findSound("fire_pool") < 0) { ++S->st.missing; return; }
+        if (S->pools.size() >= 48) S->pools.erase(S->pools.begin());
+        S->pools.push_back({pos, S->now, S->now + (seconds > 0.f ? (double)seconds : 15.0), std::clamp(intensity, 0.2f, 2.f)});
+        return;
+    }
+    if (e == Ev::RunnerShriek && !audible(e, pos, intensity, 0.1f)) { ++S->st.culledFar; return; }   // out of earshot: free
     double& last = S->lastPlay[(size_t)e];
     const double gap = alert ? kAlertKindGap : kMap[(size_t)e].minGap;
     if (S->now - last < gap || (alert && S->now - S->lastAlertAny < kAlertAnyGap)) { ++S->st.rateLimited; return; }
@@ -501,6 +593,15 @@ void doEmit(Ev e, V3 pos, float intensity) {
         playMapped(Ev::FireWhoosh, pos, intensity * 0.8f);
         return;
     }
+    if (e == Ev::BomberFlyover) { playMoving(e, pos, vel, intensity); return; }
+    if (e == Ev::BombBlast) {   // R20: a stick of bombs (3+ within 2.5 s) adds one debris rain
+        auto& b = S->bombs;
+        b.erase(std::remove_if(b.begin(), b.end(), [](double t) { return S->now - t > 2.5; }), b.end());
+        b.push_back(S->now);
+        playMapped(e, pos, intensity);
+        if (b.size() >= 3 && S->now - S->lastBombDebris > 3.0) { S->lastBombDebris = S->now; playMapped(e, pos, 0.9f, "debris_rain"); }
+        return;
+    }
     playMapped(e, pos, intensity);
 }
 
@@ -514,7 +615,7 @@ void process(int frames, float* out) {
     S->hordeNear = c.hordeNear; S->live = c.live; S->night = c.night; S->music.setLiveZombies(c.live);
     for (const State::Cmd& m : S->cmdsAudio) {
         if (m.k == State::Cmd::Ui) { if (m.sound >= 0) start(m.sound, Bus::Ui, Cls::Ui, 1.f, 6, false, {}, false); }
-        else doEmit(m.e, m.pos, m.intensity);
+        else doEmit(m.e, m.pos, m.intensity, m.vel, m.seconds);
     }
     S->cmdsAudio.clear();
     const float dtAll = (float)frames / kRate;
@@ -529,6 +630,8 @@ void process(int frames, float* out) {
         updateSirens(c.sirens);
         updateEngines(c.engines, dt);
         updateGenerators(c.generators);
+        updateFirePools();
+        for (Voice& v : S->voices) if (v.alive && v.moving) updateMoving(v, dt);
         S->music.update(dt);
         for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
         if (out) { mix(n); std::memcpy(out + (size_t)done * 2, S->mixBuf.data(), (size_t)n * 2 * sizeof(float)); }
@@ -601,7 +704,9 @@ bool init(const std::string& assetsRoot, bool on, bool headless) {
     return true;
 }
 
-void emit(Ev e, V3 pos, float intensity) {
+void emit(Ev e, V3 pos, float intensity) { emit(e, pos, intensity, V3{}, 0.f); }
+
+void emit(Ev e, V3 pos, float intensity, V3 vel, float seconds) {
     if (!S || (size_t)e >= (size_t)Ev::Count) return;
     ++S->st.emitted[(size_t)e];
     static const bool cueLog = std::getenv("TTZ_CUELOG") != nullptr;   // R19 #8: log every sound event and what plays
@@ -611,7 +716,7 @@ void emit(Ev e, V3 pos, float intensity) {
     }
     if (!S->enabled) return;
     if (e == Ev::Footstep) { SDL_LockMutex(S->lock); ++S->ctl.steps; SDL_UnlockMutex(S->lock); return; }
-    push({State::Cmd::Emit, e, -1, pos, intensity});
+    push({State::Cmd::Emit, e, -1, pos, intensity, vel, seconds});
 }
 
 void ui(const char* name) {
