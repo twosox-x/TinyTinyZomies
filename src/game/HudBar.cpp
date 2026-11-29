@@ -1193,7 +1193,8 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const float listY0 = a.y + 22 * S, listY1 = listEnd - 4 * S;
             const int cols = std::max(1, (int)((pw - 64 * S + (pitchX - tokS)) / pitchX));
             const int rows = ((int)s.members.size() + cols - 1) / cols;
-            const float maxScroll = std::max(0.f, rows * pitchY - (listY1 - listY0));
+            // the last row only needs the token + ring + ammo line, not a full pitch: one row never scrolls
+            const float maxScroll = std::max(0.f, (rows - 1) * pitchY + tokS + 12 * S - (listY1 - listY0));
             if (maxScroll > 0.f && ImGui::IsMouseHoveringRect(ImVec2(a.x, listY0), ImVec2(c.x, listY1)) && io.MouseWheel != 0.f)
                 selScroll_ -= io.MouseWheel * pitchY;
             selScroll_ = std::clamp(selScroll_, 0.f, maxScroll);
