@@ -171,7 +171,7 @@ private:
     float uiScaleUser_ = 0.f;       // 0 = automatic (display scale), else the user's UI scale
     std::string settingsSnap_;      // last saved settings text (save on change)
     int gfxForce_ = -2;
-    int gfxPreset_ = 1;             // Settings graphics quality: 0 Low, 1 Medium (default), 2 High, 3 Ultra, -1 custom
+    int gfxPreset_ = 2;             // Settings graphics quality: 0 Low, 1 Medium, 2 High (default: engine defaults), 3 Ultra, -1 custom
     void loadSettings(AppState& app);
     void saveSettings(AppState& app);
     std::string settingsText(const AppState& app) const;

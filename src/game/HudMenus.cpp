@@ -222,8 +222,8 @@ static void applyGfx(RenderSettings& rs, int q) {
     struct P { float scale; bool map; int mapSize; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights; };
     static const P k[4] = {
         {0.6f, false, 1024, false, false, true, true, 4, 4},    // Low: 60 % 3D resolution, simple shadows, no DOF / clouds
-        {0.8f, true, 1024, true, true, true, true, 2, 6},       // Medium (default)
-        {1.0f, true, 2048, true, true, true, true, 2, 8},       // High (the engine defaults)
+        {0.8f, true, 1024, true, true, true, true, 2, 6},       // Medium
+        {1.0f, true, 2048, true, true, true, true, 2, 8},       // High (default: the engine defaults)
         {1.0f, true, 4096, true, true, false, false, 2, 12},    // Ultra: full-res gas / explosions, 4K shadow map
     };
     if (q < 0 || q > 3) return;
@@ -265,7 +265,7 @@ void GameUI::loadSettings(AppState& app) {
     applyAudio(busVol_, busMute_);
     uiScaleUser_ = std::clamp(num("uiScale", 0.f), 0.f, 2.f);
     if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
-    gfxPreset_ = std::clamp((int)std::lround(num("gfx", 1.f)), -1, 3);
+    gfxPreset_ = std::clamp((int)std::lround(num("gfx", 2.f)), -1, 3);
     if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
     app.renderSettings.tiltShift = num("dof", app.renderSettings.tiltShift ? 1.f : 0.f) > 0.5f;
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
