@@ -24,9 +24,9 @@ ImFont* gFont = nullptr;
 ImFont* gBold = nullptr;
 ImFontAtlas* gAtlas = nullptr;
 std::unordered_map<std::string, ImFontAtlasRectId> gIcons;
-// visible pixels of each icon (alpha > 24), fractions of its cell: x0 y0 x1 y1. icon() draws this box centred on the
-// point it is given and scaled to a common size, so every glyph sits optically centred whatever its padding in the cell
-struct IcBox { float x0 = 0, y0 = 0, x1 = 1, y1 = 1; };
+// visible pixels of each icon (alpha > 24), fractions of its cell: x0 y0 x1 y1. icon() draws this box with its optical
+// centre on the point it is given and scaled to a common size, so every glyph sits optically centred whatever its padding in the cell
+struct IcBox { float x0 = 0, y0 = 0, x1 = 1, y1 = 1, ox = 0.5f, oy = 0.5f; };   // ox, oy: optical centre
 std::unordered_map<std::string, IcBox> gBoxes;
 constexpr float kIconFit = 0.86f;   // the visible glyph's longer side = 86 % of the size asked for
 float gDt = 0.016f, gTime = 0.f;
@@ -75,11 +75,22 @@ void hudStyleLoad(ImFontAtlas* atlas) {
         const int sx = (i % cols) * cell, sy = (i / cols) * cell;
         {   // visible bounds
             int bx0 = cell, by0 = cell, bx1 = -1, by1 = -1;
+            double m = 0, mx = 0, my = 0;   // alpha-weighted centre of mass
             for (int y = 0; y < cell; ++y)
-                for (int x = 0; x < cell; ++x)
-                    if (px[((sy + y) * w + (sx + x)) * 4 + 3] > 24) { bx0 = std::min(bx0, x); by0 = std::min(by0, y); bx1 = std::max(bx1, x); by1 = std::max(by1, y); }
+                for (int x = 0; x < cell; ++x) {
+                    const int al = px[((sy + y) * w + (sx + x)) * 4 + 3];
+                    if (al > 24) { bx0 = std::min(bx0, x); by0 = std::min(by0, y); bx1 = std::max(bx1, x); by1 = std::max(by1, y); }
+                    m += al; mx += al * (x + 0.5); my += al * (y + 0.5);
+                }
             IcBox b;
-            if (bx1 >= bx0) b = {(float)bx0 / cell, (float)by0 / cell, (float)(bx1 + 1) / cell, (float)(by1 + 1) / cell};
+            if (bx1 >= bx0) {
+                b.x0 = (float)bx0 / cell; b.y0 = (float)by0 / cell; b.x1 = (float)(bx1 + 1) / cell; b.y1 = (float)(by1 + 1) / cell;
+                // optical centre: halfway between the bounds' centre and the centre of mass (a diagonal rifle's heavy
+                // stock would otherwise read as sitting low-left), kept inside the middle of the bounds
+                const float cx = m > 0 ? (float)(mx / m) / cell : 0.5f * (b.x0 + b.x1), cy = m > 0 ? (float)(my / m) / cell : 0.5f * (b.y0 + b.y1);
+                b.ox = 0.5f * (0.5f * (b.x0 + b.x1) + cx);
+                b.oy = 0.5f * (0.5f * (b.y0 + b.y1) + cy);
+            }
             gBoxes[name] = b;
         }
         for (int y = 0; y < cell; ++y)
@@ -116,7 +127,7 @@ bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, boo
     if (!gAtlas->GetCustomRect(it->second, &r)) return false;
     const IcBox& b = gBoxes[name];
     const float bw = b.x1 - b.x0, bh = b.y1 - b.y0, k = size * kIconFit / std::max(0.01f, std::max(bw, bh));
-    const ImVec2 p0(c.x - bw * k * 0.5f, c.y - bh * k * 0.5f), p1(c.x + bw * k * 0.5f, c.y + bh * k * 0.5f);   // centred on c
+    const ImVec2 p0(c.x - (b.ox - b.x0) * k, c.y - (b.oy - b.y0) * k), p1(p0.x + bw * k, p0.y + bh * k);   // optical centre on c
     const ImVec2 u0(r.uv0.x + (r.uv1.x - r.uv0.x) * b.x0, r.uv0.y + (r.uv1.y - r.uv0.y) * b.y0);
     const ImVec2 u1(r.uv0.x + (r.uv1.x - r.uv0.x) * b.x1, r.uv0.y + (r.uv1.y - r.uv0.y) * b.y1);
     dl->PushTexture(gAtlas->TexRef);
@@ -126,7 +137,7 @@ bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, boo
     }
     dl->AddImage(gAtlas->TexRef, p0, p1, u0, u1, col);
     {   // automated check (owner R18 "icons not centred"): the drawn glyph's centre must be the point asked for
-        const float ex = std::fabs((p0.x + p1.x) * 0.5f - c.x), ey = std::fabs((p0.y + p1.y) * 0.5f - c.y);
+        const float ex = std::fabs(p0.x + (b.ox - b.x0) * k - c.x), ey = std::fabs(p0.y + (b.oy - b.y0) * k - c.y);
         static int warned = 0;
         if ((ex > 0.5f || ey > 0.5f) && warned++ < 5) std::fprintf(stderr, "hud: WARNING icon %s off centre by %.2f, %.2f px\n", name, ex, ey);
     }
