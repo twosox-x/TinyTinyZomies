@@ -46,6 +46,8 @@ struct UiRunStatus {
 };
 struct UiAbilityHooks {
     std::function<void(const GameContext&, std::vector<UiAbility>&)> list;
+    // returns out.ok; a refused plan still fills start / end / aims / why (the HUD draws it red), so false + empty
+    // geometry = nothing to draw
     std::function<bool(const GameContext&, const std::string& id, V3 target, float heading, UiRunPlan& out)> plan;
     std::function<bool(const GameContext&, UiRunStatus& out)> status;   // false: no run to show
     // the order (LMB with a clear plan): C queues its own command / request (cost, cooldown, flight); returns false and a

@@ -27,14 +27,14 @@ struct GameContext;
 struct Selection;
 class CommandQueue;
 
-enum class UiCategory : uint8_t { Units, Structures, Supplies, Engineering, Vehicles, Count };
+enum class UiCategory : uint8_t { Units, Structures, Supplies, Engineering, Vehicles, Abilities /* R20 */, Count };
 const char* uiCategoryName(UiCategory c);
 
 // Built-in voxel-style icons (drawn with the ImGui draw list: small isometric blocks in the miniature palette).
 enum class UiIcon : uint8_t {
     None, Rifle, MachineGun, Sniper, Flamethrower, Engineer, Container, Airdrop, Wall, WallTall, Gate, ClearCar,
     Tower, Light, Generator, Fuel, Crate, Barricade, Garrison, Hospital, Vehicle, Siphon, Disassemble, Halt, Run, Walk,
-    Burn, Build, Undo, ShootCar, TakeFuel, Dismantle /* R19 #6 */, Count
+    Burn, Build, Undo, ShootCar, TakeFuel, Dismantle /* R19 #6 */, Bombard /* R20 */, FireBomb, Count
 };
 // Custom painter: centre (cx, cy), box size in pixels, `enabled` false = greyed. Optional (overrides `icon`).
 using UiIconPainter = std::function<void(ImDrawList* dl, float cx, float cy, float size, bool enabled)>;
@@ -69,6 +69,7 @@ struct UiAction {
     std::function<std::string(const UiCtx&)> tooltip;   // description / stats (multi-line ok)
     std::function<std::string(const UiCtx&)> placementHint;   // banner text while active ("LMB place | Q/E rotate")
     std::function<std::string(const UiCtx&)> badge;           // small corner badge on the card ("x5")
+    std::function<float(const UiCtx&)> cooldown;   // R20: recharge progress 0..1 drawn as the token's ring (< 0 or null: none)
     int order = 100;                              // sort key inside the category
     bool comingLater = false;                     // greyed "coming later" card (Vehicles)
 };

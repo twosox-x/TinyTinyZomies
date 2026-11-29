@@ -1,0 +1,33 @@
+# R20 HUD (docs/R20_APPROVED.md, session E): the Abilities tab (tokens, price, cooldown ring + countdown badge, tooltip),
+# targeting (gold strip ellipse, run arrow, dashed run line, aim marks; the wheel turns the run; approved banner), the
+# "Bomber inbound" / cooldown banner, and the gun Humvee panel (crew + turret dial). Uses the HUD's preview stub data
+# ('ui r20stub on') until C / D fill the hooks in src/game/UiR20.h. Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_r20_hud.txt
+at 0.0  camera -14 120 0.6 0.9 80
+at 0.0  ui r20stub on
+at 0.1  ui tab abilities
+at 0.1  expect ui_tab == 5
+at 0.2  ui tip ability.he
+at 0.4  shot ui_r20_tab.png                        # Abilities tab + Bombardment tooltip card
+at 0.5  ui tip off
+at 0.6  ui action ability.he                       # aim: the strip follows the cursor, the wheel turns the run
+at 0.6  expect ability_targeting == 1
+at 0.7  ui target -12 118
+at 0.8  ui wheel 5
+at 1.0  shot ui_r20_target.png
+at 1.05 camera 20 100 0.6 0.9 80
+at 1.1  ui target 20 100                          # over a roof: refused (stub: the corridor check stand-in)
+at 1.3  shot ui_r20_refused.png
+at 1.35 camera -14 120 0.6 0.9 80
+at 1.4  ui target -12 118
+at 1.5  ui place -12 118                           # mark it: the bomber is called
+at 1.6  expect ability_targeting == 0
+at 3.0  shot ui_r20_inbound.png                    # "Bomber inbound · impact in X s" + the target ring
+at 9.0  ui tab abilities
+at 9.2  shot ui_r20_cooldown.png                   # cooldown banner + ring + badge on the token
+at 9.4  humvee -11 125 0
+at 9.4  buy rifle -5 102
+at 34   board 1 -11 125
+at 54   select 1
+at 54.3 shot ui_r20_gunpanel.png                   # stub: the Humvee shown as a gun Humvee (crew + turret dial)
+at 54.5 end

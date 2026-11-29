@@ -226,6 +226,7 @@ const char* uiCategoryName(UiCategory c) {
     case UiCategory::Supplies: return "SUPPLIES";
     case UiCategory::Engineering: return "ENGINEERING";
     case UiCategory::Vehicles: return "VEHICLES";
+    case UiCategory::Abilities: return "ABILITIES";
     default: return "?";
     }
 }
@@ -382,6 +383,7 @@ void GameUI::drawPauseMenu(AppState& app) {
 void GameUI::registerBuiltinActions() {
     if (builtins_) return;
     builtins_ = true;
+    registerAbilityActions();   // R20: Abilities tab (cards read C's hooks)
     auto has = [&](const char* id) { for (const UiAction& a : actions_) if (a.id == id) return true; return false; };
     auto toolCard = [&](const char* id, UiCategory cat, UiIcon icon, const char* label, Tool t, int key, int order,
                         std::function<int(const UiCtx&)> cost, const char* tip, const char* hint) {
@@ -990,8 +992,8 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
     const UiCtx u{app, ctx, *this, out};
     const int nCat = (int)UiCategory::Count;
     const float cardW = hudsz::cardW * S, cardH = hudsz::cardH * S, gap = hudsz::cardGap * S, tabH = 24 * S, arrowW = 14 * S, margin = 8 * S;
-    static const char* const kTabIc[] = {"helmet", "wall", "ammo", "wrench", "vehicle", "info", "info", "info"};
-    static const char* const kTabNm[] = {"Units", "Structures", "Supplies", "Engineering", "Vehicles", "", "", ""};
+    static const char* const kTabIc[] = {"helmet", "wall", "ammo", "wrench", "vehicle", "bomber", "info", "info"};
+    static const char* const kTabNm[] = {"Units", "Structures", "Supplies", "Engineering", "Vehicles", "Abilities", "", ""};
     int counts[8] = {};
     for (const UiAction& a : actions_) counts[(int)a.category]++;
     float tabW[8] = {}, tabsW = 0;
@@ -1102,6 +1104,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             if (act) wasActive_.insert(A.id); else wasActive_.erase(A.id);
             hs::Tok t;
             t.size = 42; t.on = act; t.off = !en;
+            if (A.cooldown) { const float cd = A.cooldown(u); if (cd >= 0.f && cd < 1.f) { t.ring = cd; t.ringCol = kKhaki; } }   // R20: recharge ring
             t.lift = hs::tween(tid, hov && en ? 1.f : 0.f);
             t.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
             const float pl = hs::pulse(tid, 0.32f);
@@ -1572,18 +1575,57 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         else ImGui::TextColored(v4(kDim), "Armour %d%%%s", (int)std::lround(hpf * 100.f), hpf < 0.5f ? " (damaged)" : "");
         tipEnd();
     }
+    UiGunVehicle gv;
+    const bool isGun = gunView(ctx, vid, gv) && gv.gun;   // R20: gun Humvee (D's hook): crew + turret instead of the seats
+    const char* vname = isGun ? "Gun Humvee" : "Humvee";
     const char* phase = destroyed ? "Destroyed" : V->phase == VehiclePhase::Airdrop ? "Landing" : V->driving ? "Driving" : "Parked";
     const ImU32 pc = destroyed ? kBad : V->driving ? kOk : kDim;
     const float tx = a.x + 56 * S;
-    hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, "Humvee");
-    const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, "Humvee").x + 12 * S;
+    hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, vname);
+    const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, vname).x + 12 * S;
     text(dl, px, a.y + 9 * S, pc, 12.f, phase);
     // seats: driver + up to 5 (owner: 6 aboard, passengers hidden). Unload picker: click aboard seats to choose who gets out
     const int cap = std::max(1, ctx.vehicles->cfg.capacity), aboard = (int)V->crew.size(), coming = (int)V->boarding.size();
     if (vehPickVeh_ != vid) { vehPick_.clear(); vehPickVeh_ = vid; }
     vehPick_.erase(std::remove_if(vehPick_.begin(), vehPick_.end(), [&](const SoldierId& s) {   // only soldiers still aboard
         return std::find(V->crew.begin(), V->crew.end(), s) == V->crew.end(); }), vehPick_.end());
-    for (int k = 0; k < cap; ++k) {
+    if (isGun) {   // R20: crew (engineer driver + MG gunner) with HP rings and the driver's job, then the turret dial
+        struct Crew { const char* ic; const char* role; bool in; float hp; bool out; std::string job; };
+        const Crew cr[2] = {{"engineer", "Driver (engineer)", gv.driverIn, gv.driverHp, gv.driverOut, gv.driverJob}, {"mg", "Gunner (MG)", gv.gunnerIn, gv.gunnerHp, false, ""}};
+        for (int k = 0; k < 2; ++k) {
+            const ImVec2 sc(tx + 13 * S + k * 37 * S, a.y + 44 * S);
+            const bool alive = cr[k].hp > 0.f;
+            hs::Tok st; st.size = 18; st.round = true; st.ring = alive ? cr[k].hp : 0.f; st.ringCol = cr[k].hp > 0.6f ? kOk : cr[k].hp > 0.3f ? kAmber : kBad;
+            st.off = !alive; st.on = false;
+            if (alive || cr[k].in) hs::token(dl, sc, st, cr[k].ic, S); else dl->AddCircle(sc, 9 * S, IM_COL32(255, 255, 255, 60), 20, 1.f * S);
+            if (cr[k].out && alive) hs::icon(dl, "exit", ImVec2(sc.x + 9 * S, sc.y - 9 * S), 9 * S, kAmber, true);
+            if (ImGui::IsMouseHoveringRect(ImVec2(sc.x - 11 * S, sc.y - 11 * S), ImVec2(sc.x + 11 * S, sc.y + 11 * S))) {
+                tipBegin(); ImGui::TextColored(v4(kSand), "%s", cr[k].role);
+                ImGui::TextColored(v4(alive ? kDim : kBad), "%s", !alive ? "Down: crew it again with a hybrid squad" : cr[k].out ? (cr[k].job.empty() ? std::string("Outside").c_str() : cr[k].job.c_str()) : cr[k].in ? "Aboard" : "Not aboard");
+                tipEnd();
+            }
+        }
+        if (gv.driverOut && !gv.driverJob.empty()) text(dl, tx + 13 * S + 2 * 37 * S - 8 * S, a.y + 38 * S, kAmber, 11.f, gv.driverJob.c_str());
+        // turret dial: the vehicle seen from above (nose up), the gun's bearing as a needle; flashes while it fires
+        const ImVec2 dc(tx + 150 * S - 14 * S, a.y + 44 * S);
+        const float R = 12 * S;
+        dl->AddCircleFilled(dc, R + 2 * S, IM_COL32(0, 0, 0, 120), 24);
+        dl->AddCircle(dc, R, withA(kSand, 0.5f), 24, 1.2f * S);
+        dl->AddRectFilled(ImVec2(dc.x - 3 * S, dc.y - 6 * S), ImVec2(dc.x + 3 * S, dc.y + 6 * S), withA(kSand, 0.35f), 1.5f * S);
+        const float yw = gv.turretYaw;
+        const ImU32 nc = gv.firing ? kKhaki : gv.hasTarget ? kSand : kDim;
+        dl->AddLine(dc, ImVec2(dc.x + std::sin(yw) * R, dc.y - std::cos(yw) * R), nc, 2.2f * S);
+        if (gv.firing && std::fmod(ImGui::GetTime(), 0.12) < 0.06) dl->AddCircleFilled(ImVec2(dc.x + std::sin(yw) * (R + 3 * S), dc.y - std::cos(yw) * (R + 3 * S)), 2.5f * S, kKhaki, 8);
+        const char* ts = destroyed ? "Turret out" : gv.firing ? "Firing" : gv.hasTarget ? "Tracking" : gv.gunnerIn ? "Scanning" : "No gunner";
+        text(dl, dc.x + R + 6 * S, dc.y - 8 * S, gv.firing ? kKhaki : destroyed || !gv.gunnerIn ? kBad : kDim, 11.f, ts);
+        if (gv.ammoMax > 0) { char am[24]; std::snprintf(am, sizeof(am), "%d / %d", gv.ammo, gv.ammoMax); text(dl, dc.x + R + 6 * S, dc.y + 3 * S, kDim, 10.5f, am); }
+        if (ImGui::IsMouseHoveringRect(ImVec2(dc.x - R, dc.y - R), ImVec2(dc.x + R + 60 * S, dc.y + R))) {
+            tipBegin(); ImGui::TextColored(v4(kSand), "Turret MG");
+            ImGui::TextColored(v4(kDim), "The gunner tracks the nearest zombie and fires bursts, also while driving.");
+            tipEnd();
+        }
+    }
+    for (int k = 0; k < (isGun ? 0 : cap); ++k) {
         const ImVec2 sc(tx + 13 * S + k * 37 * S, a.y + 44 * S);   // ring row rule: token 18, pitch 37 (gap ~0.42 x ring diameter)
         const bool in = k < aboard, walking = !in && k < aboard + coming;
         const SoldierId who = in ? V->crew[(size_t)k] : SoldierId{};
@@ -1612,7 +1654,9 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
             tipEnd();
         }
     }
-    char cnt[24]; std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
+    char cnt[24];
+    if (isGun) std::snprintf(cnt, sizeof(cnt), "Crew %d / 2", (gv.driverIn ? 1 : 0) + (gv.gunnerIn ? 1 : 0));
+    else std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
     const float cx2 = px + tsize(12.f, phase).x + 12 * S;
     text(dl, cx2, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
     if (!destroyed && V->phase == VehiclePhase::Ready) {   // drive mode in words: loud and quick, or slow and quiet
@@ -2124,6 +2168,225 @@ void GameUI::drawFollowChip(AppState& app) {
     dl->AddText(f, px, ImVec2(x, p0.y + (h - ts.y) * 0.5f), withA(hs::kBone, a), t);
     x += ts.x + 12.f * S;
     dl->AddText(fr, hpx, ImVec2(x, p0.y + (h - hs_.y) * 0.5f), withA(hs::kDim, a), hint);
+}
+
+// =====================================================================================================================
+// R20 HUD (docs/R20_APPROVED.md): Abilities tab + targeting + banners, gun Humvee panel, runner alerts. Gameplay data
+// comes from the hooks in UiR20.h (C abilities, D gun Humvee, B runners); r20Stub fills them with preview data.
+// =====================================================================================================================
+static const char* kRunHint = "LMB: mark the target \xC2\xB7 wheel: turn the run \xC2\xB7 Esc: cancel";   // approved wording
+static std::string mmss(float s) { const int t = std::max(0, (int)std::ceil(s)); char b[16]; std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
+
+bool GameUI::abilityList(const GameContext& ctx, std::vector<UiAbility>& out) {
+    out.clear();
+    if (r20.abilities.list) { r20.abilities.list(ctx, out); return !out.empty(); }
+    if (!r20Stub) return false;
+    const double now = ctx.time;
+    UiAbility he; he.id = "bomb.he"; he.label = "Bombardment"; he.cost = 600; he.cooldown = 120.f; he.bombs = 10; he.stripLength = 36.f; he.stripWidth = 9.f;
+    he.desc = "The bomber carpet-bombs the marked strip with a stick of high-explosive bombs.";
+    he.remaining = (float)std::max(0.0, stubCool_[0] + he.cooldown - now);
+    UiAbility fi = he; fi.id = "bomb.fire"; fi.label = "Flame bombardment"; fi.cost = 750; fi.cooldown = 150.f; fi.fire = true;
+    fi.desc = "The bomber drops incendiaries along the marked strip. A sheet of fire burns zombies and bodies to ash.";
+    fi.remaining = (float)std::max(0.0, stubCool_[1] + fi.cooldown - now);
+    out = {he, fi};
+    return true;
+}
+bool GameUI::abilityPlan(const GameContext& ctx, const std::string& id, V3 target, float heading, UiRunPlan& out) {
+    out = UiRunPlan{};
+    if (r20.abilities.plan) {   // a refused plan (false / !ok) still carries its strip: drawn red with the reason
+        out = UiRunPlan{};
+        const bool r = r20.abilities.plan(ctx, id, target, heading, out);
+        return r || out.ok || out.start.x != out.end.x || out.start.z != out.end.z;
+    }
+    if (!r20Stub) return false;
+    // stub: a straight strip on the heading; refused when the cursor is on a building roof (a stand-in for the corridor check)
+    const float L = 36.f, dx = std::sin(heading), dz = std::cos(heading);
+    const bool nav = ctx.nav && ctx.nav->ready();
+    const float gy = nav ? ctx.nav->surface(target.x, target.z) : target.y;
+    out.heading = heading; out.altitude = 22.f;
+    out.start = {target.x - dx * L * 0.5f, gy, target.z - dz * L * 0.5f};
+    out.end = {target.x + dx * L * 0.5f, gy, target.z + dz * L * 0.5f};
+    for (int i = 0; i < 10; ++i) {
+        const float t = (float)i / 9.f, side = (i % 2) ? 1.f : -1.f;
+        V3 a{out.start.x + (out.end.x - out.start.x) * t + dz * side * 2.4f, gy, out.start.z + (out.end.z - out.start.z) * t - dx * side * 2.4f};
+        if (nav) a.y = ctx.nav->surface(a.x, a.z);
+        out.aims.push_back(a);
+    }
+    out.ok = gy < 6.f;
+    if (!out.ok) out.why = "No clear run on this heading";
+    return true;
+}
+bool GameUI::abilityStatus(const GameContext& ctx, UiRunStatus& out) {
+    out = UiRunStatus{};
+    if (r20.abilities.status) return r20.abilities.status(ctx, out);
+    if (!r20Stub || stubRun_.callT < -1e8) return false;
+    out.id = stubRun_.id; out.target = stubRun_.target;
+    out.impactIn = (float)(stubRun_.callT + 6.0 - ctx.time);   // stub: the bomber needs 6 s to reach the strip
+    out.active = out.impactIn > -4.f;
+    return true;
+}
+bool GameUI::gunView(const GameContext& ctx, int vehicleId, UiGunVehicle& out) {
+    out = UiGunVehicle{};
+    if (r20.gun.view) return r20.gun.view(ctx, vehicleId, out);
+    if (!r20Stub) return false;
+    out.gun = true; out.turretYaw = std::sin((float)ctx.time * 0.7f) * 1.4f; out.firing = std::fmod(ctx.time, 1.6) < 0.6; out.hasTarget = true;
+    out.ammo = 160; out.ammoMax = 200; out.driverIn = true; out.gunnerIn = true; out.driverHp = 0.9f; out.gunnerHp = 0.55f;
+    return true;
+}
+
+// ---- Abilities tab: one token per ability (price, cooldown ring + countdown badge, tooltip card) ---------------------
+void GameUI::registerAbilityActions() {
+    for (int k = 0; k < 2; ++k) {
+        UiAction a;
+        a.id = k == 0 ? "ability.he" : "ability.fire";
+        a.category = UiCategory::Abilities;
+        a.icon = k == 0 ? UiIcon::Bombard : UiIcon::FireBomb;
+        a.label = k == 0 ? "Bombardment" : "Flame bombardment";
+        a.order = 10 + k;
+        auto get = [k](const UiCtx& u, UiAbility& ab) {
+            std::vector<UiAbility> v;
+            if (!u.ui.abilityList(u.ctx, v)) return false;
+            for (const UiAbility& x : v) if (x.fire == (k == 1)) { ab = x; return true; }
+            return false;
+        };
+        a.cost = [get](const UiCtx& u) { UiAbility ab; return get(u, ab) ? ab.cost : -1; };
+        a.enabled = [get](const UiCtx& u, std::string* why) {
+            UiAbility ab;
+            if (!get(u, ab)) { if (why) *why = "Not available yet"; return false; }
+            if (ab.remaining > 0.f) { if (why) *why = "Recharging \xC2\xB7 " + mmss(ab.remaining); return false; }
+            if (!ab.why.empty()) { if (why) *why = ab.why; return false; }
+            return true;
+        };
+        a.cooldown = [get](const UiCtx& u) { UiAbility ab; if (!get(u, ab) || ab.remaining <= 0.f || ab.cooldown <= 0.f) return -1.f; return 1.f - ab.remaining / ab.cooldown; };
+        a.badge = [get](const UiCtx& u) { UiAbility ab; return get(u, ab) && ab.remaining > 0.f ? mmss(ab.remaining) : std::string(); };
+        a.tooltip = [get](const UiCtx& u) {
+            UiAbility ab; if (!get(u, ab)) return std::string("Calls in the bomber (coming with the abilities update).");
+            char b[160]; std::snprintf(b, sizeof(b), "\nStrip %.0f m  |  Bombs %d  |  Cooldown %s", ab.stripLength, ab.bombs, mmss(ab.cooldown).c_str());
+            return ab.desc + b;
+        };
+        a.active = [k](const UiCtx& u) { return u.ui.abilityTargeting() && u.ui.abilityTarget_ == (k == 0 ? "bomb.he" : "bomb.fire"); };
+        a.placementHint = [](const UiCtx&) { return std::string(kRunHint); };
+        a.onSelect = [k](const UiCtx& u) {
+            GameUI& ui = u.ui;
+            UiAbility ab; std::vector<UiAbility> v;
+            if (ui.abilityList(u.ctx, v)) for (const UiAbility& x : v) if (x.fire == (k == 1)) ab = x;
+            const std::string id = ab.id.empty() ? (k == 0 ? "bomb.he" : "bomb.fire") : ab.id;
+            ui.beginTargeting(ab.label.empty() ? (k == 0 ? "Bombardment" : "Flame bombardment") : ab.label, kRunHint, [id](const UiCtx& w, V3 p) {
+                UiRunPlan plan;
+                if (!w.ui.abilityPlan(w.ctx, id, p, w.ui.targetYaw(), plan) || !plan.ok) {
+                    w.ui.notify(plan.why.empty() ? std::string("No clear run on this heading") : plan.why, true, w.ctx.time); audio::ui("ui_refused");
+                    w.ui.abilityTarget_.clear(); return;
+                }
+                std::string why;
+                bool ok = true;
+                if (w.ui.r20.abilities.call) ok = w.ui.r20.abilities.call(w.ctx, id, plan, why);
+                else if (w.ui.r20Stub) { w.ui.stubRun_ = {w.ctx.time, id, p}; w.ui.stubCool_[id == "bomb.fire" ? 1 : 0] = w.ctx.time; }
+                if (!ok) { w.ui.notify(why.empty() ? std::string("Bomber unavailable") : why, true, w.ctx.time); audio::ui("ui_refused"); }
+                else audio::ui("ui_place_confirm");
+                w.ui.abilityTarget_.clear();
+            });
+            ui.abilityTarget_ = id;
+            ui.setTargetRotation(ui.runHeading_, [&ui, id](const AppState& app, V3 q, float yaw) {
+                ui.runHeading_ = yaw;
+                if (!ui.r20Ctx_) return;
+                UiRunPlan plan;
+                if (ui.abilityPlan(*ui.r20Ctx_, id, q, yaw, plan)) ui.drawRunPlan(app, *ui.r20Ctx_, plan, id == "bomb.fire");
+            });
+        };
+        registerAction(a);
+    }
+}
+
+// the marked strip: a translucent gold ellipse along the run, the run arrow, a dashed run line and one mark per bomb;
+// a refused run turns red and says why; an auto-turned run (A's rule) draws the heading actually flown
+void GameUI::drawRunPlan(const AppState& app, const GameContext& ctx, const UiRunPlan& p, bool fire) {
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImU32 col = p.ok ? (fire ? hs::kWarn : kKhaki) : kBad;
+    const V3 c{(p.start.x + p.end.x) * 0.5f, (p.start.y + p.end.y) * 0.5f + 0.1f, (p.start.z + p.end.z) * 0.5f};
+    const float dx = p.end.x - p.start.x, dz = p.end.z - p.start.z, L = std::max(1.f, std::sqrt(dx * dx + dz * dz));
+    const float ux = dx / L, uz = dz / L, half = L * 0.5f + 4.f, w = 5.5f;
+    // ellipse outline + fill (screen-projected ground points)
+    std::vector<ImVec2> ring;
+    for (int i = 0; i < 48; ++i) {
+        const float a = (float)i / 48.f * 6.2831853f, ex = std::cos(a) * half, ew = std::sin(a) * w;
+        float sx, sy;
+        if (worldToScreen(app, V3{c.x + ux * ex - uz * ew, c.y, c.z + uz * ex + ux * ew}, sx, sy)) ring.push_back(ImVec2(sx, sy));
+    }
+    if (ring.size() > 8) {
+        dl->AddConvexPolyFilled(ring.data(), (int)ring.size(), withA(col, 0.16f));
+        dl->AddPolyline(ring.data(), (int)ring.size(), IM_COL32(0, 0, 0, 110), ImDrawFlags_Closed, 3.f * S);
+        dl->AddPolyline(ring.data(), (int)ring.size(), withA(col, 0.85f), ImDrawFlags_Closed, 2.f * S);
+    }
+    // dashed run line beyond the strip (approach in, climb out) + arrow head at the exit
+    auto seg = [&](V3 a, V3 b, ImU32 cc, float th) { float ax, ay, bx, by; if (worldToScreen(app, a, ax, ay) && worldToScreen(app, b, bx, by)) dl->AddLine(ImVec2(ax, ay), ImVec2(bx, by), cc, th); };
+    for (float t = -half - 22.f; t < half + 10.f; t += 3.f) seg(V3{c.x + ux * t, c.y, c.z + uz * t}, V3{c.x + ux * (t + 1.6f), c.y, c.z + uz * (t + 1.6f)}, withA(col, 0.6f), 1.5f * S);
+    const V3 tip{c.x + ux * (half + 13.f), c.y, c.z + uz * (half + 13.f)};
+    seg(tip, V3{tip.x - ux * 4.f - uz * 2.6f, c.y, tip.z - uz * 4.f + ux * 2.6f}, withA(col, 0.95f), 2.5f * S);
+    seg(tip, V3{tip.x - ux * 4.f + uz * 2.6f, c.y, tip.z - uz * 4.f - ux * 2.6f}, withA(col, 0.95f), 2.5f * S);
+    // aim marks (one per bomb)
+    for (const V3& a : p.aims) { float sx, sy; if (worldToScreen(app, V3{a.x, a.y + 0.1f, a.z}, sx, sy)) { dl->AddCircleFilled(ImVec2(sx, sy), 3.f * S, withA(col, 0.9f), 10); dl->AddCircle(ImVec2(sx, sy), 5.f * S, IM_COL32(0, 0, 0, 120), 12, 1.f * S); } }
+    float sx, sy;
+    if (worldToScreen(app, V3{c.x, c.y + 2.f, c.z}, sx, sy)) {
+        char lab[96];
+        if (!p.ok) std::snprintf(lab, sizeof(lab), "%s", p.why.empty() ? "No clear run on this heading" : p.why.c_str());
+        else std::snprintf(lab, sizeof(lab), "%sRun at %.0f m", p.autoTurned ? "Turned to a clear heading \xC2\xB7 " : "", p.altitude);
+        worldLabel(sx, sy - 18 * S, lab, p.ok ? (p.autoTurned ? hs::kWarn : hs::kBone) : kBad, p.ok ? kLabelStatus : kLabelAlert, true, !p.ok);
+    }
+    (void)ctx;
+}
+
+// the run banner (top centre, the follow chip's slot): "Bomber inbound · impact in X s", then the cooldown for a while
+void GameUI::drawAbilityBanner(AppState& app, const GameContext& ctx) {
+    UiRunStatus st;
+    if (!abilityStatus(ctx, st) || st.id.empty()) return;
+    std::vector<UiAbility> v; abilityList(ctx, v);
+    const UiAbility* ab = nullptr; for (const UiAbility& x : v) if (x.id == st.id) ab = &x;
+    const bool fire = ab ? ab->fire : st.id == "bomb.fire";
+    const std::string name = ab ? ab->label : (fire ? "Flame bombardment" : "Bombardment");
+    char t[96];
+    if (st.active && st.impactIn > 0.f) std::snprintf(t, sizeof(t), "Bomber inbound \xC2\xB7 impact in %.1f s", st.impactIn);
+    else if (ab && ab->remaining > 0.f && ab->cooldown - ab->remaining < 12.f) std::snprintf(t, sizeof(t), "%s \xC2\xB7 cooldown %s", name.c_str(), mmss(ab->remaining).c_str());
+    else return;
+    if (followKind_) return;   // the follow chip owns the slot
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* f = hudFontBold() ? hudFontBold() : F;
+    const float px = 13.f * S, h = 26.f * S;
+    const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0.f, t);
+    const float W = ImGui::GetIO().DisplaySize.x, w = 14.f * S + 20.f * S + ts.x + 14.f * S;
+    const ImVec2 p0(std::round(W * 0.5f - w * 0.5f), std::round(44.f * S)), p1(p0.x + w, p0.y + h);
+    dl->AddRectFilled(ImVec2(p0.x + S, p0.y + 2 * S), ImVec2(p1.x + S, p1.y + 2 * S), withA(kShadow, 0.5f), h * 0.5f);
+    dl->AddRectFilled(p0, p1, IM_COL32(17, 19, 14, 235), h * 0.5f);
+    dl->AddRect(p0, p1, withA(fire ? hs::kWarn : kKhaki, 0.6f), h * 0.5f, 0, 1.2f * S);
+    hs::icon(dl, "bomber", ImVec2(p0.x + 14.f * S + 8.f * S, p0.y + h * 0.5f), 16.f * S, fire ? hs::kWarn : kKhaki);
+    dl->AddText(f, px, ImVec2(p0.x + 14.f * S + 20.f * S, p0.y + (h - ts.y) * 0.5f), hs::kBone, t);
+    // the target on the ground while the bomber is inbound
+    float sx, sy;
+    if (st.active && st.impactIn > 0.f && worldToScreen(app, st.target, sx, sy)) {
+        const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 6.f);
+        ImDrawList* bg = ImGui::GetBackgroundDrawList();
+        bg->AddEllipse(ImVec2(sx, sy), ImVec2((18.f + 6.f * pulse) * S, (9.f + 3.f * pulse) * S), withA(fire ? hs::kWarn : kKhaki, 0.5f + 0.4f * pulse), 0.f, 36, 2.f * S);
+    }
+}
+
+// runners closing in on a squad: one alert per wave (clickable: jumps there) + a pulsing marker on the nearest
+void GameUI::drawRunnerAlerts(AppState& app, const GameContext& ctx) {
+    UiRunnerAlert ra;
+    bool any = false;
+    if (r20.runners.closing) any = r20.runners.closing(ctx, ra) && ra.count > 0;
+    if (!any) return;
+    if (ctx.time - runnerAlertT_ > 20.0) {
+        runnerAlertT_ = ctx.time;
+        char t[80]; std::snprintf(t, sizeof(t), "Runners! %d sprinting at your squad", ra.count);
+        notifyAt(t, true, ctx.time, ra.nearest);
+    }
+    float sx, sy;
+    if (worldToScreen(app, ra.nearest + V3{0, 2.4f, 0}, sx, sy)) {
+        const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 9.f);
+        ImDrawList* bg = ImGui::GetBackgroundDrawList();
+        bg->AddCircleFilled(ImVec2(sx, sy), 10.f * S, IM_COL32(21, 23, 15, 220), 20);
+        bg->AddCircle(ImVec2(sx, sy), (10.f + 3.f * pulse) * S, withA(kBad, 0.5f + 0.5f * pulse), 20, 2.f * S);
+        hs::icon(bg, "runner", ImVec2(sx, sy), 13.f * S, kBad);
+    }
 }
 
 } // namespace ttz::game

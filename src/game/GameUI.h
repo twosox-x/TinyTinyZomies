@@ -134,6 +134,10 @@ public:
     void stopFollow() { followKind_ = 0; }
     void followSquad(const Squad& q);   // GameScript 'ui follow N' (same as a double-click)
     bool following() const { return followKind_ != 0; }
+    // ---- R20 HUD (docs/R20_APPROVED.md, src/game/UiR20.h): gameplay fills the hooks; r20Stub = preview stub data
+    struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
+    bool r20Stub = false;   // GameScript 'ui r20stub on': abilities / gun Humvee / runner stub data (captures before C/D/B land)
+    bool abilityTargeting() const { return !abilityTarget_.empty() && tool_ == Tool::Target; }
         bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
@@ -157,8 +161,6 @@ public:
     std::function<void(AppState&, const GameContext&)> buildingDraw;
     std::function<bool(const Obb&)> isDismantleJob;   // R19 #6 (StructuresGame): an engineer job box is a dismantle order
     const Selection& selectionConst() const { return sel_; }
-    // R20 HUD hooks (UiR20.h): gameplay fills them (C abilities, D gun Humvee, B runner zombies)
-    struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
 private:
     void selectAt(AppState& app, const GameContext& ctx, float x, float y, bool additive, CommandQueue& out);
     void selectBox(AppState& app, const GameContext& ctx, float x0, float y0, float x1, float y1, bool additive, CommandQueue& out);
@@ -168,6 +170,21 @@ private:
     void drawMarkers(AppState& app, const GameContext& ctx);
     void drawSupplyZone(AppState& app, const GameContext& ctx);   // GAME_DESIGN 2a: zone edge (squad selected / income tip)
     int supplyTipFrame_ = -10;
+    // R20 HUD state
+    std::string abilityTarget_;     // ability being aimed (Tool::Target)
+    float runHeading_ = 0.f;        // the run heading the wheel turns (rad)
+    double runnerAlertT_ = -1e9;    // last "Runners!" alert (one per wave)
+    struct StubRun { double callT = -1e9; std::string id; V3 target{}; } stubRun_;
+    double stubCool_[2] = {-1e9, -1e9};
+    void registerAbilityActions();
+    void drawAbilityBanner(AppState& app, const GameContext& ctx);
+    void drawRunnerAlerts(AppState& app, const GameContext& ctx);
+    void drawRunPlan(const AppState& app, const GameContext& ctx, const UiRunPlan& p, bool fire);
+    bool abilityList(const GameContext& ctx, std::vector<UiAbility>& out);
+    bool abilityPlan(const GameContext& ctx, const std::string& id, V3 target, float heading, UiRunPlan& out);
+    bool abilityStatus(const GameContext& ctx, UiRunStatus& out);
+    bool gunView(const GameContext& ctx, int vehicleId, UiGunVehicle& out);
+    const GameContext* r20Ctx_ = nullptr;   // for the targeting preview (AppState-only callback)
     int followKind_ = 0;            // 0 none, 1 squad, 2 vehicle
     SquadId followSquad_{};
     int followVeh_ = 0;

@@ -167,6 +167,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "paused") { out = w.ui().pauseMenuOpen() ? 1 : 0; return true; }
     if (m == "selected") { out = (double)w.ui().selection().squads.size(); return true; }
     if (m == "following") { out = w.ui().following() ? 1 : 0; return true; }   // R19 #12
+    if (m == "ability_targeting") { out = w.ui().abilityTargeting() ? 1 : 0; return true; }   // R20 HUD
     if (m == "game_over") { out = w.ui().gameOver() ? 1 : 0; return true; }   // [UI ENDGAME] loss rule fired
     if (m == "tool") { out = (double)w.ui().tool(); return true; }
     if (m == "ui_tab") { out = (double)w.ui().category(); return true; }        // HUD 2: 0 units 1 structures 2 supplies 3 engineering 4 vehicles
@@ -496,6 +497,7 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "loading" && a.size() >= 2) ui.loadingForce = (float)std::atof(a[1].c_str());   // loading screen capture
             else if (a[0] == "follow" && a.size() >= 2) {   // ui follow N: as a double-click on squad N (R19 #12)
                 if (const Squad* q = squadN(world, std::atoi(a[1].c_str()))) ui.followSquad(*q);
+            } else if (a[0] == "r20stub" && a.size() >= 2) { ui.r20Stub = a[1] == "on";   // R20 HUD preview stub data (captures)
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
