@@ -43,6 +43,10 @@ void main() {
     float vmax = (st == ST_FALL || st == ST_DYING) ? extraP.x : max(agentP.w * 2.0, moveP.z * 1.5);
     float sp = length(v);
     if (sp > vmax) v *= vmax / sp;
+    // ... and for ballistic bodies the constraint projection may not launch them either: upward speed beyond their own
+    // (predicted: explosion kick, gravity) is capped like a walker's. A falling zombie pushed out of a dense jam
+    // otherwise shot up 8 m/s onto a facade (vertical horde selftest "no soldiers" case after 37c0fb4's re-rounding)
+    if (st == ST_FALL || st == ST_DYING) v.y = min(v.y, max(a.vel.y, 0.0) + max(agentP.w * 2.0, moveP.z * 1.5));
 
     float timer = a.dirs.w;
     float vary = agentVary(a);
