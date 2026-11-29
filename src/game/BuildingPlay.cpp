@@ -72,9 +72,9 @@ bool BuildingPlay::setRole(GameContext& ctx, BuildingId id, BuildingRole role, s
     B->role = role;
     if (ammo_.size() <= id.v) ammo_.resize(id.v + 1, 0);
     ammo_[id.v] = role == BuildingRole::Garrison ? bc.garrisonAmmo : 0;
-    B->capacity = role == BuildingRole::Hospital ? bc.hospitalBeds : (int)B->firing.size();
+    B->capacity = squadCapacity(bc, *B);   // R18 #14: squads, not soldiers
     char t[128];
-    std::snprintf(t, sizeof(t), "%s ready · %d %s", roleName(role), B->capacity, role == BuildingRole::Hospital ? "beds" : "positions");
+    std::snprintf(t, sizeof(t), "%s ready · room for %d squads", roleName(role), B->capacity);
     msg = t;
     return true;
 }
@@ -85,15 +85,25 @@ bool BuildingPlay::garrison(GameContext& ctx, SquadId sqId, BuildingId id, std::
     if (!B || !sq) { msg = "Select a squad first"; return false; }
     if (B->role != BuildingRole::Garrison) { msg = "Not a garrison"; return false; }
     SoldierPool& P = *ctx.soldiers;
+    // R18 #14: capacity per squad. The whole squad goes in (never split): soldiers beyond the free firing positions wait
+    // inside and take a position when one frees up. A squad that does not fit is refused with the reason.
+    bool already = false;
+    for (const SoldierId& m : sq->members)
+        if (P.valid(m) && P.alive(m.index) && P.post[m.index] != POST_NONE && P.building[m.index] == id.v) already = true;
+    const int cap = squadCapacity(ctx.cfg->buildings, *B), have = squadsIn(ctx, id);
+    if (!already && have >= cap) {
+        char t[96];
+        std::snprintf(t, sizeof(t), "Garrison full: %d/%d squads", have, cap);
+        msg = t;
+        return false;
+    }
     int assigned = 0;
     for (const SoldierId& m : sq->members) {
         if (!P.valid(m) || !P.alive(m.index) || deploying(P.state[m.index])) continue;
         const uint32_t i = m.index;
         if (P.post[i] != POST_NONE) continue;
         const int slot = pickSlot(ctx, *B);   // windows facing the threats first, spread over the facades
-
-        if (slot < 0) break;
-        B->firing[(size_t)slot].occupant = m;
+        if (slot >= 0) B->firing[(size_t)slot].occupant = m;   // else: waits inside (reserve)
         B->garrison.push_back(m);
         if (orderSerial_.size() < P.capacity()) { orderSerial_.resize(P.capacity(), 0); enterT_.resize(P.capacity(), 0.f); enterFrom_.resize(P.capacity()); hospitalTrip_.resize(P.capacity(), 0); }
         orderSerial_[i] = sq->order.serial;
@@ -107,11 +117,33 @@ bool BuildingPlay::garrison(GameContext& ctx, SquadId sqId, BuildingId id, std::
         walkTo(ctx, i, g);
         ++assigned;
     }
-    if (!assigned) { msg = "No free positions"; return false; }
+    if (!assigned) { msg = already ? "This squad is already inside" : "Nobody in this squad can go in"; return false; }
     char t[96];
-    std::snprintf(t, sizeof(t), "%d soldiers moving in", assigned);
+    std::snprintf(t, sizeof(t), "Squad moving in · %d soldiers · %d/%d squads", assigned, have + (already ? 0 : 1), cap);
     msg = t;
     return true;
+}
+
+int BuildingPlay::squadCapacity(const BuildingConfig& bc, const Building& B) {
+    const float area = B.w * B.d * (float)std::max(1, (int)B.floors);
+    const size_t k = area < bc.squadCapacityArea[0] ? 0 : area < bc.squadCapacityArea[1] ? 1 : 2;
+    return std::max(1, bc.squadCapacity[k]);
+}
+
+int BuildingPlay::squadsIn(const GameContext& ctx, BuildingId id) const {
+    if (!ctx.soldiers) return 0;
+    const SoldierPool& P = *ctx.soldiers;
+    SquadId seen[16];
+    int n = 0;
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i] || !P.alive(i) || P.post[i] == POST_NONE || P.building[i] != id.v) continue;
+        bool dup = false;
+        for (int k = 0; k < std::min(n, 16) && !dup; ++k) dup = seen[k] == P.squad[i];
+        if (dup) continue;
+        if (n < 16) seen[n] = P.squad[i];
+        ++n;
+    }
+    return n;
 }
 
 // Free firing position for the next soldier (GAME_DESIGN 14e: more soldiers open more windows, spread across the facades
@@ -690,16 +722,29 @@ bool BuildingPlay::medicalSeek(GameContext& ctx, uint32_t i) {
     reg_.inRect(p.x - bc.hospitalSearch, p.z - bc.hospitalSearch, p.x + bc.hospitalSearch, p.z + bc.hospitalSearch, c);
     BuildingId best;
     float bd = bc.hospitalSearch;
+    int fullHave = 0, fullCap = 0;
     for (BuildingId id : c) {
         const Building& B = *reg_.get(id);
         if (B.role != BuildingRole::Hospital || B.capture != CaptureState::Captured) continue;
-        int load = (int)B.patients.size();
-        for (uint32_t k = 0; k < (uint32_t)P.capacity(); ++k) load += (P.used[k] && P.building[k] == id.v && P.post[k] == POST_APPROACH) ? 1 : 0;
-        if (load >= bc.hospitalBeds) continue;
+        // R18 #14: capacity per squad; a squad already treated here always gets in (its wounded are never split over
+        // hospitals), a new squad needs a free squad place
+        bool same = false;
+        for (uint32_t k = 0; k < (uint32_t)P.capacity() && !same; ++k)
+            same = P.used[k] && k != i && P.alive(k) && P.post[k] != POST_NONE && P.building[k] == id.v && P.squad[k] == P.squad[i];
+        const int have = squadsIn(ctx, id), cap = squadCapacity(bc, B);
+        if (!same && have >= cap) { fullHave = have; fullCap = cap; continue; }
         const float d = d2D(p, B.centre());
         if (d < bd) { bd = d; best = id; }
     }
-    if (!best.valid()) return false;
+    if (!best.valid()) {
+        if (fullCap > 0 && ctx.time - fullNoticeT_ > 15.0) {
+            fullNoticeT_ = (float)ctx.time;
+            char t[96];
+            std::snprintf(t, sizeof(t), "Hospital full: %d/%d squads · the wounded wait outside", fullHave, fullCap);
+            notice(t, true);
+        }
+        return false;
+    }
     if (orderSerial_.size() < P.capacity()) { orderSerial_.resize(P.capacity(), 0); enterT_.resize(P.capacity(), 0.f); enterFrom_.resize(P.capacity()); hospitalTrip_.resize(P.capacity(), 0); }
     const Squad* sq = ctx.squads ? ctx.squads->get(P.squad[i]) : nullptr;
     orderSerial_[i] = sq ? sq->order.serial : 0;
@@ -883,8 +928,15 @@ void BuildingPlay::approach(GameContext& ctx) {
                     B->patients.push_back(P.idOf(i));
                     ++stats_.admitted;
                 } else {
-                    const int k = firingSlotOf(*B, i, P);
-                    if (k < 0) { release(ctx, i); continue; }
+                    int k = firingSlotOf(*B, i, P);
+                    if (k < 0 && (k = pickSlot(ctx, *B)) >= 0) B->firing[(size_t)k].occupant = P.idOf(i);
+                    if (k < 0) {   // R18 #14: the whole squad is in; no free position: he waits inside (reserve)
+                        P.post[i] = POST_INSIDE;
+                        P.pos[i] = B->toWorld(B->stairU, B->stairV, B->y0);
+                        P.setState(i, SoldierState::Idle);
+                        if (ctx.animator) ctx.animator->request(P.anim[i], AnimAction::Idle);
+                        continue;
+                    }
                     const FiringPosition& f = B->firing[(size_t)k];
                     P.post[i] = POST_FIRING;
                     P.pos[i] = f.pos;
@@ -899,6 +951,20 @@ void BuildingPlay::approach(GameContext& ctx) {
                 P.setState(i, SoldierState::Idle);
                 if (ctx.animator) ctx.animator->request(P.anim[i], AnimAction::Idle);
             }
+            continue;
+        }
+        if (P.post[i] == POST_INSIDE && !hospitalTrip_[i]) {   // R18 #14: garrison reserve takes a freed position
+            if ((ctx.tick + i) % 15 != 0) continue;
+            bool freePos = false;
+            for (const FiringPosition& f : B->firing) freePos |= !f.occupant.valid();
+            const int k = freePos ? pickSlot(ctx, *B) : -1;
+            if (k < 0) continue;
+            const FiringPosition& f = B->firing[(size_t)k];
+            B->firing[(size_t)k].occupant = P.idOf(i);
+            P.post[i] = POST_FIRING;
+            P.pos[i] = f.pos; P.yaw[i] = f.yaw; P.home[i] = f.pos; P.homeYaw[i] = f.yaw;
+            P.postOut[i] = V3{std::sin(f.yaw), 0, std::cos(f.yaw)} * (f.outReach / 0.9f);
+            ++stats_.posted;
             continue;
         }
         if (P.post[i] == POST_FIRING) {   // pinned at the window / roof edge, facing out within the arc

@@ -14,7 +14,7 @@ at 38   bzombies 0                         # cleared
 at 48   expect building capture == 2
 at 49   brole hospital
 at 50   expect building role == 2
-at 50   expect building capacity == 4
+at 50   expect building capacity == 4          # R18 #14: 4 squads (large building), was 4 beds
 at 50   expect spent == 1250               # 1000 squad + 250 hospital (UNAPPROVED)
 at 50   move 1 10 120                      # the squad moves away down the street
 at 60   sethealth 1 20 1                   # TEST HOOK: two soldiers wounded
@@ -26,6 +26,7 @@ at 82   log
 at 82   expect bstat admitted == 2             # wounded walk (slow): ~15 s to the door, 2.2 s entering
 at 82   expect building patients == 2
 at 82   expect squad_inside 1 == 2
+at 82   expect building squads == 1             # R18 #14: two wounded of one squad = one squad place
 at 100  log
 at 100  expect bstat discharged == 2           # 6 hp/s from 20-25 hp to 95 %: ~12.5 s
 at 100  expect bstat healed >= 140

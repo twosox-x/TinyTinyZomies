@@ -7,7 +7,8 @@
 //
 // Tick placement (GameWorld::tick):
 //   preAi    : before SoldierAI: a new player order releases garrisoned soldiers (they step out of the door first)
-//   tick     : after the animator: capture, approach -> entering -> posted, posted soldiers pinned to their
+//   tick     : after the animator: capture, approach -> entering -> posted (or waiting inside when every position is
+//              taken: a squad enters whole), posted soldiers pinned to their
 //              position, garrison ammo stack, hospital healing / discharge, barricade breach fallback
 //   preCombat / postCombat : around Combat::tick (nest defence: contact damage scaled at nests)
 // No GPU and no App here (the self-test links it); the App side (window loading, UI, drawing, script verbs) is in
@@ -81,6 +82,10 @@ public:
     static V3 doorExit(const Building& B, int k);
     // R18 #12: why capture does not progress (UI / scripts): 0 none, 1 zombies inside, 2 zombies at the entrance
     int captureBlock(BuildingId b) const { return b.v < block_.size() ? block_[b.v] : 0; }
+    // R18 #14: capacity per squad, not per soldier (a squad always enters whole, never split; a squad that does not fit
+    // is refused). N by building size: floor area w x d x floors (balance.json buildings.squadCapacity, UNAPPROVED)
+    static int squadCapacity(const BuildingConfig& bc, const Building& B);
+    int squadsIn(const GameContext& ctx, BuildingId b) const;   // squads inside / on their way in (garrison or hospital)
 
 private:
     void capture(GameContext& ctx, float dt);
@@ -110,6 +115,7 @@ private:
     std::vector<DoorCache> doorCache_;       // per building: indices of its door openings (breachFallback)
     float captureClock_ = 0.f;
     std::vector<uint8_t> block_;             // per building: captureBlock
+    float fullNoticeT_ = -1e9f;              // last "hospital full" notice (throttle)
     Stats stats_;
 };
 
