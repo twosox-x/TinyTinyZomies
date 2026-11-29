@@ -17,8 +17,8 @@ at 45   expect danger_flees >= 1
 at 45   expect squad 2 alive == 5
 # 3) fire under squad 1 (a flame cone onto where they stand): it hurts them and they step out of it
 at 50   log
-at 50.5 flamecone -11 117
-at 51   flamecone -11 117
+at 50.5 flamecone squad 1                         # onto where the squad stands now
+at 51   flamecone squad 1
 at 70   log
 at 70   expect fire_damage > 0
 at 70   expect fire_stepouts >= 1
