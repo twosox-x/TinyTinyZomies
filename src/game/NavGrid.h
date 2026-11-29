@@ -148,6 +148,10 @@ private:
     std::vector<float> h_;
     std::vector<float> shotH_;       // zombies' static grid (rounds), same layout as h_
     std::vector<uint8_t> walk_;
+    // r19 #9: walkability before the small-island cull (computeWalk). computeIslands restarts from it every time:
+    // culling walk_ in place made a pocket that was once tiny (cars all round) stay unwalkable after it opened up
+    // whenever its rows were outside the patched band (invisible obstacles where a car / wreck had been).
+    std::vector<uint8_t> walkRaw_;
     std::vector<uint8_t> mask_;      // setMask (bit 0 obstacle, bit 1 reserved)
     const std::vector<uint8_t>* costL_ = nullptr;   // setCostLayer
     int costW_ = 0, costH_ = 0;

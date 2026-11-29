@@ -25,9 +25,10 @@ V3 NavGrid::centre(int i, int j) const {
 
 void NavGrid::build(const std::vector<float>& heights, int gw, int gh, float ox, float oz, float cell, float stepUp, float clearance) {
     h_ = heights; gw_ = gw; gh_ = gh; ox_ = ox; oz_ = oz; cell_ = cell; stepUp_ = stepUp; clearance_ = clearance;
-    if ((int)h_.size() != gw * gh) { gw_ = gh_ = 0; h_.clear(); shotH_.clear(); walk_.clear(); island_.clear(); return; }
+    if ((int)h_.size() != gw * gh) { gw_ = gh_ = 0; h_.clear(); shotH_.clear(); walk_.clear(); walkRaw_.clear(); island_.clear(); return; }
     shotH_ = h_;
     walk_.assign(h_.size(), 0);
+    walkRaw_.assign(h_.size(), 0);
     island_.assign(h_.size(), 0);
     const size_t n = h_.size();
     g_.assign(n, 0.f); parent_.assign(n, 0); stamp_.assign(n, 0); closed_.assign(n, 0); searchStamp_ = 0;
@@ -68,8 +69,9 @@ void NavGrid::computeWalk(int z0, int z1) {
                 ++total;
                 ok += std::fabs(h_[(size_t)z * gw_ + x] - h) <= stepUp_ ? 1 : 0;
             }
-            walk_[(size_t)j * gw_ + i] = (uint8_t)(dilate ? (ok == total && total > 0) : ok > 0);
-            if (mask_.size() == h_.size() && (mask_[(size_t)j * gw_ + i] & 1u)) walk_[(size_t)j * gw_ + i] = 0;   // car roof / wall top
+            uint8_t& r = walkRaw_[(size_t)j * gw_ + i];
+            r = (uint8_t)(dilate ? (ok == total && total > 0) : ok > 0);
+            if (mask_.size() == h_.size() && (mask_[(size_t)j * gw_ + i] & 1u)) r = 0;   // car roof / wall top
         }
 }
 
@@ -116,6 +118,7 @@ bool NavGrid::vaultLeg(V3 a, V3 b, float& top) const {
 }
 
 void NavGrid::computeIslands() {
+    walk_ = walkRaw_;   // r19 #9: the cull below starts afresh (a pocket culled earlier may be connected now)
     std::fill(island_.begin(), island_.end(), 0u);
     computeMin5();
     std::vector<uint32_t> stack, members, sizes(1, 0);

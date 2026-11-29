@@ -311,12 +311,42 @@ const std::vector<float>& Fortifications::navHeights(const AppState& app) {
     return navH_;
 }
 
+int Fortifications::navAudit(const AppState& app, const NavGrid& nav, float x0, float z0, float x1, float z1, int* stale) {
+    if (stale) *stale = 0;
+    if (!nav.ready()) return 0;
+    const std::vector<float> keepH = navH_;
+    const std::vector<uint8_t> keepM = navMask_;
+    const uint64_t keepS = navSerial_;
+    const bool keepR = reserveDirty_;
+    const Sandbox& sb = app.sandbox;
+    NavGrid fresh = nav;
+    const std::vector<float>& h = navHeights(app);
+    fresh.setMask(navMask_);
+    fresh.build(h, sb.gridW, sb.gridH, sb.originX, sb.originZ, sb.cellSize);
+    navH_ = keepH; navMask_ = keepM; navSerial_ = keepS; reserveDirty_ = keepR;
+    int n = 0;
+    for (int j = 0; j < sb.gridH; ++j)
+        for (int i = 0; i < sb.gridW; ++i) {
+            const float x = sb.originX + (i + 0.5f) * sb.cellSize, z = sb.originZ + (j + 0.5f) * sb.cellSize;
+            if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+            const bool now = nav.walkable(x, z), ok = fresh.walkable(x, z);
+            if (now == ok) continue;
+            ++n;
+            if (ok && stale) {
+                ++*stale;
+                if (*stale <= 12) std::printf("  nav audit: stale cell %.2f %.2f (blocked now, walkable after a rebuild; mask %d -> %d)\n", x, z,
+                                              (int)nav.onObstacle(x, z), (int)fresh.onObstacle(x, z));
+            }
+        }
+    return n;
+}
+
 void Fortifications::patchNav(AppState& app, NavGrid& nav) {
     const CityVehicles& V = app.vehicles;
     if (reserveDirty_ && nav.ready() && navMask_.size() == nav.mask().size()) { reserveBlueprints(app); nav.setMask(navMask_); }
     if (V.updateSerial() == navSerial_) return;
     navSerial_ = V.updateSerial();
-    const auto& runs = V.uploadedRuns();
+    const auto& runs = V.dirtyRuns();   // r19 #9: every recomputed row (a settled wreck can leave the heights unchanged)
     if (runs.empty() || !nav.ready()) return;
     const std::vector<float>& h = V.simHeights();
     const Sandbox& sb = app.sandbox;

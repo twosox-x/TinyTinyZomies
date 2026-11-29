@@ -1,0 +1,37 @@
+# Owner R19 #9: "Humvee hits invisible objects after nearby cars explode" (docs/review/r19-owner/s07.png). City seed1
+# (pivot -17 117), the parked cars north of the drop.
+# Cause 1: the bake stamps a car into every 0.5 m height sample whose CENTRE lies within its box + 0.1 m, i.e. into the
+# sim cell containing that centre; a corner poking just short of a cell raised a cell no point of the box falls in, so
+# clearing the baked footprint missed it and the cell kept the car's height once the car was gone (blown away, rammed,
+# cleared): car 34's corner (-9.51 141.70) left a 2.3 m pillar in the cell x -9.5..-8.75 z 141..141.75, which stopped
+# the Humvee 13 times right after car 34 was blown away. Here the cars are removed outright (no physics: deterministic)
+# and the Humvee drives straight through that corner.
+# Cause 2: a wreck settling where its last moving stamp was left the zombies' heights unchanged, so the soldiers'
+# NavGrid never re-read those rows and kept its moving-vehicle mask (whole rounded-out stamp) around the wreck (seen: -9.12 123.38 blocked by a settled wreck's margin).
+# Cause 3: the NavGrid culled small walkable islands (< 16 cells) by clearing walk_ in place; a pocket between parked
+# cars that was once tiny stayed unwalkable after a car beside it went, unless its rows were in the patched band
+# (removing car 35 left -10.62 149.62 blocked). nav_stale counts NavGrid cells blocked now but walkable after a full
+# rebuild of the current grids (0: the incremental patches are exact).
+# Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_wrecks.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 2    removecar -11.2 139.2                        # TEST HOOK: car 34 (a 2.3 m van) gone
+at 2    removecar -9.8 145.3                         # car 35
+at 3    expect walkable -9.1 141.4 == 1              # its corner cell is street again (was a 2.3 m ghost)
+at 3    expect walkable -11.2 139.2 == 1
+at 3    expect nav_stale -30 120 10 175 == 0         # NavGrid patches == a full rebuild
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 46   drivestraight 1 -9.6 146                     # TEST HOOK: straight through where car 34's corner was
+at 56   expect vehicle 1 dist -9.6 146 < 1.5
+at 56   expect vehicles_blocked == 0
+at 57   explode -25.2 135.4 2                        # cars go up south-west of it: wrecks fly and settle
+at 57   explode -26 129.5 2
+at 58   expect nav_stale -30 115 10 175 == 0
+at 60   expect nav_stale -30 115 10 175 == 0
+at 63   expect nav_stale -30 115 10 175 == 0
+at 67   expect nav_stale -30 115 10 175 == 0
+at 75   expect nav_stale -30 115 10 175 == 0
+at 75   log
+at 76   end
