@@ -109,6 +109,9 @@ public:
     bool rotatesWithQE() const { return tool_ != Tool::Select; }
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
+    void forceGameOver() { endEnabled_ = true; endForceReq_ = true; }   // GameScript 'ui gameover' (captures)
+    void enableEndgame(bool on) { endEnabled_ = on; }   // GameScript 'ui endgame on': the loss rule shows its screen headless too
+    bool gameOver() const { return over_; }
     void forceGfx(int q) { gfxForce_ = q; }   // GameScript 'ui gfx 0..3' (applied at the next drawMenus)
     void forceTips(bool on) { tipsForce_ = on; if (on) { tipsSeen_ = 0; tipCur_ = -1; } }   // GameUI script 'ui tips on|off'   // GameScript 'ui seat K' (Humvee unload picker captures)
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
@@ -148,6 +151,16 @@ private:
     void drawPauseMenu(AppState& app);
     // v2 menus (HudMenus.cpp): pause words + settings column + key bindings page, minimal main menu (windowed only)
     void drawMenus(AppState& app);
+    // [UI ENDGAME] game over + run summary (HudMenus.cpp): every soldier dead and funds below the cheapest squad
+    void drawEndgame(AppState& app, const GameContext& ctx);
+public:
+    void updateEndgame(const GameContext& ctx);   // GameWorld::tick [UI ENDGAME HOOK]
+private:
+    bool over_ = false, endShown_ = false, endForceReq_ = false, endEnabled_ = false, everDeployed_ = false;
+    double lossSince_ = -1.0, firstDeployAt_ = -1.0;
+    struct RunStats { int day = 0; uint64_t kills = 0, biggestNight = 0; double earned = 0, lasted = 0; int squads = 0; } end_;
+    uint64_t peakWave_ = 0;
+    int squadsSeen_ = 0;
     void drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueue& out);   // 14f Humvee (HudBar.cpp)
     int pausePage_ = 0;             // 0 words, 1 settings, 2 key bindings
     int menuConfirm_ = 0;           // 1: inline "quit?" confirm open

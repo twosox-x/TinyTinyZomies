@@ -55,6 +55,48 @@ bool App::init() {
         SDL_SetGPUSwapchainParameters(s_.gpu.device(), s_.window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR,
                                       o.vsync ? SDL_GPU_PRESENTMODE_VSYNC : SDL_GPU_PRESENTMODE_IMMEDIATE);
 
+    SDL_GPUTextureFormat swapFmt = s_.window ? SDL_GetGPUSwapchainTextureFormat(s_.gpu.device(), s_.window)
+                                             : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    // [UI LOADING HOOK] ImGui before the slow loads (city, shadow field, assets): the loading screen draws between them
+    if (s_.window) {
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGui::GetIO().IniFilename = nullptr;
+        ImGui::StyleColorsDark();
+        // UI scale = the display's content scale (Windows / Linux 125 %, 150 % ...). SDL's window display scale also
+        // contains the pixel density (2 on a Retina Mac, where window coordinates are points): divided out, or the
+        // whole interface doubled in size on the Mac and the build bar ran off screen. --ui-scale overrides.
+        const float density = std::max(1.f, SDL_GetWindowPixelDensity(s_.window));
+        float scale = o.uiScale > 0.f ? o.uiScale : std::max(1.f, SDL_GetWindowDisplayScale(s_.window) / density);
+        ImGui::GetStyle().ScaleAllSizes(scale);
+        ImGui::GetStyle().FontScaleMain = scale;
+        ImGui::GetIO().Fonts->AddFontDefaultBitmap();   // [0] debug panels (pixel font)
+        ImGui::GetIO().Fonts->AddFontDefaultVector();   // [1] game HUD (scalable, crisp at any UI scale / density)
+        ttz::game::hudStyleLoad(ImGui::GetIO().Fonts);   // [UI STYLE HOOK] Archivo + game-icons atlas (HudStyle.cpp)
+        ImGui_ImplSDL3_InitForSDLGPU(s_.window);
+        ImGui_ImplSDLGPU3_InitInfo ii{};
+        ii.Device = s_.gpu.device();
+        ii.ColorTargetFormat = swapFmt;
+        ii.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+        ImGui_ImplSDLGPU3_Init(&ii);
+    } else if (o.game) {   // headless --game: ImGui without a platform backend, drawn into script screenshots (HUD captures)
+        IMGUI_CHECKVERSION();
+        ImGui::CreateContext();
+        ImGui::GetIO().IniFilename = nullptr;
+        ImGui::GetIO().DisplaySize = ImVec2((float)o.width, (float)o.height);
+        ImGui::StyleColorsDark();
+        if (o.uiScale > 0.f) { ImGui::GetStyle().ScaleAllSizes(o.uiScale); ImGui::GetStyle().FontScaleMain = o.uiScale; }
+        ImGui::GetIO().Fonts->AddFontDefaultBitmap();   // [0] debug panels
+        ImGui::GetIO().Fonts->AddFontDefaultVector();   // [1] game HUD (HudBar.cpp)
+        ttz::game::hudStyleLoad(ImGui::GetIO().Fonts);   // [UI STYLE HOOK] Archivo + game-icons atlas (HudStyle.cpp)
+        ImGui_ImplSDLGPU3_InitInfo ii{};
+        ii.Device = s_.gpu.device();
+        ii.ColorTargetFormat = swapFmt;   // == the renderer's final colour target (R8G8B8A8)
+        ii.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
+        ImGui_ImplSDLGPU3_Init(&ii);
+        headlessImGui_ = true;
+    }
+    loadingFrame(0.03f, "Opening the city");
     std::string cfg = dataPath(o.config);
     s_.opt.config = cfg;
     s_.params.load(cfg);
@@ -62,6 +104,7 @@ bool App::init() {
     if (o.game) o.cityMap = true;                                          // gameplay runs on the baked city
     s_.sandbox.build(s_.params.cellSize, s_.params.gridW, s_.params.gridH);
     if (o.cityMap && !initCity()) return false;
+    loadingFrame(0.55f, "Raising the dead");   // [UI LOADING HOOK]
     if (!s_.zombieModel.load(dataPath("assets/models/zombie.glb"), s_.params.standHeight)) return false;
     if (s_.cityMode && o.lab.empty()) {   // city: idle zombies roam (GPU), ambient population parameters
         std::string err;
@@ -69,8 +112,7 @@ bool App::init() {
         s_.ambient.apply(s_.params);
     }
     if (!s_.sim.init(s_.gpu, s_.params, s_.sandbox)) return false;
-    SDL_GPUTextureFormat swapFmt = s_.window ? SDL_GetGPUSwapchainTextureFormat(s_.gpu.device(), s_.window)
-                                             : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    loadingFrame(0.68f, "Grinding the lenses");   // [UI LOADING HOOK]
     if (!s_.renderer.init(s_.gpu, s_.zombieModel, s_.sandbox, s_.params, swapFmt)) return false;
     if (!s_.chars.init(s_.gpu, s_.params, dataPath("assets/characters/zombie_parts.ttzc"), (uint32_t)s_.params.visibleCharacterCapacity)) return false;
     s_.sim.setExtraReadback(s_.chars.counters(), 48 * 4);
@@ -125,44 +167,7 @@ bool App::init() {
     if (o.freeCam) { s_.camera.settings.minDistance = 1.0f; s_.camera.settings.minPitch = -0.3f; }
     if (o.fovDeg > 0) s_.camera.settings.fovY = o.fovDeg * 3.14159265f / 180.f;
 
-    if (s_.window) {
-        IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
-        ImGui::GetIO().IniFilename = nullptr;
-        ImGui::StyleColorsDark();
-        // UI scale = the display's content scale (Windows / Linux 125 %, 150 % ...). SDL's window display scale also
-        // contains the pixel density (2 on a Retina Mac, where window coordinates are points): divided out, or the
-        // whole interface doubled in size on the Mac and the build bar ran off screen. --ui-scale overrides.
-        const float density = std::max(1.f, SDL_GetWindowPixelDensity(s_.window));
-        float scale = o.uiScale > 0.f ? o.uiScale : std::max(1.f, SDL_GetWindowDisplayScale(s_.window) / density);
-        ImGui::GetStyle().ScaleAllSizes(scale);
-        ImGui::GetStyle().FontScaleMain = scale;
-        ImGui::GetIO().Fonts->AddFontDefaultBitmap();   // [0] debug panels (pixel font)
-        ImGui::GetIO().Fonts->AddFontDefaultVector();   // [1] game HUD (scalable, crisp at any UI scale / density)
-        ttz::game::hudStyleLoad(ImGui::GetIO().Fonts);   // [UI STYLE HOOK] Archivo + game-icons atlas (HudStyle.cpp)
-        ImGui_ImplSDL3_InitForSDLGPU(s_.window);
-        ImGui_ImplSDLGPU3_InitInfo ii{};
-        ii.Device = s_.gpu.device();
-        ii.ColorTargetFormat = swapFmt;
-        ii.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
-        ImGui_ImplSDLGPU3_Init(&ii);
-    } else if (o.game) {   // headless --game: ImGui without a platform backend, drawn into script screenshots (HUD captures)
-        IMGUI_CHECKVERSION();
-        ImGui::CreateContext();
-        ImGui::GetIO().IniFilename = nullptr;
-        ImGui::GetIO().DisplaySize = ImVec2((float)o.width, (float)o.height);
-        ImGui::StyleColorsDark();
-        if (o.uiScale > 0.f) { ImGui::GetStyle().ScaleAllSizes(o.uiScale); ImGui::GetStyle().FontScaleMain = o.uiScale; }
-        ImGui::GetIO().Fonts->AddFontDefaultBitmap();   // [0] debug panels
-        ImGui::GetIO().Fonts->AddFontDefaultVector();   // [1] game HUD (HudBar.cpp)
-        ttz::game::hudStyleLoad(ImGui::GetIO().Fonts);   // [UI STYLE HOOK] Archivo + game-icons atlas (HudStyle.cpp)
-        ImGui_ImplSDLGPU3_InitInfo ii{};
-        ii.Device = s_.gpu.device();
-        ii.ColorTargetFormat = swapFmt;   // == the renderer's final colour target (R8G8B8A8)
-        ii.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
-        ImGui_ImplSDLGPU3_Init(&ii);
-        headlessImGui_ = true;
-    }
+    loadingFrame(0.8f, "Filling the streets");   // [UI LOADING HOOK]
     s_.scenario = std::clamp(o.scenario, 0, (int)s_.sandbox.scenarios.size() - 1);
     if (o.showcase >= 0) loadShowcase(o.showcase);
     else loadScenario(s_.scenario, o.count);
@@ -172,6 +177,7 @@ bool App::init() {
         s_.lab = new MilitaryLab();
         if (!s_.lab->init(s_)) { SDL_Log("military lab: init failed"); return false; }
     }
+    loadingFrame(0.9f, "Briefing the troops");   // [UI LOADING HOOK]
     if (o.game) {
         s_.game = new game::GameWorld();
         game::GameOptions go;
@@ -181,9 +187,43 @@ bool App::init() {
         if (!s_.game->init(s_, go)) { SDL_Log("game: init failed"); return false; }
         s_.showUI = false;   // minimal clutter: the debug panel stays on F1
     }
+    loadingFrame(1.f, "Ready");   // [UI LOADING HOOK]
     audio::init(dataPath("assets/audio/sfx"), !o.noAudio, o.headless);   // [SOUND HOOK]
     if (s_.cityMode && o.headless && o.frames > 0 && o.cityBench == 0) s_.cityRenderer.flush(s_.camera, (float)o.width / (float)o.height);
     return true;
+}
+
+// [UI LOADING HOOK] one loading-screen frame (windowed --game; game/HudMenus.cpp drawLoadingScreen) between init stages;
+// events are pumped so the OS doesn't flag the window as not responding during the blocking loads
+void App::loadingFrame(float frac, const char* stage) {
+    if (!s_.window || !s_.opt.game || !ImGui::GetCurrentContext()) return;
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        ImGui_ImplSDL3_ProcessEvent(&e);
+        if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) s_.quit = true;
+    }
+    ImGui_ImplSDLGPU3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    game::drawLoadingScreen(frac, stage);
+    ImGui::Render();
+    SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(s_.gpu.device());
+    if (!cmd) return;
+    SDL_GPUTexture* swap = nullptr;
+    uint32_t w = 0, h = 0;
+    if (SDL_WaitAndAcquireGPUSwapchainTexture(cmd, s_.window, &swap, &w, &h) && swap) {
+        ImDrawData* dd = ImGui::GetDrawData();
+        ImGui_ImplSDLGPU3_PrepareDrawData(dd, cmd);
+        SDL_GPUColorTargetInfo ct{};
+        ct.texture = swap;
+        ct.load_op = SDL_GPU_LOADOP_CLEAR;
+        ct.clear_color = {0.04f, 0.043f, 0.03f, 1.f};
+        ct.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* rp = SDL_BeginGPURenderPass(cmd, &ct, 1, nullptr);
+        ImGui_ImplSDLGPU3_RenderDrawData(dd, cmd, rp);
+        SDL_EndGPURenderPass(rp);
+    }
+    SDL_SubmitGPUCommandBuffer(cmd);
 }
 
 // Baked city: load the package, place the simulation window, size the sim grid to it.
@@ -210,6 +250,7 @@ bool App::initCity() {
         }
         cx = bx; cz = bz;
     }
+    loadingFrame(0.2f, "Casting moonlight over the streets");   // [UI LOADING HOOK]
     s_.params.gridW = s_.params.gridH = std::clamp(o.cityWindow, 64, 1024);
     if (!buildCityWindow(s_.city, cx, cz, s_.params.cellSize, s_.params.gridW, s_.params.gridH, s_.sandbox)) {
         SDL_Log("city: no collision tiles under the simulation window");

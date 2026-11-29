@@ -424,6 +424,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_PlotHistogram] = ImVec4(0.49f, 0.77f, 0.36f, 1.f);
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
     if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
+    if (over_ && (app.window || endEnabled_)) { drawEndgame(app, ctx); st = saved; return; }   // [UI ENDGAME] the run summary only
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
     drawTopBar(app, ctx);
@@ -436,6 +437,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawSquadPins(app);      // after the HUD panels registered their rects, before the labels are placed
     flushWorldLabels(app);  // after every world label of the frame (markers, previews, buildings)
     if (aiDebug) drawAiDebug(app, ctx);
+    drawEndgame(app, ctx);   // [UI ENDGAME] the loss rule (the screen takes over from the next frame)
     drawPauseMenu(app);
     if (boxing_) {
         ImDrawList* dl = ImGui::GetForegroundDrawList();

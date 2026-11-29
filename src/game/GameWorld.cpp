@@ -352,6 +352,7 @@ void GameWorld::tick(AppState& app) {
         overflowSeen_ = horde_.killsOverflowed();
     }
     deploy_.tick(ctx_);                                        // c
+    ui_.updateEndgame(ctx_);                                   // [UI ENDGAME HOOK] loss rule: everyone dead and broke
     buildings_.preAi(ctx_);                                    // c'' B3a: a new order releases garrisoned soldiers
     structures_.preAi(ctx_);                                   // c'' 14e: a new order brings tower posts down the ladder
     vehicles_.preAi(ctx_);                                     // [VEHICLES HOOK] 14f: passengers pinned, boarders

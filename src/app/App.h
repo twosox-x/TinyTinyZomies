@@ -83,6 +83,7 @@ struct AppOptions {
     std::string perfCsv;
     // --game: gameplay mode on the baked city (src/game/GameWorld.h; docs/GAMEPLAY_ARCHITECTURE.md)
     bool game = false;
+    std::string exePath; std::vector<std::string> args;   // [UI ENDGAME HOOK] the launch command: Restart / New game after a game over relaunch it
     bool skipMenu = false;         // --skip-menu: windowed --game starts straight into play (no main menu)  // [UI MENU HOOK]
     float uiScale = 0.f;           // --ui-scale F: HUD scale (0 = the display's content scale; headless 1)
     std::string gameScript;        // --game-script FILE: headless scenario (exit code = failed expectations)
@@ -164,6 +165,7 @@ private:
     void frame(double dt);
     AppState s_;
     bool initCity();
+    void loadingFrame(float frac, const char* stage);   // [UI LOADING HOOK] windowed --game: one loading-screen frame
     bool headlessImGui_ = false;   // --game headless: ImGui context for HUD screenshots
     void applyCameraRig();
     void cityBenchStep();
