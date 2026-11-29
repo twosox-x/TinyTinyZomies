@@ -408,6 +408,15 @@ bool GameScript::tick(GameWorld& world, double time) {
             const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
             if (k < 1 || k > (int)world.vehicles().all().size()) { bad("repairvehicle K"); continue; }
             Command c; c.type = CommandType::RepairVehicle; c.pos = world.vehicles().all()[(size_t)k - 1].pos; q.push(c);
+        } else if (L.verb == "flamecone") {   // TEST HOOK (r18 #6): flamecone X Z: a 1 s flame cone onto X Z (ground fire)
+            if (a.size() < 2) { bad("flamecone X Z"); continue; }
+            const float x = f(a, 0), z = f(a, 1), y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
+            FlameCone c;
+            c.origin = {x - 3.f, y + 1.4f, z};
+            V3 d{3.f, -1.2f, 0.f};
+            const float l = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            c.dir = d * (1.f / l); c.range = 6.f; c.coneDeg = 18.f; c.seconds = 1.f; c.shooterPacked = 0;
+            world.gas().queueFlame(c);
         } else if (L.verb == "blast") {   // TEST HOOK (r18 #6): blast X Z [SCALE]: an explosion there (horde + soldiers)
             if (a.size() < 2) { bad("blast X Z [SCALE]"); continue; }
             const V3 p{f(a, 0), world.context().nav && world.context().nav->ready() ? world.context().nav->surface(f(a, 0), f(a, 1)) : 0.f, f(a, 1)};
