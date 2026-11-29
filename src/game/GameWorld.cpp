@@ -1,5 +1,6 @@
 // GameWorld: integration of the gameplay modules (WS-D owns this file). Tick order: see GameWorld.h.
 #include "game/GameWorld.h"
+#include "game/Runners.h"   // R20 HUD adapter (runnersClosing)
 #include "audio/GameAudioBridge.h"   // [SOUND HOOK]
 #include "audio/Audio.h"             // [SOUND HOOK] sirens
 
@@ -172,6 +173,8 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ai_.workFirstHook = [this](const GameContext& c, uint32_t i, V3 t, float d) { return engineers_.keepWorking(c, i, t, d); };
     installStructures(*this, app);                             // 14e: tower / generator / light / fuel jobs, car fuel, UI
     installVehicles(*this, app);                               // [VEHICLES HOOK] 14f
+    // R20 HUD (src/game/UiR20.h): runners closing on a squad (B: game/Runners.h runnersClosing, harvested runner list)
+    ui_.r20.runners.closing = [](const GameContext& c, UiRunnerAlert& o) { RunnerAlert a; if (!runnersClosing(c, a)) return false; o.count = a.count; o.nearest = a.nearest; o.distance = a.distance; return true; };
     ctx_.events = &events_;
     ctx_.animEvents = &animEvents_;
     if (!opt.script.empty()) {

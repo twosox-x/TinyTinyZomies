@@ -43,6 +43,9 @@ Ev cueEv(game::AudioCueKind k) {
         case K::VehicleStart: return Ev::VehicleStart;       case K::VehicleStop: return Ev::VehicleStop;
         case K::VehicleDoorOpen: return Ev::VehicleDoorOpen; case K::VehicleDoorClose: return Ev::VehicleDoorClose;
         case K::VehicleRam: return Ev::VehicleRam;           case K::VehicleRunOver: return Ev::VehicleRunOver;
+        // R20 cues (enum block as sessionD/r20-sounds): silent here; on merge take D's mapping (cueEv in sessionD/r20-sounds)
+        case K::TurretShot: case K::RunnerShriek: case K::RunnerFootfall: case K::BomberFlyover: case K::BombWhistle:
+        case K::BombBlast: case K::IncendiaryBlast: case K::FirePool: return Ev::Count;
     }
     return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }
