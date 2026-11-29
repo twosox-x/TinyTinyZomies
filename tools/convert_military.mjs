@@ -126,7 +126,7 @@ function checkModel(model, sub, anchor) {
   else if (comps.length !== 1) problems.push(`${comps.length} separate pieces (sizes ${comps.map(c => c.n).join(", ")})`);
   // --- coplanar same-direction faces from different parts
   const faceOwner = new Map();
-  let coplanar = 0;
+  let coplanar = 0; const coplanarAt = [];
   for (const p of model.parts) {
     const s = p.set.size, e = s * p.unitM, n = Math.round(e / sub), off = p.weaponSpace ? lib.HAND.R : [0, 0, 0];
     const faces = lib.partFaces(p.set, lib.rigidGroup(model, p));
@@ -138,12 +138,13 @@ function checkModel(model, sub, anchor) {
         const pt = [0, 1, 2].map(k => fc[k] + d.u[k] * (-e / 2 + (i + 0.5) * sub) + d.v[k] * (-e / 2 + (j + 0.5) * sub));
         const kk = f.di + "|" + pt.map(v => Math.round(v / sub * 2)).join(",");
         const o = faceOwner.get(kk);
-        if (o !== undefined && o !== p.name) coplanar++;
+        if (o !== undefined && o !== p.name) { coplanar++; if (coplanarAt.length < 4) coplanarAt.push(`${o}/${p.name} dir ${f.di} at ${pt.map(v => v.toFixed(3))}`); }
         else faceOwner.set(kk, p.name);
       }
     }
   }
-  if (coplanar) problems.push(`${coplanar} coplanar overlapping sub-faces`);
+  if (coplanar && coplanar <= (model.coplanarTol || 0)) console.warn(`${model.name}: WARNING (tolerated, <= ${model.coplanarTol} sub-faces): ${coplanar} coplanar overlapping sub-faces (${coplanarAt.join("; ")})`);
+  else if (coplanar) problems.push(`${coplanar} coplanar overlapping sub-faces (${coplanarAt.join("; ")})`);
   return problems;
 }
 
@@ -413,7 +414,42 @@ function bakeVehicles() {
       doors: b.doors.map(x => ({ part: x.part, openAngle: r6(x.openAngle), entry: m3(x.entry), jammed: !!x.jammed, missing: !!x.missing })),
       wheelsFlat: b.wheels.some(w => w.flat), wheelPos: b.wheels.map(w => m3(w.pos)), lights: b.lights }])),
   } };
-  bake(models, "vehicles", false, lib.PALETTE, { vehicleSource: path.relative(ROOT, VEH_SRC), vehicleColoursFrom: V.PAL_VEH_COUNT, vehicles });
+  // ---- R20 gun Humvee (tools/r20_lab/gun_humvee_model.js, APPROVED 2026-11-29, docs/R20_APPROVED.md 1): the approved
+  // Humvee (buildHumvee, untouched) minus the roof hatch, plus `turret` (parent body, pivot = ring centre, rotate Y) and
+  // `gun` (parent turret, pivot = trunnion, rotate X = elevation, negative = up). Evaluated in the same sandbox after the
+  // vehicle library (the order tools/r20_lab/build_page.mjs uses); its props are APPENDED after the plain Humvee + chutes
+  // so the plain Humvee's vertices and manifest entries stay byte-identical. No new palette colours.
+  const GUN_SRC = path.join(ROOT, "tools/r20_lab/gun_humvee_model.js");
+  vm.runInContext(fs.readFileSync(GUN_SRC, "utf8"), sandbox, { filename: "gun_humvee_model.js" });
+  const buildGunHumvee = vm.runInContext("buildGunHumvee", sandbox);
+  const palBefore = lib.PALETTE.length;
+  const GVARIANTS = ["humvee_gun_clean", "humvee_gun_damaged", "humvee_gun_wreck"];
+  const gbuilds = [0, 1, 2].map(d => buildGunHumvee({ damage: d }));
+  if (lib.PALETTE.length !== palBefore) throw new Error("gun_humvee_model.js added palette entries (the vehicles palette must not change)");
+  gbuilds.forEach((gb, d) => models.push({ name: GVARIANTS[d], label: gb.label, cat: "vehicle", kind: "prop", anchor: "ground",
+    parts: gb.parts.map(toModelSpace), sockets: [], extra: { vehicle: "humvee_gun", damage: d }, floatTol: d === 2 ? 8 : 0,
+    // wreck: the MG top cover (gun frame y 2, z 3) sits one cell into the shield plate above the gun slot (turret y 11,
+    // z 10); the clean / damaged plate hides it, the wreck removes the neighbouring plate cell -> 1 coplanar sub-face
+    // (gun at rest elevation only). Tolerated and reported; the approved model is not edited here.
+    coplanarTol: d === 2 ? 1 : 0 }));
+  const g = gbuilds[0], T = g.turret;
+  vehicles.humvee_gun = {
+    label: g.label, unitM: g.unitM, dims: Object.fromEntries(Object.entries(g.dims).map(([k, v]) => [k, r6(v)])),
+    seats: g.seats.map(s => ({ name: s.name, pos: m3(s.pos), yaw: s.yaw, door: s.door, pose: s.pose, ...(s.note ? { note: s.note } : {}) })),
+    doors: g.doors.map(d => ({ part: d.part, side: d.side, openAngle: r6(d.openAngle), entry: m3(d.entry), seat: d.seat, hinge: m3(d.hinge) })),
+    wheels: g.wheels.map(w => ({ part: w.part, pos: m3(w.pos), radius: r6(w.radius), steer: !!w.steer })),
+    capacity: g.capacity, crew: g.crew, hatch: null, turretRing: null, lights: g.lights,
+    chuteRig: g.chuteRig.map(m3), variants: GVARIANTS, chutes: CHUTES, chuteTilt: chutes.map(c => vr(c.tilt)),
+    variantInfo: Object.fromEntries(gbuilds.map((b, d) => [GVARIANTS[d], { damage: d,
+      doors: b.doors.map(x => ({ part: x.part, openAngle: r6(x.openAngle), entry: m3(x.entry), jammed: !!x.jammed, missing: !!x.missing })),
+      wheelsFlat: b.wheels.some(w => w.flat), wheelPos: b.wheels.map(w => m3(w.pos)), lights: b.lights }])),
+    // frames (m): ringCentre = turret pivot (model space, body rest pose); trunnion = gun pivot in the turret frame
+    // (relative to ringCentre); muzzle in the gun frame (relative to the trunnion, +Z = bore); gunnerFeet in the turret frame
+    turret: { part: T.part, gun: T.gun, traverse: vr(T.traverse), elevation: vr(T.elevation), elevationAxis: [1, 0, 0], upIsNegative: true, rpm: T.rpm,
+      ringCentre: m3(T.ringCentre), trunnion: m3(T.trunnion), muzzle: m3(T.muzzle), gunnerFeet: m3(T.gunnerFeet) },
+  };
+  bake(models, "vehicles", false, lib.PALETTE, { vehicleSource: path.relative(ROOT, VEH_SRC), vehicleColoursFrom: V.PAL_VEH_COUNT,
+    gunVehicleSource: path.relative(ROOT, GUN_SRC), vehicles });
 }
 function matEulerJS(m) { const b = Math.asin(Math.max(-1, Math.min(1, m[2]))); let a, c; if (Math.abs(m[2]) < 0.9999999) { a = Math.atan2(-m[5], m[8]); c = Math.atan2(-m[1], m[0]); } else { a = Math.atan2(m[7], m[4]); c = 0; } return [a, b, c]; }
 console.log(`\ndone in ${((Date.now() - t0) / 1000).toFixed(1)} s; all greedy meshes verified lossless; rest-pose float / coplanar checks passed`);

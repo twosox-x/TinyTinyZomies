@@ -138,6 +138,19 @@ struct MilVehicleDef {
     struct VariantDoor { std::string part; float openAngle = 0.f; float entry[3] = {0, 0, 0}; bool jammed = false, missing = false; };
     std::vector<std::vector<VariantDoor>> variantDoors;
     std::vector<bool> variantWheelsFlat;
+    // [GUN HUMVEE ASSETS] R20 gun Humvee (findVehicle("humvee_gun"), tools/r20_lab/gun_humvee_model.js, docs/R20_APPROVED.md 1):
+    // vehicles.json "turret" block. Part `turretPartName` (parent body, pivot = ringCentre, traverse = rotate Y) and part
+    // `gunPartName` (parent turret, pivot = trunnion, elevation = rotate X, negative = up, gunMinPitch..gunMaxPitch).
+    //   ringCentre : model space (body rest pose)          trunnion   : turret frame (from ringCentre)
+    //   muzzle     : gun frame (from the trunnion, +Z bore)  gunnerFeet : turret frame (from ringCentre)
+    bool hasTurret = false;
+    std::string turretPartName, gunPartName;
+    V3 ringCentre, trunnion, muzzle, gunnerFeet;
+    float gunMinPitch = 0.f, gunMaxPitch = 0.f;        // rad (min = most raised: negative = up)
+    float traverseMin = 0.f, traverseMax = 0.f;        // rad (-pi..pi: free 360)
+    float rpm = 0.f;
+    struct Crew { std::string role, cls, seat; };      // driver / engineer / driver, gunner / mg / turret
+    std::vector<Crew> crew;
 };
 
 struct MilitaryLibrary {
