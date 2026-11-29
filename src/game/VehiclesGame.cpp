@@ -387,9 +387,9 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
-    if (L.verb == "clearcar") {   // clearcar SQUAD: the driver of the squad's Humvee clears the car in front
+    if (L.verb == "clearahead") {   // clearahead SQUAD: the driver of the squad's Humvee clears the car in front
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
-        if (!s) { err = "clearcar SQUAD"; return true; }
+        if (!s) { err = "clearahead SQUAD"; return true; }
         Command c; c.type = CommandType::VehicleClearCar; c.squads = {s->id};
         w.commands().push(c);
         return true;

@@ -12,7 +12,7 @@ at 46   drivestraight 1 -11 155                      # TEST HOOK: straight at th
 at 56   expect vehicles_blocked >= 1
 at 56   expect vehicles_rams == 0                    # Quiet never rams
 at 56   expect vehicle 1 z < 136                     # stopped behind the car
-at 57   clearcar 1
+at 57   clearahead 1
 at 58   expect vehicles_clear_orders == 1
 at 58   expect vehicle 1 aboard == 4                 # the driver is out
 at 58   expect vehicle 1 clearing == 1
@@ -20,7 +20,7 @@ at 85   expect vehicles_cars_cleared == 1
 at 95   expect vehicle 1 aboard == 5                 # back in
 at 95   expect vehicle 1 clearing == 0
 at 96   drivestraight 1 -11 152
-at 108  expect vehicle 1 z > 145                     # through where the car was
+at 108  expect vehicle 1 z > 137                     # into the space the car left (the next parked row stops it: a parking lot)
 at 108  expect vehicles_rams == 0
 at 108  log
 at 110  end
