@@ -1,5 +1,5 @@
-# Owner R18 #19 / #20: floodlights rotate while placing (Q / E / wheel = `ui rotate`) and after placing (click the
-# floodlight -> "Aim floodlight": Q / E / wheel turn it live, LMB points it), with the light's ground wedge drawn in the
+# Owner R18 #19 / #20: floodlights rotate while placing (mouse wheel only, 4 deg a notch, Shift 15: `ui wheel`; `ui rotate` = direct) and after placing (click the
+# floodlight -> "Aim floodlight": the wheel turns it live, LMB points it), with the light's ground wedge drawn in the
 # world; the light itself is a soft two-light beam along the facing (no more white-out). Night, time paused:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --time 23 --tod-paused --width 1920 --height 1080 \
 #       --game-script tests/game/ui_flood_rotate.txt
@@ -10,7 +10,7 @@ at 0.2  structure fuel -16 124
 at 0.2  structure generator -10 124
 at 0.4  structure light -14 131 200                    # a scripted one (yaw 200 deg) for comparison
 at 0.6  ui action struct.light                         # the Floodlight card: rotatable placement
-at 0.7  ui rotate 90                                   # E x 6
+at 0.7  ui rotate 90                                   # direct (script)
 at 0.7  ui target -4 128
 at 1.5  shot ../docs/review/r18-flood/place_preview.png   # the wedge under the cursor, facing +X (90 deg)
 at 1.6  ui place -4 128
@@ -20,9 +20,13 @@ at 2.0  expect light -14 131 yaw == 200
 at 2.5  expect lights_lit == 2                         # night: the generator runs
 at 3.0  shot ../docs/review/r18-flood/lit_night.png
 at 3.2  ui hoverclick -4 128 0                         # "Aim floodlight" (primary entry of the floodlight's card)
-at 3.3  ui rotate -45                                  # Q x 3: the light turns live
+at 3.3  ui rotate -45                                  # direct (script): the light turns live
 at 3.3  ui target -2 134
 at 3.6  expect light -4 128 yaw == 45
+at 3.7  ui wheel 2                                    # owner R18: the wheel rotates, fine: 4 deg a notch
+at 3.8  expect light -4 128 yaw == 53
+at 3.85 ui wheel 1 shift                              # Shift + wheel: the next 15 deg step
+at 3.95 expect light -4 128 yaw == 75
 at 4.0  shot ../docs/review/r18-flood/aim_rotate.png      # the placed light's wedge while aiming
 at 4.2  ui place -10 135                               # LMB: point it at the click (atan2(-6, 7) = -40.6 deg)
 at 4.5  expect light -4 128 yaw == 319

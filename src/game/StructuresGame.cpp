@@ -91,10 +91,10 @@ int nearestLight(const Structures& st, V3 p, float r) {
     }
     return best;
 }
-// owner R18 #19: aim a placed floodlight. Q / E / wheel turn it live (15 deg, T 90: an AimStructure command per step, the
+// owner R18 #19: aim a placed floodlight. The wheel turns it live (4 deg a notch, Shift 15: an AimStructure command per step, the
 // light moves at once), LMB on the ground points it there and ends; the wedge shows where the light falls.
 void beginAim(GameWorld& w, const UiCtx& u, V3 at, float yaw0) {
-    u.ui.beginTargeting("Aim floodlight", "LMB: point it there  |  Q / E / wheel: rotate 15°, T: 90°  |  RMB / Esc: done",
+    u.ui.beginTargeting("Aim floodlight", "LMB: point it there  |  wheel: rotate (Shift: 15°)  |  RMB / Esc: done",
                         [at](const UiCtx& v, V3 p) {
         const float dx = p.x - at.x, dz = p.z - at.z;
         if (dx * dx + dz * dz < 0.25f) return;
@@ -268,7 +268,7 @@ void installStructures(GameWorld& w, AppState& app) {
         a.tooltip = [tip](const UiCtx&) { return tip; };
         a.onSelect = [&w, k, label](const UiCtx& u) {
             const bool light = k == StructureKind::Light;
-            u.ui.beginTargeting(label, light ? "LMB: place  |  Q / E / wheel: rotate 15°, T: 90°  |  RMB / Esc: cancel" : "LMB: place  |  RMB / Esc: cancel",
+            u.ui.beginTargeting(label, light ? "LMB: place  |  wheel: rotate (Shift: 15°)  |  RMB / Esc: cancel" : "LMB: place  |  RMB / Esc: cancel",
                                 [k](const UiCtx& v, V3 p) {
                 Command cmd; cmd.type = CommandType::BuildStructure; cmd.structure = (uint8_t)k; cmd.pos = p; cmd.facing = v.ui.targetYaw(); v.out.push(cmd);
             });
@@ -404,7 +404,7 @@ void installStructureHover(GameWorld& w) {
         m.key = 0x300000000ull | (uint64_t)best;
         if (T.kind == StructureKind::Light) {   // owner R18 #19: turn a placed floodlight (click it, or the entry)
             UiHoverEntry e;
-            e.label = "Aim floodlight"; e.icon = UiIcon::Light; e.hotkeyLabel = "Q/E";
+            e.label = "Aim floodlight"; e.icon = UiIcon::Light; e.hotkeyLabel = "Wheel";
             const V3 at = T.pos;
             const float yaw0 = T.yaw;
             e.onClick = [&w, at, yaw0](const UiCtx& v) { beginAim(w, v, at, yaw0); };

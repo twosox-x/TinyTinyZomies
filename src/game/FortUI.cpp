@@ -190,12 +190,10 @@ bool GameUI::constructionKey(AppState& app, const GameContext& ctx, const SDL_Ev
         const SDL_Keycode k = e.key.key;
         if (k == SDLK_Z && ctrlHeld()) { Command c; c.type = CommandType::UndoBuild; out.push(c); return true; }
         // U / K / J (and N / M) are registered command-bar actions (registerFortActions, GameUI::actionHotkey)
-        if (gateMode && (k == SDLK_Q || k == SDLK_E)) { gateYaw_ = std::fmod(gateYaw_ + (k == SDLK_E ? 1.f : -1.f) * kPi / 12.f + 2.f * kPi, 2.f * kPi); return true; }
-        if (gateMode && k == SDLK_T) { gateYaw_ = std::fmod(gateYaw_ + kPi / 2.f, 2.f * kPi); return true; }
         return false;
     }
     if (gateMode && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {
-        gateYaw_ = std::fmod(gateYaw_ + (e.wheel.y > 0 ? 1.f : -1.f) * kPi / 12.f + 2.f * kPi, 2.f * kPi);
+        gateYaw_ = wheelRotate(gateYaw_, e);   // owner R18: wheel only, fine (Shift: 15 deg)
         return true;
     }
     if (gateMode && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT && !(SDL_GetModState() & SDL_KMOD_ALT) && ctx.walls) {
@@ -390,7 +388,7 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
         std::snprintf(top, sizeof(top), "%s · $%d%s", plan.type == WallType::Reinforced ? "Reinforced gate" : "Gate", plan.price,
                       plan.replacePiece >= 0 ? " · replaces this wall part" : "");
         const bool afford = ctx.economy->canAfford(plan.price);
-        label2(*this, sp, top, kSand, !plan.valid ? nice(plan.reason) : !afford ? "Not enough funding" : "Click: place  |  Q / E / wheel: rotate 15°, T: 90°  |  Ctrl+Z: undo",
+        label2(*this, sp, top, kSand, !plan.valid ? nice(plan.reason) : !afford ? "Not enough funding" : "Click: place  |  wheel: rotate (Shift: 15°)  |  Ctrl+Z: undo",
                plan.valid && afford ? kOk : kBad);
         return;
     }
@@ -580,7 +578,7 @@ void GameUI::registerFortActions() {
         const std::string tip = w.tip;
         a.tooltip = [tip](const UiCtx&) { return tip; };
         a.placementHint = [gate](const UiCtx& u) {
-            if (gate && u.ui.wallPts_.empty()) return std::string("LMB: place  |  Q / E / wheel: rotate 15°, T: 90°  |  Ctrl+Z: undo  |  Esc: cancel");
+            if (gate && u.ui.wallPts_.empty()) return std::string("LMB: place  |  wheel: rotate (Shift: 15°)  |  Ctrl+Z: undo  |  Esc: cancel");
             return std::string("LMB: add point  |  drag: straight run (Ctrl: 1 m)  |  Shift: 15°  |  Enter: build  |  Backspace: point  |  Esc: cancel");
         };
         a.enabled = [](const UiCtx& u, std::string* why) {

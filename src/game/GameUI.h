@@ -30,6 +30,10 @@ struct AppState;
 }
 
 namespace ttz::game {
+// owner R18: objects rotate with the mouse wheel only, fine steps (4 deg per notch, proportional for smooth trackpads);
+// Shift + wheel snaps to the next 15 deg. Returns the new yaw (radians, 0..2pi).
+float wheelRotate(float yaw, const union SDL_Event& e);
+
 
 enum class Tool : uint8_t { Select, BuyRifle, BuyMG, BuySniper, PlaceContainer, Airdrop, BuildWall /* B2 */, BuyFlame /* 14d */,
                            BuyEngineer /* 14d */, ClearCar /* 14d: engineers remove a parked vehicle */,
@@ -86,7 +90,7 @@ public:
     UiCategory category() const { return tab_; }
     // A context action that needs a ground point: the next LMB on the ground calls fn (RMB / Esc cancel).
     void beginTargeting(const std::string& label, const std::string& hint, std::function<void(const UiCtx&, V3)> fn);
-    // owner R18 #19: a rotatable targeting (floodlights). Call right after beginTargeting: Q / E / wheel turn targetYaw()
+    // owner R18 #19: a rotatable targeting (floodlights). Call right after beginTargeting: the wheel turns targetYaw()
     // 15 deg (T 90); `preview` draws over the cursor ring every frame (cursor ground point, yaw); `onRotate` (optional)
     // runs on every turn (aiming a placed floodlight: the light turns live).
     using TargetPreview = std::function<void(const AppState&, V3 cursor, float yaw)>;
@@ -116,13 +120,12 @@ public:
     // ---- Card keys: 1-7 = the cards of the active tab, Tab / Shift+Tab = tabs (owner round 15 #11; no letter keys).
     // B2 wall tool (FortUI.cpp): cheap wall, reinforced wall, gate (PROPOSED). Click adds points (snapped to
     // the 1 m grid / existing joints), drag = straight run in whole 4 m pieces (Ctrl: 1 m steps), Enter / double-click /
-    // closing the loop confirms, Backspace undoes a point, Esc cancels. Container: Q / E / wheel rotate 15 deg, T 90.
-    // 14d engineers (FortUI.cpp): engineers card, clear car (click it), single gate (click; Q / E / wheel
-    // rotate 15 deg, T 90; over a wall it replaces that part, next to a wall end it continues it), Ctrl+Z undoes the
+    // closing the loop confirms, Backspace undoes a point, Esc cancels. Container: the wheel rotates it (4 deg a notch, Shift 15).
+    // 14d engineers (FortUI.cpp): engineers card, clear car (click it), single gate (click; wheel
+    // rotates it; over a wall it replaces that part, next to a wall end it continues it), Ctrl+Z undoes the
     // newest unfinished placement. Wall tool: Shift snaps the direction to 15 deg steps (and 0 / 45 / 90 deg relative to
     // the previous leg / the wall it starts on snap magnetically within 4 deg); guide lines and a 1 m grid near the cursor.
-    // Q / E never turn the camera while a placement / targeting tool is active (they rotate the placement where it has one).
-    bool rotatesWithQE() const { return tool_ != Tool::Select; }
+    bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
     void forceGameOver() { endEnabled_ = true; endForceReq_ = true; }   // GameScript 'ui gameover' (captures)
