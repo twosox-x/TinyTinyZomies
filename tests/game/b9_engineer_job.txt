@@ -1,0 +1,17 @@
+# Owner round 18 #7: "engineers are fixated on shooting". The job comes first: an engineer with a job keeps working and
+# fights only in self-defence (a zombie within 6 m or attacking him), then goes straight back to work. Engineers build
+# a 16 m wall run (b4_engineers area); zombies appear 20 m away and walk in. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_engineer_job.txt
+at 0.1  camera -14 122 0.6 0.95 45
+at 0.5  buy engineer -14 129
+at 12   wall cheap -22 125 -6 125                     # 4 blueprints: the job
+at 12.5 expect jobs == 4
+at 17   expect engineers_working >= 2
+at 17.5 spawn 15 -14 112 3                            # zombies ~13 m south, walking in
+at 17.5 noise -14 118 30 10 1
+at 20   expect engineers_working >= 2                 # still building while the zombies are > 6 m away
+at 20   expect shots <= 10                            # (was: everyone stops to shoot as soon as they are in sight)
+at 60   log
+at 60   expect walls_built == 4                       # the job got done (self-defence in between)
+at 60   expect squad 1 alive >= 2
+at 61   end
