@@ -506,6 +506,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
     if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
     if (over_ && (app.window || endEnabled_)) { drawEndgame(app, ctx); st = saved; return; }   // [UI ENDGAME] the run summary only
+    if (loadingForce >= 0.f) { drawLoadingScreen(loadingForce, "Casting moonlight over the streets"); st = saved; return; }   // capture: the loading screen alone, as players see it
     drawSupplyZone(app, ctx);   // owner R18: the supply zone, under everything else
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
@@ -517,14 +518,13 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawGiants(app, ctx);          // giants: bars, approach alert + arrow, boss bar
     drawBuildBar(app, ctx, out);         // before the selection panel: it places itself against the bar
     drawSelection(app, ctx, out);
-    drawNotices(app, ctx);
+    if (!pauseMenu_) drawNotices(app, ctx);   // release: no notices over the pause / settings / key pages
     drawPlacementBanner(app, ctx, out);
     drawHoverMenu(app, ctx, out);
     if (buildingDraw) buildingDraw(app, ctx);   // B3a: building markers / panel (BuildingGame.cpp)
     drawSquadPins(app);      // after the HUD panels registered their rects, before the labels are placed
     flushWorldLabels(app);  // after every world label of the frame (markers, previews, buildings)
     if (aiDebug) drawAiDebug(app, ctx);
-    if (loadingForce >= 0.f) drawLoadingScreen(loadingForce, "Casting moonlight over the streets");   // capture only
     drawEndgame(app, ctx);   // [UI ENDGAME] the loss rule (the screen takes over from the next frame)
     drawPauseMenu(app);
     if (boxing_) {
