@@ -23,7 +23,7 @@ constexpr float kBelly = 0.8f;       // wing centre above the flat belly
 constexpr float kLevel0 = -60.f, kLevel1 = 45.f;   // level run (m along the heading, relative to the target)
 constexpr float kWindow = 30.f;      // A (R20): the altitude rule measures the strip +- 30 m along the run
 constexpr float kProfStep = 2.f;     // m: sampled flight profile (glide / climb over towers outside the window)
-constexpr float kMaxSlope = 1.0f;    // climb / descent over towers outside the window (45 deg pull-up / dive)
+constexpr float kMaxSlope = 2.75f;   // climb / descent over towers outside the window (up to ~70 deg: gamey pull-up / dive)
 constexpr float kEmbers = 10.f;      // s after a pool's main burn while embers may re-flare over unburnt bodies in it
 constexpr float kLead = 45.f;        // m before the strip kept level: the bombs' lead (< speed / drag = 40 m)
 constexpr float kDespawn = 360.f;    // m past the target: gone
@@ -166,22 +166,27 @@ void Abilities::envelope(V3 target, V3 d, V3 l, std::vector<float>& prof) const 
             if (req[(size_t)j] > -1e8f) prof[(size_t)i] = std::max(prof[(size_t)i], req[(size_t)j] - kMaxSlope * kProfStep * (float)std::abs(i - j));
 }
 
-// The run over the strip stays level: when the envelope of the towers outside the window reaches into the release zone
-// (the strip and the bombs' lead), the whole level run flies that much higher (the drop physics follow from there).
+// The run over the strip stays level at the window rule's altitude; the glide-in / climb-out steepen (up to ~70 deg) to clear
+// towers beyond the window. Only when even that reaches into the release zone (first .. last release from the drop
+// physics, +-5 m) does the level run fly higher.
 void Abilities::levelOver(RunPlan& p, V3 target) const {
     std::vector<float> prof;
     envelope(target, dirOf(p.heading), latOf(p.heading), prof);
-    const float half = 0.5f * cfg_->stripLength;
-    float need = -1e9f;
-    for (float s = -half - kLead; s <= half + 10.f; s += kProfStep) {
-        const size_t i = (size_t)std::clamp((int)std::lround((s + cfg_->approach) / kProfStep), 0, (int)prof.size() - 1);
-        need = std::max(need, prof[i]);
-    }
-    if (need - kBelly > p.altitude) {
+    const float half = 0.5f * cfg_->stripLength, V = cfg_->speed, K = std::max(cfg_->drag, 1e-3f);
+    for (int it = 0; it < 4; ++it) {
+        // the release zone at this altitude: the bombs' lead from the drop physics, +-5 m
+        const float tf = std::sqrt(2.f * std::max(0.5f, p.altitude + kBelly + kBayDropY - p.groundY) / kG);
+        const float lead = V * (1.f - std::exp(-K * tf)) / K;
+        float need = -1e9f;
+        for (float s = -half - lead - 5.f; s <= half - lead + 5.f; s += kProfStep) {
+            const size_t i = (size_t)std::clamp((int)std::lround((s + cfg_->approach) / kProfStep), 0, (int)prof.size() - 1);
+            need = std::max(need, prof[i]);
+        }
+        if (need - kBelly <= p.altitude + 1e-3f) break;
         p.altitude = need - kBelly;
-        p.corridorA.y = p.corridorB.y = p.altitude;
-        if (p.altitude - p.groundY > cfg_->ceiling) { p.ok = false; p.reason = "No clear run on this heading"; }
     }
+    p.corridorA.y = p.corridorB.y = p.altitude;
+    if (p.altitude - p.groundY > cfg_->ceiling) { p.ok = false; p.reason = "No clear run on this heading"; }
 }
 
 void Abilities::checkClearance(Run& r) const {   // the belly's lowest clearance over the corridor along the whole path

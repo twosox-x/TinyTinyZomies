@@ -4,6 +4,7 @@
 # run on this heading") with the blocker. Towers outside the window: the glide-in / climb-out climb over them, the level
 # run over the strip flies higher when their slope reaches it (ability_clearance: lowest belly clearance, whole path).
 # Low over the open ground at (10, 145) heading 105; high (over the 150 m towers) on the downtown avenue at (-12, 118).
+# The glide-in / climb-out steepen up to ~70 deg over towers beyond the window; ability_clearance >= 3.5 on the whole path.
 # Refused: a target outside the simulated area (the only impossible case left with the 160 m ceiling here).
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_plan.txt
 at 0.1  camera 10 145 0.8 0.95 60
@@ -23,10 +24,10 @@ at 1    expect ability_plan 10 145 105 heading == 105
 at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop >= 3.499
 at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop <= 3.501
 at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 ground <= 10
-# towers 55 .. 75 m past the strip (45 deg climb-out): the level run flies higher than the window rule alone
+# towers 55 .. 75 m past the strip: the run stays low (window rule), the climb-out steepens over them (clearance below)
 at 1    expect ability_plan 22 125 -90 ok == 1
-at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 maxtop > 3.5
-at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 ground <= 160
+at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 maxtop <= 3.501
+at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 ground <= 10
 # a taller roof in the window: the altitude follows it
 at 1    expect ability_plan 40 130 -100 ok == 1
 at 1    expect ability_plan 40 130 -100 auto == 0
@@ -69,5 +70,10 @@ at 3    expect ability_clearance >= 3.499
 at 3.5  ability flame 40 130 -100
 at 4    expect ability_runs == 2
 at 4    expect ability_clearance >= 3.499
-at 4    expect ledger_balanced
+at 4    abilityready bomb
+at 4.2  ability bomb 22 125 -90
+at 4.6  expect ability_runs == 3
+at 4.6  expect ability_altitude < 10
+at 4.6  expect ability_clearance >= 3.499
+at 4.6  expect ledger_balanced
 at 5    end

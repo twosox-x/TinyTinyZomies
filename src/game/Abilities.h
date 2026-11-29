@@ -9,7 +9,7 @@
 //
 // Flight planning (A's rule): the corridor (span + 2 m = 42 m wide) over the strip +- 30 m along the run is sampled on
 // the city height grid; belly altitude = tallest structure + 3.5 m; refused above the ceiling (OWNER 2026-11-29: 160 m). The glide-in and
-// climb-out climb / descend (max slope 1.0, 45 deg) over taller structures in the corridor outside that window. A blocked heading auto-turns to the nearest
+// climb-out climb / descend (up to ~70 deg) over taller structures in the corridor outside that window. A blocked heading auto-turns to the nearest
 // clear one within +-90 deg (5 deg steps, alternating sides); none: ok = false, "No clear run on this heading" + blocker.
 //
 // Headings: rad, direction of flight, 0 = +Z, d = (sin h, 0, cos h) (the codebase's yaw convention; UiR20.h).
