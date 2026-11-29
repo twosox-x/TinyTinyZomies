@@ -109,6 +109,10 @@ struct RenderSettings {
     // ground (within shadowRange of the pivot), texel-snapped; off = the legacy fixed-direction moon height field
     bool shadowMap = true;
     int shadowMapSize = 2048;        // texels per side (1024 / 2048 / 4096)
+    // [UI GFX HOOK] Settings > Graphics Low (B's GPU survey): one layer (no cross-fade between sun keys) re-rendered every
+    // shadowEvery frames (the last map is reused in between; its fit lags the camera by at most that many frames)
+    bool shadowSingle = false;
+    int shadowEvery = 1;
     float shadowRange = 170.f;       // max distance (m) from the pivot the map covers
     float shadowSoftness = 1.0f;     // PCF tap spacing in texels
     // voxel cloud shadows (lighting.glsl cloudShadow): sparse blocky clouds on a coarse grid drifting with the wind dim
@@ -194,6 +198,9 @@ private:
     GpuContext* gpu_ = nullptr;
     SDL_GPUTextureFormat swapFormat_ = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUSampleCount samples_ = SDL_GPU_SAMPLECOUNT_1;
+public:
+    int msaaWanted = 4;   // [UI GFX HOOK] set before init(): 1 / 2 / 4 (Settings > Graphics preset, applied at launch)
+private:
     SDL_GPUGraphicsPipeline *pZombie_ = nullptr, *pCorpse_ = nullptr, *pBox_ = nullptr, *pGround_ = nullptr, *pParticle_ = nullptr, *pFx_ = nullptr,
                             *pFxNear_ = nullptr;
     SDL_GPUBuffer *zombieVB_ = nullptr, *zombieIB_ = nullptr, *cubeVB_ = nullptr, *cubeIB_ = nullptr, *boxes_ = nullptr,

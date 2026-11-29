@@ -114,8 +114,10 @@ bool Renderer::init(GpuContext& gpu, const Model& zombie, const Sandbox& sb, con
     params_ = p;
     swapFormat_ = swapchainFormat;
     SDL_GPUDevice* d = gpu.device();
-    samples_ = SDL_GPUTextureSupportsSampleCount(d, kColorFormat, SDL_GPU_SAMPLECOUNT_4) ? SDL_GPU_SAMPLECOUNT_4
-                                                                                         : SDL_GPU_SAMPLECOUNT_1;
+    // [UI GFX HOOK] msaaWanted (graphics preset): the highest supported count up to it
+    samples_ = SDL_GPU_SAMPLECOUNT_1;
+    if (msaaWanted >= 4 && SDL_GPUTextureSupportsSampleCount(d, kColorFormat, SDL_GPU_SAMPLECOUNT_4)) samples_ = SDL_GPU_SAMPLECOUNT_4;
+    else if (msaaWanted >= 2 && SDL_GPUTextureSupportsSampleCount(d, kColorFormat, SDL_GPU_SAMPLECOUNT_2)) samples_ = SDL_GPU_SAMPLECOUNT_2;
     // Cull: the voxel model and cube are closed meshes with CCW outward faces. The procedural
     // animation never mirrors geometry, so back-face culling is safe.
     pZombie_ = makePipeline("zombie", "zombie", true, false, true);
@@ -441,7 +443,7 @@ bool Renderer::shadowView(const Camera& cam, float aspect, const RenderSettings&
     // maps of the two keys around the clock (shadowBlend). The two keys live in the two layers of the map (key parity);
     // the frames alternate which layer is re-rendered (re-fitted to the camera, texel-snapped), so the cost stays one
     // shadow pass per frame and a layer is at most one frame old.
-    const int layer = (int)(shadowFrame_ & 1u);
+    const int layer = rs.shadowSingle ? 0 : (int)(shadowFrame_ & 1u);   // [UI GFX HOOK] Low: one layer
     const int key = shadowKeyFor(rs.tod.hours, layer);
     TimeOfDaySettings qt = rs.tod;
     qt.hours = std::fmod((float)key * kShadowKeyH, 24.f);
@@ -728,8 +730,11 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
     fu.todP = {tl.night, 1.f + 0.6f * tl.night, tl.moon ? 1.f : 0.f, rs.tod.hours};
     M4 lightVP;
     float texelM = 0.1f;
-    const bool shadowMap = shadowView(cam, (float)w / (float)h, rs, lightVP, &texelM);
-    const int shLayer = (int)(shadowFrame_ & 1u);
+    const bool shadowOn = shadowView(cam, (float)w / (float)h, rs, lightVP, &texelM);
+    const int shLayer = rs.shadowSingle ? 0 : (int)(shadowFrame_ & 1u);
+    // [UI GFX HOOK] Low: the depth pass every shadowEvery frames; in between the last map is sampled as it is
+    const bool shadowStale = shadowOn && rs.shadowEvery > 1 && (shadowFrame_ % (uint64_t)rs.shadowEvery) != 0 && layerKey_[shLayer] >= 0;
+    const bool shadowMap = shadowOn && !shadowStale;
     if (shadowMap) {
         layerKey_[shLayer] = shadowKeyFor(rs.tod.hours, shLayer);
         layerVP_[shLayer] = lightVP;
@@ -742,6 +747,7 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
         int la = n & 1, lb = n1 & 1;
         float wb = f;
         if (!va || !vb) { la = lb = shLayer; wb = 0.f; }   // a key not rendered yet (clock jump, first frames): this frame's map only
+        if (rs.shadowSingle) { la = lb = 0; wb = 0.f; }   // [UI GFX HOOK] Low: the one layer
         std::memcpy(fu.shadowVP, layerVP_[la].m, sizeof(fu.shadowVP));
         std::memcpy(fu.shadowVP2, layerVP_[lb].m, sizeof(fu.shadowVP2));
         fu.shadowP2 = {wb, (float)la, (float)lb, 0.f};
@@ -759,7 +765,7 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
                      rs.cloudHeight};
         fu.cloudW = {cloudOff_[0], cloudOff_[1], 0.f, 0.f};
     }
-    fu.shadowP = {shadowMap ? 1.f : 0.f, texelM, 3e-5f, std::max(0.25f, rs.shadowSoftness) / (float)std::max(1u, shadowSize_)};
+    fu.shadowP = {shadowOn ? 1.f : 0.f, texelM, 3e-5f, std::max(0.25f, rs.shadowSoftness) / (float)std::max(1u, shadowSize_)};
     if (rs.studioLighting) {   // neutral studio close to Zombie Lab's "Neutral" mode (sage backdrop, warm key)
         V3 key = normalize(V3{0.47f, 0.76f, 0.40f});
         fu.sunDir = {key.x, key.y, key.z, 0};

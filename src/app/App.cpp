@@ -113,6 +113,8 @@ bool App::init() {
     }
     if (!s_.sim.init(s_.gpu, s_.params, s_.sandbox)) return false;
     loadingFrame(0.68f, "Grinding the lenses");   // [UI LOADING HOOK]
+    // [UI GFX HOOK] MSAA from the saved graphics preset (windowed game; headless keeps the 4x default)
+    if (s_.window && o.game) s_.renderer.msaaWanted = game::gfxMsaa(game::savedGfxPreset());
     if (!s_.renderer.init(s_.gpu, s_.zombieModel, s_.sandbox, s_.params, swapFmt)) return false;
     if (!s_.chars.init(s_.gpu, s_.params, dataPath("assets/characters/zombie_parts.ttzc"), (uint32_t)s_.params.visibleCharacterCapacity)) return false;
     s_.sim.setExtraReadback(s_.chars.counters(), 48 * 4);
