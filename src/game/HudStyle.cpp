@@ -237,7 +237,7 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     dl->PushClipRect(ImVec2(cr.x - m, cr.y - m), ImVec2(cr.z + m, cr.w + m), false);
     auto checkClip = [&](ImVec2 p0, ImVec2 p1, const char* what) {
         static int warned = 0;
-        if (warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
+        if (!ImGui::IsWindowAppearing() && warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
             ++warned; std::fprintf(stderr, "hud: WARNING %s badge clipped at (%.0f, %.0f)\n", what, p0.x, p0.y);
         }
     };
