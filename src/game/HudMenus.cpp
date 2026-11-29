@@ -212,7 +212,8 @@ std::string GameUI::settingsText(const AppState& app) const {
     o << "],\n  \"mute\": [";
     for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << (busMute_[k] ? 1 : 0);
     o << "],\n  \"uiScale\": " << uiScaleUser_ << ",\n  \"dof\": " << (app.renderSettings.tiltShift ? 1 : 0)
-      << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0) << "\n}\n";
+      << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0)
+      << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
     return o.str();
 }
 static void applyAudio(const float* vol, const bool* mute) {
@@ -248,6 +249,8 @@ void GameUI::loadSettings(AppState& app) {
     if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
     app.renderSettings.tiltShift = num("dof", app.renderSettings.tiltShift ? 1.f : 0.f) > 0.5f;
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
+    tipsOff_ = num("tips", 1.f) < 0.5f;
+    tipsSeen_ = (uint32_t)std::max(0.f, num("tipsSeen", 0.f));
     settingsSnap_ = settingsText(app);
     std::printf("settings: loaded %s\n", path.c_str());
 }
@@ -263,6 +266,10 @@ void GameUI::saveSettings(AppState& app) {
 void GameUI::drawMenus(AppState& app) {
     if (!settingsLoaded_ && app.window) loadSettings(app);
     if (app.window && settingsLoaded_ && (pauseMenu_ || mainMenu_) && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
+    {   // tips seen during play are saved too (writes only when the text changed)
+        static double lastSave = 0.0;
+        if (app.window && settingsLoaded_ && ImGui::GetTime() - lastSave > 5.0) { lastSave = ImGui::GetTime(); saveSettings(app); }
+    }
     // the main menu: once at the start of a windowed game (app.window null = headless: never; --skip-menu: never)
     if (!mainMenuDone_) { mainMenuDone_ = true; if (app.window && !app.opt.skipMenu) { mainMenu_ = true; menuConfirm_ = 0; pausePage_ = 0; } }
     app.menuDrift = mainMenu_ && app.window;   // [UI MENU HOOK] App: slow camera orbit, no camera input
@@ -472,6 +479,9 @@ void GameUI::drawMenus(AppState& app) {
         sy += rowH;
         label("Cloud shadows");
         if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; audio::ui("ui_select"); }
+        sy += rowH;
+        label("First-play tips");
+        if (toggle(dl, "##set_tips", cx + labelW - 4 * mS, sy - 1 * mS, !tipsOff_)) { tipsOff_ = !tipsOff_; if (!tipsOff_) { tipsSeen_ = 0; tipCur_ = -1; } audio::ui("ui_select"); }   // on again: replay all tips
         sy += rowH + 13 * mS;
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
     }

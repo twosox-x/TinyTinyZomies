@@ -741,22 +741,69 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         }
     }
     ImGui::End();
-    // ---- owner R16 #9 first-play tip strip: top centre under the clock line, clear of the alert column; cycles every
-    // 12 s for the first 3 minutes of game time or until dismissed. Never in headless runs (captures unchanged).
-    if (!app.window) return;
-    static bool tipsDismissed = false; static double tipsLastT = -1.0;
-    if (ctx.time + 1e-6 < tipsLastT) tipsDismissed = false;   // new game: tips again
-    tipsLastT = ctx.time;
-    const double tipsFor = 180.0, tipEvery = 12.0;
-    if (tipsDismissed || ctx.time >= tipsFor || tool_ != Tool::Select) return;   // the placement banner owns this spot
-    static const char* const kTips[3] = {
-        "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street.",
-        "*Earn money:* build walls (*Structures*, engineers) to enclose an area; cleared, enclosed ground pays *income* every minute.",
-        "Kills pay a *bounty*. Keep squads supplied: *ammo containers* and *drops* in *Supplies*.",
+    // ---- first-play tips (owner R16 #9 + onboarding): CONTEXTUAL. Each tip appears when its situation first comes up
+    // (no squad yet, nothing selected, never moved, low ammo, no income, a Humvee to board, a squad aboard, a building),
+    // stays at least a few seconds, and is marked seen once done (or after ~18 s). Seen tips are saved in settings.json
+    // (HudMenus.cpp), so each shows once per player. The x hides the current tip; "Tips" in Settings turns them off.
+    // Windowed only (headless captures unchanged) unless a script forces them ('ui tips on').
+    if ((!app.window && !tipsForce_) || tipsOff_ || tool_ != Tool::Select) return;   // the placement banner owns this spot
+    static const char* const kTips[8] = {
+        "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street or a flat roof.",
+        "*Select a squad:* click its marker, or press *Ctrl+1*.",
+        "*Move:* right-click the ground. *P* switches the pace (auto, run, walk).",
+        "*Low on ammo:* drop an *ammo crate* near the squad (*Supplies*), or park it at an *ammo container*.",
+        "*Earn more:* engineers build *walls* around an area; once it is cleared, it pays *income* every minute.",
+        "*Humvee:* hover it with a squad selected and click *Board*. Right-click the ground to drive.",
+        "*Unload:* click seats in the vehicle panel to choose who gets out, then *Unload*.",
+        "*Garrison:* click a building, then send the selected squad in (*G*). Upgrade its doors and windows.",
     };
-    const int tipIdx = (int)(ctx.time / tipEvery) % 3;
-    const float phase = (float)std::fmod(ctx.time, tipEvery);
-    const float tipA = std::clamp(std::min(phase, (float)tipEvery - phase) / 0.4f, 0.f, 1.f) * std::clamp((float)(tipsFor - ctx.time) / 1.f, 0.f, 1.f);
+    const SoldierPool* SP = ctx.soldiers;
+    int nSquads = 0, nMoved = 0; bool lowAmmo = false;
+    if (ctx.squads && SP) for (const Squad& q : ctx.squads->squads) {
+        if (ctx.squads->aliveMembers(q, *SP) <= 0) continue;
+        ++nSquads; nMoved += q.order.serial > 0 ? 1 : 0;
+        if (!q.deploying && ctx.cfg && squadAmmo(q, *SP, *ctx.cfg).state >= 2) lowAmmo = true;
+    }
+    const bool anySel = !sel_.squads.empty();
+    bool selAboard = false, humvee = false;
+    if (ctx.vehicles) {
+        for (const GameVehicle& g : ctx.vehicles->all()) humvee = humvee || g.phase == VehiclePhase::Ready;
+        for (const SquadId& id : sel_.squads) selAboard = selAboard || ctx.vehicles->vehicleOf(id) >= 0;
+    }
+    const bool noTerritory = !ctx.territory || ctx.territory->controlledArea() < 1.f;
+    auto want = [&](int k) {   // situation for tip k is current
+        switch (k) {
+        case 0: return nSquads == 0;
+        case 1: return nSquads > 0 && !anySel;
+        case 2: return anySel && nMoved == 0;
+        case 3: return lowAmmo;
+        case 4: return ctx.time > 60.0 && noTerritory;
+        case 5: return humvee && anySel && !selAboard;
+        case 6: return selAboard;
+        case 7: return ctx.time > 120.0 && anySel && !selAboard;
+        default: return false;
+        }
+    };
+    auto done = [&](int k) {   // the player did it
+        switch (k) {
+        case 0: return nSquads > 0;
+        case 1: return anySel;
+        case 2: return nMoved > 0;
+        case 4: return !noTerritory;
+        case 5: return selAboard;
+        default: return false;
+        }
+    };
+    const double nowT = ImGui::GetTime();
+    if (tipCur_ >= 0) {
+        const double shown = nowT - tipShownAt_;
+        if ((done(tipCur_) && shown > 3.0) || shown > 18.0) { tipsSeen_ |= 1u << tipCur_; tipCur_ = -1; }
+    }
+    if (tipCur_ < 0)
+        for (int k = 0; k < 8; ++k) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }
+    if (tipCur_ < 0) return;
+    const int tipIdx = tipCur_;
+    const float tipA = std::clamp((float)(nowT - tipShownAt_) / 0.35f, 0.f, 1.f);   // fade in
     const float alertX0 = W - 12 * S - std::min(hudsz::noticeW * S, W * 0.42f) - 8 * S;
     const float stripH = 26 * S, padX = 10 * S, icW = 18 * S, closeW = 20 * S;
     float tpx = 12.5f;
@@ -777,19 +824,19 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         hs::icon(dl, "info", ImVec2(sx + padX + 7 * S, cy), 14 * S, withA(kKhaki, tipA), true);
         const ImVec2 th = tsize(tpx, "Ag");
         richText(dl, sx + padX + icW, cy - th.y * 0.5f, tpx, kTips[tipIdx], withA(kSand, tipA), withA(kKhaki, tipA));
-        // three dots: which tip of the three
-        for (int k = 0; k < 3; ++k)
-            dl->AddCircleFilled(ImVec2(sx + padX + 3 * S + k * 4.5f * S, sb.y - 3 * S), 1.3f * S, k == tipIdx ? kKhaki : kFaint, 8);
+        // progress dots: tips already seen are gold
+        for (int k = 0; k < 8; ++k)
+            dl->AddCircleFilled(ImVec2(sx + padX + 3 * S + k * 4.5f * S, sb.y - 3 * S), 1.2f * S, (tipsSeen_ & (1u << k)) || k == tipIdx ? kKhaki : kFaint, 8);
         const ImVec2 xa(sb.x - closeW - 4 * S, sa.y), xb(sb.x, sb.y);
         bool xh = false;
-        if (hit("##tips_close", xa, xb, &xh)) { tipsDismissed = true; audio::ui("ui_select"); }   // [UI SOUND via D's audio::ui]
+        if (hit("##tips_close", xa, xb, &xh)) { tipsSeen_ |= 1u << tipIdx; tipCur_ = -1; audio::ui("ui_select"); }   // [UI SOUND via D's audio::ui]
         hoverSound(ImGui::GetID("##tips_close"), xh);
         const ImVec2 xc((xa.x + xb.x) * 0.5f, cy);
         const float r = 3.5f * S;
         const ImU32 xcol = xh ? kSand : kDim;
         dl->AddLine(ImVec2(xc.x - r, xc.y - r), ImVec2(xc.x + r, xc.y + r), xcol, 1.6f * S);
         dl->AddLine(ImVec2(xc.x - r, xc.y + r), ImVec2(xc.x + r, xc.y - r), xcol, 1.6f * S);
-        if (xh) { tipBegin(); ImGui::TextUnformatted("Hide tips"); ImGui::TextColored(v4(kDim), "They also go away after the first few minutes."); tipEnd(); }
+        if (xh) { tipBegin(); ImGui::TextUnformatted("Got it"); ImGui::TextColored(v4(kDim), "Each tip shows once. Turn tips off in Settings."); tipEnd(); }
     }
     ImGui::End();
 }
@@ -1402,7 +1449,30 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
 // ---- vehicle panel (14f Humvee): above the selection when the selected squad rides / boards a vehicle -------------
 // Humvee token with an HP ring, phase + drive mode, 6 crew seats (driver first), Fast / Quiet, Unload. Fixed size.
 void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueue& out) {
-    (void)app;
+    // incoming Humvee drops: a pulsing landing ring + a pin with the countdown at the drop zone (every frame, any selection)
+    if (ctx.vehicles) {
+        ImDrawList* bg = ImGui::GetBackgroundDrawList();
+        for (const GameVehicle& g : ctx.vehicles->all()) {
+            if (g.phase != VehiclePhase::Airdrop) continue;
+            float gx, gy, px, py;
+            if (!worldToScreen(app, g.dropAt, gx, gy) || !worldToScreen(app, g.dropAt + V3{0, 3.f, 0}, px, py)) continue;
+            const float tLeft = std::max(0.f, g.drop.touchdownT - g.dropT);
+            const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 5.f);
+            const float r = 22 * S + 4 * S * pulse;
+            bg->AddEllipse(ImVec2(gx, gy), ImVec2(r, r * 0.5f), withA(kKhaki, 0.55f + 0.35f * pulse), 0.f, 40, 2.f * S);
+            bg->AddLine(ImVec2(px, py + 12 * S), ImVec2(gx, gy), withA(kKhaki, 0.6f), 1.5f * S);
+            hs::Tok t; t.size = 26; t.round = true; t.ring = g.drop.touchdownT > 0.f ? std::clamp(1.f - tLeft / g.drop.touchdownT, 0.f, 1.f) : 1.f; t.ringCol = kKhaki;
+            hs::token(bg, ImVec2(px, py), t, "vehicle", S);
+            char lab[40];
+            if (g.drop.phase < 2) std::snprintf(lab, sizeof(lab), "Humvee in %d s", (int)std::ceil(tLeft));
+            else std::snprintf(lab, sizeof(lab), "Landing");
+            const ImVec2 ls = tsize(12.f, lab);
+            text(bg, px - ls.x * 0.5f, py - 13 * S - 4 * S - ls.y, kSand, 12.f, lab);
+            if (ImGui::IsMouseHoveringRect(ImVec2(px - 14 * S, py - 14 * S), ImVec2(px + 14 * S, py + 14 * S))) {
+                tipBegin(); ImGui::TextColored(v4(kSand), "Humvee airdrop"); ImGui::TextColored(v4(kDim), "Keep the landing zone clear. Board it once it is down."); tipEnd();
+            }
+        }
+    }
     if (!ctx.vehicles || sel_.squads.size() != 1) return;
     const int vid = ctx.vehicles->vehicleOf(sel_.squads[0]);
     if (vid < 0) return;
