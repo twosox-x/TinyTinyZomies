@@ -213,6 +213,18 @@ void NavGrid::computeMin5(int z0, int z1) {
 void NavGrid::computeRoof(int z0, int z1) {
     if (edgeD_.size() != h_.size()) return;
     const int R = (int)std::ceil(kRoofScan / cell_);
+    // distance from a cell centre to the (di, dj) cell square: a table per window cell size (same float expression)
+    const int D = 2 * R + 1;
+    if (roofDR_ != R || roofDCell_ != cell_ || roofD_.size() != (size_t)D * D) {
+        roofDR_ = R; roofDCell_ = cell_;
+        roofD_.resize((size_t)D * D);
+        for (int dj = -R; dj <= R; ++dj)
+            for (int di = -R; di <= R; ++di) {
+                const float ax = std::max(0.f, (float)std::abs(di) - 0.5f), az = std::max(0.f, (float)std::abs(dj) - 0.5f);
+                roofD_[(size_t)(dj + R) * D + (size_t)(di + R)] = cell_ * std::sqrt(ax * ax + az * az);
+            }
+    }
+    const float* dTab = roofD_.data();
     for (int j = std::max(0, z0); j < std::min(gh_, z1); ++j)
         for (int i = 0; i < gw_; ++i) {
             const size_t c = (size_t)j * gw_ + i;
@@ -226,8 +238,7 @@ void NavGrid::computeRoof(int z0, int z1) {
                         if (x < 0 || z < 0 || x >= gw_ || z >= gh_) continue;
                         const size_t b = (size_t)z * gw_ + x;
                         if (island_[b] == I) continue;
-                        const float ax = std::max(0.f, (float)std::abs(di) - 0.5f), az = std::max(0.f, (float)std::abs(dj) - 0.5f);
-                        const float d = cell_ * std::sqrt(ax * ax + az * az);
+                        const float d = dTab[(size_t)(dj + R) * D + (size_t)(di + R)];
                         if (d >= e && d >= o) continue;
                         const float hb = h_[b];
                         const bool edge = hb < y - 1.5f || (hb > y - stepUp_ && min5_[b] < y - 1.5f);
