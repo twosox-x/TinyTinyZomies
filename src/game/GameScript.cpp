@@ -25,6 +25,8 @@ bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // [GIANT ASSETS]
 // GAME_DESIGN 14e rooftops (RoofScript.cpp)
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
@@ -311,6 +313,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
+    if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
@@ -805,6 +808,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!serr.empty()) bad(serr.c_str());
         } else if (std::string verr2; vehicleVerb(world, L, verr2)) {   // [VEHICLES HOOK] 14f verbs (VehiclesGame.cpp)
             if (!verr2.empty()) bad(verr2.c_str());
+        } else if (std::string gerr; giantVerb(world, L, gerr)) {   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+            if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)

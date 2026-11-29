@@ -1,0 +1,4000 @@
+{
+ "format": "TTZM",
+ "version": 1,
+ "source": "tools/giant_lab/giant_model.js",
+ "clipSource": "tools/giant_lab/giant_scene.js",
+ "doc": "docs/GIANTS_APPROVED.md",
+ "note": "positions in metres, model space, rest pose; Y up, front +Z, left +X; each part's mesh is relative to its pivot. giant_tN = body parts + sac parts (sac = index); giant_tN_damaged = body parts only (the healthy sacs are drawn with it)",
+ "palette": [
+  {
+   "name": "gBlotch",
+   "rgb": "#6e5961",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gHaz",
+   "rgb": "#c39d2a",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gSkin2",
+   "rgb": "#6f7b45",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gHazDirty",
+   "rgb": "#7f6c2c",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gHazStrip",
+   "rgb": "#b4b4a6",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "gSkin",
+   "rgb": "#7d8a4f",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gBurn",
+   "rgb": "#2f2c25",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "gRaw",
+   "rgb": "#7a2f2e",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gVein",
+   "rgb": "#9ad62c",
+   "flags": 1,
+   "noise": 0.04
+  },
+  {
+   "name": "gInflamed",
+   "rgb": "#8a4f4a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gSacSkin",
+   "rgb": "#556b1e",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gRawDark",
+   "rgb": "#4f1f24",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "gMouth",
+   "rgb": "#1a0f10",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "gTeeth",
+   "rgb": "#c4b994",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "gEye",
+   "rgb": "#eaff6a",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "gNail",
+   "rgb": "#3e3530",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "gBone",
+   "rgb": "#d3caaf",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "gShade",
+   "rgb": "#535b35",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gSacGlow",
+   "rgb": "#d0f53c",
+   "flags": 1,
+   "noise": 0.05
+  },
+  {
+   "name": "gSacVein",
+   "rgb": "#3c4a16",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "gSacHot",
+   "rgb": "#f4ff9a",
+   "flags": 1,
+   "noise": 0.03
+  },
+  {
+   "name": "gSkinB",
+   "rgb": "#5f6944",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gSkinB2",
+   "rgb": "#535c3c",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gBlotchB",
+   "rgb": "#5a4652",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gSkinC",
+   "rgb": "#8b8a4a",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gSkinC2",
+   "rgb": "#7b7a41",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "gBlotchC",
+   "rgb": "#7a5f54",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gCore",
+   "rgb": "#e9ff7a",
+   "flags": 1,
+   "noise": 0.05
+  }
+ ],
+ "vertexCount": 3002178,
+ "models": [
+  {
+   "name": "giant_t1",
+   "label": "Giant Hulk (5.25 m)",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 0,
+     "count": 11598,
+     "rigid": true,
+     "voxels": 2195
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      2.625,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 11598,
+     "count": 27006,
+     "rigid": true,
+     "voxels": 5216
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      4.578488,
+      0.732558
+     ],
+     "unit": 0.094444,
+     "first": 38604,
+     "count": 3198,
+     "rigid": true,
+     "voxels": 543
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      1.434593,
+      4.212209,
+      0.274709
+     ],
+     "unit": 0.094444,
+     "first": 41802,
+     "count": 5172,
+     "rigid": true,
+     "voxels": 841
+    },
+    {
+     "name": "forearmL",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      1.770349,
+      2.991279,
+      0.488372
+     ],
+     "unit": 0.094444,
+     "first": 46974,
+     "count": 3642,
+     "rigid": true,
+     "voxels": 628
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.617733,
+      4.273256,
+      0.213663
+     ],
+     "unit": 0.094444,
+     "first": 50616,
+     "count": 6414,
+     "rigid": true,
+     "voxels": 1132
+    },
+    {
+     "name": "forearmR",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      -2.014535,
+      2.869186,
+      0.427326
+     ],
+     "unit": 0.094444,
+     "first": 57030,
+     "count": 6840,
+     "rigid": true,
+     "voxels": 1277
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 63870,
+     "count": 5958,
+     "rigid": true,
+     "voxels": 1142
+    },
+    {
+     "name": "shinL",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      1.22093,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 69828,
+     "count": 4128,
+     "rigid": true,
+     "voxels": 741
+    },
+    {
+     "name": "footL",
+     "parent": 8,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      0.305233,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 73956,
+     "count": 2256,
+     "rigid": true,
+     "voxels": 342
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 76212,
+     "count": 6252,
+     "rigid": true,
+     "voxels": 1142
+    },
+    {
+     "name": "shinR",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      1.22093,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 82464,
+     "count": 4068,
+     "rigid": true,
+     "voxels": 751
+    },
+    {
+     "name": "footR",
+     "parent": 11,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      0.305233,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 86532,
+     "count": 2118,
+     "rigid": true,
+     "voxels": 311
+    },
+    {
+     "name": "sac0",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0.602364,
+      4.896156,
+      -1.397675
+     ],
+     "unit": 0.094444,
+     "first": 88650,
+     "count": 2154,
+     "rigid": true,
+     "voxels": 323,
+     "sac": 0
+    },
+    {
+     "name": "sac1",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -0.817915,
+      4.250492,
+      -1.288095
+     ],
+     "unit": 0.094444,
+     "first": 90804,
+     "count": 1764,
+     "rigid": true,
+     "voxels": 247,
+     "sac": 1
+    },
+    {
+     "name": "sac2",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0.984509,
+      2.849892,
+      0.849769
+     ],
+     "unit": 0.094444,
+     "first": 92568,
+     "count": 948,
+     "rigid": true,
+     "voxels": 142,
+     "sac": 2
+    },
+    {
+     "name": "sac3",
+     "parent": 6,
+     "slot": null,
+     "pivot": [
+      -2.642264,
+      2.009197,
+      0.33291
+     ],
+     "unit": 0.094444,
+     "first": 93516,
+     "count": 1590,
+     "rigid": true,
+     "voxels": 194,
+     "sac": 3
+    },
+    {
+     "name": "sac4",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      1.475135,
+      1.827664,
+      0.577441
+     ],
+     "unit": 0.094444,
+     "first": 95106,
+     "count": 990,
+     "rigid": true,
+     "voxels": 130,
+     "sac": 4
+    },
+    {
+     "name": "sac5",
+     "parent": 2,
+     "slot": null,
+     "pivot": [
+      0.348565,
+      5.137989,
+      1.030773
+     ],
+     "unit": 0.094444,
+     "first": 96096,
+     "count": 408,
+     "rigid": true,
+     "voxels": 42,
+     "sac": 5
+    },
+    {
+     "name": "sac6",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.725233,
+      4.933643,
+      -0.148948
+     ],
+     "unit": 0.094444,
+     "first": 96504,
+     "count": 1080,
+     "rigid": true,
+     "voxels": 154,
+     "sac": 6
+    }
+   ],
+   "sockets": [],
+   "triangles": 32528,
+   "height": 5.25,
+   "anchor": "ground"
+  },
+  {
+   "name": "giant_t1_damaged",
+   "label": "Giant Hulk (5.25 m), damaged",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 97584,
+     "count": 11808,
+     "rigid": true,
+     "voxels": 2172
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      2.625,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 109392,
+     "count": 27498,
+     "rigid": true,
+     "voxels": 5136
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      4.578488,
+      0.732558
+     ],
+     "unit": 0.094444,
+     "first": 136890,
+     "count": 3474,
+     "rigid": true,
+     "voxels": 532
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      1.434593,
+      4.212209,
+      0.274709
+     ],
+     "unit": 0.094444,
+     "first": 140364,
+     "count": 5298,
+     "rigid": true,
+     "voxels": 827
+    },
+    {
+     "name": "forearmL",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      1.770349,
+      2.991279,
+      0.488372
+     ],
+     "unit": 0.094444,
+     "first": 145662,
+     "count": 3720,
+     "rigid": true,
+     "voxels": 619
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.617733,
+      4.273256,
+      0.213663
+     ],
+     "unit": 0.094444,
+     "first": 149382,
+     "count": 6486,
+     "rigid": true,
+     "voxels": 1124
+    },
+    {
+     "name": "forearmR",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      -2.014535,
+      2.869186,
+      0.427326
+     ],
+     "unit": 0.094444,
+     "first": 155868,
+     "count": 7008,
+     "rigid": true,
+     "voxels": 1267
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 162876,
+     "count": 6150,
+     "rigid": true,
+     "voxels": 1137
+    },
+    {
+     "name": "shinL",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      1.22093,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 169026,
+     "count": 4374,
+     "rigid": true,
+     "voxels": 729
+    },
+    {
+     "name": "footL",
+     "parent": 8,
+     "slot": null,
+     "pivot": [
+      0.885174,
+      0.305233,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 173400,
+     "count": 2292,
+     "rigid": true,
+     "voxels": 323
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      2.258721,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 175692,
+     "count": 6402,
+     "rigid": true,
+     "voxels": 1126
+    },
+    {
+     "name": "shinR",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      1.22093,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 182094,
+     "count": 4122,
+     "rigid": true,
+     "voxels": 744
+    },
+    {
+     "name": "footR",
+     "parent": 11,
+     "slot": null,
+     "pivot": [
+      -0.885174,
+      0.305233,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 186216,
+     "count": 2106,
+     "rigid": true,
+     "voxels": 292
+    }
+   ],
+   "sockets": [],
+   "triangles": 30246,
+   "height": 5.25,
+   "anchor": "ground"
+  },
+  {
+   "name": "giant_t2",
+   "label": "Giant Behemoth (10.5 m)",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 188322,
+     "count": 27324,
+     "rigid": true,
+     "voxels": 5491
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      4.883721,
+      -3.174419
+     ],
+     "unit": 0.094444,
+     "first": 215646,
+     "count": 118614,
+     "rigid": true,
+     "voxels": 21215
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      7.203488,
+      3.296512
+     ],
+     "unit": 0.094444,
+     "first": 334260,
+     "count": 9816,
+     "rigid": true,
+     "voxels": 2717
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      3.296512,
+      8.05814,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 344076,
+     "count": 23514,
+     "rigid": true,
+     "voxels": 5223
+    },
+    {
+     "name": "forearmL",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      3.296512,
+      4.883721,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 367590,
+     "count": 24630,
+     "rigid": true,
+     "voxels": 5408
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -3.296512,
+      8.05814,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 392220,
+     "count": 24270,
+     "rigid": true,
+     "voxels": 5191
+    },
+    {
+     "name": "forearmR",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      -3.296512,
+      4.883721,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 416490,
+     "count": 24192,
+     "rigid": true,
+     "voxels": 5430
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 440682,
+     "count": 14994,
+     "rigid": true,
+     "voxels": 3190
+    },
+    {
+     "name": "shinL",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      2.197674,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 455676,
+     "count": 10674,
+     "rigid": true,
+     "voxels": 2174
+    },
+    {
+     "name": "footL",
+     "parent": 8,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      0.488372,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 466350,
+     "count": 4650,
+     "rigid": true,
+     "voxels": 1040
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 471000,
+     "count": 14544,
+     "rigid": true,
+     "voxels": 3188
+    },
+    {
+     "name": "shinR",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      2.197674,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 485544,
+     "count": 10164,
+     "rigid": true,
+     "voxels": 2110
+    },
+    {
+     "name": "footR",
+     "parent": 11,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      0.488372,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 495708,
+     "count": 5106,
+     "rigid": true,
+     "voxels": 1061
+    },
+    {
+     "name": "sac0",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      10.373523,
+      -1.314795
+     ],
+     "unit": 0.094444,
+     "first": 500814,
+     "count": 5736,
+     "rigid": true,
+     "voxels": 1960,
+     "sac": 0
+    },
+    {
+     "name": "sac1",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      1.391192,
+      10.436844,
+      -0.48058
+     ],
+     "unit": 0.094444,
+     "first": 506550,
+     "count": 4746,
+     "rigid": true,
+     "voxels": 1584,
+     "sac": 1
+    },
+    {
+     "name": "sac2",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.353492,
+      10.501688,
+      1.016529
+     ],
+     "unit": 0.094444,
+     "first": 511296,
+     "count": 4674,
+     "rigid": true,
+     "voxels": 1608,
+     "sac": 2
+    },
+    {
+     "name": "sac3",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      8.582599,
+      -3.583363
+     ],
+     "unit": 0.094444,
+     "first": 515970,
+     "count": 3546,
+     "rigid": true,
+     "voxels": 1160,
+     "sac": 3
+    },
+    {
+     "name": "sac4",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      2.15899,
+      9.154247,
+      2.026432
+     ],
+     "unit": 0.094444,
+     "first": 519516,
+     "count": 3840,
+     "rigid": true,
+     "voxels": 1288,
+     "sac": 4
+    },
+    {
+     "name": "sac5",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.832305,
+      8.486994,
+      -2.007384
+     ],
+     "unit": 0.094444,
+     "first": 523356,
+     "count": 4008,
+     "rigid": true,
+     "voxels": 1376,
+     "sac": 5
+    },
+    {
+     "name": "sac6",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -3.206663,
+      6.277643,
+      -0.543337
+     ],
+     "unit": 0.094444,
+     "first": 527364,
+     "count": 3354,
+     "rigid": true,
+     "voxels": 1160,
+     "sac": 6
+    },
+    {
+     "name": "sac7",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      4.057661,
+      -0.781533
+     ],
+     "unit": 0.094444,
+     "first": 530718,
+     "count": 7260,
+     "rigid": true,
+     "voxels": 2600,
+     "sac": 7
+    },
+    {
+     "name": "sac8",
+     "parent": 4,
+     "slot": null,
+     "pivot": [
+      4.726273,
+      3.619219,
+      1.382986
+     ],
+     "unit": 0.094444,
+     "first": 537978,
+     "count": 2352,
+     "rigid": true,
+     "voxels": 848,
+     "sac": 8
+    },
+    {
+     "name": "sac9",
+     "parent": 6,
+     "slot": null,
+     "pivot": [
+      -4.733783,
+      4.11556,
+      1.227919
+     ],
+     "unit": 0.094444,
+     "first": 540330,
+     "count": 2844,
+     "rigid": true,
+     "voxels": 880,
+     "sac": 9
+    },
+    {
+     "name": "sac10",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      2.806624,
+      3.249384,
+      -4.185363
+     ],
+     "unit": 0.094444,
+     "first": 543174,
+     "count": 1662,
+     "rigid": true,
+     "voxels": 584,
+     "sac": 10
+    },
+    {
+     "name": "sac11",
+     "parent": 2,
+     "slot": null,
+     "pivot": [
+      -0.89616,
+      7.837981,
+      3.905436
+     ],
+     "unit": 0.094444,
+     "first": 544836,
+     "count": 1482,
+     "rigid": true,
+     "voxels": 424,
+     "sac": 11
+    }
+   ],
+   "sockets": [],
+   "triangles": 119332,
+   "height": 10.5,
+   "anchor": "ground"
+  },
+  {
+   "name": "giant_t2_damaged",
+   "label": "Giant Behemoth (10.5 m), damaged",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 546318,
+     "count": 29790,
+     "rigid": true,
+     "voxels": 5471
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      4.883721,
+      -3.174419
+     ],
+     "unit": 0.094444,
+     "first": 576108,
+     "count": 125820,
+     "rigid": true,
+     "voxels": 21131
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      7.203488,
+      3.296512
+     ],
+     "unit": 0.094444,
+     "first": 701928,
+     "count": 10776,
+     "rigid": true,
+     "voxels": 2702
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      3.296512,
+      8.05814,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 712704,
+     "count": 26226,
+     "rigid": true,
+     "voxels": 5199
+    },
+    {
+     "name": "forearmL",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      3.296512,
+      4.883721,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 738930,
+     "count": 27456,
+     "rigid": true,
+     "voxels": 5379
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -3.296512,
+      8.05814,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 766386,
+     "count": 26028,
+     "rigid": true,
+     "voxels": 5180
+    },
+    {
+     "name": "forearmR",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      -3.296512,
+      4.883721,
+      1.587209
+     ],
+     "unit": 0.094444,
+     "first": 792414,
+     "count": 26652,
+     "rigid": true,
+     "voxels": 5416
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 819066,
+     "count": 16674,
+     "rigid": true,
+     "voxels": 3156
+    },
+    {
+     "name": "shinL",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      2.197674,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 835740,
+     "count": 11700,
+     "rigid": true,
+     "voxels": 2154
+    },
+    {
+     "name": "footL",
+     "parent": 8,
+     "slot": null,
+     "pivot": [
+      1.587209,
+      0.488372,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 847440,
+     "count": 5436,
+     "rigid": true,
+     "voxels": 1033
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      4.151163,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 852876,
+     "count": 16470,
+     "rigid": true,
+     "voxels": 3154
+    },
+    {
+     "name": "shinR",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      2.197674,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 869346,
+     "count": 11262,
+     "rigid": true,
+     "voxels": 2094
+    },
+    {
+     "name": "footR",
+     "parent": 11,
+     "slot": null,
+     "pivot": [
+      -1.587209,
+      0.488372,
+      -3.662791
+     ],
+     "unit": 0.094444,
+     "first": 880608,
+     "count": 5496,
+     "rigid": true,
+     "voxels": 1058
+    }
+   ],
+   "sockets": [],
+   "triangles": 113262,
+   "height": 10.5,
+   "anchor": "ground"
+  },
+  {
+   "name": "giant_t3",
+   "label": "Giant Colossus (21 m)",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 886104,
+     "count": 96264,
+     "rigid": true,
+     "voxels": 33243
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      9.27907,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 982368,
+     "count": 346368,
+     "rigid": true,
+     "voxels": 112238
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      17.825581,
+      1.709302
+     ],
+     "unit": 0.094444,
+     "first": 1328736,
+     "count": 23964,
+     "rigid": true,
+     "voxels": 9022
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -7.081395,
+      17.093023,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1352700,
+     "count": 65820,
+     "rigid": true,
+     "voxels": 20975
+    },
+    {
+     "name": "forearmR",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      -8.302326,
+      11.476744,
+      0.976744
+     ],
+     "unit": 0.094444,
+     "first": 1418520,
+     "count": 50022,
+     "rigid": true,
+     "voxels": 17258
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      6.837209,
+      17.093023,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1468542,
+     "count": 28392,
+     "rigid": true,
+     "voxels": 8374
+    },
+    {
+     "name": "forearmL",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      7.569767,
+      13.430233,
+      1.953488
+     ],
+     "unit": 0.094444,
+     "first": 1496934,
+     "count": 16758,
+     "rigid": true,
+     "voxels": 4889
+    },
+    {
+     "name": "upperArmX",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      5.372093,
+      13.430233,
+      2.44186
+     ],
+     "unit": 0.094444,
+     "first": 1513692,
+     "count": 19026,
+     "rigid": true,
+     "voxels": 5483
+    },
+    {
+     "name": "forearmX",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      8.05814,
+      11.232558,
+      4.151163
+     ],
+     "unit": 0.094444,
+     "first": 1532718,
+     "count": 10428,
+     "rigid": true,
+     "voxels": 3597
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1543146,
+     "count": 54480,
+     "rigid": true,
+     "voxels": 17712
+    },
+    {
+     "name": "shinL",
+     "parent": 9,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      4.395349,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1597626,
+     "count": 46182,
+     "rigid": true,
+     "voxels": 14868
+    },
+    {
+     "name": "footL",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      0.976744,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1643808,
+     "count": 21462,
+     "rigid": true,
+     "voxels": 7956
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1665270,
+     "count": 54408,
+     "rigid": true,
+     "voxels": 18012
+    },
+    {
+     "name": "shinR",
+     "parent": 12,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      4.395349,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1719678,
+     "count": 44094,
+     "rigid": true,
+     "voxels": 14795
+    },
+    {
+     "name": "footR",
+     "parent": 13,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      0.976744,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1763772,
+     "count": 18234,
+     "rigid": true,
+     "voxels": 7636
+    },
+    {
+     "name": "sac0",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      2.161716,
+      20.307299,
+      -4.914722
+     ],
+     "unit": 0.094444,
+     "first": 1782006,
+     "count": 17190,
+     "rigid": true,
+     "voxels": 13716,
+     "sac": 0
+    },
+    {
+     "name": "sac1",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -3.146132,
+      18.02701,
+      -5.858858
+     ],
+     "unit": 0.094444,
+     "first": 1799196,
+     "count": 14508,
+     "rigid": true,
+     "voxels": 11232,
+     "sac": 1
+    },
+    {
+     "name": "sac2",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      4.776644,
+      15.515278,
+      -4.106246
+     ],
+     "unit": 0.094444,
+     "first": 1813704,
+     "count": 11244,
+     "rigid": true,
+     "voxels": 8613,
+     "sac": 2
+    },
+    {
+     "name": "sac3",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -5.040303,
+      14.628221,
+      -3.154996
+     ],
+     "unit": 0.094444,
+     "first": 1824948,
+     "count": 9336,
+     "rigid": true,
+     "voxels": 7587,
+     "sac": 3
+    },
+    {
+     "name": "sac4",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0.000684,
+      15.176988,
+      -5.337037
+     ],
+     "unit": 0.094444,
+     "first": 1834284,
+     "count": 12180,
+     "rigid": true,
+     "voxels": 9855,
+     "sac": 4
+    },
+    {
+     "name": "sac5",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -1.090269,
+      21.13831,
+      -1.104043
+     ],
+     "unit": 0.094444,
+     "first": 1846464,
+     "count": 9858,
+     "rigid": true,
+     "voxels": 7452,
+     "sac": 5
+    },
+    {
+     "name": "sac6",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      6.755881,
+      11.655236,
+      1.416495
+     ],
+     "unit": 0.094444,
+     "first": 1856322,
+     "count": 10428,
+     "rigid": true,
+     "voxels": 7857,
+     "sac": 6
+    },
+    {
+     "name": "sac7",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -6.390861,
+      9.904924,
+      3.235693
+     ],
+     "unit": 0.094444,
+     "first": 1866750,
+     "count": 8964,
+     "rigid": true,
+     "voxels": 6912,
+     "sac": 7
+    },
+    {
+     "name": "sac8",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      3.197996,
+      7.57705,
+      5.197569
+     ],
+     "unit": 0.094444,
+     "first": 1875714,
+     "count": 6648,
+     "rigid": true,
+     "voxels": 5265,
+     "sac": 8
+    },
+    {
+     "name": "sac9",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -7.238419,
+      20.39682,
+      -1.279659
+     ],
+     "unit": 0.094444,
+     "first": 1882362,
+     "count": 9762,
+     "rigid": true,
+     "voxels": 7803,
+     "sac": 9
+    },
+    {
+     "name": "sac10",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      7.534229,
+      19.637075,
+      -1.289721
+     ],
+     "unit": 0.094444,
+     "first": 1892124,
+     "count": 7098,
+     "rigid": true,
+     "voxels": 5049,
+     "sac": 10
+    },
+    {
+     "name": "sac11",
+     "parent": 2,
+     "slot": null,
+     "pivot": [
+      1.647466,
+      20.682861,
+      1.850763
+     ],
+     "unit": 0.094444,
+     "first": 1899222,
+     "count": 5838,
+     "rigid": true,
+     "voxels": 3942,
+     "sac": 11
+    },
+    {
+     "name": "sac12",
+     "parent": 2,
+     "slot": null,
+     "pivot": [
+      -1.901533,
+      19.841294,
+      1.584752
+     ],
+     "unit": 0.094444,
+     "first": 1905060,
+     "count": 4236,
+     "rigid": true,
+     "voxels": 2835,
+     "sac": 12
+    },
+    {
+     "name": "sac13",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      -9.886969,
+      14.644839,
+      -1.42341
+     ],
+     "unit": 0.094444,
+     "first": 1909296,
+     "count": 7938,
+     "rigid": true,
+     "voxels": 5994,
+     "sac": 13
+    },
+    {
+     "name": "sac14",
+     "parent": 4,
+     "slot": null,
+     "pivot": [
+      -11.141268,
+      8.055578,
+      1.022095
+     ],
+     "unit": 0.094444,
+     "first": 1917234,
+     "count": 10098,
+     "rigid": true,
+     "voxels": 7803,
+     "sac": 14
+    },
+    {
+     "name": "sac15",
+     "parent": 9,
+     "slot": null,
+     "pivot": [
+      7.120609,
+      6.501481,
+      0.890805
+     ],
+     "unit": 0.094444,
+     "first": 1927332,
+     "count": 7284,
+     "rigid": true,
+     "voxels": 5805,
+     "sac": 15
+    },
+    {
+     "name": "sac16",
+     "parent": 12,
+     "slot": null,
+     "pivot": [
+      -6.785686,
+      5.828871,
+      -1.317248
+     ],
+     "unit": 0.094444,
+     "first": 1934616,
+     "count": 6108,
+     "rigid": true,
+     "voxels": 4482,
+     "sac": 16
+    },
+    {
+     "name": "sac17",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      5.33487,
+      2.975611,
+      -2.802866
+     ],
+     "unit": 0.094444,
+     "first": 1940724,
+     "count": 4068,
+     "rigid": true,
+     "voxels": 3267,
+     "sac": 17
+    },
+    {
+     "name": "sac18",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      3.025112,
+      8.821226,
+      -3.868185
+     ],
+     "unit": 0.094444,
+     "first": 1944792,
+     "count": 7164,
+     "rigid": true,
+     "voxels": 5211,
+     "sac": 18
+    }
+   ],
+   "sockets": [],
+   "triangles": 355284,
+   "height": 21,
+   "anchor": "ground"
+  },
+  {
+   "name": "giant_t3_damaged",
+   "label": "Giant Colossus (21 m), damaged",
+   "class": "giant",
+   "parts": [
+    {
+     "name": "pelvis",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 1951956,
+     "count": 113274,
+     "rigid": true,
+     "voxels": 33070
+    },
+    {
+     "name": "torso",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      9.27907,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2065230,
+     "count": 391152,
+     "rigid": true,
+     "voxels": 111895
+    },
+    {
+     "name": "head",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      0,
+      17.825581,
+      1.709302
+     ],
+     "unit": 0.094444,
+     "first": 2456382,
+     "count": 29370,
+     "rigid": true,
+     "voxels": 8972
+    },
+    {
+     "name": "upperArmR",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      -7.081395,
+      17.093023,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2485752,
+     "count": 78012,
+     "rigid": true,
+     "voxels": 20875
+    },
+    {
+     "name": "forearmR",
+     "parent": 3,
+     "slot": null,
+     "pivot": [
+      -8.302326,
+      11.476744,
+      0.976744
+     ],
+     "unit": 0.094444,
+     "first": 2563764,
+     "count": 61296,
+     "rigid": true,
+     "voxels": 17182
+    },
+    {
+     "name": "upperArmL",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      6.837209,
+      17.093023,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2625060,
+     "count": 33240,
+     "rigid": true,
+     "voxels": 8339
+    },
+    {
+     "name": "forearmL",
+     "parent": 5,
+     "slot": null,
+     "pivot": [
+      7.569767,
+      13.430233,
+      1.953488
+     ],
+     "unit": 0.094444,
+     "first": 2658300,
+     "count": 19338,
+     "rigid": true,
+     "voxels": 4869
+    },
+    {
+     "name": "upperArmX",
+     "parent": 1,
+     "slot": null,
+     "pivot": [
+      5.372093,
+      13.430233,
+      2.44186
+     ],
+     "unit": 0.094444,
+     "first": 2677638,
+     "count": 21990,
+     "rigid": true,
+     "voxels": 5455
+    },
+    {
+     "name": "forearmX",
+     "parent": 7,
+     "slot": null,
+     "pivot": [
+      8.05814,
+      11.232558,
+      4.151163
+     ],
+     "unit": 0.094444,
+     "first": 2699628,
+     "count": 12306,
+     "rigid": true,
+     "voxels": 3584
+    },
+    {
+     "name": "thighL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2711934,
+     "count": 65310,
+     "rigid": true,
+     "voxels": 17655
+    },
+    {
+     "name": "shinL",
+     "parent": 9,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      4.395349,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2777244,
+     "count": 54834,
+     "rigid": true,
+     "voxels": 14793
+    },
+    {
+     "name": "footL",
+     "parent": 10,
+     "slot": null,
+     "pivot": [
+      4.151163,
+      0.976744,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2832078,
+     "count": 26964,
+     "rigid": true,
+     "voxels": 7890
+    },
+    {
+     "name": "thighR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      8.05814,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2859042,
+     "count": 65622,
+     "rigid": true,
+     "voxels": 17940
+    },
+    {
+     "name": "shinR",
+     "parent": 12,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      4.395349,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2924664,
+     "count": 52626,
+     "rigid": true,
+     "voxels": 14735
+    },
+    {
+     "name": "footR",
+     "parent": 13,
+     "slot": null,
+     "pivot": [
+      -4.151163,
+      0.976744,
+      0
+     ],
+     "unit": 0.094444,
+     "first": 2977290,
+     "count": 24888,
+     "rigid": true,
+     "voxels": 7581
+    }
+   ],
+   "sockets": [],
+   "triangles": 350074,
+   "height": 21,
+   "anchor": "ground"
+  }
+ ],
+ "giants": {
+  "anims": "giants_anims.bin",
+  "sampleRate": 30,
+  "dataOffsetBytes": 32,
+  "floatCount": 189588,
+  "animFormat": "TTZA v1: 32-byte header (magic, version, floatCount, clipCount, sampleRate), float32 frames; clip frame k at t = k * length / (frames - 1); linear",
+  "frameLayout": "root quat xyzw + root pos (death tilt about its pivot), then per animParts entry: local quat xyzw + local pos (m, from the parent pivot; the root part from the model root); sacs ride their host part at (pivot - host pivot)",
+  "tiers": [
+   {
+    "tier": 1,
+    "name": "Hulk",
+    "height": 5.25,
+    "S": 6.104651,
+    "prop": "giant_t1",
+    "damagedProp": "giant_t1_damaged",
+    "sacCount": 7,
+    "stats": {
+     "hp": 400,
+     "speed": 1.3,
+     "cycle": 1.7,
+     "attack": 2.2,
+     "splash": 3,
+     "unitDmg": 100,
+     "structDmg": 400,
+     "note": "proposal (UNAPPROVED numbers)"
+    },
+    "parts": [
+     {
+      "name": "pelvis",
+      "parent": null,
+      "pivot": [
+       0,
+       2.258721,
+       0
+      ],
+      "sac": -1,
+      "anim": 0
+     },
+     {
+      "name": "torso",
+      "parent": "pelvis",
+      "pivot": [
+       0,
+       2.625,
+       0
+      ],
+      "sac": -1,
+      "anim": 1
+     },
+     {
+      "name": "head",
+      "parent": "torso",
+      "pivot": [
+       0,
+       4.578488,
+       0.732558
+      ],
+      "sac": -1,
+      "anim": 2
+     },
+     {
+      "name": "upperArmL",
+      "parent": "torso",
+      "pivot": [
+       1.434593,
+       4.212209,
+       0.274709
+      ],
+      "sac": -1,
+      "anim": 3
+     },
+     {
+      "name": "forearmL",
+      "parent": "upperArmL",
+      "pivot": [
+       1.770349,
+       2.991279,
+       0.488372
+      ],
+      "sac": -1,
+      "anim": 4
+     },
+     {
+      "name": "upperArmR",
+      "parent": "torso",
+      "pivot": [
+       -1.617733,
+       4.273256,
+       0.213663
+      ],
+      "sac": -1,
+      "anim": 5
+     },
+     {
+      "name": "forearmR",
+      "parent": "upperArmR",
+      "pivot": [
+       -2.014535,
+       2.869186,
+       0.427326
+      ],
+      "sac": -1,
+      "anim": 6
+     },
+     {
+      "name": "thighL",
+      "parent": "pelvis",
+      "pivot": [
+       0.885174,
+       2.258721,
+       0
+      ],
+      "sac": -1,
+      "anim": 7
+     },
+     {
+      "name": "shinL",
+      "parent": "thighL",
+      "pivot": [
+       0.885174,
+       1.22093,
+       0
+      ],
+      "sac": -1,
+      "anim": 8
+     },
+     {
+      "name": "footL",
+      "parent": "shinL",
+      "pivot": [
+       0.885174,
+       0.305233,
+       0
+      ],
+      "sac": -1,
+      "anim": 9
+     },
+     {
+      "name": "thighR",
+      "parent": "pelvis",
+      "pivot": [
+       -0.885174,
+       2.258721,
+       0
+      ],
+      "sac": -1,
+      "anim": 10
+     },
+     {
+      "name": "shinR",
+      "parent": "thighR",
+      "pivot": [
+       -0.885174,
+       1.22093,
+       0
+      ],
+      "sac": -1,
+      "anim": 11
+     },
+     {
+      "name": "footR",
+      "parent": "shinR",
+      "pivot": [
+       -0.885174,
+       0.305233,
+       0
+      ],
+      "sac": -1,
+      "anim": 12
+     },
+     {
+      "name": "sac0",
+      "parent": "torso",
+      "pivot": [
+       0.602364,
+       4.896156,
+       -1.397675
+      ],
+      "sac": 0,
+      "anim": -1
+     },
+     {
+      "name": "sac1",
+      "parent": "torso",
+      "pivot": [
+       -0.817915,
+       4.250492,
+       -1.288095
+      ],
+      "sac": 1,
+      "anim": -1
+     },
+     {
+      "name": "sac2",
+      "parent": "torso",
+      "pivot": [
+       0.984509,
+       2.849892,
+       0.849769
+      ],
+      "sac": 2,
+      "anim": -1
+     },
+     {
+      "name": "sac3",
+      "parent": "forearmR",
+      "pivot": [
+       -2.642264,
+       2.009197,
+       0.33291
+      ],
+      "sac": 3,
+      "anim": -1
+     },
+     {
+      "name": "sac4",
+      "parent": "thighL",
+      "pivot": [
+       1.475135,
+       1.827664,
+       0.577441
+      ],
+      "sac": 4,
+      "anim": -1
+     },
+     {
+      "name": "sac5",
+      "parent": "head",
+      "pivot": [
+       0.348565,
+       5.137989,
+       1.030773
+      ],
+      "sac": 5,
+      "anim": -1
+     },
+     {
+      "name": "sac6",
+      "parent": "torso",
+      "pivot": [
+       -1.725233,
+       4.933643,
+       -0.148948
+      ],
+      "sac": 6,
+      "anim": -1
+     }
+    ],
+    "animParts": [
+     "pelvis",
+     "torso",
+     "head",
+     "upperArmL",
+     "forearmL",
+     "upperArmR",
+     "forearmR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "drips": [
+     {
+      "sac": 0,
+      "part": "torso",
+      "at": [
+       0.602364,
+       1.778328,
+       -1.397675
+      ],
+      "r": 0.428547
+     },
+     {
+      "sac": 1,
+      "part": "torso",
+      "at": [
+       -0.817915,
+       1.199006,
+       -1.288095
+      ],
+      "r": 0.370858
+     },
+     {
+      "sac": 2,
+      "part": "torso",
+      "at": [
+       0.984509,
+       -0.116297,
+       0.849769
+      ],
+      "r": 0.296686
+     },
+     {
+      "sac": 3,
+      "part": "forearmR",
+      "at": [
+       -0.627729,
+       -1.258043,
+       -0.094416
+      ],
+      "r": 0.346134
+     },
+     {
+      "sac": 4,
+      "part": "thighL",
+      "at": [
+       0.58996,
+       -0.762769,
+       0.577441
+      ],
+      "r": 0.288445
+     },
+     {
+      "sac": 5,
+      "part": "head",
+      "at": [
+       0.348565,
+       0.332042,
+       0.298215
+      ],
+      "r": 0.197791
+     },
+     {
+      "sac": 6,
+      "part": "torso",
+      "at": [
+       -1.725233,
+       1.929544,
+       -0.148948
+      ],
+      "r": 0.329651
+     }
+    ],
+    "rig": {
+     "S": 6.104651,
+     "hip": 2.258721,
+     "L1": 1.037791,
+     "L2": 0.915698,
+     "ankle": 0.305233,
+     "hipX": 0.885174,
+     "hipZ": 0,
+     "sh": null,
+     "A1": 0,
+     "A2": 0,
+     "wrist": 0,
+     "pivots": {
+      "pelvis": [
+       0,
+       2.258721,
+       0
+      ],
+      "torso": [
+       0,
+       2.625,
+       0
+      ],
+      "head": [
+       0,
+       4.578488,
+       0.732558
+      ],
+      "upperArmL": [
+       1.434593,
+       4.212209,
+       0.274709
+      ],
+      "forearmL": [
+       1.770349,
+       2.991279,
+       0.488372
+      ],
+      "upperArmR": [
+       -1.617733,
+       4.273256,
+       0.213663
+      ],
+      "forearmR": [
+       -2.014535,
+       2.869186,
+       0.427326
+      ],
+      "thighL": [
+       0.885174,
+       2.258721,
+       0
+      ],
+      "shinL": [
+       0.885174,
+       1.22093,
+       0
+      ],
+      "footL": [
+       0.885174,
+       0.305233,
+       0
+      ],
+      "thighR": [
+       -0.885174,
+       2.258721,
+       0
+      ],
+      "shinR": [
+       -0.885174,
+       1.22093,
+       0
+      ],
+      "footR": [
+       -0.885174,
+       0.305233,
+       0
+      ]
+     }
+    },
+    "clips": {
+     "idle": {
+      "length": 6.981317,
+      "loop": true,
+      "frames": 210,
+      "offset": 0,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.075003,
+       "lowestMax": -0.072545
+      }
+     },
+     "walk": {
+      "length": 1.7,
+      "loop": true,
+      "frames": 52,
+      "offset": 20580,
+      "stride": 98,
+      "speed": 1.3,
+      "footfalls": [
+       0,
+       0.85
+      ],
+      "footfallParts": [
+       "footL",
+       "footR"
+      ],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.10437,
+       "lowestMax": -0.072545
+      }
+     },
+     "attack": {
+      "length": 2.2,
+      "loop": false,
+      "frames": 67,
+      "offset": 25676,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 1.233333,
+        "kind": "impact",
+        "at": [
+         -0.088453,
+         0,
+         2.254747
+        ],
+        "r": 3
+       }
+      ],
+      "check": {
+       "lowestMin": -0.898117,
+       "lowestMax": -0.072545
+      }
+     },
+     "death": {
+      "length": 3.74,
+      "loop": false,
+      "frames": 113,
+      "offset": 32242,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 1.87,
+        "kind": "kneel"
+       },
+       {
+        "t": 3.291667,
+        "kind": "land",
+        "at": [
+         0,
+         0,
+         1.986992
+        ]
+       }
+      ],
+      "check": {
+       "lowestMin": -2.807768,
+       "lowestMax": -0.031705
+      }
+     }
+    }
+   },
+   {
+    "tier": 2,
+    "name": "Behemoth",
+    "height": 10.5,
+    "S": 12.209302,
+    "prop": "giant_t2",
+    "damagedProp": "giant_t2_damaged",
+    "sacCount": 12,
+    "stats": {
+     "hp": 1500,
+     "speed": 1,
+     "cycle": 2.6,
+     "attack": 3.2,
+     "splash": 5,
+     "unitDmg": 150,
+     "structDmg": 1000,
+     "note": "proposal (UNAPPROVED numbers)"
+    },
+    "parts": [
+     {
+      "name": "pelvis",
+      "parent": null,
+      "pivot": [
+       0,
+       4.151163,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 0
+     },
+     {
+      "name": "torso",
+      "parent": "pelvis",
+      "pivot": [
+       0,
+       4.883721,
+       -3.174419
+      ],
+      "sac": -1,
+      "anim": 1
+     },
+     {
+      "name": "head",
+      "parent": "torso",
+      "pivot": [
+       0,
+       7.203488,
+       3.296512
+      ],
+      "sac": -1,
+      "anim": 2
+     },
+     {
+      "name": "upperArmL",
+      "parent": "torso",
+      "pivot": [
+       3.296512,
+       8.05814,
+       1.587209
+      ],
+      "sac": -1,
+      "anim": 3
+     },
+     {
+      "name": "forearmL",
+      "parent": "upperArmL",
+      "pivot": [
+       3.296512,
+       4.883721,
+       1.587209
+      ],
+      "sac": -1,
+      "anim": 4
+     },
+     {
+      "name": "upperArmR",
+      "parent": "torso",
+      "pivot": [
+       -3.296512,
+       8.05814,
+       1.587209
+      ],
+      "sac": -1,
+      "anim": 5
+     },
+     {
+      "name": "forearmR",
+      "parent": "upperArmR",
+      "pivot": [
+       -3.296512,
+       4.883721,
+       1.587209
+      ],
+      "sac": -1,
+      "anim": 6
+     },
+     {
+      "name": "thighL",
+      "parent": "pelvis",
+      "pivot": [
+       1.587209,
+       4.151163,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 7
+     },
+     {
+      "name": "shinL",
+      "parent": "thighL",
+      "pivot": [
+       1.587209,
+       2.197674,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 8
+     },
+     {
+      "name": "footL",
+      "parent": "shinL",
+      "pivot": [
+       1.587209,
+       0.488372,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 9
+     },
+     {
+      "name": "thighR",
+      "parent": "pelvis",
+      "pivot": [
+       -1.587209,
+       4.151163,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 10
+     },
+     {
+      "name": "shinR",
+      "parent": "thighR",
+      "pivot": [
+       -1.587209,
+       2.197674,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 11
+     },
+     {
+      "name": "footR",
+      "parent": "shinR",
+      "pivot": [
+       -1.587209,
+       0.488372,
+       -3.662791
+      ],
+      "sac": -1,
+      "anim": 12
+     },
+     {
+      "name": "sac0",
+      "parent": "torso",
+      "pivot": [
+       0,
+       10.373523,
+       -1.314795
+      ],
+      "sac": 0,
+      "anim": -1
+     },
+     {
+      "name": "sac1",
+      "parent": "torso",
+      "pivot": [
+       1.391192,
+       10.436844,
+       -0.48058
+      ],
+      "sac": 1,
+      "anim": -1
+     },
+     {
+      "name": "sac2",
+      "parent": "torso",
+      "pivot": [
+       -1.353492,
+       10.501688,
+       1.016529
+      ],
+      "sac": 2,
+      "anim": -1
+     },
+     {
+      "name": "sac3",
+      "parent": "torso",
+      "pivot": [
+       0,
+       8.582599,
+       -3.583363
+      ],
+      "sac": 3,
+      "anim": -1
+     },
+     {
+      "name": "sac4",
+      "parent": "torso",
+      "pivot": [
+       2.15899,
+       9.154247,
+       2.026432
+      ],
+      "sac": 4,
+      "anim": -1
+     },
+     {
+      "name": "sac5",
+      "parent": "torso",
+      "pivot": [
+       -1.832305,
+       8.486994,
+       -2.007384
+      ],
+      "sac": 5,
+      "anim": -1
+     },
+     {
+      "name": "sac6",
+      "parent": "torso",
+      "pivot": [
+       -3.206663,
+       6.277643,
+       -0.543337
+      ],
+      "sac": 6,
+      "anim": -1
+     },
+     {
+      "name": "sac7",
+      "parent": "torso",
+      "pivot": [
+       0,
+       4.057661,
+       -0.781533
+      ],
+      "sac": 7,
+      "anim": -1
+     },
+     {
+      "name": "sac8",
+      "parent": "forearmL",
+      "pivot": [
+       4.726273,
+       3.619219,
+       1.382986
+      ],
+      "sac": 8,
+      "anim": -1
+     },
+     {
+      "name": "sac9",
+      "parent": "forearmR",
+      "pivot": [
+       -4.733783,
+       4.11556,
+       1.227919
+      ],
+      "sac": 9,
+      "anim": -1
+     },
+     {
+      "name": "sac10",
+      "parent": "thighL",
+      "pivot": [
+       2.806624,
+       3.249384,
+       -4.185363
+      ],
+      "sac": 10,
+      "anim": -1
+     },
+     {
+      "name": "sac11",
+      "parent": "head",
+      "pivot": [
+       -0.89616,
+       7.837981,
+       3.905436
+      ],
+      "sac": 11,
+      "anim": -1
+     }
+    ],
+    "animParts": [
+     "pelvis",
+     "torso",
+     "head",
+     "upperArmL",
+     "forearmL",
+     "upperArmR",
+     "forearmR",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "drips": [
+     {
+      "sac": 0,
+      "part": "torso",
+      "at": [
+       0,
+       4.542055,
+       1.859623
+      ],
+      "r": 0.824128
+     },
+     {
+      "sac": 1,
+      "part": "torso",
+      "at": [
+       1.391192,
+       4.70015,
+       2.693838
+      ],
+      "r": 0.741715
+     },
+     {
+      "sac": 2,
+      "part": "torso",
+      "at": [
+       -1.353492,
+       4.764995,
+       4.190948
+      ],
+      "r": 0.741715
+     },
+     {
+      "sac": 3,
+      "part": "torso",
+      "at": [
+       0,
+       2.94068,
+       -0.408944
+      ],
+      "r": 0.659302
+     },
+     {
+      "sac": 4,
+      "part": "torso",
+      "at": [
+       2.15899,
+       3.512328,
+       5.200851
+      ],
+      "r": 0.659302
+     },
+     {
+      "sac": 5,
+      "part": "torso",
+      "at": [
+       -1.832305,
+       2.807165,
+       1.167035
+      ],
+      "r": 0.692267
+     },
+     {
+      "sac": 6,
+      "part": "torso",
+      "at": [
+       -3.206663,
+       0.635724,
+       2.631082
+      ],
+      "r": 0.659302
+     },
+     {
+      "sac": 7,
+      "part": "torso",
+      "at": [
+       0,
+       -1.868582,
+       2.392886
+      ],
+      "r": 0.906541
+     },
+     {
+      "sac": 8,
+      "part": "forearmL",
+      "at": [
+       1.429761,
+       -1.927925,
+       -0.204223
+      ],
+      "r": 0.57689
+     },
+     {
+      "sac": 9,
+      "part": "forearmR",
+      "at": [
+       -1.437271,
+       -1.431584,
+       -0.35929
+      ],
+      "r": 0.57689
+     },
+     {
+      "sac": 10,
+      "part": "thighL",
+      "at": [
+       1.219415,
+       -1.470428,
+       -0.522572
+      ],
+      "r": 0.494477
+     },
+     {
+      "sac": 11,
+      "part": "head",
+      "at": [
+       -0.89616,
+       0.141664,
+       0.608925
+      ],
+      "r": 0.428547
+     }
+    ],
+    "rig": {
+     "S": 12.209302,
+     "hip": 4.151163,
+     "L1": 1.953488,
+     "L2": 1.709302,
+     "ankle": 0.488372,
+     "hipX": 1.587209,
+     "hipZ": -3.662791,
+     "sh": [
+      3.296512,
+      8.05814,
+      1.587209
+     ],
+     "A1": 3.174419,
+     "A2": 3.296512,
+     "wrist": 1.587209,
+     "pivots": {
+      "pelvis": [
+       0,
+       4.151163,
+       -3.662791
+      ],
+      "torso": [
+       0,
+       4.883721,
+       -3.174419
+      ],
+      "head": [
+       0,
+       7.203488,
+       3.296512
+      ],
+      "upperArmL": [
+       3.296512,
+       8.05814,
+       1.587209
+      ],
+      "forearmL": [
+       3.296512,
+       4.883721,
+       1.587209
+      ],
+      "upperArmR": [
+       -3.296512,
+       8.05814,
+       1.587209
+      ],
+      "forearmR": [
+       -3.296512,
+       4.883721,
+       1.587209
+      ],
+      "thighL": [
+       1.587209,
+       4.151163,
+       -3.662791
+      ],
+      "shinL": [
+       1.587209,
+       2.197674,
+       -3.662791
+      ],
+      "footL": [
+       1.587209,
+       0.488372,
+       -3.662791
+      ],
+      "thighR": [
+       -1.587209,
+       4.151163,
+       -3.662791
+      ],
+      "shinR": [
+       -1.587209,
+       2.197674,
+       -3.662791
+      ],
+      "footR": [
+       -1.587209,
+       0.488372,
+       -3.662791
+      ]
+     }
+    },
+    "clips": {
+     "idle": {
+      "length": 7.853982,
+      "loop": true,
+      "frames": 237,
+      "offset": 43316,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.207768,
+       "lowestMax": -0.205173
+      }
+     },
+     "walk": {
+      "length": 2.6,
+      "loop": true,
+      "frames": 79,
+      "offset": 66542,
+      "stride": 98,
+      "speed": 1,
+      "footfalls": [
+       0,
+       0.65,
+       1.3,
+       1.95
+      ],
+      "footfallParts": [
+       "footL",
+       "forearmL",
+       "footR",
+       "forearmR"
+      ],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.220922,
+       "lowestMax": -0.206502
+      }
+     },
+     "attack": {
+      "length": 3.2,
+      "loop": false,
+      "frames": 97,
+      "offset": 74284,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 1.92,
+        "kind": "impact",
+        "at": [
+         0,
+         0,
+         4.728816
+        ],
+        "r": 5
+       }
+      ],
+      "check": {
+       "lowestMin": -2.303848,
+       "lowestMax": -0.182389
+      }
+     },
+     "death": {
+      "length": 5.12,
+      "loop": false,
+      "frames": 155,
+      "offset": 83790,
+      "stride": 98,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 2.4576,
+        "kind": "buckle"
+       },
+       {
+        "t": 4.2,
+        "kind": "land",
+        "at": [
+         -0.152003,
+         0,
+         1.952773
+        ],
+        "r": 5.494186
+       }
+      ],
+      "check": {
+       "lowestMin": -6.924005,
+       "lowestMax": -0.204631
+      }
+     }
+    }
+   },
+   {
+    "tier": 3,
+    "name": "Colossus",
+    "height": 21,
+    "S": 24.418605,
+    "prop": "giant_t3",
+    "damagedProp": "giant_t3_damaged",
+    "sacCount": 19,
+    "stats": {
+     "hp": 6000,
+     "speed": 0.8,
+     "cycle": 4.6,
+     "attack": 4.2,
+     "splash": 9,
+     "unitDmg": 250,
+     "structDmg": 2400,
+     "note": "proposal (UNAPPROVED numbers)"
+    },
+    "parts": [
+     {
+      "name": "pelvis",
+      "parent": null,
+      "pivot": [
+       0,
+       8.05814,
+       0
+      ],
+      "sac": -1,
+      "anim": 0
+     },
+     {
+      "name": "torso",
+      "parent": "pelvis",
+      "pivot": [
+       0,
+       9.27907,
+       0
+      ],
+      "sac": -1,
+      "anim": 1
+     },
+     {
+      "name": "head",
+      "parent": "torso",
+      "pivot": [
+       0,
+       17.825581,
+       1.709302
+      ],
+      "sac": -1,
+      "anim": 2
+     },
+     {
+      "name": "upperArmR",
+      "parent": "torso",
+      "pivot": [
+       -7.081395,
+       17.093023,
+       0
+      ],
+      "sac": -1,
+      "anim": 3
+     },
+     {
+      "name": "forearmR",
+      "parent": "upperArmR",
+      "pivot": [
+       -8.302326,
+       11.476744,
+       0.976744
+      ],
+      "sac": -1,
+      "anim": 4
+     },
+     {
+      "name": "upperArmL",
+      "parent": "torso",
+      "pivot": [
+       6.837209,
+       17.093023,
+       0
+      ],
+      "sac": -1,
+      "anim": 5
+     },
+     {
+      "name": "forearmL",
+      "parent": "upperArmL",
+      "pivot": [
+       7.569767,
+       13.430233,
+       1.953488
+      ],
+      "sac": -1,
+      "anim": 6
+     },
+     {
+      "name": "upperArmX",
+      "parent": "torso",
+      "pivot": [
+       5.372093,
+       13.430233,
+       2.44186
+      ],
+      "sac": -1,
+      "anim": 7
+     },
+     {
+      "name": "forearmX",
+      "parent": "upperArmX",
+      "pivot": [
+       8.05814,
+       11.232558,
+       4.151163
+      ],
+      "sac": -1,
+      "anim": 8
+     },
+     {
+      "name": "thighL",
+      "parent": "pelvis",
+      "pivot": [
+       4.151163,
+       8.05814,
+       0
+      ],
+      "sac": -1,
+      "anim": 9
+     },
+     {
+      "name": "shinL",
+      "parent": "thighL",
+      "pivot": [
+       4.151163,
+       4.395349,
+       0
+      ],
+      "sac": -1,
+      "anim": 10
+     },
+     {
+      "name": "footL",
+      "parent": "shinL",
+      "pivot": [
+       4.151163,
+       0.976744,
+       0
+      ],
+      "sac": -1,
+      "anim": 11
+     },
+     {
+      "name": "thighR",
+      "parent": "pelvis",
+      "pivot": [
+       -4.151163,
+       8.05814,
+       0
+      ],
+      "sac": -1,
+      "anim": 12
+     },
+     {
+      "name": "shinR",
+      "parent": "thighR",
+      "pivot": [
+       -4.151163,
+       4.395349,
+       0
+      ],
+      "sac": -1,
+      "anim": 13
+     },
+     {
+      "name": "footR",
+      "parent": "shinR",
+      "pivot": [
+       -4.151163,
+       0.976744,
+       0
+      ],
+      "sac": -1,
+      "anim": 14
+     },
+     {
+      "name": "sac0",
+      "parent": "torso",
+      "pivot": [
+       2.161716,
+       20.307299,
+       -4.914722
+      ],
+      "sac": 0,
+      "anim": -1
+     },
+     {
+      "name": "sac1",
+      "parent": "torso",
+      "pivot": [
+       -3.146132,
+       18.02701,
+       -5.858858
+      ],
+      "sac": 1,
+      "anim": -1
+     },
+     {
+      "name": "sac2",
+      "parent": "torso",
+      "pivot": [
+       4.776644,
+       15.515278,
+       -4.106246
+      ],
+      "sac": 2,
+      "anim": -1
+     },
+     {
+      "name": "sac3",
+      "parent": "torso",
+      "pivot": [
+       -5.040303,
+       14.628221,
+       -3.154996
+      ],
+      "sac": 3,
+      "anim": -1
+     },
+     {
+      "name": "sac4",
+      "parent": "torso",
+      "pivot": [
+       0.000684,
+       15.176988,
+       -5.337037
+      ],
+      "sac": 4,
+      "anim": -1
+     },
+     {
+      "name": "sac5",
+      "parent": "torso",
+      "pivot": [
+       -1.090269,
+       21.13831,
+       -1.104043
+      ],
+      "sac": 5,
+      "anim": -1
+     },
+     {
+      "name": "sac6",
+      "parent": "torso",
+      "pivot": [
+       6.755881,
+       11.655236,
+       1.416495
+      ],
+      "sac": 6,
+      "anim": -1
+     },
+     {
+      "name": "sac7",
+      "parent": "torso",
+      "pivot": [
+       -6.390861,
+       9.904924,
+       3.235693
+      ],
+      "sac": 7,
+      "anim": -1
+     },
+     {
+      "name": "sac8",
+      "parent": "torso",
+      "pivot": [
+       3.197996,
+       7.57705,
+       5.197569
+      ],
+      "sac": 8,
+      "anim": -1
+     },
+     {
+      "name": "sac9",
+      "parent": "torso",
+      "pivot": [
+       -7.238419,
+       20.39682,
+       -1.279659
+      ],
+      "sac": 9,
+      "anim": -1
+     },
+     {
+      "name": "sac10",
+      "parent": "torso",
+      "pivot": [
+       7.534229,
+       19.637075,
+       -1.289721
+      ],
+      "sac": 10,
+      "anim": -1
+     },
+     {
+      "name": "sac11",
+      "parent": "head",
+      "pivot": [
+       1.647466,
+       20.682861,
+       1.850763
+      ],
+      "sac": 11,
+      "anim": -1
+     },
+     {
+      "name": "sac12",
+      "parent": "head",
+      "pivot": [
+       -1.901533,
+       19.841294,
+       1.584752
+      ],
+      "sac": 12,
+      "anim": -1
+     },
+     {
+      "name": "sac13",
+      "parent": "upperArmR",
+      "pivot": [
+       -9.886969,
+       14.644839,
+       -1.42341
+      ],
+      "sac": 13,
+      "anim": -1
+     },
+     {
+      "name": "sac14",
+      "parent": "forearmR",
+      "pivot": [
+       -11.141268,
+       8.055578,
+       1.022095
+      ],
+      "sac": 14,
+      "anim": -1
+     },
+     {
+      "name": "sac15",
+      "parent": "thighL",
+      "pivot": [
+       7.120609,
+       6.501481,
+       0.890805
+      ],
+      "sac": 15,
+      "anim": -1
+     },
+     {
+      "name": "sac16",
+      "parent": "thighR",
+      "pivot": [
+       -6.785686,
+       5.828871,
+       -1.317248
+      ],
+      "sac": 16,
+      "anim": -1
+     },
+     {
+      "name": "sac17",
+      "parent": "shinL",
+      "pivot": [
+       5.33487,
+       2.975611,
+       -2.802866
+      ],
+      "sac": 17,
+      "anim": -1
+     },
+     {
+      "name": "sac18",
+      "parent": "pelvis",
+      "pivot": [
+       3.025112,
+       8.821226,
+       -3.868185
+      ],
+      "sac": 18,
+      "anim": -1
+     }
+    ],
+    "animParts": [
+     "pelvis",
+     "torso",
+     "head",
+     "upperArmR",
+     "forearmR",
+     "upperArmL",
+     "forearmL",
+     "upperArmX",
+     "forearmX",
+     "thighL",
+     "shinL",
+     "footL",
+     "thighR",
+     "shinR",
+     "footR"
+    ],
+    "drips": [
+     {
+      "sac": 0,
+      "part": "torso",
+      "at": [
+       2.161716,
+       9.056916,
+       -4.914722
+      ],
+      "r": 1.714186
+     },
+     {
+      "sac": 1,
+      "part": "torso",
+      "at": [
+       -3.146132,
+       6.928266,
+       -5.858858
+      ],
+      "r": 1.582326
+     },
+     {
+      "sac": 2,
+      "part": "torso",
+      "at": [
+       4.776644,
+       4.643993,
+       -4.106246
+      ],
+      "r": 1.384535
+     },
+     {
+      "sac": 3,
+      "part": "torso",
+      "at": [
+       -5.040303,
+       3.832756,
+       -3.154996
+      ],
+      "r": 1.318605
+     },
+     {
+      "sac": 4,
+      "part": "torso",
+      "at": [
+       0.000684,
+       4.191973,
+       -5.337037
+      ],
+      "r": 1.48343
+     },
+     {
+      "sac": 5,
+      "part": "torso",
+      "at": [
+       -1.090269,
+       10.342845,
+       -1.104043
+      ],
+      "r": 1.318605
+     },
+     {
+      "sac": 6,
+      "part": "torso",
+      "at": [
+       6.755881,
+       0.859771,
+       1.416495
+      ],
+      "r": 1.318605
+     },
+     {
+      "sac": 7,
+      "part": "torso",
+      "at": [
+       -6.390861,
+       -0.814722,
+       3.235693
+      ],
+      "r": 1.252674
+     },
+     {
+      "sac": 8,
+      "part": "torso",
+      "at": [
+       3.197996,
+       -2.990955,
+       5.197569
+      ],
+      "r": 1.120814
+     },
+     {
+      "sac": 9,
+      "part": "torso",
+      "at": [
+       -7.238419,
+       9.601355,
+       -1.279659
+      ],
+      "r": 1.318605
+     },
+     {
+      "sac": 10,
+      "part": "torso",
+      "at": [
+       7.534229,
+       9.069069,
+       -1.289721
+      ],
+      "r": 1.120814
+     },
+     {
+      "sac": 11,
+      "part": "head",
+      "at": [
+       1.647466,
+       1.719983,
+       0.14146
+      ],
+      "r": 0.988953
+     },
+     {
+      "sac": 12,
+      "part": "head",
+      "at": [
+       -1.901533,
+       1.030056,
+       -0.12455
+      ],
+      "r": 0.857093
+     },
+     {
+      "sac": 13,
+      "part": "upperArmR",
+      "at": [
+       -2.805574,
+       -3.81294,
+       -1.42341
+      ],
+      "r": 1.186744
+     },
+     {
+      "sac": 14,
+      "part": "forearmR",
+      "at": [
+       -2.838942,
+       -4.937562,
+       0.045351
+      ],
+      "r": 1.318605
+     },
+     {
+      "sac": 15,
+      "part": "thighL",
+      "at": [
+       2.969446,
+       -2.883505,
+       0.890805
+      ],
+      "r": 1.153779
+     },
+     {
+      "sac": 16,
+      "part": "thighR",
+      "at": [
+       -2.634523,
+       -3.442385,
+       -1.317248
+      ],
+      "r": 1.054884
+     },
+     {
+      "sac": 17,
+      "part": "shinL",
+      "at": [
+       1.183707,
+       -2.481215,
+       -2.802866
+      ],
+      "r": 0.923023
+     },
+     {
+      "sac": 18,
+      "part": "pelvis",
+      "at": [
+       3.025112,
+       -0.52585,
+       -3.868185
+      ],
+      "r": 1.120814
+     }
+    ],
+    "rig": {
+     "S": 24.418605,
+     "hip": 8.05814,
+     "L1": 3.662791,
+     "L2": 3.418605,
+     "ankle": 0.976744,
+     "hipX": 4.151163,
+     "hipZ": 0,
+     "sh": null,
+     "A1": 0,
+     "A2": 0,
+     "wrist": 0,
+     "pivots": {
+      "pelvis": [
+       0,
+       8.05814,
+       0
+      ],
+      "torso": [
+       0,
+       9.27907,
+       0
+      ],
+      "head": [
+       0,
+       17.825581,
+       1.709302
+      ],
+      "upperArmR": [
+       -7.081395,
+       17.093023,
+       0
+      ],
+      "forearmR": [
+       -8.302326,
+       11.476744,
+       0.976744
+      ],
+      "upperArmL": [
+       6.837209,
+       17.093023,
+       0
+      ],
+      "forearmL": [
+       7.569767,
+       13.430233,
+       1.953488
+      ],
+      "upperArmX": [
+       5.372093,
+       13.430233,
+       2.44186
+      ],
+      "forearmX": [
+       8.05814,
+       11.232558,
+       4.151163
+      ],
+      "thighL": [
+       4.151163,
+       8.05814,
+       0
+      ],
+      "shinL": [
+       4.151163,
+       4.395349,
+       0
+      ],
+      "footL": [
+       4.151163,
+       0.976744,
+       0
+      ],
+      "thighR": [
+       -4.151163,
+       8.05814,
+       0
+      ],
+      "shinR": [
+       -4.151163,
+       4.395349,
+       0
+      ],
+      "footR": [
+       -4.151163,
+       0.976744,
+       0
+      ]
+     }
+    },
+    "clips": {
+     "idle": {
+      "length": 10.471976,
+      "loop": true,
+      "frames": 315,
+      "offset": 98980,
+      "stride": 112,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.921647,
+       "lowestMax": -0.875278
+      }
+     },
+     "walk": {
+      "length": 4.6,
+      "loop": true,
+      "frames": 139,
+      "offset": 134260,
+      "stride": 112,
+      "speed": 0.8,
+      "footfalls": [
+       0,
+       2.3
+      ],
+      "footfallParts": [
+       "footL",
+       "footR"
+      ],
+      "impacts": [],
+      "check": {
+       "lowestMin": -0.962587,
+       "lowestMax": -0.867394
+      }
+     },
+     "attack": {
+      "length": 4.2,
+      "loop": false,
+      "frames": 127,
+      "offset": 149828,
+      "stride": 112,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 2.436667,
+        "kind": "impact",
+        "at": [
+         -4.002535,
+         0,
+         1.085674
+        ],
+        "r": 9
+       }
+      ],
+      "check": {
+       "lowestMin": -1.099384,
+       "lowestMax": -0.872216
+      }
+     },
+     "death": {
+      "length": 7.56,
+      "loop": false,
+      "frames": 228,
+      "offset": 164052,
+      "stride": 112,
+      "footfalls": [],
+      "footfallParts": [],
+      "impacts": [
+       {
+        "t": 3.4776,
+        "kind": "kneel"
+       },
+       {
+        "t": 3.931667,
+        "kind": "coreBurst",
+        "at": [
+         -0.322132,
+         11.155857,
+         5.400005
+        ],
+        "r": 12.209302
+       },
+       {
+        "t": 6.653333,
+        "kind": "land",
+        "at": [
+         -0.073212,
+         0,
+         8.481179
+        ],
+        "r": 9.767442
+       }
+      ],
+      "check": {
+       "lowestMin": -8.167311,
+       "lowestMax": -0.450219
+      }
+     }
+    }
+   }
+  ]
+ }
+}

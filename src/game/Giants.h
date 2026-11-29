@@ -12,6 +12,7 @@
 #include "game/GameTypes.h"
 
 #include <cstdint>
+#include <string>   // [GIANT ASSETS]
 #include <vector>
 
 namespace ttz { class MilitaryRenderer; }
@@ -80,5 +81,30 @@ private:
 
 // Drawing (App side, D): every pose of GiantFx::poses, called from the game's extra draw pass.
 void drawGiants(MilitaryRenderer& mil, const GiantFx& fx, float alpha);
+
+// ---- [GIANT ASSETS] converted models + baked clips (assets/military/giants.{ttzm,json}, giants_anims.bin; converter:
+// tools/convert_military.mjs bakeGiants from tools/giant_lab/giant_model.js + giant_scene.js). CPU side, no renderer needed
+// (loaded on first use). Clip times in seconds of clip time (GiantPose::t): sample at t, loops wrap, one-shots hold the last
+// frame (the death clip's last frame is the corpse).
+//   footfalls: foot (Behemoth: also hand) strikes per walk cycle (the Lab's g_footFx rising edges)  -> GiantFxKind::Footfall
+//   impacts  : Attack: the slam / stomp impact                                                      -> GiantFxKind::Stomp
+//              Death : Hulk kneel, land; Behemoth buckle, land; Colossus kneel, coreBurst, land     -> DeathFall / CoreBurst
+struct GiantClipInfo {
+    float length = 0.f;
+    bool loop = false;
+    std::vector<float> footfalls, impacts;
+    std::vector<std::string> footfallParts;   // parallel to footfalls: footL / footR / forearmL / forearmR (the striking limb)
+    std::vector<std::string> impactKinds;     // parallel to impacts: impact / kneel / buckle / coreBurst / land
+    std::vector<V3> impactAt;                 // parallel to impacts: model space (m, giant root at the origin, facing +Z; y 0 =
+                                              // on the ground); (0,0,0) for kneel / buckle
+    std::vector<float> impactRadius;          // parallel to impacts: splash / crush / core-burst radius (m), 0 = none
+    float speed = 0.f;                        // Walk: ground speed (m/s) at playback rate 1 (feet planted)
+};
+const GiantClipInfo* giantClipInfo(GiantTier tier, GiantClip clip);   // nullptr: assets missing
+// World position of a part pivot ("pelvis", "torso", "head", "footL", "forearmR" ...) or a sac centre ("sac3") of a giant at
+// its pose (pose.clip at pose.t). Also "drip3": the drip point of sac 3 (under the sac). False when unknown / no assets.
+bool giantSocketWorld(const GiantPose& pose, const char* partOrSac, V3& out);
+int giantSacCount(GiantTier tier);                                     // 7 / 12 / 19 (0: no assets)
+float giantHeight(GiantTier tier);                                     // 5.25 / 10.5 / 21 (0: no assets)
 
 } // namespace ttz::game

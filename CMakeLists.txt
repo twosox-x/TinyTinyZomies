@@ -154,6 +154,7 @@ add_executable(ttz
   src/game/HudMenus.cpp   # [UI STYLE HOOK]
   src/game/StructuresGame.cpp
   src/game/VehiclesGame.cpp
+  src/game/GiantsGame.cpp   # [GIANT ASSETS] giants: converted models + baked clips, drawGiants, script verbs
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/LotCars.cpp
