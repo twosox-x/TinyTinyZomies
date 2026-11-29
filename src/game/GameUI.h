@@ -108,7 +108,8 @@ public:
     // Q / E never turn the camera while a placement / targeting tool is active (they rotate the placement where it has one).
     bool rotatesWithQE() const { return tool_ != Tool::Select; }
     bool pauseMenuOpen() const { return pauseMenu_; }
-    void pickSeat(int seat) { vehPickForce_ = seat; }   // GameScript 'ui seat K' (Humvee unload picker captures)
+    void pickSeat(int seat) { vehPickForce_ = seat; }
+    void forceTips(bool on) { tipsForce_ = on; if (on) { tipsSeen_ = 0; tipCur_ = -1; } }   // GameUI script 'ui tips on|off'   // GameScript 'ui seat K' (Humvee unload picker captures)
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
     // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
     void openMenu(int page) { mainMenu_ = false; mainMenuDone_ = true; menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
@@ -160,6 +161,9 @@ private:
     bool busMute_[6] = {false, false, false, false, false, false};
     std::vector<SoldierId> vehPick_;   // Humvee unload picker: crew chosen to get out (empty = everyone)
     int vehPickVeh_ = -1;
+    uint32_t tipsSeen_ = 0;            // first-play tips already shown (bit per tip; saved in settings.json)
+    bool tipsOff_ = false, tipsForce_ = false;   // Settings: tips off; script 'ui tips on' (headless captures)
+    int tipCur_ = -1; double tipShownAt_ = 0;
     int vehPickForce_ = -1;            // script / capture: toggle this seat once (GameScript 'ui seat K')
     bool menuForced_ = false;       // opened by a script (stays open while the sim runs)
     bool settingsLoaded_ = false;   // settings.json applied (windowed runs only)
