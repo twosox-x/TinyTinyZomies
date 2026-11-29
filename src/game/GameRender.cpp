@@ -121,6 +121,25 @@ void GameRender::update(AppState& app, const GameContext& ctx, float frameDt, fl
             if (soldierRings && shown && P->alive(i) && P->state[i] != SoldierState::Descending)
                 mil_->addMarker(MilMarker::Ring, classColor(P->cls[i]), P->pos[i] + V3{0, 0.02f, 0}, 0.f);
         }
+        // R19 #2: soldier zombies (risen soldiers, GPU agents): the dead soldier's model with zombie skin and the zombie
+        // animation set, at the agent's last reported state led by its velocity over the readback lag
+        if (ctx.horde)
+            if (const std::vector<TrackedZombie>* zs = ctx.horde->soldierZombies()) {
+                const float lead = std::min(0.25f, (float)ctx.horde->soldierZombiesLag() * frameDt * app.simSpeed + ahead);
+                for (const TrackedZombie& z : *zs) {
+                    if (!(z.pos.y > -100.f)) continue;
+                    MilPoseInput p;
+                    p.infantry = z.infantry < (int)lib.infantry.size() ? z.infantry : 0;
+                    p.clip = 0;
+                    p.pos = z.state < 2u ? z.pos + V3{z.vel.x, 0.f, z.vel.z} * (app.paused ? 0.f : lead) : z.pos;
+                    p.yaw = z.heading;
+                    p.zombie = true;
+                    p.zState = z.state; p.zSevered = z.severed; p.zVary = (z.lookY * 2654435761u) >> 22;
+                    p.zPhase = z.phase; p.zSpeed = std::hypot(z.vel.x, z.vel.z); p.zProne = z.prone; p.zBlocked = z.blocked; p.zTimer = z.timer;
+                    ++mil_->stats().soldiers;
+                    mil_->addSoldier(p);
+                }
+            }
         if (droppedWeapons)
             for (const DroppedWeapon& w : *droppedWeapons) {
                 MilPoseInput p;

@@ -43,6 +43,9 @@ void main() {
         if (i >= simCounters[C_LIVE]) return;
         Agent a = agents[i];
         if ((a.info.x & 0xFFu) == ST_DEAD) return;
+        // R19 #2: a living soldier zombie is drawn as the dead soldier by the military renderer (GameRender); from its
+        // death on (dying, corpse, body parts) it is an ordinary body here
+        if (isSoldierZombie(a.info.y) && (a.info.x & 0xFFu) < ST_DYING) return;
         pos = a.pos.xyz; lx = a.info.x & 0xFFFFFF00u; ly = a.info.y; sev = agentSevered(a.info.z);
     } else {
         if (i >= min(simCounters[C_CORPSES], ccfg2.y)) return;

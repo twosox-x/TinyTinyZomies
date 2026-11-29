@@ -27,7 +27,13 @@ constexpr uint32_t kRbHits = kRbKills + kKillBytes, kHitResBytes = kMaxHitsPerTi
 constexpr uint32_t kRbContacts = kRbHits + kHitResBytes, kContactBytes = kMaxGpuSoldiers * 16;
 constexpr uint32_t kRbField = kRbContacts + kContactBytes;
 constexpr uint32_t kNearBytesPerSoldier = 10 * 16;   // 4 x (pos, dist) + 4 x (vel) + lock (pos, dist) + lock vel (game_contacts.comp)
-uint32_t fieldBytes(uint32_t tiles) { return tiles * 4 + tiles * kFieldSamples * 16; }
+constexpr uint32_t kSzBytes = (4 + 16 * kMaxTrackedZombies) * 4;   // R19 #2: soldier zombie list after the field (game_field)
+uint32_t fieldBytes(uint32_t tiles) { return tiles * 4 + tiles * kFieldSamples * 16 + kSzBytes; }
+float halfToFloat(uint16_t h) {   // IEEE half (packHalf2x16) -> float
+    const uint32_t sgn = (uint32_t)(h >> 15) << 31, e = (h >> 10) & 31u, m = h & 1023u;
+    float v = e == 0 ? std::ldexp((float)m, -24) : e == 31 ? (m ? NAN : INFINITY) : std::ldexp((float)(m | 1024u), (int)e - 25);
+    return sgn ? -v : v;
+}
 double msSince(uint64_t t0) { return (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(); }
 } // namespace
 
@@ -102,6 +108,7 @@ void HordeBridge::reset() {
     field_.tilesZ = tilesZ_;
     if (sim_) field_.tileSize = sim_->params().cellSize * (float)kFieldTileCells;
     field_.tiles.assign(tiles, ZombieFieldTile{});
+    szombies_.clear();
     for (Slot& s : ring_) s.pending = false;   // kill seq continues (GPU counter and lastKillSeq_ are kept)
     seedsDirty_ = true;
 }
@@ -248,7 +255,7 @@ void HordeBridge::postSim(SDL_GPUCommandBuffer* cmd, uint64_t frameIndex) {
     const uint32_t U = sizeof(SimUniforms);
     if (grid) {   // ---- coarse field, then contacts (which read it) ---------------------------------------------------
         u.counts.x = tilesX_; u.counts.z = tiles;
-        u.misc.y = 0;
+        u.misc.y = 0; u.misc.z = kMaxTrackedZombies;
         dispatch(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters()}, {fieldBuf_}, &u, U}, groups(tiles, 256));
         u.misc.y = 1;
         dispatchIndirect(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters()}, {fieldBuf_}, &u, U}, sim_->indirect(), I_AGENT_DISPATCH * 4);
@@ -302,6 +309,7 @@ void HordeBridge::harvest() {
     if (sync_) SDL_WaitForGPUIdle(gpu_->device());
     sim_->pollFences();
     const uint64_t done = sim_->lastCompletedFrame();
+    ++szLag_;
     st_.killsHarvested = 0;
     for (;;) {   // oldest finished slot first: kill seqs then arrive in increasing order
         int best = -1;
@@ -336,6 +344,8 @@ void HordeBridge::parseSlot(int si) {
         k.cause = r.a.y == 0 ? KillCause::Soldier : r.a.y == 1 ? KillCause::Explosion : KillCause::Other;
         k.shooterPacked = r.a.z;
         k.pos = {r.p.x, r.p.y, r.p.z};
+        k.soldierZombie = r.a.w == 1u;
+        if (k.soldierZombie) ++st_.soldierZombieKills;
         kills_.push_back(k);
         ++st_.killsHarvested;
         ++st_.killsTotal;
@@ -350,7 +360,7 @@ void HordeBridge::parseSlot(int si) {
         h.kind = (HitKind)std::min<uint32_t>(w[0], 2u);
         std::memcpy(&h.dist, &w[1], 4);
         h.shooterPacked = s.shooters[i];
-        if (h.kind == HitKind::Zombie) { ++st_.hitsResolved; ++st_.hitsOnZombies; }
+        if (h.kind == HitKind::Zombie) { ++st_.hitsResolved; ++st_.hitsOnZombies; if (h.shooterPacked == kTestShooter) ++st_.hitsByTestShooter; }
         if (h.kind == HitKind::Static) ++st_.hitsOnStatic;
     }
     hitResultsFrame_ = s.frame;
@@ -394,6 +404,34 @@ void HordeBridge::parseSlot(int si) {
         field_.tiles.resize(tiles);
         const uint32_t* cnt = (const uint32_t*)(b + kRbField);
         const float* smp = (const float*)(b + kRbField + tiles * 4);
+        {   // R19 #2: living soldier zombies (game_field)
+            uint32_t nz = 0;
+            std::memcpy(&nz, b + kRbField + tiles * 68, 4);
+            nz = std::min(nz, kMaxTrackedZombies);
+            szombies_.resize(nz);
+            for (uint32_t k = 0; k < nz; ++k) {
+                uint32_t w[16];
+                std::memcpy(w, b + kRbField + tiles * 68 + 16 + k * 64, 64);
+                float f[12];
+                std::memcpy(f, w, 48);
+                TrackedZombie& z = szombies_[k];
+                z.pos = {f[0], f[1], f[2]}; z.prone = f[3];
+                z.vel = {f[4], f[5], f[6]}; z.phase = f[7];
+                z.blocked = 0.f;
+                z.heading = f[10]; z.timer = f[11];
+                z.state = w[12] & 0xFFu;
+                z.lookX = w[12] & 0xFFFFFF00u;
+                z.lookY = w[13];
+                z.infantry = lookInfantry(w[13]);
+                uint16_t hb = (uint16_t)(w[14] & 0xFFFFu);
+                z.health = halfToFloat(hb);
+                z.severed = (w[14] >> 16) & 0x3FFu;
+                bool ok = std::isfinite(z.pos.x) && std::isfinite(z.pos.y) && std::isfinite(z.pos.z) && std::isfinite(z.vel.x) && std::isfinite(z.vel.z) && std::isfinite(z.heading);
+                if (!ok) { ++st_.soldierZombieNaN; z.pos = {0, -1000.f, 0}; z.vel = {}; }
+            }
+            szFrame_ = s.frame;
+            szLag_ = sim_->submittedFrames() > s.frame ? (uint32_t)std::min<uint64_t>(sim_->submittedFrames() - s.frame, 8) : 0u;
+        }
         for (uint32_t t = 0; t < tiles; ++t) {
             ZombieFieldTile& z = field_.tiles[t];
             z.count = cnt[t];

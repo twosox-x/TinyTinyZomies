@@ -179,6 +179,9 @@ void main() {
     float vary = agentVary(a);  // stable per-agent [0,1)
     uint lx = agentLookX(a), ly = a.info.y;
     const uint st0 = st;
+    const bool sz = isSoldierZombie(ly);   // R19 #2: risen soldier (armour, helmet, faster; common.glsl)
+    vec4 szP = soldierZombieParams();
+    const float szArmour = szP.x > 0.0 ? szP.x : 1.0, szSpeed = szP.w > 0.0 ? szP.w : 1.0;
     const bool game = (gameFlags() & GAME_HITS) != 0u;
     uint shooter = 0u;
     bool shot = false;
@@ -194,6 +197,10 @@ void main() {
                 float dmg = float(h.x) * (1.0 / 65536.0);
                 float nHits = float(max(h.y >> 4, 1u));
                 bool head = (h.y & 1u) != 0u, quiet = (h.y & 2u) != 0u;
+                if (sz) {   // the helmet may stop a headshot (then a body round); vest: body rounds do less unless a crit
+                    if (head && rand01(rng) < szP.z) head = false;
+                    if (!head && !(rand01(rng) < szP.y)) dmg *= szArmour;
+                }
                 vec3 dir = unpackSnorm4x8(h.w).xyz;
                 dir = length(dir) > 1e-3 ? normalize(dir) : vec3(0.0, 0.0, 1.0);
                 health -= dmg;
@@ -240,7 +247,7 @@ void main() {
         float rnd = rand01(rng);
         v += dir * exploP[e].x * f * (0.55 + 0.9 * rnd);
         if (st < ST_DYING) {
-            health -= f * f * exploP[e].y * (0.6 + 0.8 * rand01(rng));
+            health -= f * f * exploP[e].y * (0.6 + 0.8 * rand01(rng)) * (sz ? szArmour : 1.0);
             if (health <= 0.0) { st = ST_DYING; timer = 0.0; }
             else { st = ST_FALL; timer = max(timer, 0.4 + 1.6 * f); }
         }
@@ -322,11 +329,11 @@ void main() {
         flow = vec2(cw * flow.x - sw * flow.y, sw * flow.x + cw * flow.y);
         float rhoAhead = sampleDensity(p.xz + flow * crowdP.w);
         float speedF = clamp(1.0 - (rhoAhead - crowdP.x) / max(crowdP.y - crowdP.x, 1e-3), crowdP.z, 1.0);
-        float baseSpeed = agentP.w * (0.7 + 0.6 * vary);
+        float baseSpeed = agentP.w * (0.7 + 0.6 * vary) * (sz ? szSpeed : 1.0);
         float speed = mix(baseSpeed * speedF, extraP.w * (0.8 + 0.4 * vary), clamp(a.pos.w, 0.0, 1.0));
         desired = flow * speed;
     } else {       // idle: wander; after losing the attractor keep the last heading, then drift back to wandering
-        vec2 wv = roamVelocity(p, vary, a.info.y, agentRoamKind(a.info.y));
+        vec2 wv = roamVelocity(p, vary, a.info.y, sz ? 0u : agentRoamKind(a.info.y));
         vec2 prevD = (st0 == ST_WALK || st0 == ST_CLIMB) ? a.dirs.xy : vec2(0.0);
         float pl = length(prevD);
         if (pl > 0.05) prevD = steerFree(p.xz, p.y, prevD / pl, vary < 0.5 ? 1.0 : -1.0) * pl;   // keep going, around walls
@@ -370,7 +377,7 @@ void main() {
             gameIO[b] = seq;
             gameIO[b + 1u] = shot ? 0u : (counts.y > 0u ? 1u : 2u);   // KillCause: Soldier / Explosion / Other
             gameIO[b + 2u] = shot ? shooter : 0u;
-            gameIO[b + 3u] = 0u;
+            gameIO[b + 3u] = sz ? 1u : 0u;                             // R19 #2: a soldier zombie
             gameIO[b + 4u] = floatBitsToUint(p.x);
             gameIO[b + 5u] = floatBitsToUint(p.y);
             gameIO[b + 6u] = floatBitsToUint(p.z);

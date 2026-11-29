@@ -49,7 +49,7 @@ vec3 tagColorSRGB(uint tag, uint look) {
     if (tag == TAG_PANTS_DARK) return ZP_PANTS[pants] * 0.72;
     if (tag == TAG_PANTS_LIGHT) return ZP_PANTS[pants] * 1.22;
     if (tag == TAG_HAIR) return ZP_HAIRS[hair];
-    if (tag == TAG_TIE) return ZP_TIES[tie];
+    if (tag == TAG_TIE) return ZP_TIES[min(tie, 2u)];   // 3: soldier zombie marker (common.glsl)
     if (tag == TAG_HAT) return ZP_HATS[hat];
     if (tag == TAG_HAT_DARK) return ZP_HATS[hat] * 0.72;
     if (tag == TAG_SHOE) return ZP_SHOES[shoe];

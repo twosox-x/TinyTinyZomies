@@ -313,6 +313,7 @@ SimUniforms CrowdSim::baseUniforms() const {
     u.goreQ = {p_.tumbleDamping, p_.standHeight / 18.0f, gameFlags_ ? gameGate_ : 0.f, (float)gameFlags_};
     u.roamP = {p_.roamEnabled ? 1.f : 0.f, p_.roamSpeed, p_.roamPause, p_.roamMemory};
     u.roamQ = {p_.roamSeparation, p_.roamLurkers, p_.roamCrawlers, p_.roamWavelength};
+    std::memcpy(&u.forcedLook, szParams_, sizeof(szParams_));   // R19 #2 soldier zombie tuning (common.glsl)
     return u;
 }
 
@@ -367,7 +368,7 @@ void CrowdSim::step(SDL_GPUCommandBuffer* cmd) {
         dispatch(D(pSpawn_, {staticH_, spawnPts_}, {agentsA_, counters_}), groups(req.count, 256));
         u.misc.x = (uint32_t)p_.maxNeighbors, u.misc.y = 0;
         u.counts.z = 0;
-        u.forcedLook = {};
+        std::memcpy(&u.forcedLook, szParams_, sizeof(szParams_));
         u.lookB.z = 0.f;
         u.lookB.w = 0.f;
     }

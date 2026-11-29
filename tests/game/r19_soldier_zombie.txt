@@ -1,0 +1,52 @@
+# Owner R19 #2: "Soldiers who die and reanimate must become SPECIAL soldier zombies, not default zombies."
+# A rifleman dies (test hook) and rises (GAME_DESIGN 14c timing) as a SOLDIER ZOMBIE: a GPU horde agent marked as one
+# (common.glsl isSoldierZombie), health x reanimation.healthMul (4), armour (body rounds x 0.5 unless a crit), helmet
+# (deflects some headshots), faster (x speedMul 1.2); drawn as the dead soldier (his model and helmet, no weapon, zombie
+# skin, glowing eyes, the zombie animation set) by the military renderer. It counts as a zombie for targeting, kills
+# and rewards (one reward, deduplicated).
+# Measurements: firetest = one 0.6 body round per tick straight down onto the target until it dies (normal zombie,
+# then the soldier zombie); szprobe = its pursuit speed vs the same agent's normal-zombie speed (sim_predict formula).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r19_soldier_zombie.txt
+at 0.0  camera -11 117 0.6 0.9 40
+at 0.1  buy rifle -11 117
+at 26   expect squad 1 alive == 5
+at 26   setammo 1 0 0                   # nobody shoots: the measurements below are the test's own rounds
+at 26.1 sethealth 1 0 0                 # TEST HOOK: member 0 dies
+at 28   expect bodies == 1
+at 28   spawn 1 60 117 1                # one normal zombie for the reference firetest
+at 30   firetest normal 60 117 0.6
+at 33.9 expect risen == 0               # not instant
+at 36   expect firetest_done normal == 1
+at 36   expect szombie_kills == 0
+at 40   move 1 40 117 walk              # the squad walks 51 m east: the soldier zombie will pursue it
+at 52   log
+at 52   expect risen == 1
+at 52   expect soldiers == 4
+at 52.5 szlog
+at 52.5 expect szombies == 1            # one living soldier zombie (GPU marker read back)
+at 52.5 expect szombie_marked == 1
+at 52.5 expect szombie_infantry >= 0
+at 52.5 expect szombie_health >= 3.9    # health x 4 (a normal zombie: 1.0)
+at 52.5 expect szombie_health <= 4.01
+at 52.5 expect szombie_nan == 0
+at 52.5 szprobe on
+at 55.8 szcamera 0.6 0.75 45
+at 56   shot r19_szombie_45m.png
+at 57.8 szcamera 0.6 0.9 110
+at 58   shot r19_szombie_110m.png
+at 68   szprobe off
+at 68   szlog
+at 68   expect szombie_samples >= 100
+at 68   expect szombie_speed_ratio >= 1.1   # faster than a normal zombie (speedMul 1.2)
+at 68   firetest soldier 0 117 0.6
+at 80   szlog
+at 80   expect firetest_done soldier == 1
+at 80   expect firetest_hits soldier >= firetest_hits normal + firetest_hits normal + firetest_hits normal + firetest_hits normal   # >= 4x the hits
+at 80   expect szombie_kills == 1           # flagged kill record (once)
+at 80   expect szombies == 0
+at 80   expect szombie_nan == 0
+at 80   expect kills >= 2
+at 80   expect funding_reward_matches_kills
+at 80   expect no_duplicate_rewards
+at 80   expect dupes == 0
+at 81   end

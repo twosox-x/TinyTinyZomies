@@ -100,6 +100,8 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     if (r.has("enabled")) reanimation.enabled = r["enabled"].n(1.0) != 0.0;
     num(r, "delayMin", reanimation.delayMin); num(r, "delayMax", reanimation.delayMax);
     num(r, "riseTime", reanimation.riseTime); num(r, "healthMul", reanimation.healthMul);
+    num(r, "armour", reanimation.armour); num(r, "critChance", reanimation.critChance);
+    num(r, "helmetDeflect", reanimation.helmetDeflect); num(r, "speedMul", reanimation.speedMul);
     const json::Value& st = root["stamina"];
     num(st, "max", stamina.max); num(st, "drainRun", stamina.drainRun); num(st, "regenWalk", stamina.regenWalk);
     num(st, "regenRest", stamina.regenRest); num(st, "minToRun", stamina.minToRun); num(st, "resumeRun", stamina.resumeRun);

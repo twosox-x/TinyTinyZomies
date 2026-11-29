@@ -160,6 +160,7 @@ add_executable(ttz
   src/game/VerticalScript.cpp
   src/game/RoofScript.cpp
   src/game/SoakScript.cpp   # QA soak
+  src/game/SoldierZombieScript.cpp   # R19 #2
   src/game/BuildingHorde.cpp
   src/game/CorpseGasRender.cpp
   src/game/TerritoryGpu.cpp)

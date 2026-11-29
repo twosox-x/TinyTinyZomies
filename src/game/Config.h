@@ -78,7 +78,12 @@ struct ReanimationConfig {          // GAME_DESIGN 14c (APPROVED rule): dead sol
     bool enabled = true;
     float delayMin = 8.f, delayMax = 20.f;   // s the body lies dead before it starts to rise (uniform per soldier)
     float riseTime = 1.6f;           // s of the get-up transition before the zombie agent takes over
-    float healthMul = 3.f;           // zombie health x (a normal zombie spawns with 1.0): harder to kill (headshots still kill)
+    float healthMul = 4.f;           // zombie health x (a normal zombie spawns with 1.0): harder to kill
+    // R19 #2 (owner: dead soldiers rise as SPECIAL soldier zombies, much harder to kill; values UNAPPROVED)
+    float armour = 0.5f;             // body-round (and blast) damage multiplier: vest and uniform
+    float critChance = 0.12f;        // chance a body round finds a gap and ignores the armour
+    float helmetDeflect = 0.4f;      // chance the helmet stops a headshot (it then counts as a body round)
+    float speedMul = 1.2f;           // walk / pursuit speed x a normal zombie's
 };
 
 struct StaminaConfig {               // soldiers run by default when they can; stamina limits sprinting

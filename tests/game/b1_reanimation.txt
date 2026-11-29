@@ -1,7 +1,7 @@
 # GAME_DESIGN 14c (owner decision): dead soldiers rise again as tougher zombies, not instantly. A soldier is killed
 # (test hook); his body lies dead for reanimation.delayMin..delayMax s, gets up (riseTime) without his weapon (it
-# stays on the ground), and is replaced by ONE zombie-soldier agent (olive jacket / cap, zombie skin, glowing eyes,
-# health x healthMul) in the GPU horde: no duplicate soldier entity remains. His squad mates fight it; the kill pays
+# stays on the ground), and is replaced by ONE soldier zombie agent (R19 #2: drawn as the dead soldier, zombie skin, glowing eyes,
+# health x healthMul, armour) in the GPU horde: no duplicate soldier entity remains. His squad mates fight it; the kill pays
 # the normal reward (deduplicated).
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b1_reanimation.txt
 at 0.0  camera -11 117 0.6 0.9 40
@@ -24,5 +24,5 @@ at 80   log
 at 80   expect kills >= 1
 at 80   expect funding_reward_matches_kills
 at 80   expect no_duplicate_rewards
-at 80   expect hits >= 3                # a risen soldier takes several hits (health x 3) unless a headshot lands
+at 80   expect hits >= 3                # a risen soldier takes several hits (health x 4, armour) unless a headshot lands
 at 81   end

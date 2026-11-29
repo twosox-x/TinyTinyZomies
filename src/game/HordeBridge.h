@@ -69,6 +69,10 @@ public:
     void takeKills(std::vector<KillEvent>& out) override { out.insert(out.end(), kills_.begin(), kills_.end()); kills_.clear(); }
     uint64_t killsOverflowed() const override { return killsOverflowed_; }
     bool simulated(float x, float z) const override;
+    const std::vector<TrackedZombie>* soldierZombies() const override { return &szombies_; }
+    static constexpr uint32_t kTestShooter = 0x7FFFFFF1u;   // R19 #2 script test rounds (SoldierZombieScript firetest)
+    uint64_t soldierZombiesFrame() const { return szFrame_; }   // GPU frame of soldierZombies()
+    uint32_t soldierZombiesLag() const override { return szLag_; }
 
     // tuning (GameWorld copies ZombieThreatConfig here; defaults match config/balance.json)
     void setAwarenessRadius(float m) { awareness_ = m; }   // attractor reach when Attractor::awareness == 0
@@ -100,6 +104,7 @@ public:
 
     struct Stats {
         uint32_t hitsQueued = 0, hitsResolved = 0, killsHarvested = 0, latencyFrames = 0;
+        uint64_t soldierZombieKills = 0, soldierZombieNaN = 0, hitsByTestShooter = 0;   // R19 #2 (hitsByTestShooter: kTestShooter rounds on zombies)
         uint64_t hitsTotal = 0, hitsOnZombies = 0, hitsOnStatic = 0, killsTotal = 0, duplicatesDropped = 0, slotsSkipped = 0;
         double cpuMs = 0;
     };
@@ -117,6 +122,9 @@ private:
     bool vertical_ = false;
     ZombieField field_;
     std::vector<SoldierContact> contacts_;
+    std::vector<TrackedZombie> szombies_;
+    uint64_t szFrame_ = 0;
+    uint32_t szLag_ = 0;
     std::vector<KillEvent> kills_;
     std::vector<HitResult> hitResults_;
     uint64_t hitResultsFrame_ = 0, harvested_ = 0;

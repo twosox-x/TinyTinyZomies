@@ -40,6 +40,12 @@ struct MilPoseInput : MilPlayback {
     float yaw = 0.f;
     int lod = -1;                     // -1: frustum cull + distance LOD here; >= 0: forced LOD, never culled
     bool noWeapon = false;            // weapon not drawn with the body (game: a rising dead soldier left it on the ground)
+    // R19 #2 soldier zombie (game: a risen soldier, a GPU horde agent): the soldier's body and gear (no weapon, severed
+    // slots hidden) with zombie skin / glowing eyes / grimy uniform (mesh variants), posed by the zombie animation set
+    // from the agent's own inputs (mil_pose ANIM_AUTO). clip / t are ignored.
+    bool zombie = false;
+    uint32_t zState = 0, zSevered = 0, zVary = 0;
+    float zPhase = 0.f, zSpeed = 0.f, zProne = 0.f, zBlocked = 0.f, zTimer = 0.f;
 };
 
 // A parachute sequence (docs/MILITARY_ANIMS.md 2.3): soldier (street / rooftop) or cargo crate.
@@ -162,6 +168,11 @@ private:
     void addGlow(int model, V3 p, const float q[4], float sxz, float sy);
     void buildMarkers();
     void buildFortBags();   // runtime sandbag wall segments (props fort_bags_{lo,hi}_{1..4}_{0..2}), after the markers
+    void buildZombieMaterials();   // R19 #2: zombie skin / eyes / grimy cloth materials, zombieMat_ (before the material buffer)
+    std::vector<int> zombieMat_;    // palette index -> zombie variant material (-1: unchanged)
+    std::vector<uint8_t> zombieCloth_;   // palette index is cloth / gear fabric (blood patches)
+    int zombieBlood_ = -1;           // dried blood material
+    std::vector<int> zombieMesh_;   // library model -> zombie variant mesh (meshes_ index; -1: none / unchanged)
 
     MilitaryLibrary lib_;
     MilRenderStats st_;

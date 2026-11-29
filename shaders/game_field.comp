@@ -5,6 +5,8 @@
 // field[T + 16 * t ...]: up to 4 sample positions (xyz, w = 1) of walkers in tile t.
 // misc.y = 0: clear the counts (T threads); misc.y = 1: one thread per live agent (shared indirect args).
 // counts.x = tiles per row, counts.z = T.
+// R19 #2: field[17T]: number of living soldier zombies (common.glsl isSoldierZombie), field[17T + 4 + 16 k ...]: up to
+// misc.z of them (pos, vel, dirs, info as uints): the CPU draws them with the soldier model (HordeBridge::soldierZombies).
 #include "common.glsl"
 layout(local_size_x = 256) in;   // the per-agent mode shares the 256-wide indirect agent dispatch args
 layout(std430, set = 0, binding = 0) readonly buffer Agents   { Agent agents[]; };
@@ -13,9 +15,21 @@ layout(std430, set = 1, binding = 0) buffer Field { uint field[]; };
 void main() {
     uint i = gl_GlobalInvocationID.x;
     uint T = counts.z;
-    if (misc.y == 0u) { if (i < T) field[i] = 0u; return; }
+    if (misc.y == 0u) { if (i < T) field[i] = 0u; if (i == 0u) field[17u * T] = 0u; return; }
     if (i >= counters[C_LIVE]) return;
     Agent a = agents[i];
+    if (isSoldierZombie(a.info.y) && agentState(a) < ST_DYING) {
+        uint k = atomicAdd(field[17u * T], 1u);
+        if (k < misc.z) {
+            uint b = 17u * T + 4u + 16u * k;
+            for (uint c = 0u; c < 4u; ++c) {
+                field[b + c] = floatBitsToUint(a.pos[c]);
+                field[b + 4u + c] = floatBitsToUint(a.vel[c]);
+                field[b + 8u + c] = floatBitsToUint(a.dirs[c]);
+                field[b + 12u + c] = a.info[c];
+            }
+        }
+    }
     if (agentState(a) >= ST_DYING) return;
     ivec2 c = cellCoord(a.pos.xz);
     uint t = uint(c.y / 8) * counts.x + uint(c.x / 8);

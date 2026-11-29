@@ -12,7 +12,7 @@
 
 namespace ttz::game {
 
-void zombieSoldierLook(uint32_t seed, uint32_t& lookX, uint32_t& lookY) {
+void zombieSoldierLook(uint32_t seed, int infantry, uint32_t& lookX, uint32_t& lookY) {
     // modules (zombie_parts.json): head 3 beanie (an olive cap reads as the helmet), torso 3 open jacket (cloth sleeves),
     // sleeves + hands, trousers; one torn sleeve and a little decay so it reads as a zombie at RTS distance
     uint32_t s = pcg(seed * 2654435761u + 0x5EED5u);
@@ -20,9 +20,13 @@ void zombieSoldierLook(uint32_t seed, uint32_t& lookX, uint32_t& lookY) {
     const uint32_t m[10] = {3u, 3u, torn, torn ? 0u : 2u, 0u, 0u, 0u, 0u, 0u, 0u};
     s = pcg(s);
     const uint32_t tier = 1u, decay = 1u + (s & 1u);
-    const uint32_t skin = (s >> 4) % 2u == 0u ? 1u : 7u;   // the greener skins
+    // R19 #2: tie 3 marks a soldier zombie (common.glsl isSoldierZombie: armour, helmet, speed; drawn alive as the soldier
+    // model by GameRender); skin | shoe bit 0 << 3 carry his infantry index (HordeInterface lookInfantry). The olive
+    // garments are what his dying body and corpse show (zombie renderer).
+    const uint32_t inf = (uint32_t)std::clamp(infantry, 0, 15);
+    const uint32_t skin = inf & 7u;
     const uint32_t top = 0u;      // ZP_TOPS[0]  olive jacket
-    const uint32_t shirt = 1u, pants = 4u /* olive drab */, hair = 2u, tie = 2u /* green */, hat = 2u /* olive */, shoe = 2u /* black boots */;
+    const uint32_t shirt = 1u, pants = 4u /* olive drab */, hair = 2u, tie = 3u /* soldier zombie */, hat = 2u /* olive */, shoe = (inf >> 3) & 1u;
     lookX = (m[0] << 8) | (m[1] << 11) | (m[2] << 14) | (m[3] << 17) | (m[4] << 20) | (m[5] << 23) | (m[6] << 26) | (m[7] << 29);
     lookY = m[8] | (m[9] << 3) | (tier << 6) | (decay << 8) | (skin << 10) | (top << 13) | (shirt << 17) | (pants << 19) | (hair << 22) |
             (tie << 25) | (hat << 27) | (shoe << 30);
@@ -91,7 +95,7 @@ void Reanimation::tick(GameContext& ctx, SoldierAnimator* animator) {
         b.rise += ctx.dt;
         if (b.rise < rc.riseTime) continue;
         uint32_t lx, ly;
-        zombieSoldierLook(P.rng[i], lx, ly);
+        zombieSoldierLook(P.rng[i], (int)P.infantry[i], lx, ly);
         if (ctx.horde && ctx.horde->spawnZombie(P.pos[i], P.yaw[i], std::max(0.1f, rc.healthMul), lx, ly)) {
             ++risen_;
             P.release(b.id);   // the soldier entity is gone: the zombie agent takes its place

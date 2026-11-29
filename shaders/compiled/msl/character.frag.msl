@@ -128,19 +128,19 @@ constant spvUnsafeArray<float3, 4> _1737 = spvUnsafeArray<float3, 4>({ float3(0.
 constant spvUnsafeArray<float3, 6> _1773 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
 constant spvUnsafeArray<float3, 6> _1820 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
 constant spvUnsafeArray<float3, 3> _1839 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 5> _1858 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 3> _1885 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
-constant spvUnsafeArray<float3, 9> _1922 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
-constant spvUnsafeArray<float3, 6> _1962 = spvUnsafeArray<float3, 6>({ float3(1.0, 0.0, 0.0), float3(-1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, -1.0, 0.0), float3(0.0, 0.0, 1.0), float3(0.0, 0.0, -1.0) });
-constant spvUnsafeArray<uint, 4> _2221 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
-constant spvUnsafeArray<int, 10> _2268 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
-constant spvUnsafeArray<float3, 10> _2306 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<int, 10> _2507 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<uint, 10> _2518 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _2519 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<uint, 6> _2521 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 6> _2524 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 37> _2527 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<float3, 5> _1859 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 3> _1886 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
+constant spvUnsafeArray<float3, 9> _1923 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
+constant spvUnsafeArray<float3, 6> _1963 = spvUnsafeArray<float3, 6>({ float3(1.0, 0.0, 0.0), float3(-1.0, 0.0, 0.0), float3(0.0, 1.0, 0.0), float3(0.0, -1.0, 0.0), float3(0.0, 0.0, 1.0), float3(0.0, 0.0, -1.0) });
+constant spvUnsafeArray<uint, 4> _2222 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<int, 10> _2269 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
+constant spvUnsafeArray<float3, 10> _2307 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
+constant spvUnsafeArray<int, 10> _2508 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<uint, 10> _2519 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _2520 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<uint, 6> _2522 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 6> _2525 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 37> _2528 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
 
 struct main0_out
 {
@@ -299,23 +299,23 @@ float3 tagColorSRGB(thread uint& tag, thread const uint& look)
     }
     if (tag == 10u)
     {
-        return _1839[tie];
+        return _1839[min(tie, 2u)];
     }
     if (tag == 11u)
     {
-        return _1858[hat];
+        return _1859[hat];
     }
     if (tag == 12u)
     {
-        return _1858[hat] * 0.7200000286102294921875;
+        return _1859[hat] * 0.7200000286102294921875;
     }
     if (tag == 13u)
     {
-        return _1885[shoe];
+        return _1886[shoe];
     }
     if ((tag >= 16u) && (tag <= 24u))
     {
-        return _1922[tag - 16u];
+        return _1923[tag - 16u];
     }
     return float3(1.0, 0.0, 1.0);
 }
@@ -711,29 +711,29 @@ float3 shadeV(thread const float3& albedo, thread const float3& N, thread const 
     return albedo * (((hemi + key) + pointLights(param_1, param_2, _119)) + lampLights(param_3, param_4, _119, _403));
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer(0)]], const device MeshVox& _1984 [[buffer(1)]], const device VoxTags& _2123 [[buffer(2)]], const device ShadowH& _1136 [[buffer(3)]], const device LampGrid& _403 [[buffer(4)]], depth2d_array<float> shadowMap [[texture(0)]], sampler shadowMapSmplr [[sampler(0)]])
+fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer(0)]], const device MeshVox& _1985 [[buffer(1)]], const device VoxTags& _2124 [[buffer(2)]], const device ShadowH& _1136 [[buffer(3)]], const device LampGrid& _403 [[buffer(4)]], depth2d_array<float> shadowMap [[texture(0)]], sampler shadowMapSmplr [[sampler(0)]])
 {
     main0_out out = {};
     uint tag = in.vInfo.x;
     uint look = in.vInfo.y;
     uint ni = in.vInfo.z & 7u;
     float3 g = float3(0.0, 0.5, ((in.vInfo.z & 8u) != 0u) ? 0.5 : 0.0);
-    float3 ctr = round((in.vRest - (_1962[ni] * 0.5)) - g) + g;
+    float3 ctr = round((in.vRest - (_1963[ni] * 0.5)) - g) + g;
     if (tag == 31u)
     {
-        uint4 mv = _1984.meshVox[in.vInfo.w];
+        uint4 mv = _1985.meshVox[in.vInfo.w];
         float3 mn = (float3(float(mv.y & 255u), float((mv.y >> uint(8)) & 255u), float((mv.y >> uint(16)) & 255u)) - float3(128.0)) * 0.5;
         uint3 dims = uint3(mv.z & 15u, (mv.z >> uint(4)) & 15u, (mv.z >> uint(8)) & 15u);
-        float3 f = ((in.vRest - (_1962[ni] * 0.5)) - g) - (ctr - g);
-        float3 step3 = (sign(f) * step(float3(0.449999988079071044921875), abs(f))) * (float3(1.0) - abs(_1962[ni]));
-        spvUnsafeArray<float3, 4> _2073 = spvUnsafeArray<float3, 4>({ ctr, ctr + float3(step3.x, 0.0, 0.0), ctr + float3(0.0, step3.y, 0.0), ctr + float3(0.0, 0.0, step3.z) });
-        spvUnsafeArray<float3, 4> cands = _2073;
+        float3 f = ((in.vRest - (_1963[ni] * 0.5)) - g) - (ctr - g);
+        float3 step3 = (sign(f) * step(float3(0.449999988079071044921875), abs(f))) * (float3(1.0) - abs(_1963[ni]));
+        spvUnsafeArray<float3, 4> _2074 = spvUnsafeArray<float3, 4>({ ctr, ctr + float3(step3.x, 0.0, 0.0), ctr + float3(0.0, step3.y, 0.0), ctr + float3(0.0, 0.0, step3.z) });
+        spvUnsafeArray<float3, 4> cands = _2074;
         tag = 4294967295u;
         for (int k = 0; (k < 4) && (tag == 4294967295u); k++)
         {
             uint3 i = uint3(clamp(int3(round(cands[k] - mn)), int3(0), int3(dims) - int3(1)));
             uint b = (mv.x + i.x) + (dims.x * (i.y + (dims.y * i.z)));
-            tag = ((_2123.voxTags[b >> uint(2)] >> ((b & 3u) * 8u)) & 255u) - 1u;
+            tag = ((_2124.voxTags[b >> uint(2)] >> ((b & 3u) * 8u)) & 255u) - 1u;
             if ((tag != 4294967295u) && (k > 0))
             {
                 ctr = cands[k];
@@ -749,35 +749,35 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer
         out.outColor = finishA(param, param_1, _119);
         return out;
     }
-    float3 _2178;
+    float3 _2179;
     if (tag == 25u)
     {
-        _2178 = float3(0.0500000007450580596923828125, 0.070000000298023223876953125, 0.04500000178813934326171875);
+        _2179 = float3(0.0500000007450580596923828125, 0.070000000298023223876953125, 0.04500000178813934326171875);
     }
     else
     {
         uint param_2 = tag;
         uint param_3 = look;
-        float3 _2189 = tagColorSRGB(param_2, param_3);
-        float3 param_4 = fast::clamp(_2189, float3(0.0), float3(1.0));
-        _2178 = srgbToLinear(param_4);
+        float3 _2190 = tagColorSRGB(param_2, param_3);
+        float3 param_4 = fast::clamp(_2190, float3(0.0), float3(1.0));
+        _2179 = srgbToLinear(param_4);
     }
-    float3 albedo = _2178;
+    float3 albedo = _2179;
     uint tier = (look >> uint(22)) & 3u;
-    float _2203;
+    float _2204;
     if (tier == 0u)
     {
-        _2203 = 0.0;
+        _2204 = 0.0;
     }
     else
     {
-        _2203 = (tier == 1u) ? 0.070000000298023223876953125 : 0.12999999523162841796875;
+        _2204 = (tier == 1u) ? 0.070000000298023223876953125 : 0.12999999523162841796875;
     }
-    float amp = _2203;
+    float amp = _2204;
     if (amp > 0.0)
     {
         float3 param_5 = ctr;
-        uint param_6 = _2221[(look >> uint(27)) & 3u];
+        uint param_6 = _2222[(look >> uint(27)) & 3u];
         albedo *= (1.0 + (((labHash3(param_5, param_6) - 0.5) * 2.0) * amp));
     }
     uint slot = (in.vInfo.z >> uint(4)) & 15u;
@@ -785,64 +785,64 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer
     if (sev != 0u)
     {
         float cut = 0.0;
-        int _2263;
+        int _2264;
         if ((slot == 6u) || (slot == 8u))
         {
-            _2263 = 1;
+            _2264 = 1;
         }
         else
         {
-            _2263 = _2268[slot];
+            _2264 = _2269[slot];
         }
-        int par = _2263;
-        bool _2276 = par >= 0;
-        bool _2285;
-        if (_2276)
+        int par = _2264;
+        bool _2277 = par >= 0;
+        bool _2286;
+        if (_2277)
         {
-            _2285 = (sev & (1u << uint(par))) != 0u;
+            _2286 = (sev & (1u << uint(par))) != 0u;
         }
         else
         {
-            _2285 = _2276;
+            _2286 = _2277;
         }
-        if (_2285)
+        if (_2286)
         {
-            cut = fast::max(cut, 1.0 - (length(ctr - _2306[slot]) / 1.39999997615814208984375));
+            cut = fast::max(cut, 1.0 - (length(ctr - _2307[slot]) / 1.39999997615814208984375));
         }
         for (uint c = 0u; c < 10u; c++)
         {
-            bool _2332 = _2268[c] == int(slot);
-            bool _2346;
-            if (!_2332)
+            bool _2333 = _2269[c] == int(slot);
+            bool _2347;
+            if (!_2333)
             {
-                bool _2337 = slot == 1u;
-                bool _2345;
-                if (_2337)
+                bool _2338 = slot == 1u;
+                bool _2346;
+                if (_2338)
                 {
-                    _2345 = (c == 6u) || (c == 8u);
+                    _2346 = (c == 6u) || (c == 8u);
                 }
                 else
                 {
-                    _2345 = _2337;
+                    _2346 = _2338;
                 }
-                _2346 = _2345;
+                _2347 = _2346;
             }
             else
             {
-                _2346 = _2332;
+                _2347 = _2333;
             }
-            bool _2354;
-            if (_2346)
+            bool _2355;
+            if (_2347)
             {
-                _2354 = (sev & (1u << c)) != 0u;
+                _2355 = (sev & (1u << c)) != 0u;
             }
             else
             {
-                _2354 = _2346;
+                _2355 = _2347;
             }
-            if (_2354)
+            if (_2355)
             {
-                cut = fast::max(cut, 1.0 - (length(ctr - _2306[c]) / 1.39999997615814208984375));
+                cut = fast::max(cut, 1.0 - (length(ctr - _2307[c]) / 1.39999997615814208984375));
             }
         }
         if (cut > 0.0)
@@ -850,16 +850,16 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer
             float3 param_7 = ctr;
             uint param_8 = 2654435769u;
             float h = labHash3(param_7, param_8);
-            float3 _2382;
+            float3 _2383;
             if (h < 0.3499999940395355224609375)
             {
-                _2382 = float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875);
+                _2383 = float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875);
             }
             else
             {
-                _2382 = select(float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), bool3(h < 0.699999988079071044921875));
+                _2383 = select(float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), bool3(h < 0.699999988079071044921875));
             }
-            float3 param_9 = _2382;
+            float3 param_9 = _2383;
             albedo = srgbToLinear(param_9);
             if ((cut > 0.5) && (h > 0.85000002384185791015625))
             {
@@ -872,7 +872,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _119 [[buffer
     if (bloodLvl > 0u)
     {
         float3 param_11 = ctr;
-        uint param_12 = 1540483477u ^ _2221[(look >> uint(27)) & 3u];
+        uint param_12 = 1540483477u ^ _2222[(look >> uint(27)) & 3u];
         float h_1 = labHash3(param_11, param_12);
         float3 param_13 = floor(ctr * 0.5) * 2.0;
         uint param_14 = 668265263u;
