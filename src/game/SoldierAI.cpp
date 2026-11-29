@@ -44,6 +44,12 @@ void requestAnim(GameContext& ctx, uint32_t i, AnimAction a, float speed) {
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
+namespace {
+// plain walking allowed from the order point to a slot `straight` m from it (UNAPPROVED: a yard's far opening onto the
+// street, ~15 m round, stays out; an open street or a corner keeps its slots)
+float slotReach(float straight) { return straight * 1.15f + 1.f; }
+}
+
 V3 SoldierAI::formationSlot(const GameContext& ctx, SquadId squad, int slot, V3 dest, float facing) const {
     const Squad* s = ctx.squads ? ctx.squads->get(squad) : nullptr;
     const SquadType t = s ? s->type : SquadType::Rifle;
@@ -57,6 +63,13 @@ V3 SoldierAI::formationSlot(const GameContext& ctx, SquadId squad, int slot, V3 
     if (!ctx.nav->walkable(d.x, d.z) && !ctx.nav->nearestWalkable(dest, 6.f, d)) d = dest;
     const uint32_t isl = ctx.nav->island(d.x, d.z);
     if (ctx.nav->roofIsland(isl)) return roofInset(ctx, ctx.nav->nearestWalkable(p, 4.f, out, isl) ? out : d, isl, 5.f, true);   // 14e
+    // owner r20: every slot on the order point's side of a low wall (reachable from it by plain walking, no vault, about
+    // as far as the slot is: NavGrid::nearestLocal); no room there compresses the formation toward the order point
+    // before falling back to the island
+    for (float k : {1.f, 0.5f, 0.25f}) {
+        const V3 q = d + (p - d) * k;
+        if (ctx.nav->nearestLocal(d, q, slotReach(dist2D(q, d)), 4.f, out)) return out;
+    }
     if (ctx.nav->nearestWalkable(p, 4.f, out, isl)) return out;
     return isl ? d : p;
 }
@@ -357,6 +370,8 @@ void SoldierAI::assignSlots(GameContext& ctx, Squad& s, V3 dest, float facing) {
     s.anchor = dest; s.anchorFacing = facing; s.hasAnchor = true; s.stuck = false;
     std::vector<V3> taken;
     const uint32_t isl = ctx.nav && ctx.nav->ready() ? ctx.nav->island(dest.x, dest.z) : 0u;
+    V3 from = dest;   // walkable origin of the slots' plain-walk reach (formationSlot snaps the same way)
+    if (ctx.nav && ctx.nav->ready() && !ctx.nav->walkable(from.x, from.z) && !ctx.nav->nearestWalkable(dest, 6.f, from)) from = dest;
     for (const SoldierId& m : s.members) {
         if (!P.valid(m) || !P.alive(m.index)) continue;
         V3 p = formationSlot(ctx, s.id, P.slotInSquad[m.index], dest, facing);
@@ -366,7 +381,7 @@ void SoldierAI::assignSlots(GameContext& ctx, Squad& s, V3 dest, float facing) {
                 V3 q = p + V3{std::cos(a * kPi / 4), 0, std::sin(a * kPi / 4)} * (float)ring, o;
                 if (ctx.nav && ctx.nav->ready()) {
                     if (ctx.nav->roofIsland(isl)) { if (!ctx.nav->insetSpot(q, 0.8f, ctx.nav->roofEdgeInset, tuning.roofObstacleMargin, isl, o)) continue; }
-                    else if (!ctx.nav->nearestWalkable(q, 0.8f, o, isl)) continue;
+                    else if (!ctx.nav->nearestLocal(from, q, slotReach(dist2D(q, from)) + 0.8f, 0.8f, o)) continue;   // same side of a low wall
                     q = o;
                 }
                 if (!clash(q)) { p = q; break; }
@@ -854,6 +869,8 @@ void SoldierAI::getDown(GameContext& ctx, uint32_t i) {
     face(ctx, i, best);
     ++recoveries_;
 }
+
+constexpr float kVaultLand = 0.85f;   // hop fraction after which the landing (locomotion) pose shows (UNAPPROVED)
 
 bool SoldierAI::vaultStep(GameContext& ctx, uint32_t i) {
     if (vault_.size() <= i || !vault_[i].active) return false;
@@ -1742,6 +1759,12 @@ void SoldierAI::tick(GameContext& ctx) {
         if (P.used[i]) {
             vaultStep(ctx, i);   // a hop always lands, whatever the state machine does this tick
             soldier(ctx, sup, i);
+            if (vault_.size() > i && vault_[i].active && vault_[i].t < vault_[i].dur * kVaultLand) {
+                // hop pose (no vault / jump clip in the asset set): crouch at take-off, kept while the feet clear the top
+                // (legs tucked under the lifted body); locomotion resumes for the landing (last 15 % of the hop)
+                requestAnim(ctx, i, AnimAction::CrouchAim, 0.f);
+                ++vaultPoseTicks_;
+            }
             if (vault_.size() > i) vault_[i].ticked = false;
             getDown(ctx, i);
         }

@@ -3,6 +3,10 @@
 # narrow yard (west, open only at its far ends). A rifle squad ordered from the street into the yard vaults the wall
 # (NavGrid vault link + SoldierAI hop) instead of the ~20 m walk round either end. Cars are never vaulted (mask bit 0
 # cells are excluded from vault links; tests/game/b5_car_gaps.txt keeps its expectations).
+# Owner r20: every formation slot stays on the order point's side (cells reachable from it by plain walking within
+# about the slot's own distance, NavGrid::nearestLocal), so all 5 hop and stand in the yard. Note: ordered to
+# (-277, 505) instead, the wedge's rear-right slot falls just past the wall's open south end (z ~510), which is on
+# the yard's side without a vault (~8 m walk), so 4 stand in the yard and 1 beside the wall's end.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_vault_wall.txt
 at 0.1  camera -276 504 0.6 0.8 40           # the window follows the camera to the suburbs
 at 3    expect nav_surface -275 505.5 > 0.95       # wall top (ground 0.2 west / 0.31 east)
@@ -12,12 +16,13 @@ at 3    expect walkable -274.25 505.5 == 1           # street side
 at 3    expect same_island -277 505 -272 505 == 1    # joined by the vault link
 at 3    buy rifle -271.8 508.2
 at 28   expect landed == 5
-at 28   move 1 -277 505
+at 28   move 1 -277 504                      # see the note above on (-277, 505)
 at 28.8 expect path_len 1 > 0
 at 28.8 expect path_len 1 < 10                       # ~5 m straight over the wall; round either end of the yard is ~20 m
-at 40   expect vaults >= 2                           # measured 3: the yard is 2.25 m wide, so formation slots of the
-at 40   expect squad_near 1 -277 505 1 >= 1           # wedge's rear members fall on the street side (they stay there)
-at 40   expect squad_outside 1 -278.6 497 -275.4 512 <= 3   # >= 2 members in the yard, west of the wall (measured 2)
+at 40   expect vaults >= 5                           # every member hopped (all formation slots are in the yard)
+at 40   expect vault_pose > 0                        # hop pose shown (crouch_aim at take-off / over the top)
+at 40   expect squad_near 1 -277 504 1 >= 1
+at 40   expect squad_outside 1 -278.6 497 -275.05 512 == 0   # all 5 in the yard (slots snap into the order point's plain region)
 at 40   expect squad_onobstacle 1 == 0
 at 40   log
 at 41   end

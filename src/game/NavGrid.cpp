@@ -444,6 +444,39 @@ bool NavGrid::nearestWalkable(V3 p, float maxR, V3& out, uint32_t onIsland) cons
     return found;
 }
 
+bool NavGrid::nearestLocal(V3 from, V3 p, float maxPath, float maxR, V3& out) const {
+    int si, sj;
+    if (!ready() || !cellOf(from.x, from.z, si, sj) || !walk_[(size_t)sj * gw_ + si]) return false;
+    // small Dijkstra (8-connected, the A* step rules) on a local window around `from`
+    const int R = (int)std::ceil(maxPath / cell_) + 1, W = 2 * R + 1;
+    std::vector<float> dist((size_t)W * W, 1e9f);
+    struct N { float d; int i, j; };
+    auto cmp = [](const N& a, const N& b) { return a.d > b.d; };
+    std::vector<N> heap{{0.f, si, sj}};
+    dist[(size_t)R * W + R] = 0.f;
+    float best = maxR * maxR;
+    bool found = false;
+    while (!heap.empty()) {
+        std::pop_heap(heap.begin(), heap.end(), cmp);
+        const N n = heap.back(); heap.pop_back();
+        if (n.d > dist[(size_t)(n.j - sj + R) * W + (n.i - si + R)]) continue;
+        const V3 q = centre(n.i, n.j);
+        const float dx = q.x - p.x, dz = q.z - p.z, d2 = dx * dx + dz * dz;
+        if (d2 <= best) { best = d2; out = q; found = true; }
+        for (int dj = -1; dj <= 1; ++dj)
+            for (int di = -1; di <= 1; ++di) {
+                if ((!di && !dj) || std::abs(n.i + di - si) > R || std::abs(n.j + dj - sj) > R || !edge(n.i, n.j, di, dj)) continue;
+                const float nd = n.d + ((di && dj) ? kSqrt2 : 1.f) * cell_;
+                float& slot = dist[(size_t)(n.j + dj - sj + R) * W + (n.i + di - si + R)];
+                if (nd > maxPath || nd >= slot) continue;
+                slot = nd;
+                heap.push_back({nd, n.i + di, n.j + dj});
+                std::push_heap(heap.begin(), heap.end(), cmp);
+            }
+    }
+    return found;
+}
+
 bool NavGrid::nearestWalkableLevel(V3 p, float maxR, float y, float tol, V3& out) const {
     if (!ready()) return false;
     const int ci = (int)std::floor((p.x - ox_) / cell_), cj = (int)std::floor((p.z - oz_) / cell_);

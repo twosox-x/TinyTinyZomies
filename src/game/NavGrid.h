@@ -121,6 +121,10 @@ public:
     static constexpr float kVaultCost = 2.f;      // extra A* cost in cells of walking (UNAPPROVED)
     // The leg a -> b is a vault link (a's cell is the take-off, b's the landing); top = highest strip cell.
     bool vaultLeg(V3 a, V3 b, float& top) const;
+    // Nearest walkable point within maxR of p among the cells reachable from `from` by ordinary steps (never a vault
+    // link) within maxPath metres of walking: formation slots stay on the order point's side of a low wall even when
+    // the yard behind it opens onto the street far away.
+    bool nearestLocal(V3 from, V3 p, float maxPath, float maxR, V3& out) const;
 
     // Asynchronous-style queries served in budgeted slices from tick(): returns a request id (> 0).
     uint32_t requestPath(V3 from, V3 to);
