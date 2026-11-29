@@ -7,7 +7,8 @@
 //                                     until a kill of that kind; counts the rounds that hit a zombie
 //   szprobe on|off                    sample tracked soldier zombie speeds each tick (walking, moving)
 //   szlog                             print the tracked soldier zombies
-//   szcamera [YAW PITCH DIST]         the camera on the first tracked soldier zombie (captures)
+//   szcamera [YAW PITCH DIST]         the camera on the first tracked soldier zombie (captures; DIST may go below the
+//                                     game's minimum camera distance for close-ups)
 // Metrics: szombies (tracked living soldier zombies) szombie_health (max) szombie_marked (tracked with the GPU marker)
 //   szombie_gpu (sync GPU scan: living agents with the marker) szombie_infantry (infantry index of the first) szombie_kills (kill records flagged as soldier zombies)
 //   szombie_nan (non-finite tracked values seen) szombie_speed (mean sampled m/s) szombie_speed_ratio (mean sampled
@@ -155,6 +156,9 @@ bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         const std::vector<TrackedZombie>& zs = tracked(w);
         AppState* app = w.app();
         if (!app || zs.empty()) { err = "szcamera: no soldier zombie tracked"; return true; }
+        static float gameMin = -1.f;   // close-ups below the game's minimum distance (captures only; restored at >= it)
+        if (gameMin < 0.f) gameMin = app->camera.settings.minDistance;
+        app->camera.settings.minDistance = std::min(gameMin, std::max(3.f, fa(a, 2, gameMin)));
         app->camera.setImmediate({zs[0].pos.x, zs[0].pos.y, zs[0].pos.z}, fa(a, 0, app->camera.yaw()), fa(a, 1, app->camera.pitch()), fa(a, 2, app->camera.distance()));
         return true;
     }

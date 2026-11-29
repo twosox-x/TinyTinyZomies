@@ -140,7 +140,7 @@ bool MilitaryRenderer::init(GpuContext& gpu, CityRenderer& city, CharacterRender
                 if (zombieMat_[v0.mat] < 0 || !zombieCloth_[v0.mat]) continue;
                 uint32_t h = (uint32_t)(v0.x + 4096) * 73856093u ^ (uint32_t)(v0.y + 4096) * 19349663u ^ (uint32_t)(v0.z + 4096) * 83492791u ^ (uint32_t)i * 2654435761u;
                 h = (h ^ (h >> 13)) * 1274126177u;
-                if ((h >> 8) % 100u < 16u)
+                if ((h >> 8) % 100u < 24u)
                     for (int k = 0; k < 6; ++k) z.verts[q + (size_t)k].mat = (uint8_t)zombieBlood_;
             }
             for (CityVertex& v : z.verts) {
@@ -188,7 +188,7 @@ void MilitaryRenderer::buildZombieMaterials() {
         if (starts(n, "skin")) {   // light skins -> ZP_SKINS[1] family, dark -> a darker rotten green
             const bool dark = starts(n, "skinDark");
             const float k = dark ? 0.62f : 1.f;
-            m.r = srgbToLinear(0.62f * k); m.g = srgbToLinear(0.68f * k); m.b = srgbToLinear(0.33f * k);   // ZP_SKINS[0]
+            m.r = srgbToLinear(0.66f * k); m.g = srgbToLinear(0.74f * k); m.b = srgbToLinear(0.36f * k);   // ~ZP_SKINS[0], a touch paler
         } else if (n == "lip") {
             m.r = srgbToLinear(0.30f); m.g = srgbToLinear(0.10f); m.b = srgbToLinear(0.09f);
         } else if (n == "eyeDark") {   // character.frag TAG_EYE: emissive green (0.55, 2.2, 0.45 linear)
@@ -196,9 +196,12 @@ void MilitaryRenderer::buildZombieMaterials() {
             m.flags |= MAT_EMISSIVE; m.emissiveMode = EM_STEADY; m.emissiveNight = 3.0f; m.emissiveDay = 2.6f;
         } else if (starts(n, "olive") || starts(n, "coyote") || starts(n, "ranger") || starts(n, "mc") || n == "webbing" || n == "tan" ||
                    n == "khaki" || n == "fde" || starts(n, "scarf") || starts(n, "nomex") || n == "canvas" || n == "strap") {
-            // grimy and sickly: towards a grey-green rot, darker (the uniform still reads as his uniform)
-            const float rot[3] = {srgbToLinear(0.30f), srgbToLinear(0.34f), srgbToLinear(0.26f)};
-            m.r = (o.r * 0.6f + rot[0] * 0.4f) * 0.8f; m.g = (o.g * 0.6f + rot[1] * 0.4f) * 0.8f; m.b = (o.b * 0.6f + rot[2] * 0.4f) * 0.8f;
+            // desaturated and sickly: the camo keeps its light / dark pattern (his uniform) but loses its colour towards
+            // a pale grey-green rot, so the figure reads like the zombies' grey-green, not like the living troops' tan / olive
+            const float lum = 0.2126f * o.r + 0.7152f * o.g + 0.0722f * o.b;
+            const float rot[3] = {0.62f, 0.74f, 0.52f};   // grey-green hue (linear, x luminance)
+            const float l = std::min(0.30f, lum * 1.25f + 0.035f);
+            m.r = o.r * 0.25f + l * rot[0] * 0.75f; m.g = o.g * 0.25f + l * rot[1] * 0.75f; m.b = o.b * 0.25f + l * rot[2] * 0.75f;
             zombieCloth_[i] = 1;
         } else continue;
         add.push_back({(int)i, m});
@@ -445,6 +448,9 @@ void MilitaryRenderer::sampleSoldier(const MilPoseInput& so, CharU& C, float mou
         C.look[2] |= 0x10000u | ((so.zState & 0xFFu) << 8);
         C.look[3] = so.zVary;
         C.rot[0][0] = so.zProne; C.rot[0][1] = so.zBlocked;
+        // hunched lurch: the whole body leans forward about the feet (clip root rotation, mil_pose), more when walking
+        const float lean = (so.zState == 0u ? 0.16f + 0.08f * std::min(1.f, so.zSpeed / 2.f) : 0.08f) * (1.f - std::clamp(so.zProne, 0.f, 1.f));
+        C.rootQ[0] = std::sin(0.5f * lean); C.rootQ[1] = 0.f; C.rootQ[2] = 0.f; C.rootQ[3] = std::cos(0.5f * lean);
         return;
     }
     float t = so.t;

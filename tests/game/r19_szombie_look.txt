@@ -1,0 +1,15 @@
+# Owner R19 #2 review captures: a soldier zombie next to living riflemen and normal zombies (25 m close-up, 45 m).
+# The squad has no ammo (nobody shoots); the zombies close in on it.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r19_szombie_look.txt
+at 0.0  camera -11 117 0.6 0.9 45
+at 0.1  buy rifle -11 117
+at 25   setammo 1 0 0
+at 25   szspawn 1 117
+at 25   spawn 2 0 112 1.5
+at 29   szlog
+at 29   expect szombies == 1
+at 29.2 szcamera 0.6 0.6 25
+at 29.5 shot r19_szombie_25m_cmp.png
+at 30   szcamera 0.6 0.75 45
+at 30.3 shot r19_szombie_45m_cmp.png
+at 31   end
