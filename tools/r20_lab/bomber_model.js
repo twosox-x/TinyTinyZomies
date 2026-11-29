@@ -29,7 +29,7 @@ function bomberLE(ax) { return BOMBER.NOSE - ax * BOMBER.LE_SLOPE; }
 function buildBomber() {
   const C = BOMBER.CELL, HS = BOMBER.SPAN / 2, body = propSet(1);
   const n = Math.round(HS / C);   // 48 cells half span
-  const tmaxOf = ax => 0.5 + 1.25 * Math.exp(-(ax / 3.2) * (ax / 3.2));
+  const tmaxOf = ax => 0.45 + 1.0 * Math.exp(-(ax / 3.4) * (ax / 3.4));
   const inBay = (xm, zm) => Math.abs(xm) >= BOMBER.BAY.x[0] && Math.abs(xm) <= BOMBER.BAY.x[1] && zm >= BOMBER.BAY.z[0] && zm <= BOMBER.BAY.z[1];
   const top = new Map();
   for (let i = -n; i < n; i++) for (let k = -26; k < 22; k++) {
@@ -47,7 +47,7 @@ function buildBomber() {
     for (let y = yb; y < yt; y++) {
       let m = y === yt - 1 ? (edge ? "b2Edge" : "b2Grey") : "b2GreyDark";
       if (y === yt - 1 && ax > 2.0 && ax < 4.6 && zm < zt + 1.4) m = "b2Exhaust";            // exhaust troughs (top, at the TE)
-      if (y === yt - 1 && ax > HS - 0.3) m = xm > 0 ? "b2NavRed" : "b2NavGreen";             // nav lights (left = +X = red)
+      if (y === yt - 1 && ax > HS - 0.3 && zl - zm < C * 2.5) m = xm > 0 ? "b2NavRed" : "b2NavGreen";             // nav lights (left = +X = red)
       body.set(i + 0.5, y + 0.5, k + 0.5, m);
     }
     top.set(i + "," + k, yt);

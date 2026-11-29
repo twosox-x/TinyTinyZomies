@@ -3705,9 +3705,308 @@ function humveeBoardPose(kind, t, door, seat, opts) { return HUMVEE_MOTION.humve
 
 /* === VEHICLE LIBRARY END === */
 /* === R20 LIBRARY BEGIN === */
-/* gun_humvee_model.js: not yet written */
-/* runner_model.js: not yet written */
-/* bomber_model.js: not yet written */
+/* ---------------------------------------------------------------------------------------------------------------
+   GUN HUMVEE (R20 Lab, preview; PENDING OWNER REVIEW). A variant of the APPROVED Humvee (buildHumvee, untouched):
+   same body, doors, wheels, damage states; the roof hatch is replaced by a rotating turret ring with a 3-sided armour
+   shield and a heavy machine gun on a pitching cradle. No passengers: crew of two (driver = engineer, gunner = MG).
+   Renderer-free library code (military + vehicle library scope). Prop voxels (5 cm), approved palette.
+   Parts added: turret (parent body, pivot = ring centre on the roof, rotate Y), gun (parent turret, pivot = trunnion,
+   rotate X = elevation). Sockets: muzzle (gun frame), gunnerFeet (turret frame).
+   --------------------------------------------------------------------------------------------------------------- */
+const GH = { RING_Y: HV.ROOF + 1, RING_Z: HV.HATCH[1], TRUN_Y: 9, TRUN_Z: 7 };   // ring centre (cells); trunnion in the turret frame
+function ghTurret(dmg) {
+  const g = propSet(1), P = "vehTan", PD = "vehTanDark";
+  // ring (as the approved one: steel base + segmented tan collar)
+  for (let x = -12; x < 12; x++) for (let z = -12; z < 12; z++) {
+    const d = Math.hypot(x + 0.5, z + 0.5), a = Math.atan2(z + 0.5, x + 0.5);
+    if (d >= HV.RING_R[0] && d < HV.RING_R[1]) { g.set(x + 0.5, 0.5, z + 0.5, "steelDark"); g.set(x + 0.5, 1.5, z + 0.5, Math.round(a / (Math.PI / 8)) % 2 ? PD : P); }
+  }
+  // gunner platform (inside the ring, below the roof line) and the ring's traverse handle
+  for (let x = -7; x < 7; x++) for (let z = -7; z < 7; z++) if (Math.hypot(x + 0.5, z + 0.5) < 7) g.set(x + 0.5, -11.5, z + 0.5, "steelDark");
+  B(g, -1, 0, -11, -1, -7, -7, "steelDark");                                // platform post
+  // 3-sided armour shield: front plate with a gun slot, two angled side wings; tan with dark edges
+  for (let x = -11; x <= 10; x++) for (let y = 2; y <= 13; y++) {
+    if (Math.abs(x + 0.5) < 2.5 && y >= 6 && y <= 10) continue;            // gun slot
+    g.set(x + 0.5, y + 0.5, 10.5, y === 13 || x === -11 || x === 10 ? PD : P);
+    g.set(x + 0.5, y + 0.5, 11.5, P);
+  }
+  for (let k = 0; k <= 9; k++) for (let y = 2; y <= 12; y++) {             // side wings, swept back
+    const z = 10 - k;
+    for (const s of [1, -1]) { const x = s > 0 ? 11 + Math.floor(k * 0.35) : -12 - Math.floor(k * 0.35); g.set(x + 0.5, y + 0.5, z + 0.5, y === 12 || k === 9 ? PD : P); }
+  }
+  B(g, -11, 10, 14, 14, 10, 11, PD);                                         // top lip
+  // vision block (thick glass) in the front plate, right of the gun slot
+  B(g, 4, 7, 9, 10, 12, 12, "vehGlass");
+  // ammo can + feed chute on the left of the cradle
+  B(g, 4, 8, 3, 7, 1, 6, "olive"); B(g, 4, 8, 7, 7, 1, 6, "steelDark");
+  if (dmg >= 1) for (const c of [...g.map.values()]) { const h = pv(5207 + dmg, c.x, c.y, c.z); if (c.m === P && h < 0.12 * dmg) c.m = dmg === 2 ? "burnt" : "scuff"; }
+  if (dmg === 2) for (const c of [...g.map.values()]) if (c.y > 2 && c.z > 9 && pv(911, c.x, c.y, c.z) < 0.18) g.del(c.x, c.y, c.z);
+  return g;
+}
+function ghGun(dmg) {   // heavy MG (generic, M2-style proportions): receiver, perforated jacket, long barrel, spade grips
+  const g = propSet(1), K = "gunBlack", M = "gunMetal";
+  // pivot (0,0,0) = trunnion; +Z = muzzle
+  B(g, -2, 1, -2, 1, -5, 4, K);                    // receiver
+  B(g, -2, 1, 2, 2, -4, 3, M);                     // top cover
+  B(g, -1, 0, -1, 0, 5, 10, M);                    // barrel jacket (perforated)
+  for (let z = 5; z <= 10; z += 2) { g.del(-1.5, 0.5, z + 0.5); }
+  B(g, -1, 0, -1, 0, 11, 26, K);                   // barrel
+  B(g, -1, 0, -1, 0, 27, 28, M);                   // flash hider
+  B(g, -3, 2, -1, 0, -7, -6, M);                   // back plate
+  B(g, -3, -2, -3, 1, -9, -8, K); B(g, 1, 2, -3, 1, -9, -8, K);   // spade grips
+  B(g, -1, 0, 3, 4, -1, 1, M);                     // rear sight
+  B(g, -2, 1, -5, -3, -1, 2, M);                   // cradle yoke
+  B(g, 2, 3, -1, 0, -2, 1, "olive");               // feed tray (belt from the can)
+  if (dmg === 2) for (const c of [...g.map.values()]) if (pv(733, c.x, c.y, c.z) < 0.15) c.m = "burnt";
+  return g;
+}
+function buildGunHumvee(opts) {
+  const dmg = (opts && opts.damage) | 0;
+  const m = buildHumvee({ damage: dmg });
+  m.parts = m.parts.filter(p => p.name !== "hatch");                       // the turret replaces the hatch lid
+  const ringC = [0, GH.RING_Y, GH.RING_Z];
+  m.parts.push({ name: "turret", set: ghTurret(dmg), unitM: PROP_M, pivot: hvM(ringC), parent: "body", note: "ring centre; traverse = rotate Y" });
+  const trun = [0, GH.TRUN_Y, GH.TRUN_Z];
+  const trunModel = [0, GH.RING_Y + GH.TRUN_Y, GH.RING_Z + GH.TRUN_Z];   // pivots are model-space (library convention)
+  m.parts.push({ name: "gun", set: ghGun(dmg), unitM: PROP_M, pivot: hvM(trunModel), parent: "turret", note: "trunnion (turret frame); elevation = rotate X (negative = up)" });
+  m.name = "gun_humvee"; m.label = ["Gun Humvee", "Gun Humvee (damaged)", "Gun Humvee (wreck)"][dmg];
+  m.hatch = null;
+  m.turret = { part: "turret", gun: "gun", traverse: [-Math.PI, Math.PI], elevation: [-0.35, 0.18], rpm: 500,
+               muzzle: hvM([0, -0.5, 29]), gunnerFeet: hvM([0, -11, -4]), ringCentre: hvM(ringC), trunnion: hvM(trun) };
+  m.capacity = 2;   // owner R20: no passengers; crew = driver (engineer) + gunner (MG)
+  m.crew = [{ role: "driver", cls: "engineer", seat: "driver" }, { role: "gunner", cls: "mg", seat: "turret" }];
+  m.dims.Hturret = (GH.RING_Y + 15) * PROP_M;
+  return m;
+}
+
+/* ---- R20 #2 Runner zombie (PREVIEW ONLY, PENDING OWNER REVIEW): model variant + clips. Renderer-free library code,
+   evaluated in the military library scope (PAL, pal, makeSet, SLOTS, PIVOT, PARENT, SIDE, armCol, legRows, shoe, fk,
+   solveLeg, gaitFoot, pelvisFor, posedMinY, ANIM_HZ, BODY_STRIDE, V_M). Same Zombie Lab v3 body template and voxel size as
+   the approved drone / walker (which stay untouched): a lean marathon-runner zombie in a torn singlet with a race bib,
+   short shorts, bare limbs, red eyes, one torn sneaker. Clips use the lab's 44-float body frame (MILITARY_ANIMS §2). */
+const RUNNER_SPEC = { sprint: 4.8, walker: 1.6, hearingMul: 1.8, rarity: 40 };   // m/s (walker = SimParams baseSpeed 1.6), proposal
+function runnerSets() {
+  const reg = (k, hex) => { const n = "z_runner_" + k; if (!(n in PAL)) pal(n, hex, 0); return n; };
+  const t = { skin: reg("skin", "#b8c25e"), skinDark: reg("skinDark", "#87903f"), wound: reg("wound", "#7a1f1c"), rim: reg("rim", "#9c2a22"),
+              top: reg("top", "#d9562a"), topDark: reg("topDark", "#9e3b1c"), bib: reg("bib", "#ece6d2"), bibNum: reg("bibNum", "#202024"),
+              shorts: reg("shorts", "#24272c"), hair: reg("hair", "#231d18"), sock: reg("sock", "#d8d4c6"), shoe: reg("shoe", "#c9c6bb"),
+              shoeDark: reg("shoeDark", "#6f6c64"), mouth: reg("mouth", "#1a0c0e"), eye: reg("eye", "#ff3a26") };   // *_eye: emissive
+  const Z = {};
+  for (const slot of SLOTS) {
+    const v = makeSet(1), s = SIDE[slot];
+    if (slot === "head") {
+      v.set(0, 14.5, 0, t.skin); v.box(-1, 1, 15.5, 17.5, -1, 1, t.skin);
+      v.set(-1, 16.5, 1, t.eye); v.set(1, 16.5, 1, t.eye); v.set(0, 15.5, 1, t.mouth); v.set(0, 14.5, 1, t.mouth);   // gaping jaw
+      v.box(-1, 1, 17.5, 17.5, -1, 0, t.hair); v.box(-1, 1, 17.5, 17.5, 1, 1, t.skinDark);   // ragged hair, bare dark brow
+      v.set(-1, 16.5, -1, t.hair); v.set(1, 16.5, -1, t.hair); v.set(1, 15.5, -1, t.hair); v.del(1, 17.5, -1);                  // torn patch
+    } else if (slot === "torso") {
+      v.box(-2, 2, 10.5, 13.5, -1, 1, t.top); v.box(-1, 1, 9.5, 9.5, -1, 1, t.skin); v.box(-2, 2, 8.5, 8.5, -1, 1, t.shorts);   // narrow bare waist
+      v.box(-1, 0, 11.5, 12.5, 1, 1, t.bib); v.set(0, 12.5, 1, t.bibNum);                                                        // race bib
+      v.set(1, 11.5, 1, t.skin); v.set(2, 10.5, 1, t.wound); v.set(-2, 10.5, -1, t.skin); v.set(-1, 13.5, -1, t.topDark); v.del(2, 10.5, -1);   // tears
+      v.set(1, 9.5, 1, t.wound);
+    } else if (slot.startsWith("upperArm")) armCol(v, s, 13.5, [t.skin, t.skin, s > 0 ? t.wound : t.skin, t.skinDark]);
+    else if (slot.startsWith("forearm")) armCol(v, s, 9.5, [t.skin, t.skin, t.skinDark, t.skin]);
+    else if (slot.startsWith("thigh")) legRows(v, s, 7.5, [t.shorts, t.shorts, t.skin, t.skin]);
+    else {
+      legRows(v, s, 3.5, [t.skin, s > 0 ? t.skinDark : t.skin, t.sock]); shoe(v, s, t.shoe); v.set(s, 0.5, -0.5, t.shoeDark); v.set(2 * s, 0.5, -0.5, t.shoeDark);
+      if (s > 0) { v.set(s, 0.5, 1.5, t.skin); v.set(2 * s, 0.5, 1.5, t.skinDark); }   // left sneaker torn open at the toe
+    }
+    Z[slot] = v;
+  }
+  return { name: "zombie_runner", label: "Zombie: Runner (R20 proposal)", kind: "infantry", cls: "zombie", unitM: V_M,
+           parts: SLOTS.map(s => ({ name: s, slot: s, parent: PARENT[s], set: Z[s], pivot: PIVOT[s], unitM: V_M, rigid: true })), sockets: [], poses: { rest: { rot: {} }, carry: { rot: {} } } };
+}
+// ---- clip authoring: S = { torso, head, pelvis (V, clip space), rootRot, legs: { L: { foot } | { thigh, shin } }, arms: { L: [upper, fore], R }, footL, footR, ground }
+function runnerFrame(model, S) {
+  const rot = { torso: S.torso.slice(), head: (S.head || [0, 0, 0]).slice() };
+  const rootPos = (S.pelvis || [0, 0, 0]).slice(), rootRot = (S.rootRot || [0, 0, 0]).slice();
+  const RT = mT(eulerMat(rootRot)), toBody = p => mvec(RT, vsub(p, rootPos));
+  for (const side of ["L", "R"]) { const L = S.legs[side]; if (L.foot) solveLeg(rot, side, toBody(L.foot)); else { rot["thigh" + side] = L.thigh.slice(); rot["shin" + side] = L.shin.slice(); } }
+  for (const side of ["L", "R"]) { const A = S.arms[side]; rot["upperArm" + side] = A[0].slice(); rot["forearm" + side] = A[1].slice(); }
+  if (S.ground !== undefined) { const mn = posedMinY(model, rot, rootRot, rootPos, null, [0, 0, 0], false); rootPos[1] += S.ground >= 1 ? -mn : Math.max(0, -mn); }
+  const out = new Array(BODY_STRIDE).fill(0);
+  SLOTS.forEach((s, i) => { const r = rot[s] || [0, 0, 0]; out[i * 3] = r[0]; out[i * 3 + 1] = r[1]; out[i * 3 + 2] = r[2]; });
+  out[30] = rootPos[0] * V_M; out[31] = rootPos[1] * V_M; out[32] = rootPos[2] * V_M; out[33] = rootRot[0]; out[34] = rootRot[1]; out[35] = rootRot[2];
+  out[43] = (S.footL ? FLAG_FOOT_L : 0) | (S.footR ? FLAG_FOOT_R : 0);
+  return out;
+}
+function bakeRunnerClip(model, c) {
+  const n = c.loop ? Math.round(c.duration * ANIM_HZ) : Math.round(c.duration * ANIM_HZ) + 1;
+  c.frames = n; c.body = [];
+  for (let f = 0; f < n; f++) c.body.push(runnerFrame(model, c.gen(f / ANIM_HZ)));
+  return c;
+}
+// arm helper: [upper, fore] for side s (+1 = L): swing (rad, - = forward), elbow bend (rad, - = forward), splay
+const rArm = (s, swing, bend, splay) => [[swing, 0, s * (splay || 0.12)], [bend, 0, 0]];
+function locoGen(o) {   // in-place gait (agent travels at o.speed along +Z), shared by the runner sprint and the walker shamble
+  const half = o.speed * o.cycle * o.duty / 2 / V_M;
+  const foot = u => gaitFoot(u, o.duty, half, o.lift, 0, 0.15);
+  return t => {
+    const u = t / o.cycle, fL = gaitFoot(u, o.duty, half, o.lift, 1.5, 0.15), fR = gaitFoot(u + 0.5, o.duty, half, o.lift, -1.5, 0.15);
+    let py = 0; const K = 4;
+    for (let k = -K; k <= K; k++) { const uu = u + k * 0.012; py += pelvisFor([gaitFoot(uu, o.duty, half, o.lift, 1.5, 0.15), gaitFoot(uu + 0.5, o.duty, half, o.lift, -1.5, 0.15)], o.hipMax); }
+    py /= 2 * K + 1; void foot;
+    const sw = Math.sin(u * Math.PI * 2), b = Math.cos(u * Math.PI * 4);
+    return Object.assign({ pelvis: [0.3 * sw * o.sway, py, o.pelvisZ || 0], legs: { L: { foot: fL.p }, R: { foot: fR.p } }, footL: fL.planted, footR: fR.planted }, o.upper(u, sw, b));
+  };
+}
+function buildRunnerClips(model, walkerModel) {
+  const C = {};
+  // sprint: 4.8 m/s, 0.54 s cycle (2 steps, stride 2.6 m), deep forward lean, wild asymmetric arm pump, head thrust forward
+  C.sprint = bakeRunnerClip(model, { name: "runner/sprint", action: "sprint", duration: 0.54, loop: true, speed: RUNNER_SPEC.sprint,
+    events: [{ t: 0, type: "footstep", foot: "L" }, { t: 0.27, type: "footstep", foot: "R" }],
+    gen: locoGen({ speed: RUNNER_SPEC.sprint, cycle: 0.54, duty: 0.3, lift: 4.6, hipMax: 7.1, sway: 0.6, pelvisZ: 0.6,
+      upper: (u, sw, b) => ({ torso: [0.62 + 0.05 * b, -0.16 * sw, 0.06 * sw], head: [-0.5 + 0.06 * b, 0.12 * sw, -0.05 * sw],
+        arms: { L: rArm(1, 1.05 * sw - 0.15, -1.25 - 0.35 * Math.max(0, -sw), 0.22), R: rArm(-1, -1.25 * sw - 0.25, -1.0 - 0.5 * Math.max(0, sw), 0.3) } }) }) });
+  // attack (1.0 s): crouch wind-up, lunge 0.45 m forward with both claws raking down, head bite at 0.5 s, recover low
+  C.attack = bakeRunnerClip(model, { name: "runner/attack", action: "attack", duration: 1.0, loop: false, rootMotion: [0, 0, 0.45],
+    events: [{ t: 0.5, type: "hit", note: "claw + bite connect (damage frame)" }],
+    gen: t => {
+      const wind = smooth(t / 0.25), lunge = smooth((t - 0.25) / 0.25), rec = smooth((t - 0.62) / 0.38);
+      const z = 4.8 * lunge, dip = -0.8 * wind - 1.0 * lunge + 0.7 * rec;
+      const rake = smooth((t - 0.4) / 0.2);
+      const up = lerp(lerp(-0.4, 0.7, wind), lerp(-2.6, -1.0, rake), lunge), fore = lerp(-1.6, lerp(-0.4, -1.3, rake), lunge);
+      return { pelvis: [0, dip, z], torso: [lerp(0.45, 0.25, wind) + 0.55 * lunge * (1 - 0.4 * rec), 0.12 * Math.sin(t * 9) * lunge, 0], head: [-0.55 + 0.45 * smooth((t - 0.45) / 0.08) * (1 - rec), 0, 0],
+        legs: { L: { foot: [1.5, 1.6 * Math.sin(Math.PI * clamp01((t - 0.25) / 0.25)), 0.5 + 8.0 * lunge] }, R: { foot: [-1.5, 1.2 * Math.sin(Math.PI * rec), -1.0 + 1.5 * lunge + 2.5 * rec] } },
+        footL: t < 0.25 || t > 0.5, footR: t < 0.62 || t > 0.99,
+        arms: { L: rArm(1, up, fore, 0.35), R: rArm(-1, up - 0.25 * (1 - rake), fore, 0.35) } };
+    } });
+  // death (1.4 s): from a sprint stride the legs give out, pitches forward, hits the ground at 0.55 s, slides 1.6 m, ends face down
+  C.death = bakeRunnerClip(model, { name: "runner/death", action: "death", duration: 1.4, loop: false, rootMotion: [0, 0, 2.2],
+    events: [{ t: 0.55, type: "body_fall" }],
+    gen: t => {
+      const fall = smooth(t / 0.6), land = smooth((t - 0.5) / 0.25), settle = smooth((t - 0.85) / 0.5);
+      const z = (RUNNER_SPEC.sprint * 0.55 * (1 - Math.exp(-t * 2.6)) / 0.55 / 2.6 * 1.0) / V_M;   // momentum decays (~1.75 m)
+      const pitch = lerp(0.62, Math.PI / 2, fall) + 0.12 * Math.sin(Math.PI * clamp01((t - 0.55) / 0.3)) * (1 - settle);
+      return { pelvis: [0, 0, z], rootRot: [pitch - 0.62 * (1 - fall), 0, 0.25 * land * (1 - 0.6 * settle)], torso: [0.62 * (1 - fall), 0, 0], ground: 1,
+        head: [lerp(-0.5, -0.2, land), lerp(0, 1.1, settle), 0],
+        legs: { L: { thigh: [lerp(-0.9, 0.15, fall), 0, 0.08], shin: [lerp(0.6, 1.6, land) - 1.1 * settle, 0, 0] }, R: { thigh: [lerp(0.7, 0.05, fall), 0, -0.12], shin: [lerp(1.4, 0.4, land) - 0.2 * settle, 0, 0] } },
+        arms: { L: rArm(1, lerp(-0.6, -2.7, fall) + 0.4 * settle, lerp(-1.2, -0.2, land), lerp(0.2, 0.5, settle)), R: rArm(-1, lerp(-1.4, -2.9, fall) + 0.9 * settle, lerp(-1.0, -0.6, land), lerp(0.3, 0.2, settle)) } };
+    } });
+  // idle_twitch (2.4 s loop): hunched, weight rocking, sharp head / shoulder jerks (sniffing for prey)
+  C.idle_twitch = bakeRunnerClip(model, { name: "runner/idle_twitch", action: "idle_twitch", duration: 2.4, loop: true,
+    gen: t => {
+      const w = Math.sin(t / 2.4 * Math.PI * 2), jerk = k => Math.exp(-Math.pow(((t - k) * 14), 2));
+      const j1 = jerk(0.6), j2 = jerk(1.55), j3 = jerk(2.0);
+      return { pelvis: [0.2 * w, -0.5, 0], torso: [0.5 + 0.03 * w + 0.12 * j2, 0.1 * w - 0.2 * j1, 0.08 * j3], head: [-0.45 - 0.25 * j2, 0.7 * j1 - 0.5 * j3, 0.35 * j1], ground: 1,
+        legs: { L: { foot: [1.6, 0, 1.2] }, R: { foot: [-1.6, 0, -1.0] } }, footL: true, footR: true,
+        arms: { L: rArm(1, -0.55 + 0.4 * j2, -0.7 - 0.5 * j1, 0.2), R: rArm(-1, -0.35 - 0.3 * j3, -0.9 + 0.4 * j2, 0.2) } };
+    } });
+  // comparison stand-in for the approved walker (the military lab carries no zombie clip): shamble at SimParams baseSpeed 1.6 m/s
+  C.walker_shamble = bakeRunnerClip(walkerModel || model, { name: "walker/shamble (stand-in)", action: "shamble", duration: 1.1, loop: true, speed: RUNNER_SPEC.walker,
+    gen: locoGen({ speed: RUNNER_SPEC.walker, cycle: 1.1, duty: 0.64, lift: 1.3, hipMax: 7.7, sway: 1.2,
+      upper: (u, sw, b) => ({ torso: [0.14 + 0.02 * b, 0.1 * sw, 0.09 * sw], head: [0.05, -0.08 * sw, 0.18 + 0.05 * sw],
+        arms: { L: rArm(1, -1.25 + 0.08 * sw, -0.2, 0.1), R: rArm(-1, -1.05 - 0.08 * sw, -0.35, 0.14) } }) }) });
+  return C;
+}
+const RUNNER_MODEL = runnerSets();
+
+/* ---------------------------------------------------------------------------------------------------------------
+   BOMBER + BOMBS (R20 Lab, preview; PENDING OWNER REVIEW). Renderer-free library code, evaluated after the military
+   + vehicle libraries in the same scope (uses pal / PAL / propSet / B / PROP_M). No DOM, no three.js.
+
+   Generic stealth flying-wing bomber in the style of a B-2 (original voxel model, no insignia, no markings).
+   STYLISED MINIATURE SCALE: span 24 m (real B-2: 52.4 m), length 10.6 m, centre thickness ~1.9 m with the cockpit hump.
+   The real span would cover three city blocks; at 24 m it still reads as "huge" next to 4.75 m cars and 1.7 m zombies.
+   Voxels: airframe 25 cm cells (5x the prop voxel; 5 cm would be ~1 M cells), bomb-bay doors 12.5 cm (city step),
+   bombs 5 cm (PROP_M). Axes: Y up, front = +Z, model's left = +X, origin = centre of the wing at the lower-surface
+   datum + 0.5 m (the flat belly is at y = -0.5 m). Parts: body + 4 bomb-bay doors (hinged on their long edges,
+   open = rotate Z by openAngle). Sets are stored relative to their pivots (cells); pivots in metres.
+   Planform: straight 33 deg leading edges, "double-W" saw-tooth trailing edge whose segments are parallel to the
+   leading edges (alternating +-33 deg), as on the real aircraft's outline.
+   --------------------------------------------------------------------------------------------------------------- */
+pal("b2Grey", "#3d4146", 0.05, 2); pal("b2GreyDark", "#30343a", 0.05, 2); pal("b2Edge", "#4c5157", 0.04, 2);
+pal("b2Glass", "#1a2731", 0.02, 4); pal("b2Intake", "#111214", 0.02); pal("b2Exhaust", "#25221f", 0.08, 2);
+pal("b2Bay", "#6c7176", 0.05, 2); pal("b2NavRed", "#ff3b2a", 0, 1); pal("b2NavGreen", "#45ff7a", 0, 1);
+pal("bombOlive", "#59603d", 0.05, 2); pal("bombFin", "#64676b", 0.04, 2); pal("bombGrey", "#4d5054", 0.05, 2); pal("bombRed", "#a3301e", 0.03);
+
+const BOMBER = {
+  SPAN: 24, CELL: 0.25, DOOR_CELL: 0.125, NOSE: 4.8, LE_SLOPE: Math.tan(33 * Math.PI / 180),
+  // trailing edge (|x| m -> z m), saw-tooth "double W"; segments alternate +-LE_SLOPE
+  TE: [[0, -5.85], [2, -4.55], [4, -5.85], [6.5, -4.23], [9, -5.85], [12, -3.9]],
+  BAY: { x: [0.25, 2.25], z: [-2.25, 1.75], floorY: -0.5 },   // one bay each side of the centreline (metres)
+  BAY_DROP: [[1.25, -0.7, -0.25], [-1.25, -0.7, -0.25]],      // bomb release points (metres, model space)
+};
+function bomberTE(ax) { const T = BOMBER.TE; for (let i = 1; i < T.length; i++) if (ax <= T[i][0]) { const [x0, z0] = T[i - 1], [x1, z1] = T[i]; return z0 + (z1 - z0) * (ax - x0) / (x1 - x0); } return T[T.length - 1][1]; }
+function bomberLE(ax) { return BOMBER.NOSE - ax * BOMBER.LE_SLOPE; }
+function buildBomber() {
+  const C = BOMBER.CELL, HS = BOMBER.SPAN / 2, body = propSet(1);
+  const n = Math.round(HS / C);   // 48 cells half span
+  const tmaxOf = ax => 0.45 + 1.0 * Math.exp(-(ax / 3.4) * (ax / 3.4));
+  const inBay = (xm, zm) => Math.abs(xm) >= BOMBER.BAY.x[0] && Math.abs(xm) <= BOMBER.BAY.x[1] && zm >= BOMBER.BAY.z[0] && zm <= BOMBER.BAY.z[1];
+  const top = new Map();
+  for (let i = -n; i < n; i++) for (let k = -26; k < 22; k++) {
+    const xm = (i + 0.5) * C, zm = (k + 0.5) * C, ax = Math.abs(xm);
+    if (ax > HS) continue;
+    const zl = bomberLE(ax), zt = bomberTE(ax);
+    if (zm > zl || zm < zt) continue;
+    const u = (zl - zm) / (zl - zt), t = tmaxOf(ax) * Math.sqrt(u) * (1 - u) / 0.385;
+    let yt = Math.max(1, Math.round(0.7 * t / C)), yb = -Math.min(2, Math.floor(0.3 * t / C + 0.5));
+    // cockpit hump (centre, forward)
+    if (ax < 1.3 && zm > 1.25 && zm < 3.6) yt += (zm > 1.6 && zm < 3.1) ? 2 : 1;
+    // engine nacelles on top, with intakes
+    if (ax > 2.0 && ax < 4.3 && zm > -1.6 && zm < 1.3) yt += (ax > 2.5 && ax < 3.8 && zm > -1.1 && zm < 0.8) ? 2 : 1;
+    const edge = zl - zm < C * 1.2;
+    for (let y = yb; y < yt; y++) {
+      let m = y === yt - 1 ? (edge ? "b2Edge" : "b2Grey") : "b2GreyDark";
+      if (y === yt - 1 && ax > 2.0 && ax < 4.6 && zm < zt + 1.4) m = "b2Exhaust";            // exhaust troughs (top, at the TE)
+      if (y === yt - 1 && ax > HS - 0.3 && zl - zm < C * 2.5) m = xm > 0 ? "b2NavRed" : "b2NavGreen";             // nav lights (left = +X = red)
+      body.set(i + 0.5, y + 0.5, k + 0.5, m);
+    }
+    top.set(i + "," + k, yt);
+  }
+  // windows: front row of the hump's top cells (two panes + divider) and one side pane each side
+  for (let i = -6; i < 6; i++) for (let k = 0; k < 22; k++) {
+    const xm = (i + 0.5) * C, zm = (k + 0.5) * C, yt = top.get(i + "," + k); if (yt === undefined || Math.abs(xm) >= 1.3) continue;
+    const front = top.get(i + "," + (k + 1)) === undefined || top.get(i + "," + (k + 1)) < yt;
+    if (zm > 2.6 && zm < 3.6 && front && Math.abs(xm) > 0.25) { body.set(i + 0.5, yt - 0.5, k + 0.5, "b2Glass"); body.set(i + 0.5, yt - 1.5, k + 0.5, "b2Glass"); }
+    if ((i === -5 || i === 4) && zm > 2.0 && zm < 2.8) body.set(i + 0.5, yt - 0.5, k + 0.5, "b2Glass");
+  }
+  // intake mouths: front face of each nacelle
+  for (let i = -n; i < n; i++) for (let k = -26; k < 22; k++) {
+    const xm = (i + 0.5) * C, zm = (k + 0.5) * C, ax = Math.abs(xm), yt = top.get(i + "," + k);
+    if (yt === undefined || !(ax > 2.1 && ax < 4.2)) continue;
+    const nf = top.get(i + "," + (k + 1));
+    if (nf !== undefined && nf < yt && zm > 0.2 && zm < 1.4) body.set(i + 0.5, yt - 0.5, k + 0.5, "b2Intake");
+  }
+  // bomb bays: carve the belly 0.5 m deep, light-grey bay roof
+  for (const c of [...body.map.values()]) {
+    const xm = c.x * C, zm = c.z * C;
+    if (!inBay(xm, zm)) continue;
+    if (c.y < 0) body.del(c.x, c.y, c.z); else if (c.y === 0.5) c.m = "b2Bay";
+  }
+  // doors (12.5 cm cells): per bay an outer and an inner door, 1.0 x 4.0 m, hinged on their long edges
+  const D = BOMBER.DOOR_CELL, L = Math.round((BOMBER.BAY.z[1] - BOMBER.BAY.z[0]) / D), W = Math.round((BOMBER.BAY.x[1] - BOMBER.BAY.x[0]) / 2 / D);
+  const door = (x0, x1) => { const g = propSet(1); B(g, x0, x1, 0, 0, 0, L - 1, (x, y, z) => (z === 0 || z === L - 1 || x === x0 || x === x1) ? "b2GreyDark" : "b2Grey"); return g; };
+  const zp = BOMBER.BAY.z[0], yp = BOMBER.BAY.floorY, bx0 = BOMBER.BAY.x[0], bx1 = BOMBER.BAY.x[1];
+  const doors = [
+    { part: "doorLo", hinge: bx1, cells: [-W, -1], openAngle: 1.75 }, { part: "doorLi", hinge: bx0, cells: [0, W - 1], openAngle: -1.75 },
+    { part: "doorRo", hinge: -bx1, cells: [0, W - 1], openAngle: -1.75 }, { part: "doorRi", hinge: -bx0, cells: [-W, -1], openAngle: 1.75 },
+  ];
+  const parts = [{ name: "body", set: body, unitM: C, pivot: [0, 0, 0], parent: null }];
+  for (const d of doors) parts.push({ name: d.part, set: door(d.cells[0], d.cells[1]), unitM: D, pivot: [d.hinge, yp, zp], parent: "body", note: "hinge on the long edge; open = rotate Z by openAngle" });
+  return {
+    name: "bomber", label: "Stealth bomber (B-2 style, miniature)", unitM: C, parts,
+    doors: doors.map(d => ({ part: d.part, axis: "z", openAngle: d.openAngle })),
+    sockets: BOMBER.BAY_DROP.map((p, i) => ({ name: "drop" + i, pos: p, dir: [0, -1, 0] })),
+    dims: { span: BOMBER.SPAN, length: BOMBER.NOSE - bomberTE(0), voxels: body.map.size },
+  };
+}
+// bombs (5 cm cells), long axis = Z (nose +Z), centred on the origin
+function buildBomb(kind) {
+  const g = propSet(1), inc = kind === "incendiary";
+  const len = inc ? 20 : 24, z0 = -Math.floor(len / 2), bodyM = inc ? "bombGrey" : "bombOlive", band = inc ? "bombRed" : "stencilYellow";
+  for (let z = z0; z < z0 + len; z++) {
+    const k = z - z0, r = k < 4 ? 1 : k > len - 4 ? (k > len - 2 ? 0 : 1) : 2;   // tail cone, body, ogive nose
+    const bandHere = inc ? (k === len - 5 || k === len - 6 || k === 8) : (k === len - 6 || k === len - 7);
+    for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) { if (r === 2 && Math.abs(x) === 2 && Math.abs(y) === 2) continue; g.set(x + 0.5, y + 0.5, z + 0.5, bandHere ? band : bodyM); }
+  }
+  if (inc) { for (let z = z0 - 2; z < z0 + 3; z++) for (let a = -4; a <= 4; a++) { for (const [x, y] of [[a, -4], [a, 4], [-4, a], [4, a]]) g.set(x + 0.5, y + 0.5, z + 0.5, "bombFin"); } for (let z = z0 - 2; z < z0 + 3; z++) for (let a = -3; a <= 3; a++) { g.set(a + 0.5, 0.5, z + 0.5, "bombFin"); g.set(0.5, a + 0.5, z + 0.5, "bombFin"); } }
+  else for (let z = z0 - 2; z < z0 + 4; z++) { const e = z < z0 + 2 ? 4 : 3; for (let a = -e; a <= e; a++) { g.set(a + 0.5, 0.5, z + 0.5, "bombFin"); g.set(0.5, a + 0.5, z + 0.5, "bombFin"); } }
+  return { name: inc ? "bomb_incendiary" : "bomb_he", label: inc ? "Incendiary bomb (red bands, box fin)" : "HE bomb (yellow nose band, cross fins)", unitM: PROP_M,
+           parts: [{ name: "body", set: g, unitM: PROP_M, pivot: [0, 0, 0], parent: null }], sockets: [], dims: { length: (len + 2) * PROP_M, diameter: 5 * PROP_M } };
+}
+
 /* === R20 LIBRARY END === */
 
 /* =====================================================================================
@@ -4557,7 +4856,7 @@ function frameOn(obj, mul) { const b = new THREE.Box3().setFromObject(obj); cons
 const matC = (c, rough) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: rough === undefined ? 1 : rough, flatShading: true });
 function boxMesh(x, y, z, sx, sy, sz, m, parent) { const b = new THREE.Mesh(cubeGeo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; (parent || scene).add(b); if (!parent) tmpObjs.push(b); return b; }
 // street-level slab (asphalt + kerbs) like the game's city, 12.5 cm voxel steps
-function streetSlab(w, l) { const g = new THREE.Group(); boxMesh(0, -0.01, 0, w, 0.02, l, matC("#4a4a46"), g); boxMesh(w / 2 + 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); boxMesh(-w / 2 - 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); return own(g); }
+function streetSlab(w, l) { const g = new THREE.Group(); boxMesh(0, 0.005, 0, w, 0.02, l, matC("#4a4a46"), g); /* top 1.5 cm above the ground plane (no z-fighting) */ boxMesh(w / 2 + 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); boxMesh(-w / 2 - 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); return own(g); }
 // parked city car stand-in (city sedan dimensions, 12.5 cm voxels), as in the approved Vehicle Lab
 const SEDAN = { L: 4.75, W: 1.85, H: 1.45 };
 function cityCarStandIn(col) {
@@ -4594,15 +4893,770 @@ function makeVehicleInst(name) {
     update(dt) { for (const d of doors) { d.since += dt; const amp = Math.abs(d.openAngle || 0), a = amp ? doorAngle(d.since, d.target === 1, amp) : 0; const g = G[d.part]; if (g) g.rotation.y = Math.sign(d.openAngle || 0) * a; } } };
 }
 
-// (stub, replaced below)
-registerVehicleModel("humvee_base", buildHumvee({ damage: 0 }));
-R20.scene({ id: "gun", label: "Gun Humvee", controls: [],
-  enter() { const v = makeVehicleInst("humvee_base"); this.v = v; streetSlab(10, 30); frameOn(v.outer, 1.2); say("stub"); },
-  update(dt) { if (R20.spin) this.v.outer.rotation.y += dt * 0.35; this.v.update(dt); },
-  info() { return [["Status", "stub"]]; } });
+// R20 Lab: GUN HUMVEE scene (preview, pending owner review). The approved Humvee + roof MG turret (gun_humvee_model.js).
+// Crew: driver = engineer (gets out, repairs, clears cars), gunner = MG soldier standing in the turret (traverses with it).
+// Modes: Viewer (turntable, turret sweep + bursts), Drive & fire (approved suspension sim on the demo street, the turret
+// tracks zombies and fires on the move), Crew (driver gets out, repairs the damaged Humvee: damaged -> clean, gets back in),
+// Destroyed (wreck burns, the crew bails out and forms a hybrid squad: 1 MG + 1 engineer).
+[0, 1, 2].forEach(d => registerVehicleModel("gun_humvee_" + d, buildGunHumvee({ damage: d })));
+const GHS = { v: null, gunner: null, driver: null, zombies: [], tracers: [], flashes: [], sim: null, driveT: 0, fireT: 0, burst: 0, aim: 0, aimPitch: 0, crewT: 0, repair: 0, damage: 0, wreckT: 0, smoke: [], hud: null };
+const GH_MODES = [["view", "Viewer"], ["drive", "Drive & fire"], ["crew", "Driver: repair"], ["wreck", "Destroyed"]];
+const ghTracerMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+const ghFlashMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0.95 });
+const ghSmokeMat = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 1, transparent: true, opacity: 0.55, flatShading: true });
+const ghFireMat = new THREE.MeshBasicMaterial({ color: 0xff7a1e });
+const ghSparkMat = new THREE.MeshBasicMaterial({ color: 0xfff0b0 });
+let ghLight = null;
 
-/* runner_scene.js: not yet written */
-/* bomber_scene.js: not yet written */
+function ghVehicle(dmg) {
+  if (GHS.v) { GHS.v.outer.parent && GHS.v.outer.parent.remove(GHS.v.outer); }
+  GHS.damage = dmg;
+  const v = makeVehicleInst("gun_humvee_" + dmg); GHS.v = v;
+  if (GHS.gunner && GHS.gunner.inTurret) ghSeatGunner();
+  return v;
+}
+function ghSeatGunner() {   // the MG soldier stands on the turret platform, upper body out of the ring; turns with the turret
+  const a = GHS.gunner, T = GHS.v.G.turret, f = GHS.v.model.turret.gunnerFeet;
+  if (a.outer.parent) a.outer.parent.remove(a.outer);
+  T.add(a.outer); a.outer.position.set(f[0], f[1], f[2]); a.outer.rotation.set(0, 0, 0); a.inTurret = true;
+}
+function ghUnseat(a, x, z, h) { if (a.outer.parent) a.outer.parent.remove(a.outer); scene.add(a.outer); a.outer.position.set(x, 0, z); a.outer.rotation.set(0, h || 0, 0); a.inTurret = false; }
+function ghZombies(spots) {
+  for (const z of GHS.zombies) { if (z.a.outer.parent) z.a.outer.parent.remove(z.a.outer); const i = actors.indexOf(z.a); if (i >= 0) actors.splice(i, 1); }
+  GHS.zombies = spots.map(([x, z, h], k) => { const a = ownActor(makeActor(k % 2 ? "zombie_drone" : "zombie_walker", x, z, h)); return { a, x, z, hp: 3, dead: 0, fall: 0 }; });
+}
+function ghMuzzleWorld(out) { const m = GHS.v.model.turret.muzzle; out.set(m[0], m[1], m[2]); GHS.v.G.gun.localToWorld(out); return out; }
+const ghV1 = new THREE.Vector3(), ghV2 = new THREE.Vector3(), ghV3 = new THREE.Vector3();
+function ghAimAt(target, dt) {   // turret yaw + gun pitch toward a world point (rate limited, like a hand-traversed ring)
+  const T = GHS.v.G.turret; T.parent.updateWorldMatrix(true, false);
+  ghV1.copy(target); T.parent.worldToLocal(ghV1); const p = T.position;
+  const want = Math.atan2(ghV1.x - p.x, ghV1.z - p.z), dist = Math.hypot(ghV1.x - p.x, ghV1.z - p.z);
+  let d = want - GHS.aim; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI;
+  GHS.aim += Math.max(-dt * 2.2, Math.min(dt * 2.2, d));
+  const wantP = -Math.atan2(ghV1.y - (p.y + 0.45), Math.max(1, dist));
+  GHS.aimPitch += (Math.max(-0.35, Math.min(0.18, wantP)) - GHS.aimPitch) * Math.min(1, dt * 6);
+  return Math.abs(d) < 0.08;
+}
+function ghApplyAim(recoil) {
+  const G = GHS.v.G; G.turret.rotation.y = GHS.aim; G.gun.rotation.x = GHS.aimPitch; G.gun.position.z = G.gun.userData.z0 === undefined ? (G.gun.userData.z0 = G.gun.position.z) : G.gun.userData.z0 - recoil * 0.04;
+}
+function ghFire(dt, target) {   // bursts of 6-8 rounds at ~500 rpm; every 4th round a tracer; muzzle flash + light
+  GHS.fireT -= dt;
+  if (GHS.fireT > 0) return 0;
+  if (GHS.burst <= 0) { GHS.burst = 6 + Math.floor(Math.random() * 3); GHS.fireT = 0; }
+  GHS.burst--; GHS.fireT = GHS.burst > 0 ? 60 / 500 : 0.7 + Math.random() * 0.5;
+  ghMuzzleWorld(ghV2);
+  const f = new THREE.Mesh(cubeGeo, ghFlashMat); f.scale.set(0.22, 0.22, 0.34); f.position.copy(ghV2); scene.add(f); GHS.flashes.push({ m: f, t: 0 });
+  if (ghLight) { ghLight.position.copy(ghV2); ghLight.intensity = 3.5; }
+  if (target) {
+    const tr = new THREE.Mesh(cubeGeo, ghTracerMat); tr.scale.set(0.05, 0.05, 1.4); scene.add(tr);
+    const to = ghV3.copy(target).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, (Math.random() - 0.3) * 0.5, (Math.random() - 0.5) * 0.5));
+    GHS.tracers.push({ m: tr, a: ghV2.clone(), b: to.clone(), t: 0, len: ghV2.distanceTo(to) });
+  }
+  return 1;
+}
+function ghUpdateFx(dt) {
+  for (const f of GHS.flashes.slice()) { f.t += dt; f.m.scale.multiplyScalar(0.8); if (f.t > 0.05) { scene.remove(f.m); GHS.flashes.splice(GHS.flashes.indexOf(f), 1); } }
+  if (ghLight) ghLight.intensity = Math.max(0, ghLight.intensity - dt * 40);
+  for (const t of GHS.tracers.slice()) {
+    t.t += dt; const k = Math.min(1, t.t * 260 / Math.max(1, t.len));
+    t.m.position.lerpVectors(t.a, t.b, k); t.m.lookAt(t.b);
+    if (k >= 1) { scene.remove(t.m); GHS.tracers.splice(GHS.tracers.indexOf(t), 1); }
+  }
+  for (const s of GHS.smoke.slice()) {
+    s.t += dt; s.m.position.y += dt * s.vy; s.m.position.x += dt * s.vx; s.m.scale.multiplyScalar(1 + dt * 0.5);
+    if (s.t > s.life) { scene.remove(s.m); GHS.smoke.splice(GHS.smoke.indexOf(s), 1); }
+  }
+}
+function ghPuff(p, mat, size, vy, life) { const m = new THREE.Mesh(cubeGeo, mat); m.scale.setScalar(size); m.position.copy(p); m.rotation.set(Math.random(), Math.random(), Math.random()); scene.add(m); GHS.smoke.push({ m, t: 0, vy, vx: (Math.random() - 0.5) * 0.4, life }); }
+function ghZombieHit(z) {
+  z.hp--; if (z.hp > 0 || z.dead) return;
+  z.dead = 1;
+  ghV1.set(z.a.outer.position.x, 1, z.a.outer.position.z);
+  for (let k = 0; k < 4; k++) ghPuff(ghV1, new THREE.MeshBasicMaterial({ color: 0x5a1712 }), 0.12, 0.6, 0.4);
+}
+function ghUpdateZombies(dt, chase) {
+  for (const z of GHS.zombies) {
+    if (z.dead) { z.fall = Math.min(1, z.fall + dt * 3); z.a.outer.rotation.x = -z.fall * PI / 2; z.a.outer.position.y = z.fall * 0.15; continue; }
+    if (chase) { const p = z.a.outer.position, q = GHS.v.outer.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+      if (d > 4) { p.x += dx / d * dt * 1.1; p.z += dz / d * dt * 1.1; } z.a.outer.rotation.y = Math.atan2(dx, dz); }
+    z.a.outer.rotation.z = Math.sin(R20.t * 3 + z.x) * 0.06;
+  }
+}
+function ghNearestZombie(maxD) {
+  let best = null, bd = maxD;
+  for (const z of GHS.zombies) { if (z.dead) continue; const d = z.a.outer.position.distanceTo(GHS.v.outer.position); if (d < bd) { bd = d; best = z; } }
+  return best;
+}
+// ---------------------------------------------------------------- scene
+function ghEnter() {
+  const mode = R20.opt.ghMode;
+  ghLight = own(new THREE.PointLight(0xffc070, 0, 9, 2));
+  GHS.zombies = []; GHS.tracers = []; GHS.flashes = []; GHS.smoke = []; GHS.aim = 0; GHS.aimPitch = 0; GHS.repair = 0; GHS.crewT = 0; GHS.wreckT = 0; GHS.burst = 0; GHS.fireT = 0.5;
+  GHS.v = null;
+  const dmg = mode === "crew" ? 1 : mode === "wreck" ? 0 : 0;
+  const v = ghVehicle(dmg);
+  GHS.gunner = ownActor(makeActor("mg_a", 0, 0, 0)); ghSeatGunner();
+  GHS.driver = ownActor(makeActor("engineer_a", 0, 0, 0)); GHS.driver.outer.visible = false;   // aboard: hidden (as the approved Humvee)
+  GHS.driver.aboard = true;
+  if (mode === "view") {
+    streetSlab(9, 24);
+    const car = own(cityCarStandIn()); car.position.set(-3.8, 0, 1);
+    ghZombies([[3, 9, PI], [-2, 11, PI], [5, -8, 0]]);
+    frameOn(v.outer, 1.7); controls.target.y += 0.6;
+    say("Gun Humvee: the approved Humvee + roof turret with a heavy MG. Crew of two, no passengers. The turret sweeps and fires bursts.");
+  } else if (mode === "drive") {
+    const track = humveeDemoTrack(); GHS.track = track;
+    streetSlab(10, 140).position.z = 40;
+    GHS.sim = makeHumveeSim({ wheelBase: v.model.dims.wheelBase, track: v.model.dims.track, wheelRadius: v.model.dims.wheelRadius || 0.45 });
+    GHS.driveT = undefined;
+    const sp = []; for (let k = 0; k < 14; k++) sp.push([(k % 2 ? 6 : -6) + Math.sin(k) * 1.5, 8 + k * 6, PI]); ghZombies(sp);
+    camera.position.set(9, 6, -9); controls.target.set(0, 1, 0);
+    say("Drive & fire: the gunner tracks the nearest zombie and fires bursts while the Humvee drives (approved suspension sim).");
+  } else if (mode === "crew") {
+    streetSlab(9, 24);
+    frameOn(v.outer, 1.5);
+    say("Driver (engineer): gets out, repairs the damaged Humvee with the hammer (damaged -> clean), climbs back in. The gunner stays in the turret.");
+  } else if (mode === "wreck") {
+    streetSlab(9, 24);
+    ghZombies([[6, 7, -2.3], [-5, 8, 2.4], [7, -6, -1]]);
+    frameOn(v.outer, 1.6);
+    say("Destroyed: the Humvee is knocked out, the turret jams, the crew bails out and fights on as a hybrid squad (1 MG + 1 engineer).");
+  }
+}
+function ghExit() { for (const t of GHS.tracers) scene.remove(t.m); for (const f of GHS.flashes) scene.remove(f.m); for (const s of GHS.smoke) scene.remove(s.m); GHS.tracers = []; GHS.flashes = []; GHS.smoke = []; if (GHS.v) GHS.v.outer.parent && GHS.v.outer.parent.remove(GHS.v.outer); GHS.v = null; $("labels").innerHTML = ""; }
+function ghPoseGunner(dt, firing) {
+  const a = GHS.gunner; if (!a) return;
+  const clip = a.inTurret ? (firing ? CLIP["mg/fire"] : CLIP["mg/aim"]) : null;
+  if (clip) poseActor(a, clip, R20.t, dt);
+}
+function ghUpdate(dt) {
+  const mode = R20.opt.ghMode, v = GHS.v; if (!v) return;
+  v.update(dt);
+  let firing = false, target = null;
+  if (mode === "view") {
+    if (R20.spin) v.outer.rotation.y += dt * 0.25;
+    if (R20.opt.ghTurret === "sweep") { GHS.aim = Math.sin(R20.t * 0.6) * 1.6; GHS.aimPitch = -0.08 + Math.sin(R20.t * 0.9) * 0.08; }
+    else { const z = ghNearestZombie(40); if (z) { target = ghV1.set(z.a.outer.position.x, 1.1, z.a.outer.position.z).clone(); ghAimAt(target, dt); } }
+    if (R20.opt.ghFire) { ghMuzzleWorld(ghV2); const fwd = new THREE.Vector3(0, 0, 30); v.G.gun.localToWorld(fwd); firing = ghFire(dt, target || fwd) > 0 || GHS.burst > 0; }
+    ghUpdateZombies(dt, false);
+  } else if (mode === "drive") {
+    const sim = GHS.sim, track = GHS.track;
+    if (GHS.driveT === undefined || GHS.driveT > (track.loopLength || 22)) { GHS.driveT = 0; track.reset && track.reset(); sim.reset(track.start ? track.start.pos : [0, 0, 0], track.start ? track.start.yaw : 0, track.groundHeight);
+      for (const z of GHS.zombies) { z.dead = 0; z.hp = 3; z.fall = 0; z.a.outer.rotation.set(0, PI, 0); z.a.outer.position.y = 0; } }
+    GHS.driveT += dt;
+    sim.step(dt, track.script(GHS.driveT, sim), "fast", track.groundHeight);
+    v.outer.position.set(sim.pos[0], sim.pos[1], sim.pos[2]); v.outer.rotation.y = sim.yaw; v.setBody(sim.body.heave, sim.body.pitch, sim.body.roll);
+    sim.wheels.forEach((w, i) => { const W = v.wheels[i]; if (!W) return; W.g.position.y = w.centerY - sim.pos[1]; W.g.rotation.set(w.spin, w.steer || 0, 0, "YXZ"); });
+    const z = ghNearestZombie(26);
+    if (z) { target = new THREE.Vector3(z.a.outer.position.x, 1.1, z.a.outer.position.z); const onTarget = ghAimAt(target, dt);
+      if (onTarget && R20.opt.ghFire) { const shot = ghFire(dt, target); firing = true; if (shot && Math.random() < 0.45) ghZombieHit(z); } }
+    ghUpdateZombies(dt, false);
+    const p = v.outer.position, fwd = new THREE.Vector3(Math.sin(sim.yaw), 0, Math.cos(sim.yaw));
+    camera.position.lerp(new THREE.Vector3(p.x - fwd.x * 9 + 6, 5, p.z - fwd.z * 9 + 3), 0.05); controls.target.lerp(new THREE.Vector3(p.x, 1.4, p.z), 0.15);
+  } else if (mode === "crew") {
+    GHS.crewT += dt; const T = GHS.crewT, d = GHS.driver, door = v.doors.find(x => x.part === "doorFL");
+    GHS.aim = Math.sin(R20.t * 0.4) * 1.2;   // the gunner keeps watch while the driver works
+    if (T < 0.6) { v.door("doorFL", true); }
+    else if (T < 2.2) { if (d.aboard) { ghUnseat(d, door.entry[0], door.entry[2], PI / 2); d.aboard = false; d.outer.visible = true; } const k = (T - 0.6) / 1.6; d.outer.position.set(door.entry[0] + k * 0.6, 0, door.entry[2] + k * 2.0); d.outer.rotation.y = 0.3; poseActor(d, CLIP["engineer/walk"], T, dt); if (T > 1.2) v.door("doorFL", false); }
+    else if (T < 8.5) { d.outer.position.set(1.65, 0, 2.6); d.outer.rotation.y = -PI * 0.75; poseActor(d, CLIP["engineer/build_hammer"], T - 2.2, dt); GHS.repair = Math.min(1, (T - 2.2) / 6);
+      if (Math.random() < dt * 6) { ghV1.set(1.1 + Math.random() * 0.4, 0.8 + Math.random() * 0.4, 2.2 + Math.random() * 0.3); v.outer.localToWorld(ghV1); ghPuff(ghV1, ghSparkMat, 0.04, 1.2, 0.25); }
+      if (GHS.repair >= 1 && GHS.damage !== 0) { const keep = { aim: GHS.aim }; ghVehicle(0); GHS.aim = keep.aim; ghSeatGunner(); } }
+    else if (T < 10.2) { const k = (T - 8.5) / 1.7; d.outer.position.set(1.65 - k * 0.0 + (door.entry[0] - 1.65) * k, 0, 2.6 + (door.entry[2] - 2.6) * k); d.outer.rotation.y = PI * (1 - k * 0.5); poseActor(d, CLIP["engineer/walk"], T, dt); v.door("doorFL", true); }
+    else if (T < 11) { d.outer.visible = false; d.aboard = true; v.door("doorFL", false); }
+    else if (T > 12.5) { GHS.crewT = 0; GHS.repair = 0; ghVehicle(1); ghSeatGunner(); }
+    ghLabels([[d, d.aboard ? "" : "Driver (engineer) · " + (GHS.repair < 1 ? "repairing " + Math.round(GHS.repair * 100) + "%" : "done")]]);
+  } else if (mode === "wreck") {
+    GHS.wreckT += dt; const T = GHS.wreckT;
+    if (T > 0.4 && GHS.damage !== 2) { ghVehicle(2); ghSeatGunner(); ghV1.set(0, 1.2, 0.5); v.outer.localToWorld(ghV1); for (let k = 0; k < 14; k++) ghPuff(ghV1, k % 2 ? ghFireMat : ghSmokeMat, 0.5 + Math.random() * 0.5, 2 + Math.random() * 2, 0.8); }
+    const W = GHS.v;
+    if (GHS.damage === 2) {   // burning wreck: smoke column + licking flames
+      if (Math.random() < dt * 8) { ghV1.set((Math.random() - 0.5) * 1.2, 1.9, (Math.random() - 0.5) * 2.5); W.outer.localToWorld(ghV1); ghPuff(ghV1, ghSmokeMat, 0.4 + Math.random() * 0.4, 1.6, 3.5); }
+      if (Math.random() < dt * 10) { ghV1.set((Math.random() - 0.5) * 1.4, 1.2, 1.4 + Math.random()); W.outer.localToWorld(ghV1); ghPuff(ghV1, ghFireMat, 0.18 + Math.random() * 0.15, 1.4, 0.4); }
+      if (ghLight) { ghLight.position.set(W.outer.position.x, 2, W.outer.position.z + 1); ghLight.intensity = 2.2 + Math.sin(R20.t * 23) * 0.6; ghLight.distance = 10; }
+    }
+    const g = GHS.gunner, d = GHS.driver;
+    if (T > 1.2 && g.inTurret) { ghUnseat(g, -0.6, -0.6, PI); }
+    if (T > 1.2 && d.aboard) { ghUnseat(d, 1.6, 0.3, PI / 2); d.aboard = false; d.outer.visible = true; }
+    if (T > 1.2) {   // bail out, then form up 5 m from the wreck and face the zombies
+      const k = Math.min(1, (T - 1.2) / 2.4);
+      g.outer.position.set(-0.6 - k * 4.4, 0, -0.6 + k * 3.2); d.outer.position.set(1.6 + k * 1.2, 0, 0.3 + k * 4.0);
+      g.outer.rotation.y = k < 1 ? -0.9 : 0.1; d.outer.rotation.y = k < 1 ? 0.3 : -0.2;
+      poseActor(g, k < 1 ? CLIP["mg/run"] : (Math.sin(T * 1.3) > 0 ? CLIP["mg/fire"] : CLIP["mg/aim"]), T, dt);
+      poseActor(d, k < 1 ? CLIP["engineer/run"] : CLIP["engineer/aim"], T, dt);
+      ghLabels(k >= 1 ? [[g, "Hybrid squad · 1 MG + 1 engineer"]] : []);
+    }
+    if (T > 14) { R20.t = 0; ghExit(); ghEnter(); }
+    ghUpdateZombies(dt, T > 1.5);
+  }
+  ghApplyAim(firing && GHS.fireT > 0.08 ? 1 : 0);
+  ghPoseGunner(dt, firing);
+  ghUpdateFx(dt);
+}
+// HTML labels above actors (screen-projected each frame)
+function ghLabels(list) {
+  const box = $("labels"); if (!box) return;
+  box.innerHTML = "";
+  for (const [a, text] of list) {
+    if (!text) continue;
+    a.outer.updateWorldMatrix(true, false); ghV3.set(0, 2.3, 0); a.outer.localToWorld(ghV3); ghV3.project(camera);
+    const el = document.createElement("div"); el.className = "lbl"; el.textContent = text;
+    el.style.cssText = "position:absolute;transform:translate(-50%,-100%);left:" + ((ghV3.x * 0.5 + 0.5) * stageEl.clientWidth) + "px;top:" + ((-ghV3.y * 0.5 + 0.5) * stageEl.clientHeight) + "px;font:600 12px Archivo,sans-serif;color:#f1ead8;text-shadow:0 1px 2px #000;white-space:nowrap;pointer-events:none";
+    box.appendChild(el);
+  }
+}
+R20.scene({
+  id: "gun", label: "Gun Humvee",
+  controls: [
+    { type: "seg", key: "ghMode", label: "Scene", options: GH_MODES, value: "view" },
+    { type: "seg", key: "ghTurret", label: "Turret (viewer)", options: [["track", "Track zombies"], ["sweep", "Sweep"]], value: "track" },
+    { type: "check", key: "ghFire", text: "Fire (bursts, tracers every 4th round)", value: true },
+  ],
+  onChange(k) { if (k === "ghMode") { ghExit(); clearOwned(); clearActors(); R20.t = 0; ghEnter(); } },
+  enter: ghEnter, exit: ghExit, update: ghUpdate, liveInfo: true,
+  info() {
+    const m = GHS.v ? GHS.v.model : null; let vox = 0; if (m) for (const p of m.parts) vox += p.set.map.size;
+    return [["Base", "approved Humvee (unchanged)"], ["Added", "turret ring + 3-sided shield + heavy MG"], ["Crew", "2: driver (engineer) + gunner (MG)"], ["Passengers", "none"],
+            ["Turret traverse", "360°, ~125°/s"], ["MG elevation", "−10° … +20°"], ["Rate of fire", "~500 rpm, bursts of 6–8"], ["Height (turret)", m ? m.dims.Hturret.toFixed(2) + " m" : "–"], ["Voxels (5 cm)", vox.toLocaleString()]];
+  },
+  notes: [
+    ["Shield", "3-sided tan armour shield with a vision block, ammo can on the left. Keep it, or a lower open ring mount?"],
+    ["Gunner", "The approved MG soldier stands in the turret, upper body out, and turns with it. OK, or a seated gunner with only the head showing?"],
+    ["Repair", "The driver (engineer) repairs with the hammer clip at the front wheel; damaged → clean after ~6 s here (in game: the repair rate)."],
+    ["Destroyed", "The wreck burns, the crew bails out as a 2-man hybrid squad (MG + engineer) and keeps fighting. Should the hybrid squad be able to board a new Humvee?"],
+  ],
+});
+
+// R20 #2 Runner zombies (PREVIEW ONLY, PENDING OWNER REVIEW): the runner variant beside the approved walker and a rifleman.
+ALL.zombie_runner = RUNNER_MODEL;
+const RUNNER_CLIPS = buildRunnerClips(RUNNER_MODEL, ZOMBIES.walker);
+const RUNNER_HEAR = 3.0;   // preview ring radius (m) for the walker; the runner's ring is RUNNER_SPEC.hearingMul x this
+R20.scene({ id: "runner", label: "Runner zombies",
+  controls: [
+    { type: "seg", key: "runClip", label: "Runner clip", value: "sprint", options: [["sprint", "Sprint"], ["attack", "Attack"], ["death", "Death"], ["idle_twitch", "Idle"]] },
+    { type: "check", key: "runCompare", label: "Speed", text: "Compare walker (run along the street)", value: false },
+    { type: "check", key: "runRings", label: "Hearing radius", text: "Show rings (walker 1x / runner " + RUNNER_SPEC.hearingMul + "x)", value: true },
+  ],
+  enter() {
+    streetSlab(8, 80);
+    this.runner = ownActor(makeActor("zombie_runner", 0, 0, 0));
+    this.walker = ownActor(makeActor("zombie_walker", -1.3, 0, 0));
+    this.soldier = ownActor(makeActor("rifleman_a", 1.3, 0, 0));
+    this.rings = {};
+    for (const [k, r, col] of [["walker", RUNNER_HEAR, "#9dff7a"], ["runner", RUNNER_HEAR * RUNNER_SPEC.hearingMul, "#ff5a3a"]]) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.06, r + 0.06, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(col), transparent: true, opacity: 0.85, depthWrite: false }));
+      m.rotation.x = -PI / 2; m.position.y = 0.03; m.renderOrder = 5; own(m);
+      const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = (k === "walker" ? "Walker hearing " : "Runner hearing ") + r.toFixed(1) + " m (preview)"; tag.style.borderColor = col; $("labels").appendChild(tag);
+      this.rings[k] = { m, r, tag };
+    }
+    this.restart(); frameOn(this.runner.outer, 3.2); controls.target.y = 0.8;
+  },
+  restart() { this.t = 0; this.runner.clip = null; },
+  onChange(k) { if (k === "runCompare" && !R20.opt.runCompare) frameOn(this.runner.outer, 3.2), controls.target.y = 0.8; this.restart(); },
+  update(dt) {
+    this.t += dt; const t = this.t, C = RUNNER_CLIPS, o = R20.opt, R = this.runner, W = this.walker, S = this.soldier;
+    const idle = CLIP["rifleman/idle"];
+    if (o.runCompare) {   // both start together at z = -12; the runner covers 24 m while the walker covers 8 m, loop
+      const per = 24 / RUNNER_SPEC.sprint, u = t % per;
+      R.outer.position.set(0.9, 0, -12 + RUNNER_SPEC.sprint * u); R.outer.rotation.y = 0; poseActor(R, C.sprint, t, dt);
+      W.outer.position.set(-0.9, 0, -12 + RUNNER_SPEC.walker * u); W.outer.rotation.y = 0; poseActor(W, C.walker_shamble, t, dt);
+      S.outer.position.set(3.2, 0, 0); S.outer.rotation.y = -PI / 2; poseActor(S, idle, t, dt);
+      const mid = (R.outer.position.z + W.outer.position.z) / 2;
+      controls.target.set(0, 0.5, mid - 3); camera.position.set(-20, 16, mid - 3);   // side-on, content right of the panel
+      say("compare: runner " + RUNNER_SPEC.sprint + " m/s vs walker " + RUNNER_SPEC.walker + " m/s (" + (RUNNER_SPEC.sprint / RUNNER_SPEC.walker).toFixed(1) + "x)");
+    } else {
+      const clip = C[o.runClip] || C.sprint;
+      W.outer.position.set(-1.5, 0, -1.2); W.outer.rotation.y = 0; poseActor(W, C.walker_shamble, 0, dt);   // walker standing for scale (shamble frame 0)
+      if (o.runClip === "attack") {   // runner lunges at the rifleman standing in front of it; replays every 2.2 s
+        const tt = t % 2.2; R.outer.position.set(0, 0, -1.0); R.outer.rotation.y = 0; poseActor(R, clip, tt, dt);
+        S.outer.position.set(0, 0, 0.75); S.outer.rotation.y = PI; poseActor(S, idle, t, dt);
+      } else if (o.runClip === "death") {   // 2 sprint strides (travelling), then the death clip with its root motion; replays every 3.6 s
+        const tt = t % 3.6, lead = 2 * C.sprint.duration;
+        R.outer.rotation.y = 0;
+        if (tt < lead) { R.outer.position.set(0, 0, -6.5 + RUNNER_SPEC.sprint * tt); poseActor(R, C.sprint, tt, dt); }
+        else { R.outer.position.set(0, 0, -6.5 + RUNNER_SPEC.sprint * lead); poseActor(R, clip, tt - lead, dt); }
+        S.outer.position.set(1.6, 0, 0); S.outer.rotation.y = -PI / 2; poseActor(S, idle, t, dt);
+      } else {   // sprint / idle in place
+        R.outer.position.set(0, 0, 0); R.outer.rotation.y = 0; poseActor(R, clip, t, dt);
+        S.outer.position.set(1.5, 0, -1.2); S.outer.rotation.y = 0; poseActor(S, idle, t, dt);
+      }
+      say("runner/" + o.runClip + " · " + clip.duration.toFixed(2) + " s " + (clip.loop ? "loop" : "one-shot"));
+      if (R20.spin) { const c = controls.target, a = dt * 0.35, dx = camera.position.x - c.x, dz = camera.position.z - c.z; camera.position.x = c.x + dx * Math.cos(a) - dz * Math.sin(a); camera.position.z = c.z + dx * Math.sin(a) + dz * Math.cos(a); }
+    }
+    // hearing rings follow their zombie; HTML tags at the ring's near edge
+    const st = $("stage"), w = st.clientWidth, h = st.clientHeight, v = new THREE.Vector3();
+    for (const [k, a] of [["walker", W], ["runner", R]]) {
+      const g = this.rings[k], on = !!o.runRings; g.m.visible = on; g.tag.style.display = on ? "" : "none"; if (!on) continue;
+      g.m.position.x = a.outer.position.x; g.m.position.z = a.outer.position.z;
+      v.set(a.outer.position.x + g.r * 0.71, 0.05, a.outer.position.z + g.r * 0.71).project(camera);
+      if (v.z > 1) { g.tag.style.display = "none"; continue; }
+      g.tag.style.left = ((v.x + 1) / 2 * w) + "px"; g.tag.style.top = ((1 - v.y) / 2 * h) + "px";
+    }
+  },
+  info() {
+    const vox = a => a && a.root.userData.info.voxels, C = RUNNER_CLIPS;
+    return [["Speed", RUNNER_SPEC.sprint + " m/s sprint vs walker " + RUNNER_SPEC.walker + " m/s (" + (RUNNER_SPEC.sprint / RUNNER_SPEC.walker).toFixed(1) + "x, proposal)"],
+      ["Hearing radius", RUNNER_SPEC.hearingMul + "x the walker's (proposal; rings are preview scale)"],
+      ["Voxels", (vox(this.runner) || "-") + " (walker " + (vox(this.walker) || "-") + "), same 18 V body template, " + (V_M * 100).toFixed(1) + " cm voxels"],
+      ["Rarity", "1 in " + RUNNER_SPEC.rarity + " zombies (proposal)"],
+      ["Clips", ["sprint", "attack", "death", "idle_twitch"].map(k => k + " " + C[k].duration.toFixed(2) + " s" + (C[k].loop ? " loop" : "")).join(" · ")],
+      ["Walker clip", "shamble stand-in (the lab has no approved zombie clip), 1.10 s loop"]];
+  },
+  notes: [["Colour accent", "Orange torn running singlet with a race bib, bright sickly skin, red glowing eyes. Is orange the right accent, or keep zombie greens and only change eyes?"],
+          ["Rarity", "Proposal 1 in 40 zombies (more at night?). Too rare / too common?"],
+          ["Scream", "Should a runner scream when it spots you (alerting nearby walkers), so you hear it before you see it?"],
+          ["Speed", "4.8 m/s is faster than a soldier's run (3.8 m/s): runners always catch a fleeing soldier. Keep that, or make them just slower than a running soldier?"]],
+});
+window.__runner = { seek(t) { const S = R20.cur; R20.paused = true; S.t = t; for (const a of [S.runner, S.walker, S.soldier]) { a.prev = null; a.blend = 1; } S.update(0); }, cam(x, y, z, tx, ty, tz) { R20.spin = false; controls.target.set(tx, ty, tz); camera.position.set(x, y, z); }, set(k, v) { R20.opt[k] = v; R20.cur && R20.cur.onChange && R20.cur.onChange(k, v); } };
+
+// R20 Lab content module 3 (preview only, PENDING OWNER REVIEW): Abilities tab -> Bombardment / Flame bombardment.
+// A city block mock (street canyon), the target-marking UI, the bomber's run along the street, HE and incendiary FX.
+// Everything in the run is a pure function of the run time T (scrub-safe: window.__bomb.setT(t)).
+{
+registerVehicleModel("bomber", buildBomber()); registerVehicleModel("bomb_he", buildBomb("he")); registerVehicleModel("bomb_incendiary", buildBomb("incendiary"));
+const BM = { V: 30, Z0: -130, K: 0.8, G: 9.8, N: 12, STRIP: [-16, 16], STRIP_W: 9, CEIL: 28, CLEAR: 3.5, HALF: BOMBER.SPAN / 2 + 1, CANYON: 18,
+             COST: { he: 600, fire: 750 }, COOL: { he: 120, fire: 150 }, RUN_END: 9 };
+// city block: [x0, x1, z0, z1, height, facade]; the avenue runs N-S (along Z), kerb-to-kerb 12 m, facade-to-facade 19 m
+const BLD = [
+  [-21, -9.5, -48, -30, 10.5, "#8c7f6e"], [-19, -9.5, -28, -12, 16.5, "#6f7378"], [-20, -9.5, -10, 8, 7.5, "#9a8b78"], [-22, -9.5, 10, 26, 13.5, "#7a6a5c"], [-18, -9.5, 28, 46, 9, "#858a80"],
+  [9.5, 20, -46, -28, 12, "#a39a88"], [9.5, 18, -26, -6, 6, "#6b6460"], [9.5, 19, -4, 14, 18, "#7d8590"], [9.5, 21, 16, 40, 10.5, "#8a7a6a"],
+  [24, 38, -8, 8, 34, "#5f666e"], [-36, -24, -12, 6, 22, "#77705f"],
+];
+const hh = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s); };
+const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+const CC = hex => new THREE.Color(hex).convertSRGBToLinear();
+const COL = Object.fromEntries(Object.entries({ white: "#fff6d8", yel: "#ffd25a", amb: "#ffa53a", ora: "#ff7a22", red: "#c8451c", dred: "#7a2a14",
+  smk0: "#2b2826", smk1: "#45413c", smk2: "#67625b", asph: "#2f2f2d", conc: "#8d8a80", scorch: "#1d1b19", scorch2: "#2a2622", ash: "#6a655c", ash2: "#8a857b",
+  ember: "#ffb347", ember2: "#ff6a1a", gib: "#5d2a22", gib2: "#7d8a45" }).map(([k, v]) => [k, CC(v)]));
+const softp = (u, w) => w * Math.log(1 + Math.exp(u / w));
+
+function runCheck(heading) {   // straight run, constant altitude over the whole level segment; refuse if above the ceiling
+  let maxH = 0, lim = -1;
+  BLD.forEach((b, i) => {
+    const hit = heading === "ns" ? (b[0] < BM.HALF && b[1] > -BM.HALF && b[3] > -70 && b[2] < 60) : (b[2] < BM.HALF && b[3] > -BM.HALF && b[1] > -70 && b[0] < 60);
+    if (hit && b[4] > maxH) { maxH = b[4]; lim = i; }
+  });
+  const alt = maxH + BM.CLEAR + 0.5;
+  return { maxH, lim, alt, ok: alt <= BM.CEIL };
+}
+const S = { T: -2.5, running: false, plan: null, he: [], inc: [] };
+const yOf = z => S.plan.alt + 0.25 * softp(-60 - z, 6) + 0.35 * softp(z - 45, 6);
+function planRun() {   // release points from the drop ballistics (gravity + horizontal drag) so the stick lands on the strip
+  const A = runCheck("ns").alt, P = { alt: A, bombs: [] };
+  S.plan = P;
+  for (let i = 0; i < BM.N; i++) {
+    const side = i % 2 ? 1 : -1, lz = BM.STRIP[0] + (BM.STRIP[1] - BM.STRIP[0]) * i / (BM.N - 1), lx = side * 2.2 + (hh(i, 3) - 0.5) * 0.8, bx = side * 1.25;
+    let zr = lz - 30, tf = 2, y0 = A;
+    for (let it = 0; it < 4; it++) { y0 = yOf(zr) - 0.7; tf = Math.sqrt(2 * y0 / BM.G); zr = lz - BM.V * (1 - Math.exp(-BM.K * tf)) / BM.K; }
+    const tr = (zr - BM.Z0) / BM.V;
+    P.bombs.push({ i, bx, y0, zr, tr, tf, tl: tr + tf, lx, lz, vx: (lx - bx) / tf });
+  }
+  P.tOpen = P.bombs[0].tr - 1.1; P.tClose = P.bombs[BM.N - 1].tr + 0.7;
+}
+
+// ---- flame sheet cells (0.75 m) and fates
+const CELL = 0.75;
+let cells = [];
+function planFire() {
+  cells = [];
+  for (let x = -BM.STRIP_W / 2 - 0.75; x <= BM.STRIP_W / 2 + 0.76; x += CELL) for (let z = BM.STRIP[0] - 4; z <= BM.STRIP[1] + 4; z += CELL) {
+    let tig = Infinity, str = 0;
+    for (const b of S.plan.bombs) { const d = Math.hypot(x - b.lx, z - b.lz); if (d < 4.6) { tig = Math.min(tig, b.tl + d / 7); str = Math.max(str, 1 - d / 4.6); } }
+    if (tig < Infinity && hh(x * 3.1, z * 1.7) > 0.12) cells.push({ x, z, tig, str: 0.35 + 0.65 * str, life: 9 + 3 * hh(x, z), sd: hh(z, x) * 6.28 });
+  }
+}
+function cellAt(x, z) { let best = null, bd = 1e9; for (const c of cells) { const d = Math.abs(c.x - x) + Math.abs(c.z - z); if (d < bd) { bd = d; best = c; } } return bd < 1.2 ? best : null; }
+
+// ---- scene objects
+let plane, PG, bombs = { he: [], inc: [] }, glow, solid, lightsHE = [], lightsFire = [], zs = [], cars = [], mark, corridor, limiterBox, winMesh, winCols, tags = {}, ui = null;
+const charMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color("#3a332c"), roughness: 1, flatShading: true });
+const carBurnt = matC("#2a2622", 0.95);
+function hideMarkers(r) { r.userData.markers.forEach(m => m.visible = false); }
+function meshesOf(r) { const out = []; r.traverse(o => { if (o.isMesh) out.push({ o, mat: o.material }); }); return out; }
+function mkPool(mat, cap) { const m = new THREE.InstancedMesh(cubeGeo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.frustumCulled = false; m.count = 0; own(m); return { m, n: 0, cap }; }
+function put(P, x, y, z, sx, sy, sz, c) {
+  if (P.n >= P.cap) return; const a = P.m.instanceMatrix.array, o = P.n * 16;
+  a[o] = sx; a[o + 1] = 0; a[o + 2] = 0; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = sz; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
+  const k = P.n * 3, cc = P.m.instanceColor.array; cc[k] = c.r; cc[k + 1] = c.g; cc[k + 2] = c.b; P.n++;
+}
+function flush(P) { P.m.count = P.n; P.m.instanceMatrix.needsUpdate = true; P.m.instanceColor.needsUpdate = true; P.n = 0; }
+const rampFire = f => f < 0.25 ? COL.yel : f < 0.5 ? COL.amb : f < 0.78 ? COL.ora : COL.red;
+
+function buildCity() {
+  streetSlab(12, 150);
+  for (const s of [-1, 1]) boxMesh(s * 27, 0.075, 0, 36, 0.15, 150, matC("#8f8b80"));
+  const wins = [];
+  BLD.forEach((b, bi) => {
+    const [x0, x1, z0, z1, h, col] = b, w = x1 - x0, l = z1 - z0;
+    boxMesh((x0 + x1) / 2, 0.15 + h / 2, (z0 + z1) / 2, w, h, l, matC(col));
+    boxMesh((x0 + x1) / 2, 0.15 + h + 0.125, (z0 + z1) / 2, w + 0.25, 0.25, l + 0.25, matC(new THREE.Color(col).multiplyScalar(0.8).getStyle()));
+    boxMesh((x0 + x1) / 2 + (hh(bi, 1) - 0.5) * w * 0.4, 0.15 + h + 0.75, (z0 + z1) / 2 + (hh(bi, 2) - 0.5) * l * 0.4, 2.5, 1.0, 2.0, matC("#9b9990"));
+    const fx = Math.abs(x0) < Math.abs(x1) ? x0 : x1, dir = fx === x0 ? -1 : 1;
+    for (let y = 1.75; y < h - 1; y += 3) {
+      for (let z = z0 + 1.5; z < z1 - 1; z += 2.5) wins.push([fx + dir * 0.06, y + 0.15, z + 0.6, 0.125, 1.5, 1.25, bi]);
+      for (const zf of [z0, z1]) for (let x = x0 + 1.5; x < x1 - 1; x += 2.5) wins.push([x + 0.6, y + 0.15, zf + (zf === z0 ? -0.06 : 0.06), 1.25, 1.5, 0.125, bi]);
+    }
+  });
+  winMesh = new THREE.InstancedMesh(cubeGeo, new THREE.MeshBasicMaterial({ toneMapped: true }), wins.length);
+  winMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(wins.length * 3), 3);
+  const m4 = new THREE.Matrix4();
+  wins.forEach((w, i) => { m4.makeScale(w[3], w[4], w[5]); m4.setPosition(w[0], w[1], w[2]); winMesh.setMatrixAt(i, m4); });
+  winCols = wins.map((w, i) => hh(i, 7)); own(winMesh); paintWindows();
+  const carCols = ["#8a9aa8", "#7a2a24", "#c9c3b4", "#2f3a46", "#b39a6e", "#55603f", "#9aa0a6"];
+  [[-5.4, -26, 0], [-5.4, -9, 1], [-5.4, 11, 2], [5.4, -19, 3], [5.4, 3, 4], [5.4, 22, 5], [-5.4, 30, 6]].forEach(([x, z, i]) => {
+    const c = cityCarStandIn(carCols[i]); c.position.set(x, 0, z); c.rotation.y = x < 0 ? 0 : PI; own(c);
+    const ms = []; c.traverse(o => { if (o.isMesh) ms.push({ o, mat: o.material }); }); cars.push({ g: c, x, z, ms });
+  });
+}
+function paintWindows() {
+  const night = R20.light === "night", c = new THREE.Color();
+  winCols.forEach((r, i) => { if (night && r > 0.55) c.copy(r > 0.8 ? CC("#ffd9a0") : CC("#f2b56a")); else c.copy(CC(r > 0.5 ? "#2a323a" : "#222930")).multiplyScalar(night ? 0.6 : 1); winMesh.setColorAt(i, c); });
+  winMesh.instanceColor.needsUpdate = true;
+}
+function buildZombies() {
+  zs = [];
+  for (let i = 0; i < 18; i++) {
+    const inStrip = i < 14, r = inst(i % 2 ? "zombie_walker" : "zombie_drone"); hideMarkers(r); own(r);
+    const x = inStrip ? (hh(i, 1) - 0.5) * 9 : (i % 2 ? 7.2 : -7.2), z = inStrip ? -15 + 30 * hh(i, 2) : (i < 16 ? -24 - 4 * hh(i, 4) : 25 + 4 * hh(i, 4));
+    zs.push({ r, x, z, yaw: -0.8 + 1.6 * hh(i, 3) + (i % 3 ? 0 : PI), corpse: false, ms: meshesOf(r), ph: hh(i, 5) * 6 });
+  }
+  for (let i = 0; i < 7; i++) { const r = inst(i % 2 ? "zombie_walker" : "zombie_drone"); hideMarkers(r); own(r); zs.push({ r, x: (hh(i, 11) - 0.5) * 8, z: -13 + 26 * hh(i, 12), yaw: hh(i, 13) * 6, corpse: true, ms: meshesOf(r), ph: 0 }); }
+}
+function computeFates() {
+  const fire = R20.opt.bombAbility === "fire";
+  for (const a of zs) {
+    a.gib = Infinity; a.knock = Infinity; a.burn = Infinity;
+    for (const b of S.plan.bombs) {
+      const d = Math.hypot(a.x - b.lx, a.z - b.lz);
+      if (!fire) { if (d < 3.2) a.gib = Math.min(a.gib, b.tl); else if (d < 7) a.knock = Math.min(a.knock, b.tl); }
+    }
+    if (fire) { const c = cellAt(a.x, a.z); if (c) a.burn = c.tig + 0.2; }
+  }
+  for (const c of cars) { c.burn = Infinity; for (const b of S.plan.bombs) if (Math.hypot(c.x - b.lx, c.z - b.lz) < (fire ? 4.2 : 5)) c.burn = Math.min(c.burn, b.tl + (fire ? 1.5 : 0.05)); }
+}
+
+// ---- target-marking UI on the ground + corridor check
+function buildMarker() {
+  mark = new THREE.Group(); own(mark);
+  const gold = 0xf4b740, fillM = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.17, depthWrite: false });
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-PI / 2), fillM); disc.scale.set(BM.STRIP_W / 2 + 1, 1, (BM.STRIP[1] - BM.STRIP[0]) / 2 + 4); disc.position.y = 0.07; disc.renderOrder = 3; mark.add(disc);
+  const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * disc.scale.x, 0.08, Math.sin(a) * disc.scale.z)); }
+  mark.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: gold })));
+  const sh = new THREE.Shape(); sh.moveTo(-1.1, 4); sh.lineTo(1.1, 4); sh.lineTo(1.1, -2); sh.lineTo(2.8, -2); sh.lineTo(0, -6.5); sh.lineTo(-2.8, -2); sh.lineTo(-1.1, -2); sh.closePath();
+  const arrowM = new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.85, depthWrite: false });
+  const ar = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-PI / 2), arrowM); ar.position.y = 0.09; ar.renderOrder = 4; mark.add(ar);
+  for (let z = -62; z < 62; z += 4) { if (Math.abs(z) < 25) continue; const d = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 2).rotateX(-PI / 2), arrowM); d.position.set(0, 0.09, z + 1); mark.add(d); }
+  for (const b of S.plan.bombs) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6).rotateX(-PI / 2), arrowM); d.position.set(b.lx, 0.09, b.lz); mark.add(d); }
+  mark.userData.mats = [fillM, arrowM];
+}
+function buildCorridor() {
+  corridor = new THREE.Group(); own(corridor);
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const fm = new THREE.MeshBasicMaterial({ color: 0x8fd46a, transparent: true, opacity: 0.08, depthWrite: false }), lm = new THREE.LineBasicMaterial({ color: 0x8fd46a, transparent: true, opacity: 0.7 });
+  const box = new THREE.Mesh(geo, fm), edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), lm);
+  corridor.add(box, edges); corridor.userData = { box, edges, fm, lm };
+  limiterBox = new THREE.Group(); own(limiterBox);
+  const lf = new THREE.MeshBasicMaterial({ color: 0xff5b47, transparent: true, opacity: 0.22, depthWrite: false });
+  limiterBox.add(new THREE.Mesh(geo, lf), new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xff5b47 })));
+  limiterBox.userData.lf = lf;
+}
+function layoutHeading() {
+  const h = R20.opt.bombHeading, chk = runCheck(h), C = corridor.userData;
+  const ok = chk.ok, col = ok ? 0x8fd46a : 0xff5b47, yc = ok ? chk.alt : BM.CEIL;
+  C.fm.color.set(col); C.lm.color.set(col); C.fm.opacity = ok ? 0.07 : 0.14;
+  const len = 130, w = BM.HALF * 2, hgt = 3.2;
+  if (h === "ns") { corridor.position.set(0, yc + 0.6, -5); corridor.scale.set(w, hgt, len); } else { corridor.position.set(-5, yc + 0.6, 0); corridor.scale.set(len, hgt, w); }
+  mark.rotation.y = h === "ns" ? 0 : -PI / 2;
+  const b = BLD[chk.lim];
+  limiterBox.position.set((b[0] + b[1]) / 2, 0.15 + b[4] / 2, (b[2] + b[3]) / 2); limiterBox.scale.set(b[1] - b[0] + 0.6, b[4] + 0.6, b[3] - b[2] + 0.6);
+  limiterBox.userData.lf.color.set(ok ? 0xf4b740 : 0xff5b47); limiterBox.userData.lf.opacity = ok ? 0.12 : 0.25;
+  limiterBox.children[1].material.color.set(ok ? 0xf4b740 : 0xff5b47);
+  S.check = chk;
+  if (!ok) { S.running = false; S.T = -1; say("No clear run on this heading: " + b[4] + " m building on the line, ceiling " + BM.CEIL + " m"); }
+  else say("Run along the avenue: " + chk.alt.toFixed(1) + " m (roofline " + chk.maxH + " m + " + BM.CLEAR + " m clearance)");
+}
+
+// ---- overlay mock-up (HUD v2 "Counters": dark bevelled tokens, Archivo, gold #f4b740, bone #f1ead8)
+const ICON = {
+  units: '<circle cx="12" cy="6" r="3.2"/><path d="M6.5 21v-6.5c0-2.6 2.2-4.5 5.5-4.5s5.5 1.9 5.5 4.5V21z"/>',
+  structures: '<path d="M4 21V9l8-5 8 5v12h-6v-6h-4v6z"/>',
+  supplies: '<path d="M3 8l9-4 9 4v10l-9 4-9-4zM12 12v9M3 8l9 4 9-4" fill="none" stroke="currentColor" stroke-width="2"/>',
+  engineering: '<path d="M20.5 7.5l-3.2 3.2-3.9-1.1-1.1-3.9 3.2-3.2a5.5 5.5 0 0 0-6.9 6.9L2.5 15.5a2.1 2.1 0 0 0 3 3l6.1-6.1a5.5 5.5 0 0 0 6.9-6.9z"/>',
+  vehicles: '<path d="M3 16v-4l2.2-4.6c.3-.6.9-1 1.6-1h10.4c.7 0 1.3.4 1.6 1L21 12v4zM5 12h14l-1.6-3.6H6.6z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  abilities: '<path d="M12 4l10 8.5-2.5 1.2L18 12l-1.5 1.6L15 12l-1.5 1.6L12 12l-1.5 1.6L9 12l-1.5 1.6L6 12l-1.5 1.7L2 12.5z"/>',
+  he: '<path d="M12 2.5c2 0 3.2 1.6 3.2 4.2V14l-3.2 3-3.2-3V6.7C8.8 4.1 10 2.5 12 2.5zM8.8 12.5l-2.6 3v-4zM15.2 12.5l2.6 3v-4z"/><path d="M5 19.5l2.5 1.5M12 19v3M19 19.5l-2.5 1.5" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+  fire: '<path d="M12 2c1 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.8 1.5-4.2 2.6-5.6.3 1.8 1 2.8 2 3.2C10.6 7.6 11 4.8 12 2zm0 12.2c-1.3 1.2-2 2.2-2 3.3a2 2 0 0 0 4 0c0-1.1-.7-2.1-2-3.3z"/>',
+};
+const svg = (k, s) => '<svg viewBox="0 0 24 24" width="' + (s || 16) + '" height="' + (s || 16) + '" fill="currentColor" aria-hidden="true">' + ICON[k] + "</svg>";
+const UI_CSS = `
+#bmbUI { position:absolute; left:348px; right:0; top:0; bottom:0; pointer-events:none; font-family:"Archivo","Arial Narrow",sans-serif; color:#f1ead8; --gold:#f4b740; --bone:#f1ead8; --dim:#a8a28d; --tok:#1a1d17; --glass:rgba(16,18,14,.82); --bad:#ff5b47; --ok:#8fd46a; }
+#bmbUI .tok { position:relative; display:grid; place-items:center; background:var(--tok); color:var(--bone); border-radius:4px; box-shadow:inset 0 1px 0 rgba(255,255,255,.09), inset 0 -2px 0 rgba(0,0,0,.45), 0 2px 5px rgba(0,0,0,.5); }
+#bmbUI .tok.round { border-radius:50%; } #bmbUI .tok.on { background:var(--gold); color:#15170f; }
+#bmbUI .ring { position:absolute; inset:-4px; border-radius:50%; background:conic-gradient(var(--rc,var(--ok)) calc(var(--v,1)*360deg), rgba(0,0,0,.55) 0);
+  -webkit-mask:radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); mask:radial-gradient(closest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)); }
+#bmbUI .dock { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); width:440px; height:100px; }
+#bmbUI .cats { position:absolute; left:0; right:0; top:0; height:26px; display:flex; justify-content:center; gap:2px; }
+#bmbUI .cats span { display:flex; align-items:center; gap:5px; padding:0 8px; height:24px; border-radius:3px; color:var(--bone); font:600 12px/1 inherit; font-family:inherit; filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px rgba(0,0,0,.8)); }
+#bmbUI .cats span.on { background:var(--glass); filter:none; } #bmbUI .cats span.on b { font-weight:700; } #bmbUI .cats span.new { color:var(--gold); }
+#bmbUI .row { position:absolute; left:18px; right:18px; top:32px; display:flex; gap:10px; justify-content:center; }
+#bmbUI .slot { flex:0 0 50px; display:grid; justify-items:center; gap:5px; }
+#bmbUI .slot .tok { width:46px; height:46px; } #bmbUI .slot .c { font:700 11px/1 inherit; font-family:inherit; color:var(--gold); }
+#bmbUI .slot.empty .tok { background:rgba(0,0,0,.18); box-shadow:inset 0 0 0 1px rgba(255,255,255,.07); border-radius:4px; }
+#bmbUI .tok .n { position:absolute; right:-5px; bottom:-4px; font:800 10px/1 inherit; font-family:inherit; background:#0c0d0a; color:var(--bone); padding:2px 3px; border-radius:2px; }
+#bmbUI .tok .k { position:absolute; left:-5px; top:-4px; font:700 9px/1 inherit; font-family:inherit; background:#0c0d0a; color:var(--dim); padding:2px 3px; border-radius:2px; }
+#bmbUI .tip { position:absolute; left:50%; bottom:124px; transform:translateX(-50%); width:250px; padding:9px 11px 10px; background:var(--glass); border-radius:4px; font-size:12.5px; line-height:1.35; }
+#bmbUI .tip h5 { margin:0 0 3px; font:700 14px/1.1 inherit; font-family:inherit; display:flex; justify-content:space-between; } #bmbUI .tip h5 i { font-style:normal; color:var(--gold); }
+#bmbUI .tip p { margin:0 0 5px; color:var(--dim); } #bmbUI .tip .st { display:flex; gap:12px; font-weight:600; } #bmbUI .tip .st em { font-style:normal; color:var(--dim); font-weight:500; }
+#bmbUI .banner { position:absolute; left:50%; top:14px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; padding:7px 12px; background:var(--glass); border-radius:4px; font:600 13px/1.2 inherit; font-family:inherit; white-space:nowrap; text-shadow:0 1px 0 #000; }
+#bmbUI .banner b { color:var(--gold); } #bmbUI .banner.bad { box-shadow:inset 0 0 0 1px var(--bad); } #bmbUI .banner.bad b { color:var(--bad); }
+#bmbUI .banner kbd { font:700 11px/1 inherit; font-family:inherit; background:#0c0d0a; border-radius:2px; padding:2px 4px; color:var(--bone); }
+#bmbUI .money { position:absolute; left:14px; top:12px; font:800 15px/1 inherit; font-family:inherit; color:var(--gold); text-shadow:0 1px 0 #000, 0 0 4px #000; }
+#bmbUI .blab { position:absolute; transform:translate(-50%,-100%); font:600 11px/1.25 inherit; font-family:inherit; color:var(--bone); background:var(--glass); padding:4px 7px; border-radius:3px; white-space:nowrap; }
+#bmbUI .blab.ok { box-shadow:inset 3px 0 0 var(--ok); } #bmbUI .blab.bad { box-shadow:inset 3px 0 0 var(--bad); color:#ffd0c8; } #bmbUI .blab.amb { box-shadow:inset 3px 0 0 var(--gold); }
+`;
+function buildUI() {
+  const root = document.createElement("div"); root.id = "bmbUI";
+  root.innerHTML = "<style>" + UI_CSS + "</style>" +
+    '<div class="money">$3,120</div><div class="banner" id="bmbBanner"></div>' +
+    '<div class="tip" id="bmbTip"></div>' +
+    '<div class="dock"><div class="cats">' + ["units", "structures", "supplies", "engineering", "vehicles"].map(k => "<span>" + svg(k, 15) + "</span>").join("") +
+    '<span class="on new">' + svg("abilities", 15) + "<b>Abilities</b></span></div>" +
+    '<div class="row"><div class="slot" id="bmbSlotHe"><div class="tok round">' + svg("he", 26) + '<span class="ring"></span><span class="k">1</span><span class="n"></span></div><span class="c">$' + BM.COST.he + "</span></div>" +
+    '<div class="slot" id="bmbSlotFire"><div class="tok round">' + svg("fire", 26) + '<span class="ring"></span><span class="k">2</span><span class="n"></span></div><span class="c">$' + BM.COST.fire + "</span></div>" +
+    '<div class="slot empty"><div class="tok"></div></div><div class="slot empty"><div class="tok"></div></div><div class="slot empty"><div class="tok"></div></div><div class="slot empty"><div class="tok"></div></div></div></div>' +
+    '<div class="blab" id="bmbLblC"></div><div class="blab amb" id="bmbLblL"></div>';
+  $("overlay").appendChild(root); ui = { root, last: {} };
+}
+const setHTML = (id, html) => { if (ui.last[id] === html) return; ui.last[id] = html; $(id).innerHTML = html; };
+const mmss = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+function updateUI() {
+  if (!ui) return;
+  const fire = R20.opt.bombAbility === "fire", T = S.T, chk = S.check, name = fire ? "Flame bombardment" : "Bombardment";
+  let ban;
+  if (!chk.ok) ban = '<span class="banner-ic">' + svg(fire ? "fire" : "he", 16) + "</span><b>No clear run on this heading</b> · wheel: turn the run · <kbd>Esc</kbd> cancel";
+  else if (T < 0) ban = svg(fire ? "fire" : "he", 16) + "<b>" + name + "</b> · <kbd>LMB</kbd> mark the target · <kbd>wheel</kbd> turn the run · <kbd>Esc</kbd> cancel";
+  else if (T < S.plan.bombs[0].tl) ban = svg("abilities", 16) + "<b>Bomber inbound</b> · impact in " + Math.max(0, S.plan.bombs[0].tl - T).toFixed(1) + " s";
+  else ban = svg("abilities", 16) + "<b>" + name + "</b> · cooldown " + mmss(Math.max(0, BM.COOL[fire ? "fire" : "he"] - T));
+  setHTML("bmbBanner", ban); $("bmbBanner").className = "banner" + (chk.ok ? "" : " bad");
+  for (const [id, k] of [["bmbSlotHe", "he"], ["bmbSlotFire", "fire"]]) {
+    const el = $(id), sel = (k === "fire") === fire, used = sel && T >= 0, v = used ? Math.min(1, T / BM.COOL[k]) : 1;
+    el.querySelector(".tok").classList.toggle("on", sel && T < 0);
+    el.querySelector(".ring").style.cssText = "--v:" + v.toFixed(3) + ";--rc:" + (used ? "#a8a28d" : "#8fd46a");
+    el.querySelector(".n").textContent = used ? mmss(Math.max(0, BM.COOL[k] - T)) : "";
+    el.querySelector(".n").style.display = used ? "" : "none";
+  }
+  setHTML("bmbTip", "<h5>" + name + " <i>$" + BM.COST[fire ? "fire" : "he"] + "</i></h5><p>" + (fire
+    ? "The bomber drops incendiaries along the marked strip. A sheet of fire burns zombies and bodies to ash."
+    : "The bomber carpet-bombs the marked strip with a stick of high-explosive bombs.") + "</p>" +
+    '<div class="st"><span><em>Strip</em> ' + (BM.STRIP[1] - BM.STRIP[0] + 8) + ' m</span><span><em>Bombs</em> ' + BM.N + '</span><span><em>Cooldown</em> ' + BM.COOL[fire ? "fire" : "he"] + " s</span></div>");
+}
+function placeLabel(id, p, html, cls) {
+  const el = $(id); if (!el) return;
+  const v = p.clone().project(camera), r = ui.root.getBoundingClientRect(), W = stageEl.clientWidth, H = stageEl.clientHeight;
+  if (v.z > 1 || !html) { el.style.display = "none"; return; }
+  el.style.display = ""; el.style.left = ((v.x + 1) / 2 * W - r.left) + "px"; el.style.top = ((1 - v.y) / 2 * H) + "px";
+  if (cls) el.className = "blab " + cls; setHTML(id, html);
+}
+
+// ---- per-frame state from T
+function poseAll(T) {
+  const fire = R20.opt.bombAbility === "fire", P = S.plan, flying = S.check.ok && T >= 0 && T <= BM.RUN_END;
+  // plane
+  const z = BM.Z0 + BM.V * Math.max(0, T), y = yOf(z), slope = (yOf(z + 1) - yOf(z - 1)) / 2;
+  plane.visible = flying || R20.opt.bombCam === "close";
+  plane.position.set(0, y, z); plane.rotation.set(-Math.atan(slope), 0, 0);
+  const o = sm((T - P.tOpen) / 0.6) - sm((T - P.tClose) / 0.6);
+  for (const d of ALL.bomber.doors) PG[d.part].rotation.z = d.openAngle * o;
+  // bombs
+  const list = fire ? bombs.inc : bombs.he, other = fire ? bombs.he : bombs.inc;
+  other.forEach(b => b.visible = false);
+  P.bombs.forEach((b, i) => {
+    const m = list[i], a = T - b.tr;
+    if (!S.check.ok || a < 0 || a >= b.tf) { m.visible = false; return; }
+    const vz = BM.V * Math.exp(-BM.K * a), vy = -BM.G * a;
+    m.visible = true; m.position.set(b.bx + b.vx * a, b.y0 - 0.5 * BM.G * a * a, b.zr + BM.V * (1 - Math.exp(-BM.K * a)) / BM.K);
+    m.rotation.set(Math.atan2(-vy, vz), 0, 0);
+  });
+  // zombies
+  for (const a of zs) {
+    const tFall = fire ? a.burn + 1.4 : a.knock, tChar = fire ? a.burn + (a.corpse ? 1.8 : 3.2) : Infinity, ash0 = fire ? a.burn + (a.corpse ? 4.5 : 6.5) : Infinity;
+    const gone = T >= a.gib || T >= ash0 + 2.2;
+    a.r.visible = !gone;
+    if (gone) continue;
+    const G = a.r.userData.groups, down = a.corpse ? 1 : sm((T - tFall) / 0.45);
+    const walk = a.corpse || down > 0 ? 0 : 1, ph = R20.t * 3.2 + a.ph, burning = T >= a.burn;
+    const sp = burning ? 2.2 : 1;
+    G.thighL.rotation.x = Math.sin(ph * sp) * 0.45 * walk; G.thighR.rotation.x = -Math.sin(ph * sp) * 0.45 * walk;
+    G.upperArmL.rotation.x = (burning ? -2.4 + Math.sin(ph * 3) * 0.6 : -1.35 + Math.sin(ph) * 0.1) * walk; G.upperArmR.rotation.x = (burning ? -2.6 - Math.sin(ph * 3) * 0.6 : -1.3 - Math.sin(ph) * 0.1) * walk;
+    const drift = a.corpse ? 0 : Math.sin(R20.t * 0.35 + a.ph) * 0.6 * walk;
+    a.r.position.set(a.x + Math.sin(a.yaw) * drift, 0.2 * down, a.z + Math.cos(a.yaw) * drift);
+    a.r.rotation.set(-PI / 2 * down, a.yaw, 0);
+    const shrink = sm((T - ash0) / 2.2); a.r.scale.set(1 + 0.15 * shrink, 1, 1 - 0.85 * shrink);
+    const ch = T >= tChar;
+    for (const m of a.ms) m.o.material = ch ? (m.mat === bodyMat ? charMat : m.mat) : m.mat;
+  }
+  for (const c of cars) { const b = S.check.ok && T >= c.burn; for (const m of c.ms) m.o.material = b ? carBurnt : m.mat; }
+  // marker fades after the first impact
+  const mf = 1 - sm((T - P.bombs[0].tl) / 1.5) * 0.85;
+  mark.userData.mats[0].opacity = 0.17 * mf; mark.userData.mats[1].opacity = 0.85 * mf;
+}
+function drawFX(T) {
+  const fire = R20.opt.bombAbility === "fire", night = R20.light === "night", P = S.plan;
+  if (S.check.ok && T >= 0) for (const b of P.bombs) {
+    const a = T - b.tl; if (a < 0) continue;
+    const cx = b.lx, cz = b.lz, i = b.i;
+    // scorch decal (both kinds)
+    for (let j = 0; j < 9; j++) { const r = j ? 0.8 + 1.4 * hh(i, j) : 0, an = j * 0.9 + i; const s = fire ? 1.2 : 1.6 - 0.1 * j; put(solid, cx + Math.cos(an) * r, 0.07, cz + Math.sin(an) * r, s, 0.04, s, j % 3 ? COL.scorch : COL.scorch2); }
+    if (!fire) {
+      if (a < 0.09) put(glow, cx, 2.2, cz, 5.5, 5.5, 5.5, COL.white);
+      if (a < 1.1) for (let j = 0; j < 24; j++) {
+        const th = hh(i, j) * 6.28, ph = 0.1 + hh(j, i) * 1.3, r = 4.2 * (1 - Math.exp(-7 * a)) * (0.45 + 0.55 * hh(i + 9, j));
+        const s = (1.8 + 1.6 * a) * (1 - sm((a - 0.6) / 0.5)) * (0.7 + 0.6 * hh(j, 3));
+        const f = a * 1.25 + hh(i, j + 40) * 0.25;
+        put(glow, cx + Math.cos(th) * Math.cos(ph) * r, 0.8 + Math.sin(ph) * r + 1.6 * a, cz + Math.sin(th) * Math.cos(ph) * r, s, s, s, f < 0.15 ? COL.white : rampFire(f));
+      }
+      if (a > 0.25 && a < 6) for (let j = 0; j < 26; j++) {
+        const s0 = (a - 0.25) / 5.75, th = hh(i, j + 20) * 6.28, r = 1.2 + 2.6 * Math.sqrt(s0);
+        const sz = (0.9 + 1.8 * s0) * (1 - sm((s0 - 0.7) / 0.3)) * (0.7 + 0.5 * hh(j, 21));
+        put(solid, cx + Math.cos(th) * r, 1.6 + 9 * s0 * (0.4 + 0.8 * hh(j, 22)), cz + Math.sin(th) * r + s0 * 1.5, sz, sz, sz, s0 < 0.1 ? COL.dred : j % 3 ? COL.smk1 : COL.smk0);
+      }
+      for (let j = 0; j < 12; j++) {   // debris: ballistic, comes to rest as rubble
+        const th = hh(i, j + 60) * 6.28, up = 7 + 6 * hh(j, 61), out = 3 + 5 * hh(j, 62);
+        let tt = Math.min(a, (up + Math.sqrt(up * up + 2 * BM.G * 0.15)) / BM.G);
+        const y = Math.max(0.15, 0.15 + up * tt - 0.5 * BM.G * tt * tt), s = j % 3 ? 0.3 : 0.45;
+        put(solid, cx + Math.cos(th) * out * tt, y, cz + Math.sin(th) * out * tt, s, s, s, j % 2 ? COL.asph : COL.conc);
+      }
+    } else {
+      if (a < 0.6) for (let j = 0; j < 10; j++) {
+        const th = hh(i, j) * 6.28, r = 2.4 * (1 - Math.exp(-8 * a)), s = (1.0 + a) * (1 - sm((a - 0.35) / 0.25));
+        put(glow, cx + Math.cos(th) * r, 0.5 + hh(j, i) * 1.5 + a * 2, cz + Math.sin(th) * r, s, s, s, a < 0.08 ? COL.white : j % 2 ? COL.amb : COL.ora);
+      }
+      if (a < 0.9) for (let j = 0; j < 10; j++) {   // splashing incendiary blobs
+        const th = hh(i, j + 30) * 6.28, up = 3 + 3 * hh(j, 31), out = 3 + 4 * hh(j, 32), tt = a, y = 0.2 + up * tt - 0.5 * BM.G * tt * tt;
+        if (y > 0.1) put(glow, cx + Math.cos(th) * out * tt, y, cz + Math.sin(th) * out * tt, 0.25, 0.25, 0.25, COL.yel);
+      }
+    }
+  }
+  // gibs (HE)
+  if (!fire) for (const z of zs) { const a = T - z.gib; if (a < 0 || a > 1.6) continue; for (let j = 0; j < 7; j++) { const th = hh(j, z.x) * 6.28, up = 4 + 4 * hh(z.z, j), out = 4 + 3 * hh(j, 5); let tt = Math.min(a, (2 * up) / BM.G + 0.05); const y = Math.max(0.1, 0.8 + up * tt - 0.5 * BM.G * tt * tt); put(solid, z.x + Math.cos(th) * out * tt, y, z.z + Math.sin(th) * out * tt, 0.18, 0.18, 0.18, j % 3 ? COL.gib : COL.gib2); } }
+  // fire sheet, embers, smoke (incendiary)
+  let burnSum = [0, 0, 0, 0];
+  if (fire && S.check.ok && T >= 0) {
+    for (const c of cells) {
+      const a = T - c.tig; if (a < 0) continue;
+      if (a > 1) put(solid, c.x, 0.065, c.z, CELL, 0.04, CELL, hh(c.x, c.z) > 0.5 ? COL.scorch : COL.scorch2);
+      const I = sm(a / 0.4) * (1 - sm((a - c.life + 3.5) / 3.5)); if (I <= 0.02) continue;
+      const q = Math.floor((c.z - BM.STRIP[0] + 4) / 12); if (q >= 0 && q < 4) burnSum[q] += I;
+      const fl = 0.5 + 0.5 * Math.sin(T * 9 + c.sd) * Math.sin(T * 5.3 + c.sd * 2.1);
+      const n = Math.round(I * c.str * (0.2 + 3.6 * fl + 1.4 * hh(c.x, c.z + 1)));
+      for (let v = 0; v < n; v++) { const s = CELL * (1 - v * 0.17), jx = Math.sin(T * 7 + c.sd + v) * 0.08; put(glow, c.x + jx, 0.32 + v * 0.62, c.z + jx * 0.7, s, 0.66, s, rampFire(v / Math.max(n, 3) + 0.05 * fl)); }
+    }
+    for (let j = 0; j < 110 && cells.length; j++) {   // embers
+      const c = cells[(j * 37) % cells.length], per = 1.8 + hh(j, 1), u = ((T + hh(j, 2) * per) % per) / per, a = T - c.tig;
+      if (a < 0.5 || a > c.life) continue;
+      put(glow, c.x + Math.sin(u * 6 + j) * 0.8, 0.6 + u * 6.5, c.z + u * 1.2, 0.13, 0.13, 0.13, j % 2 ? COL.ember : COL.ember2);
+    }
+    for (let pl = 0; pl < 7; pl++) {   // smoke plumes: small lit voxels, rising and drifting downwind
+      const c = cells[Math.floor((pl + 0.5) / 7 * cells.length)], a = T - c.tig; if (a < 0.8 || a > c.life + 1.5) continue;
+      const k = Math.min(1, (a - 0.8) / 1.5) * (1 - sm((a - c.life) / 1.5));
+      for (let j = 0; j < 22; j++) {
+        const per = 3.5 + 1.5 * hh(j, pl), u = ((T + hh(j, pl + 9) * per) % per) / per, sz = (0.35 + 1.1 * u) * k;
+        const sw = Math.sin(u * 5 + j) * (0.5 + 1.6 * u);
+        put(solid, c.x + sw + u * 3, 2.5 + u * 13 + hh(j, 3) * 1.5, c.z + Math.cos(u * 4 + j) * (0.4 + 1.2 * u) + u * 2, sz, sz, sz, u < 0.12 ? COL.dred : j % 3 ? COL.smk0 : COL.smk1);
+      }
+    }
+    for (const z of zs) {   // burning bodies
+      const a = T - z.burn, ash0 = z.burn + (z.corpse ? 4.5 : 6.5);
+      if (a < 0) continue;
+      if (T < ash0 + 2) for (let j = 0; j < 6; j++) { const fl = 0.5 + 0.5 * Math.sin(T * 11 + j * 2 + z.x); const lying = z.corpse || T > z.burn + 1.6; put(glow, z.x + (hh(j, z.z) - 0.5) * (lying ? 0.5 : 0.4), (lying ? 0.25 : 0.4 + j * 0.22) + fl * 0.25, z.z + (hh(z.x, j) - 0.5) * (lying ? 1.4 : 0.4), 0.22, 0.3 + fl * 0.2, 0.22, rampFire(fl * 0.8)); }
+      if (T > ash0 + 0.8) { const k = sm((T - ash0 - 0.8) / 1.4); for (let j = 0; j < 5; j++) put(solid, z.x + (hh(j, z.z + 3) - 0.5) * 0.6, 0.05, z.z + (hh(z.x + 3, j) - 0.5) * 1.4, 0.4 * k, 0.1 * k, 0.5 * k, j % 2 ? COL.ash : COL.ash2); }
+    }
+  }
+  flush(glow); flush(solid);
+  // flash lights (HE) and fire lights (incendiary); constant light count, intensity only
+  lightsHE.forEach((L, j) => {
+    let I = 0, p = null;
+    if (!fire && S.check.ok) for (const b of P.bombs) { if (b.i % 3 !== j) continue; const a = T - b.tl; if (a >= 0 && a < 0.7) { I = (night ? 40 : 10) * Math.pow(1 - a / 0.7, 2); p = b; } }
+    L.intensity = I; if (p) L.position.set(p.lx, 3, p.lz);
+  });
+  lightsFire.forEach((L, j) => { const fl = 0.8 + 0.2 * Math.sin(T * 13 + j * 2.3) * Math.sin(T * 7.1 + j); L.intensity = Math.min(1, burnSum[j] / 40) * (night ? 16 : 5) * fl; });
+}
+
+R20.scene({ id: "bomb", label: "Abilities",
+  controls: [
+    { type: "seg", key: "bombAbility", label: "Ability", options: [["he", "Bombardment"], ["fire", "Flame bombardment"]], value: "he" },
+    { type: "buttons", label: "Run", buttons: [["bmbFly", "Fly the run", () => { if (!S.check.ok) { say("No clear run on this heading"); return; } S.T = 0; S.running = true; }], ["bmbReset", "Reset", () => { S.T = -1; S.running = false; }]] },
+    { type: "seg", key: "bombHeading", label: "Approach heading", options: [["ns", "Along the avenue (N-S)"], ["ew", "Across (E-W)"]], value: "ns" },
+    { type: "seg", key: "bombCam", label: "Camera", options: [["follow", "Follow plane"], ["overview", "Overview"], ["close", "Bomber close-up"]], value: "overview" },
+    { type: "check", key: "bombCorridor", label: "Flight path check", text: "Show corridor check", value: true },
+  ],
+  enter() {
+    ground.position.y = -1;   // lab ground out of the way: the street / decals never z-fight it (software GL has a coarse depth buffer)
+    planRun(); planFire();
+    buildCity(); buildZombies(); buildMarker(); buildCorridor();
+    plane = inst("bomber"); hideMarkers(plane); own(plane); PG = plane.userData.groups;
+    bombs = { he: [], inc: [] };
+    for (let i = 0; i < BM.N; i++) for (const k of ["he", "inc"]) { const b = inst(k === "he" ? "bomb_he" : "bomb_incendiary"); hideMarkers(b); b.visible = false; own(b); bombs[k].push(b); }
+    glow = mkPool(new THREE.MeshBasicMaterial({ toneMapped: false }), 4000);
+    solid = mkPool(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), 4000);
+    lightsHE = [0, 1, 2].map(() => own(new THREE.PointLight(0xffb04a, 0, 45, 2)));
+    lightsFire = [0, 1, 2, 3].map(j => { const L = own(new THREE.PointLight(0xff7a2a, 0, 30, 2)); L.position.set(0, 2.2, BM.STRIP[0] - 2 + j * 12); return L; });
+    buildUI();
+    S.T = -2.5; S.running = true;
+    layoutHeading(); computeFates(); this.onChange("bombCam", R20.opt.bombCam);
+    corridor.visible = limiterBox.visible = !!R20.opt.bombCorridor;
+  },
+  exit() { ground.position.y = 0; const e = $("bmbUI"); if (e) e.remove(); ui = null; zs = []; cars = []; },
+  onChange(k, v) {
+    if (k === "bombAbility") { S.T = -1.5; S.running = S.check.ok; computeFates(); }
+    if (k === "bombHeading") { layoutHeading(); computeFates(); if (S.check.ok) { S.T = -1.5; S.running = true; } if (R20.opt.bombCam === "overview") this.onChange("bombCam", "overview"); }
+    if (k === "bombCorridor") { corridor.visible = limiterBox.visible = v; }
+    if (k === "bombCam" && v === "overview") { if (R20.opt.bombHeading === "ew") { controls.target.set(6, 8, 0); camera.position.set(-40, 82, -92); } else { controls.target.set(0, 1, 3); camera.position.set(-12, 44, -58); } }
+  },
+  onLight() { paintWindows(); },
+  update(dt) {
+    if (S.running) S.T += dt;
+    const T = S.T;
+    poseAll(T); drawFX(T);
+    const cam = R20.opt.bombCam;
+    if (cam === "follow") { const p = plane.position; controls.target.set(p.x, p.y * 0.4, p.z + 14); camera.position.set(p.x + 16, p.y + 9, p.z - 30); }
+    if (cam === "close") { const p = plane.position; controls.target.set(p.x, p.y - 0.3, p.z); if (!S.closeSet || S.closeSet !== Math.round(p.z)) { S.closeSet = Math.round(p.z); camera.position.set(p.x - 3, p.y + 9, p.z + 33); } }
+    updateUI();
+  },
+  beforeRender() {   // steep sun for this scene: the bomber's shadow falls on the avenue; light far enough to see the plane
+    const c = controls.target; key.position.set(c.x + 4, c.y + 80, c.z + 52); key.target.position.copy(c);
+    const sc = key.shadow.camera, span = Math.max(sc.right, 40); sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.far = 300; sc.updateProjectionMatrix();
+  },
+  afterRender() {
+    if (!ui) return;
+    const chk = S.check, show = !!R20.opt.bombCorridor, h = R20.opt.bombHeading, b = BLD[chk.lim];
+    placeLabel("bmbLblC", new THREE.Vector3(h === "ns" ? 0 : -50, (chk.ok ? chk.alt : BM.CEIL) + 2.6, h === "ns" ? -50 : 0), show ? (chk.ok
+      ? "Run corridor " + (BM.HALF * 2) + " m wide · alt " + chk.alt.toFixed(1) + " m · clear" : "Corridor blocked · ceiling " + BM.CEIL + " m") : "", chk.ok ? "ok" : "bad");
+    placeLabel("bmbLblL", new THREE.Vector3((b[0] + b[1]) / 2, b[4] + 1.5, (b[2] + b[3]) / 2), show ? (chk.ok
+      ? "Tallest on the line: " + b[4] + " m (+" + BM.CLEAR + " m clearance)" : "Blocks the run: " + b[4] + " m &gt; ceiling " + BM.CEIL + " m") : "", chk.ok ? "amb" : "bad");
+  },
+  info() {
+    const m = ALL.bomber, chk = S.check || runCheck("ns"), fire = R20.opt.bombAbility === "fire";
+    return [["Span / length", m.dims.span + " m / " + m.dims.length.toFixed(1) + " m (miniature; real 52 m)"], ["Voxels", "airframe 25 cm (" + m.dims.voxels + "), doors 12.5 cm, bombs 5 cm"],
+      ["Run speed", BM.V + " m/s (" + Math.round(BM.V * 3.6) + " km/h)"], ["Run altitude", chk.ok ? chk.alt.toFixed(1) + " m (roofline " + chk.maxH + " m + " + BM.CLEAR + ")" : "refused (" + chk.maxH + " m on line)"],
+      ["Canyon fit", "facades " + BM.CANYON + " m apart < span + 2 m: over the roofline"], ["Bombs per run", BM.N + (fire ? " incendiary" : " HE") + ", 2 bays"],
+      ["Strip", (BM.STRIP[1] - BM.STRIP[0] + 8) + " x " + BM.STRIP_W + " m"], ["Cost / cooldown", "$" + BM.COST[fire ? "fire" : "he"] + " / " + BM.COOL[fire ? "fire" : "he"] + " s (proposed)"]];
+  },
+  notes: [
+    ["Scale", "The bomber is a 24 m-span miniature (real B-2: 52 m). Still wider than our 19 m avenue, so it always runs just over the roofline, never inside the canyon. Keep 24 m, or shrink to ~16 m so it can drop into wide avenues?"],
+    ["Cost and cooldown", "Proposed $600 / 120 s (Bombardment) and $750 / 150 s (Flame). One run per call, 12 bombs on a 40 m strip. Too cheap or too dear against $3k mid-game?"],
+    ["Fire spread", "Here the fire stays on the strip and burns out in ~12 s. Should it spread to cars and buildings, and hurt our own soldiers inside the strip?"],
+    ["Refused runs", "When no heading fits (tower on the line) the call is refused with a red corridor. Or should the game auto-pick the nearest heading that fits?"],
+    ["Sound", "Proposal: distant jet rumble that rises from ~3 s before the pass, bay-door clunk, whistle of falling bombs, then the blasts (or a whoosh + crackle for fire). OK?"],
+  ],
+});
+window.__bomb = {
+  setT(t) { S.T = t; S.running = false; }, run() { S.T = 0; S.running = true; }, get T() { return S.T; },
+  set(k, v) { R20.opt[k] = v; R20.cur.onChange && R20.cur.onChange(k, v); renderControls(); updateInfo(); },
+  light(n) { R20.light = n; setLight(n); R20.cur.onLight && R20.cur.onLight(n); },
+};
+}
+
 // R20 Lab page: scene picker, per-scene controls, lighting, loop. Scenes come from the content modules (R20.scene).
 const sceneSeg = $("sceneSeg");
 function renderControls() {
@@ -4676,7 +5730,7 @@ resize(); setLight("neutral");
 const first = (location.hash || "").replace("#", "");
 setScene(R20.scenes.some(s => s.id === first) ? first : R20.scenes[0].id);
 loop();
-window.__r20 = { R20, setScene, tick, render: () => { controls.update(); renderer.render(scene, camera); }, ready: true };
+window.__r20 = { R20, setScene, tick, camera, controls, render: () => { controls.update(); renderer.render(scene, camera); }, ready: true };
 
 })();
 </script>
