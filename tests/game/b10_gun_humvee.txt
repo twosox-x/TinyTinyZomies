@@ -27,7 +27,7 @@ at 95   expect driver_repairs >= 1
 at 95   expect vehicle 1 hp == 800
 at 95   expect vehicle 1 aboard == 2                  # back in
 at 95.5 soak grant 4000                              # TEST HOOK: funding for a second one
-at 96   gunhumvee -11 98 0                            # a second gun Humvee (squad 2 = its crew)
+at 96   gunhumvee -11 132 0                           # a second gun Humvee (squad 2 = its crew)
 at 122  expect vehicle 2 phase == 1
 at 122  unload 2                                      # its crew gets out: an empty gun Humvee
 at 130  expect vehicle 2 aboard == 0
@@ -35,7 +35,7 @@ at 131  damagevehicle 1 100000                        # TEST HOOK: the first one
 at 132  expect vehicle 1 phase == 2
 at 132  expect crew_bailouts == 2                     # both crew survive, next to the burning wreck
 at 132  expect squad 1 alive == 2
-at 133  board 1 -11 98                                # the hybrid squad mans the empty gun Humvee
+at 133  board 1 -11 132                               # the hybrid squad mans the empty gun Humvee
 at 155  log
 at 155  expect vehicle 2 aboard == 2
 at 155  expect vehicle 2 gunner == 1
