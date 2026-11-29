@@ -154,6 +154,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "refused") { out = (double)w.purchasesRefused(); return true; }
     if (m == "time") { out = ctx.time; return true; }
     if (m == "selected") { out = (double)w.ui().selection().squads.size(); return true; }
+    if (m == "game_over") { out = w.ui().gameOver() ? 1 : 0; return true; }   // [UI ENDGAME] loss rule fired
     if (m == "tool") { out = (double)w.ui().tool(); return true; }
     if (m == "ui_tab") { out = (double)w.ui().category(); return true; }        // HUD 2: 0 units 1 structures 2 supplies 3 engineering 4 vehicles
     if (m == "ui_actions") { w.ui().ensureBuiltinActions(); out = (double)w.ui().actions().size(); return true; }
@@ -427,6 +428,9 @@ bool GameScript::tick(GameWorld& world, double time) {
                 ui.setCategory((UiCategory)c);
             } else if (a[0] == "tip" && a.size() >= 2) ui.forceTip = a[1] == "off" ? std::string() : a[1];
             else if (a[0] == "seat" && a.size() >= 2) ui.pickSeat(std::atoi(a[1].c_str()));   // Humvee unload picker (captures)
+            else if (a[0] == "loading" && a.size() >= 2) ui.loadingForce = (float)std::atof(a[1].c_str());   // loading screen capture
+            else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
+            else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)

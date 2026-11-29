@@ -7,6 +7,10 @@
 #include "audio/Audio.h"   // [SOUND HOOK]
 
 #include "app/App.h"
+#include "game/Config.h"
+#include "game/Economy.h"
+#include "game/Progression.h"
+#include "game/Soldiers.h"
 #include "imgui.h"
 
 #include <SDL3/SDL.h>
@@ -21,6 +25,9 @@
 #include <initializer_list>
 #include <utility>
 #include <vector>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 namespace ttz::game {
 
@@ -525,6 +532,192 @@ void GameUI::drawMenus(AppState& app) {
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
     }
     ImGui::End();
+}
+
+// ---- [UI ENDGAME] game over + run summary -------------------------------------------------------------------------
+// Loss rule (no other exists in the game): a squad was deployed, now no soldier is alive (on foot, garrisoned, in a
+// vehicle or under a canopy all count) and the funds are below the cheapest squad, for 3 s of game time. The base
+// income would pay for a squad again later, but the run is judged at the moment the force is wiped out and broke.
+// Restart / Main menu relaunch the process (no in-process world reset exists); headless: logged only.
+static void relaunch(AppState& app, bool skipMenu) {
+    if (!app.window) { std::printf("game over: relaunch%s (headless: not executed)\n", skipMenu ? " --skip-menu" : ""); return; }
+#ifndef _WIN32
+    if (!app.opt.exePath.empty()) {
+        std::vector<std::string> a{app.opt.exePath};
+        for (const std::string& s : app.opt.args) if (s != "--skip-menu") a.push_back(s);
+        if (skipMenu) a.push_back("--skip-menu");
+        std::vector<char*> v;
+        for (std::string& s : a) v.push_back(s.data());
+        v.push_back(nullptr);
+        std::fflush(stdout);
+        execv(v[0], v.data());
+        std::printf("game over: relaunch failed (%s)\n", app.opt.exePath.c_str());
+    }
+#endif
+    app.quit = true;   // fallback: close (start the game again by hand)
+}
+
+void GameUI::updateEndgame(const GameContext& ctx) {   // [UI ENDGAME] the loss rule, once per game tick
+    if (!over_ && ctx.soldiers && ctx.economy && ctx.cfg) {
+        const size_t alive = ctx.soldiers->liveCount();
+        if (alive > 0 && !everDeployed_) { everDeployed_ = true; firstDeployAt_ = ctx.time; }
+        if (ctx.progression && ctx.progression->stats().night) peakWave_ = std::max(peakWave_, ctx.progression->stats().wavePopulation);   // nights that came
+        double cheapest = 1e18;
+        for (const SquadDef& q : ctx.cfg->squad) cheapest = std::min(cheapest, (double)q.price);
+        const bool losing = everDeployed_ && alive == 0 && ctx.economy->funding() < cheapest;
+        if (!losing) lossSince_ = -1.0;
+        else if (lossSince_ < 0.0) lossSince_ = ctx.time;
+        else if (ctx.time - lossSince_ >= 3.0) over_ = true;
+        if (endForceReq_) over_ = true;   // 'ui gameover'
+        if (over_) {   // the run, as it ended
+            end_ = RunStats{};
+            if (ctx.progression) end_.day = std::max(1, ctx.progression->stats().day);
+            else end_.day = 1;
+            if (ctx.economy) {
+                end_.kills = ctx.economy->kills();
+                end_.earned = ctx.economy->totalByKind(LedgerKind::PassiveIncome) + ctx.economy->totalByKind(LedgerKind::TerritoryIncome) +
+                                      ctx.economy->totalByKind(LedgerKind::KillReward);
+            }
+            end_.biggestNight = peakWave_;
+            end_.lasted = firstDeployAt_ >= 0.0 ? ctx.time - firstDeployAt_ : ctx.time;
+            std::printf("game over: day %d, kills %llu, biggest night %llu, earned %.0f, lasted %.0f s\n", end_.day, (unsigned long long)end_.kills,
+                            (unsigned long long)end_.biggestNight, end_.earned, end_.lasted);
+        }
+    }
+}
+
+void GameUI::drawEndgame(AppState& app, const GameContext& ctx) {
+    const bool windowed = app.window != nullptr;
+    if (!over_) return;
+    static double shownAt = 0.0;
+    if (!endShown_) {
+        endShown_ = true;
+        shownAt = ImGui::GetTime();
+        audio::ui("ui_pause_open");   // [UI SOUND via D's audio::ui] PLACEHOLDER: needs a game-over stinger from the sound design session
+        if (windowed && settingsLoaded_) saveSettings(app);
+    }
+    if (!windowed && !endEnabled_) return;   // headless tests: the rule is logged, the run continues (scripts: 'ui endgame on')
+    if (windowed) app.paused = true;   // headless scripts keep their clock (the screen is a capture there)
+    pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0;
+
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const ImGuiIO& io = ImGui::GetIO();
+    mS = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * io.FontGlobalScale * std::clamp(0.5f + io.DisplaySize.y / 1440.f, 1.f, 1.75f));
+    mF = hudFont() ? hudFont() : io.Fonts && io.Fonts->Fonts.Size > 1 ? io.Fonts->Fonts[1] : ImGui::GetFont();
+    mFB = hudFontBold() ? hudFontBold() : mF;
+    const ImVec2 D = io.DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(D, ImGuiCond_Always);
+    ImGui::SetNextWindowFocus();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    const bool open = ImGui::Begin("##hud_gameover", nullptr,
+                                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav |
+                                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
+    ImGui::PopStyleVar(2);
+    if (!open) { ImGui::End(); return; }
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // reveal: the shade fades in, the title drops in, the numbers count up one after another (headless: at rest)
+    const float t = windowed ? (float)(ImGui::GetTime() - shownAt) : 10.f;
+    auto ease = [](float x) { x = std::clamp(x, 0.f, 1.f); return 1.f - (1.f - x) * (1.f - x) * (1.f - x); };
+    const float appear = ease(t / 0.6f);
+    shade(dl, 0.35f, {{0.f, 0.95f}, {0.38f, 0.86f}, {0.62f, 0.35f}, {0.85f, 0.f}}, appear);
+    {   // a red bleed from the bottom edge
+        const float eh = D.y * 0.35f;
+        const ImU32 e0 = IM_COL32(90, 14, 10, (int)(110 * appear)), e1 = IM_COL32(90, 14, 10, 0);
+        dl->AddRectFilledMultiColor(ImVec2(0, D.y - eh), D, e1, e1, e0, e0);
+    }
+    const float left = std::round(D.x * 0.075f);
+    float y = std::round(D.y * 0.16f);
+    {
+        const float a = ease((t - 0.1f) / 0.5f);
+        hs::icon(dl, "kills", ImVec2(left + 8 * mS, y + 8 * mS), 15 * mS, alphaOf(hs::kBad, a), true);
+        mtext(dl, mFB, left + 22 * mS, y, alphaOf(hs::kBad, a), 13.f, "Game over");
+        y += 22 * mS;
+        const float drop = (1.f - a) * -18.f * mS;
+        condText(dl, mFB, left - 4 * mS, y + drop, alphaOf(hs::kBone, a), 104.f, "Overrun", 0.86f);
+        y += msize(mFB, 104.f, "Overrun").y * 0.9f + 6 * mS;
+        char sub[96];
+        std::snprintf(sub, sizeof(sub), "Every squad is down and there's no money for another. The city fell on day %d.", end_.day);
+        mtext(dl, mF, left + 2 * mS, y, alphaOf(hs::kDim, a), 15.f, sub);
+        y += 52 * mS;
+    }
+    {   // the run in four numbers, counting up
+        auto group = [](uint64_t v) { std::string s = std::to_string(v); for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ","); return s; };
+        const int lastMin = (int)(end_.lasted / 60.0);
+        char held[32];
+        if (lastMin >= 60) std::snprintf(held, sizeof(held), "%dh %02dm", lastMin / 60, lastMin % 60);
+        else if (end_.lasted < 60.0) std::snprintf(held, sizeof(held), "%d s", (int)end_.lasted);
+        else std::snprintf(held, sizeof(held), "%d min", lastMin);
+        struct Stat { const char* label; const char* icon; double value; int kind; };   // kind: 0 number, 1 money, 2 text
+        const Stat S[4] = {{"Zombies killed", "kills", (double)end_.kills, 0},
+                           {"Biggest night horde", "zombie", (double)end_.biggestNight, 0},
+                           {"Money earned", "funds", end_.earned, 1},
+                           {"Held out", "hourglass", 0.0, 2}};
+        const float colW = 230 * mS, rowH = 74 * mS;
+        for (int i = 0; i < 4; ++i) {
+            const float x = left + (i % 2) * colW, yy = y + (i / 2) * rowH;
+            const float k = ease((t - 0.45f - 0.18f * i) / 0.9f);
+            if (k <= 0.f) continue;
+            char v[48];
+            if (S[i].kind == 2) std::snprintf(v, sizeof(v), "%s", held);
+            else if (S[i].kind == 0 && i == 1 && end_.biggestNight == 0) std::snprintf(v, sizeof(v), "\xE2\x80\x94");
+            else {
+                const std::string g = group((uint64_t)std::llround(S[i].value * k));
+                std::snprintf(v, sizeof(v), "%s%s", S[i].kind == 1 ? "$" : "", g.c_str());
+            }
+            const float pop = hs::springPop(std::clamp(1.f - (t - 0.45f - 0.18f * i - 0.9f) / 0.3f, 0.f, 1.f) * (k >= 1.f ? 1.f : 0.f));
+            hs::icon(dl, S[i].icon, ImVec2(x + 10 * mS, y + (i / 2) * rowH + 19 * mS), 18 * mS, alphaOf(i == 0 ? hs::kGold : hs::kDim, k), true);
+            mtext(dl, mFB, x + 28 * mS, yy + (1.f - pop) * 6 * mS, alphaOf(i == 0 ? hs::kGold : hs::kBone, k), 34.f * pop, v);
+            mtext(dl, mF, x + 29 * mS, yy + 44 * mS, alphaOf(hs::kDim, k), 12.5f, S[i].label);
+        }
+        y += 2 * rowH + 26 * mS;
+    }
+    {   // Restart (gold default) · Main menu · Quit
+        const float a = ease((t - 1.4f) / 0.5f);
+        if (a > 0.f) {
+            const char* W[3] = {"Restart", "Main menu", "Quit"};
+            for (int i = 0; i < 3; ++i) {
+                char id[24]; std::snprintf(id, sizeof(id), "##go_%d", i);
+                if (word(dl, id, W[i], left, y, 26.f, i == 0, false, i == 0 ? hs::kGold : IM_COL32(255, 255, 255, 255)) && a >= 0.99f) {
+                    audio::ui("ui_select");
+                    if (settingsLoaded_) saveSettings(app);
+                    if (i == 0) relaunch(app, true);
+                    else if (i == 1) relaunch(app, false);
+                    else app.quit = true;
+                }
+                y += 37 * mS;
+            }
+        }
+    }
+    ImGui::End();
+}
+
+// ---- [UI LOADING] the loading screen: drawn by App between init stages (windowed), ImGui frame of its own ----------
+void drawLoadingScreen(float frac, const char* stage) {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const ImGuiIO& io = ImGui::GetIO();
+    mS = std::max(0.5f, st.FontScaleMain * st.FontScaleDpi * io.FontGlobalScale * std::clamp(0.5f + io.DisplaySize.y / 1440.f, 1.f, 1.75f));
+    mF = hudFont() ? hudFont() : io.Fonts && io.Fonts->Fonts.Size > 1 ? io.Fonts->Fonts[1] : ImGui::GetFont();
+    mFB = hudFontBold() ? hudFontBold() : mF;
+    const ImVec2 D = io.DisplaySize;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    dl->AddRectFilled(ImVec2(0, 0), D, IM_COL32(10, 11, 8, 255));
+    const float eh = D.y * 0.5f;   // a faint warm glow from the bottom (night city)
+    dl->AddRectFilledMultiColor(ImVec2(0, D.y - eh), D, IM_COL32(40, 30, 14, 0), IM_COL32(40, 30, 14, 0), IM_COL32(40, 30, 14, 120), IM_COL32(40, 30, 14, 120));
+    const float left = std::round(D.x * 0.075f), base = std::round(D.y * 0.78f);
+    const float ty = base - 150 * mS;
+    condText(dl, mFB, left + 4 * mS, ty, hs::kBone, 30.f, "Tiny", 0.9f);
+    const float tw = msize(mFB, 30.f, "Tiny").x * 0.9f;
+    condText(dl, mFB, left + 4 * mS + tw + 8 * mS, ty + 30 * mS * 0.27f, hs::kBone, 21.f, "tiny", 0.9f);
+    condText(dl, mFB, left, ty + 26 * mS, hs::kBone, 104.f, "Zombies", 0.86f);
+    const float bw = 420 * mS, by = base + 18 * mS;
+    const float f = std::clamp(frac, 0.f, 1.f);
+    dl->AddRectFilled(ImVec2(left + 2 * mS, by), ImVec2(left + 2 * mS + bw, by + 3 * mS), IM_COL32(255, 255, 255, 30), 2 * mS);
+    dl->AddRectFilled(ImVec2(left + 2 * mS, by), ImVec2(left + 2 * mS + bw * f, by + 3 * mS), hs::kGold, 2 * mS);
+    char pct[16]; std::snprintf(pct, sizeof(pct), "%d%%", (int)std::lround(f * 100.f));
+    mtext(dl, mF, left + 2 * mS, by + 12 * mS, hs::kDim, 13.f, stage ? stage : "");
+    mtext(dl, mFB, left + 2 * mS + bw - msize(mFB, 13.f, pct).x, by + 12 * mS, hs::kBone, 13.f, pct);
 }
 
 } // namespace ttz::game

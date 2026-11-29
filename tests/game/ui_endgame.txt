@@ -1,0 +1,24 @@
+# [UI ENDGAME] loss rule + run summary: rifle x2, MG, sniper x2 spend the 5000 start funds, all of them die -> game over
+# (no soldier alive and funds below the cheapest squad for 3 s). 'ui endgame on' shows the screen headless.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_endgame.txt [--width W --height H]
+at 0.0  camera -14 120 0.6 0.9 70
+at 0.0  ui endgame on
+at 0.1  buy rifle -11 117
+at 0.2  buy rifle -14 129
+at 0.3  buy mg -5 102
+at 0.4  buy sniper -48 116
+at 0.5  buy sniper -41 117
+at 0.6  expect refused == 0
+at 0.6  expect funding < 700           # 5000 - 2x1000 - 1400 - 2x700 = 200 (+ base income)
+at 12.0 expect game_over == 0            # squads alive: no game over
+at 12.0 sethealth 1 0
+at 12.0 sethealth 2 0
+at 12.0 sethealth 3 0
+at 12.0 sethealth 4 0
+at 14.0 expect game_over == 0            # one squad still alive
+at 14.0 sethealth 5 0
+at 15.0 expect soldiers_alive == 0
+at 15.5 expect game_over == 0            # the rule holds 3 s before it fires
+at 19.0 expect game_over == 1
+at 19.5 shot ui_gameover.png
+at 20.0 end

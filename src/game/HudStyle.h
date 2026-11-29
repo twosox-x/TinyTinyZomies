@@ -20,6 +20,8 @@ enum class UiIcon : uint8_t;
 void hudStyleLoad(ImFontAtlas* atlas);
 ImFont* hudFont();       // Archivo medium (null when missing)
 ImFont* hudFontBold();   // Archivo bold (null when missing)
+// [UI LOADING] the loading screen (HudMenus.cpp): call between ImGui::NewFrame and ImGui::Render. frac 0..1
+void drawLoadingScreen(float frac, const char* stage);
 
 namespace hs {
 // palette (preview core.css tokens)

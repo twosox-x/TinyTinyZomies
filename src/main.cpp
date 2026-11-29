@@ -47,6 +47,14 @@ int main(int argc, char** argv) {
     ttz::BenchOptions b;
     bool bench = false, selftest = false;
     float blastScale = 1.f;   // --blast-scale: effect scale of the following --blast options
+    {   // [UI ENDGAME HOOK] the launch command (absolute executable path: the app may change directory later)
+        std::string exe = argv[0];
+#ifndef _WIN32
+        if (char* rp = realpath(argv[0], nullptr)) { exe = rp; free(rp); }
+#endif
+        o.exePath = exe;
+        o.args.assign(argv + 1, argv + argc);
+    }
     for (int i = 1; i < argc; ++i) {
         const char* a = argv[i];
         auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
