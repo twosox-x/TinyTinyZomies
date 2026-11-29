@@ -193,3 +193,15 @@ The plane accounts for the city: it flies over buildings, never through them, an
   - Rotation uses the wheel, like every other placement (owner R18).
 - **Open questions from the panel (not answered):** a refused run, or auto-pick the next clear heading? The sound design
   (D).
+
+## Decisions on the open questions (Session A, owner said not to wait on verdicts; all changeable)
+- The hybrid squad (MG + engineer) CAN crew a new gun Humvee: select the squad and click an empty gun Humvee → it becomes its crew again.
+- Runners scream: one short shriek when they first spot a target (CC0, miniature-world processed, at most one shriek per 4 s nearby, so it isn't spammy).
+- A blocked run auto-picks the nearest clear heading (shown in the preview colour); refused only when no heading within ±90° fits.
+- No fire spread beyond the strip for now (pools only, as previewed).
+
+## In-game implementation split
+- D: gun Humvee (vehicle variant, turret AI and firing, crew, driver jobs, wreck → hybrid squad, re-crewing) + ALL R20 sounds (turret MG, runner shriek and sprint, bomber flyover, bomb whistle and blasts, incendiary).
+- B: runner zombies (GPU horde variant, 4 skins, clips converted via the zombie clip pipeline, speed 4.8 m/s, hearing ×1.8, rarity 1/40, red eyes).
+- C: abilities gameplay (bomber model converted, flight planning on the city height grid, run, bomb physics, real blast volumes / fire pools, HE and flame effects on zombies/cars/corpses, cost and cooldown, economy ledger).
+- E: HUD (Abilities tab, targeting UI with the wheel turning the run, banners, gun Humvee panel / turret status, runner notices).
