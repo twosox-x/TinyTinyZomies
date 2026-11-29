@@ -341,7 +341,7 @@ struct AbilityConfig {
     int bombs = 10;
     float stripLength = 36.f, stripWidth = 9.f;   // aim line, m (bombs alternate +-2.4 m beside it)
     float corridorHalf = 21.f;          // m: (span 40 + 2) / 2
-    float clearance = 3.5f, ceiling = 30.f;       // belly over the tallest roof in the corridor; refused above the ceiling
+    float clearance = 3.5f, ceiling = 160.f;      // belly over the tallest roof in the strip window; refused above the ceiling (OWNER 160 m)
     float autoTurnMaxDeg = 90.f, autoTurnStepDeg = 5.f;
     float heScale = 1.6f, fireScale = 0.8f;       // engine blast volume scale per bomb
     float carRadius = 6.f;              // m: parked cars this close to an HE impact burn (wreck)

@@ -23,7 +23,9 @@ constexpr float kBelly = 0.8f;       // wing centre above the flat belly
 constexpr float kLevel0 = -60.f, kLevel1 = 45.f;   // level run (m along the heading, relative to the target)
 constexpr float kWindow = 30.f;      // A (R20): the altitude rule measures the strip +- 30 m along the run
 constexpr float kProfStep = 2.f;     // m: sampled flight profile (glide / climb over towers outside the window)
-constexpr float kMaxSlope = 0.6f;    // climb / descent over towers outside the window (~31 deg)
+constexpr float kMaxSlope = 1.0f;    // climb / descent over towers outside the window (45 deg pull-up / dive)
+constexpr float kEmbers = 10.f;      // s after a pool's main burn while embers may re-flare over unburnt bodies in it
+constexpr float kLead = 45.f;        // m before the strip kept level: the bombs' lead (< speed / drag = 40 m)
 constexpr float kDespawn = 360.f;    // m past the target: gone
 inline float softp(float u, float w) { return u / w > 30.f ? u : w * std::log1p(std::exp(u / w)); }
 inline float hash01(int i, int j) { float s = std::sin(i * 12.9898f + j * 78.233f) * 43758.5453f; return s - std::floor(s); }
@@ -118,11 +120,12 @@ RunPlan Abilities::plan(AbilityKind, V3 target, float headingRad) const {
         return base;
     }
     base = planHeading(target, headingRad);
-    if (base.ok) return base;
+    if (base.ok) { levelOver(base, target); if (base.ok) return base; }
     const float step = std::max(1.f, cfg_->autoTurnStepDeg) * 3.14159265f / 180.f, mx = cfg_->autoTurnMaxDeg * 3.14159265f / 180.f + 1e-4f;
     for (float a = step; a <= mx; a += step)
         for (float sg : {1.f, -1.f}) {
             RunPlan p = planHeading(target, headingRad + sg * a);
+            if (p.ok) levelOver(p, target);
             if (p.ok) { p.autoTurned = true; return p; }
         }
     return base;
@@ -140,7 +143,8 @@ float Abilities::yOf(const Run& r, float s) const {
 
 // The glide-in and climb-out clear every structure in the corridor outside the measured window: required wing heights
 // (tallest + clearance + belly) there, spread with a maximum slope so the bomber climbs / descends over them in time.
-void Abilities::buildProfile(Run& r) const {
+// prof[i]: minimum wing height at s = -approach + i * kProfStep.
+void Abilities::envelope(V3 target, V3 d, V3 l, std::vector<float>& prof) const {
     const AbilityConfig& C = *cfg_;
     const float half = 0.5f * C.stripLength, w0 = -half - kWindow, w1 = half + kWindow, st = 0.75f;
     const int n = (int)((C.approach + kDespawn) / kProfStep) + 2;
@@ -151,16 +155,39 @@ void Abilities::buildProfile(Run& r) const {
         float top = -1e9f;
         for (float a = s - 0.5f * kProfStep; a < s + 0.5f * kProfStep; a += st)
             for (float q = -C.corridorHalf; q <= C.corridorHalf; q += st) {
-                const V3 c = r.target + r.dir * a + r.lat * q;
+                const V3 c = target + d * a + l * q;
                 top = std::max(top, heightAt(c.x, c.z));
             }
         req[(size_t)i] = top + C.clearance + kBelly;
     }
-    r.prof.assign((size_t)n, -1e9f);
+    prof.assign((size_t)n, -1e9f);
     for (int i = 0; i < n; ++i)
         for (int j = 0; j < n; ++j)
-            if (req[(size_t)j] > -1e8f) r.prof[(size_t)i] = std::max(r.prof[(size_t)i], req[(size_t)j] - kMaxSlope * kProfStep * (float)std::abs(i - j));
-    // check: the belly's lowest clearance over the corridor along the whole path (window included), for tests
+            if (req[(size_t)j] > -1e8f) prof[(size_t)i] = std::max(prof[(size_t)i], req[(size_t)j] - kMaxSlope * kProfStep * (float)std::abs(i - j));
+}
+
+// The run over the strip stays level: when the envelope of the towers outside the window reaches into the release zone
+// (the strip and the bombs' lead), the whole level run flies that much higher (the drop physics follow from there).
+void Abilities::levelOver(RunPlan& p, V3 target) const {
+    std::vector<float> prof;
+    envelope(target, dirOf(p.heading), latOf(p.heading), prof);
+    const float half = 0.5f * cfg_->stripLength;
+    float need = -1e9f;
+    for (float s = -half - kLead; s <= half + 10.f; s += kProfStep) {
+        const size_t i = (size_t)std::clamp((int)std::lround((s + cfg_->approach) / kProfStep), 0, (int)prof.size() - 1);
+        need = std::max(need, prof[i]);
+    }
+    if (need - kBelly > p.altitude) {
+        p.altitude = need - kBelly;
+        p.corridorA.y = p.corridorB.y = p.altitude;
+        if (p.altitude - p.groundY > cfg_->ceiling) { p.ok = false; p.reason = "No clear run on this heading"; }
+    }
+}
+
+void Abilities::checkClearance(Run& r) const {   // the belly's lowest clearance over the corridor along the whole path
+    const AbilityConfig& C = *cfg_;
+    const int n = (int)r.prof.size();
+    const float st = 0.75f;
     float minClear = 1e9f;
     for (int i = 0; i < n; ++i) {
         const float s = -C.approach + i * kProfStep;
@@ -192,7 +219,8 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
     r.wing = p.altitude + kBelly;
     r.t0 = ctx.time;
     r.n = std::clamp(cfg_->bombs, 1, 10);
-    buildProfile(r);
+    envelope(r.target, r.dir, r.lat, r.prof);
+    checkClearance(r);
     stats_.minClearance = r.minClear;
     const float V = cfg_->speed, K = std::max(cfg_->drag, 1e-3f), half = 0.5f * cfg_->stripLength;
     for (int i = 0; i < r.n; ++i) {   // release points from the drop ballistics (bomber_scene.js planRun)
@@ -215,6 +243,9 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
     r.tOpen = r.bombs[0].tr - 1.2f;
     r.tClose = r.bombs[r.n - 1].tr + 0.8f;
     r.tEnd = (kDespawn + cfg_->approach) / V;
+    lastAlt_ = p.altitude;
+    etaPredicted_ = -1.0;
+    stats_.aimError = 0.f;
     runs_.push_back(r);
     impacts_.clear();
     ++stats_.runs;
@@ -225,7 +256,9 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
 void Abilities::impact(Run& r, Bomb& b) {
     b.landed = true;
     ++stats_.landed;
+    if (impacts_.empty() && etaPredicted_ > 0.0) stats_.etaError = (float)std::fabs(w_->context().time - etaPredicted_);
     impacts_.push_back(b.pos);
+    stats_.aimError = std::max(stats_.aimError, std::hypot(b.pos.x - b.aim.x, b.pos.z - b.aim.z));
     SDL_Log("abilities: impact %s t=%.2f at (%.1f %.1f %.1f)", r.kind == AbilityKind::Bombard ? "HE" : "incendiary", w_->context().time, b.pos.x, b.pos.y, b.pos.z);
     GameContext& ctx = w_->context();
     r.lastImpact = ctx.time;
@@ -326,19 +359,29 @@ void Abilities::tick() {
     const float fireTime = w_->config().flame.groundFireTime;
     for (Pool& p : pools_) {
         const double age = ctx.time - p.t0;
-        if (age > cfg_->poolTime - fireTime || ctx.time - p.lastCone < 2.0) continue;
+        if (ctx.time - p.lastCone < 2.0) continue;
+        // burning down: after the main burn, embers flare up only over bodies still lying unburnt in the pool (the last
+        // zombies to die in it), for at most kEmbers s, so the strip ends clean of corpses
+        const bool embers = age > cfg_->poolTime - fireTime;
+        if (embers && (age > cfg_->poolTime - fireTime + kEmbers || w_->gas().corpsesNear(p.pos, 0.9f * cfg_->poolRadius, true) == 0)) continue;
         p.lastCone = ctx.time;
-        const float R = cfg_->poolRadius * (age < 1.0 ? 0.6f + 0.4f * (float)age : 1.f), H = 3.3f;
+        const float R = cfg_->poolRadius * (age < 1.0 ? 0.6f + 0.4f * (float)age : embers ? 0.9f : 1.f), H = 3.3f;
         FlameCone c;
         c.origin = {p.pos.x, p.pos.y + 0.3f + H, p.pos.z};
         c.dir = {0.f, -1.f, 0.f};
-        c.range = H + 0.4f;
+        float lo = p.pos.y;   // the pool spills over kerbs / ledges: reach the lowest ground under it
+        for (int k = 0; k < 12; ++k) lo = std::min(lo, heightAt(p.pos.x + R * std::cos(k * 0.5236f), p.pos.z + R * std::sin(k * 0.5236f)));
+        c.range = H + 0.4f + (p.pos.y - lo);
         c.coneDeg = std::atan2(R, H) * 180.f / 3.14159265f;
         c.seconds = 2.f;
         c.shooterPacked = 0;
         w_->gas().queueFlame(c);
     }
-    pools_.erase(std::remove_if(pools_.begin(), pools_.end(), [&](const Pool& p) { return ctx.time - p.t0 > cfg_->poolTime + 1.0; }), pools_.end());
+    pools_.erase(std::remove_if(pools_.begin(), pools_.end(), [&](const Pool& p) { return ctx.time - p.t0 > cfg_->poolTime - fireTime + kEmbers + 0.5; }), pools_.end());
+    if (etaPredicted_ < 0.0 && !runs_.empty() && impacts_.empty()) {   // impactIn as the HUD sees it, checked at the first impact
+        const std::vector<RunView> v = activeRuns();
+        if (!v.empty()) etaPredicted_ = ctx.time + v[0].impactIn;
+    }
     if (!runs_.empty() || !pools_.empty()) stats_.airPeak = std::max(stats_.airPeak, app_->sim.stats().airborne);
     killAreas_.erase(std::remove_if(killAreas_.begin(), killAreas_.end(), [&](const Area& a) { return ctx.time > a.until; }), killAreas_.end());
 }
@@ -511,6 +554,7 @@ void drawAbilities(MilitaryRenderer& mil, GameWorld& w, float) {
     const MilitaryLibrary& lib = mil.library();
     std::vector<Abilities::BomberPose> bs;
     w.abilities().bombers(bs);
+    if (w.abilities().display.on) bs.push_back(w.abilities().display.pose);
     const V3 eye = app->camera.eye();
     for (const Abilities::BomberPose& b : bs) {
         const V3 d = b.pos - eye;
@@ -586,6 +630,24 @@ bool abilityVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (L.verb == "abilitydisplay") {   // captures: abilitydisplay X Y Z YAW_DEG DOORS (0..1) | abilitydisplay off: a static bomber
+        if (!a.empty() && a[0] == "off") { w.abilities().display.on = false; return true; }
+        if (a.size() < 5) { err = "abilitydisplay X Y Z YAW_DEG DOORS | off"; return true; }
+        Abilities::BomberPose& d = w.abilities().display.pose;
+        d.kind = AbilityKind::Bombard; d.pos = {fa(a, 0), fa(a, 1), fa(a, 2)}; d.yaw = fa(a, 3) * kDeg; d.pitch = 0.f; d.doors = fa(a, 4);
+        w.abilities().display.on = true;
+        return true;
+    }
+    if (L.verb == "abilitylog") {   // debug: bomber poses and falling bombs now
+        std::vector<Abilities::BomberPose> bs;
+        w.abilities().bombers(bs);
+        for (const Abilities::BomberPose& b : bs)
+            std::printf("  bomber (%.1f %.1f %.1f) yaw %.2f pitch %.2f doors %.2f\n", b.pos.x, b.pos.y, b.pos.z, b.yaw, b.pitch, b.doors);
+        std::vector<Abilities::BombView> bv;
+        w.abilities().bombsFalling(bv);
+        for (const Abilities::BombView& b : bv) std::printf("  bomb (%.1f %.1f %.1f)\n", b.pos.x, b.pos.y, b.pos.z);
+        return true;
+    }
     if (L.verb == "abilityready") {
         AbilityKind k;
         if (a.empty() || !Abilities::parse(a[0], k)) { err = "abilityready bomb|flame"; return true; }
@@ -617,6 +679,9 @@ bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "ability_air_peak") { out = (double)st.airPeak; return true; }
     if (m == "ability_cars") { out = (double)st.carsIgnited; return true; }
     if (m == "ability_pools") { out = (double)A.activePools(); return true; }
+    if (m == "ability_eta_error") { out = st.etaError; return true; }   // |first impact - (time + impactIn)| of the last run, s
+    if (m == "ability_aim_error") { out = st.aimError; return true; }   // largest horizontal miss of a bomb from its aim point (m)
+    if (m == "ability_altitude") { out = A.lastAltitude(); return true; }   // the last run's belly over the strip (world y)
     if (m == "ability_clearance") { out = st.minClearance; return true; }   // the last run: lowest belly clearance over the corridor, whole path
     if (m == "ability_doors") { out = A.doorsOpen(); return true; }
     if (m == "ability_plan") {
