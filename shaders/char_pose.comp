@@ -9,6 +9,7 @@
 #include "char_common.glsl"
 #include "char_uniforms.glsl"
 #include "gore.glsl"
+#include "decay.glsl"
 layout(local_size_x = 64) in;
 layout(std430, set = 0, binding = 0) readonly buffer Agents   { Agent agents[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Corpses  { Corpse corpses[]; };
@@ -26,6 +27,7 @@ void main() {
     uint idx = ref & REF_INDEX;
     uint lx, ly, sev = 0u, blood = 0u; vec3 pos; float yaw;
     vec4 q[10]; vec3 t[10];
+    float decayD = 0.0;   // corpses: R18 #15 decay 0..1
     bool poseVS = (ccfg.w & CF_POSE_VS) != 0u;
     if (gib) {                                       // one body part: its own rigid-body transform
         Gib g = gibs[idx];
@@ -36,9 +38,12 @@ void main() {
         uint sevG = SEVER_ALL & ~(1u << s);
         SegInst o;
         vec4 qw = normalize(g.rot);
+        // R18 #15 decay (decay.glsl): uniform scale carried as the quaternion's squared norm (character.vert), sink
+        float dg = gibDecay(g.vel.w);
+        if (dg > 0.0) qw *= sqrt(decayScale(dg));
         o.a = uvec4(packHalf2x16(qw.xy), packHalf2x16(qw.zw), meshIdForSev(lx, ly, s, sevG) | (s << 12) | (sevG << 16),
                     appearanceWordGore(lx, ly, uint(unpackHalf2x16(g.info.w).y), true));
-        o.b = vec4(g.pos.xyz, uintBitsToFloat(ref));
+        o.b = vec4(g.pos.xyz - vec3(0.0, decaySink(dg), 0.0), uintBitsToFloat(ref));
         segs[cc[CC_CLASS_BASE + (sl >> 24)] + (sl & 0xFFFFFFu)] = o;
         return;
     }
@@ -47,6 +52,7 @@ void main() {
         lx = c.info.x; ly = c.info.y; pos = c.pos.xyz; yaw = c.pos.w;
         sev = corpseSevered(c.info.z); blood = corpseBlood(c.info.z);
         uint k = (c.info.z >> 8) % CORPSE_POSES;
+        decayD = corpseDecay(c.info.z);
         if (!poseVS) for (uint s = 0u; s < 10u; ++s) { q[s] = poseLib[(k * 10u + s) * 2u]; t[s] = poseLib[(k * 10u + s) * 2u + 1u].xyz; }
     } else {
         Agent a = agents[idx];
@@ -67,14 +73,18 @@ void main() {
         }
     }
     vec4 qy = qaxis(vec3(0.0, 1.0, 0.0), yaw);
+    // R18 #15: a decaying corpse shrinks about its resting point (segment offsets and, through the quaternion norm,
+    // the segment meshes) and sinks; d == 0 leaves every value bit-identical
+    float dSc = decayScale(decayD), dRt = decayD > 0.0 ? sqrt(dSc) : 1.0;
+    vec3 dSink = vec3(0.0, decaySink(decayD), 0.0);
     uint look = appearanceWordGore(lx, ly, blood, false);
     for (uint s = 0u; s < 10u; ++s) {
         uint sl = segLocal[i * 10u + s];
         if (sl == SEG_SKIP) continue;
         uint dst = cc[CC_CLASS_BASE + (sl >> 24)] + (sl & 0xFFFFFFu);
         SegInst o;
-        vec4 qw = poseVS ? vec4(0.0, 0.0, 0.0, 1.0) : qmul(qy, q[s]);
-        vec3 tw = poseVS ? pos : pos + qrot(qy, t[s]);
+        vec4 qw = poseVS ? vec4(0.0, 0.0, 0.0, 1.0) : qmul(qy, q[s]) * dRt;
+        vec3 tw = poseVS ? pos : decayD > 0.0 ? pos + qrot(qy, t[s]) * dSc - dSink : pos + qrot(qy, t[s]);
         o.a = uvec4(packHalf2x16(qw.xy), packHalf2x16(qw.zw), meshIdForSev(lx, ly, s, sev) | (s << 12) | (sev << 16), look);
         o.b = vec4(tw, uintBitsToFloat(ref));
         segs[dst] = o;

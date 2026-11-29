@@ -480,7 +480,12 @@ void GameWorld::preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt)
 
 void GameWorld::postSim(AppState& app, SDL_GPUCommandBuffer* cmd) {
     horde_.postSim(cmd, app.frameIndex); vertical_.postSim(cmd); fort_.postSim(cmd);
-    if (ctx_.gas) gas_.postSim(cmd);   // 14d: after the horde's field passes (damage queue of the last step's sort)
+    if (ctx_.gas) {
+        // R18 #15 decay runs on game days: the time-of-day clock's current rate (speed x hours per second)
+        const TimeOfDaySettings& tod = app.renderSettings.tod;
+        gas_.setClockRate(tod.paused || tod.cycleMinutes() <= 0.f ? 0.0 : (double)tod.speed * tod.hoursPerSecond(tod.hours) / 24.0);
+        gas_.postSim(cmd);   // 14d: after the horde's field passes (damage queue of the last step's sort)
+    }
 }
 
 void GameWorld::render(AppState& app, float frameDt) {

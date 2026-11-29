@@ -18,7 +18,10 @@ namespace ttz::game {
 namespace {
 constexpr SDL_GPUBufferUsageFlags kStorage = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
 constexpr uint32_t kStatWords = 16;          // == GAS_STAT_WORDS (gas.glsl)
-enum : uint32_t { ST_BURNED = 0, ST_BURNING = 1, ST_ROTTING = 2, ST_CORPSES = 3, ST_FLAMED = 4, ST_IGNITED = 5 };
+enum : uint32_t { ST_BURNED = 0, ST_BURNING = 1, ST_ROTTING = 2, ST_CORPSES = 3, ST_FLAMED = 4, ST_IGNITED = 5,
+                  // R18 #15 decay (gas.glsl GAS_STAT_*): 6..9 per update, 10..15 session totals / max
+                  ST_ALIVE = 6, ST_DECAYING = 7, ST_GIBS = 8, ST_GIBS_DECAYING = 9, ST_DECAYED = 10, ST_GIBS_DECAYED = 11,
+                  ST_FREED = 12, ST_MAXJUMP = 13, ST_NAN = 14, ST_DROPPED = 15 };
 constexpr uint32_t kBoxesPerCell = 9, kVertsPerCell = kBoxesPerCell * 36;   // == gas.vert
 
 struct GasUniforms {   // std140, == GasUniforms in shaders/include/gas.glsl
@@ -28,6 +31,7 @@ struct GasUniforms {   // std140, == GasUniforms in shaders/include/gas.glsl
     Vec4 coneA[CorpseGas::kMaxCones];
     Vec4 coneB[CorpseGas::kMaxCones];
     UVec4 coneC[CorpseGas::kMaxCones];
+    Vec4 decayP, decayQ;   // R18 #15: x days now, y start days, z duration days, w jitter / x settle m/s
 };
 uint32_t fbits(float f) { uint32_t u; std::memcpy(&u, &f, 4); return u; }
 } // namespace
@@ -43,17 +47,20 @@ bool CorpseGas::init(GpuContext& gpu, CrowdSim& sim) {
     cell_ = p.cellSize * (float)kDiv;
     pCorpse_ = gpu.loadCompute("game_gas_corpse", 256);
     pField_ = gpu.loadCompute("game_gas_field", 16);
+    pGib_ = gpu.loadCompute("game_gib_decay", 256);
+    gibCap_ = (uint32_t)p.gibCapacity;
     field_[0] = gpu.createBuffer(kStorage, cells_ * 16, "gasFieldA");
     field_[1] = gpu.createBuffer(kStorage, cells_ * 16, "gasFieldB");
     accum_ = gpu.createBuffer(kStorage, cells_ * 16, "gasAccum");
     out_ = gpu.createBuffer(kStorage, (cells_ + kStatWords) * 4, "gasOut");
     list_ = gpu.createBuffer(kStorage | SDL_GPU_BUFFERUSAGE_INDIRECT | SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ, (cells_ + 4) * 4, "gasList");
     rot_buf_ = gpu.createBuffer(kStorage, corpseCap_ * 16, "corpseRot");
+    decay_ = gpu.createBuffer(kStorage, corpseCap_ * 16, "corpseDecay");
     for (Slot& s : ring_) {
         SDL_GPUTransferBufferCreateInfo dn{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, (cells_ + kStatWords) * 4, 0};
         s.tb = SDL_CreateGPUTransferBuffer(gpu.device(), &dn);
     }
-    if (!pCorpse_ || !pField_ || !field_[0] || !field_[1] || !accum_ || !out_ || !list_ || !rot_buf_ || !ring_[2].tb) {
+    if (!pCorpse_ || !pField_ || !pGib_ || !decay_ || !field_[0] || !field_[1] || !accum_ || !out_ || !list_ || !rot_buf_ || !ring_[2].tb) {
         SDL_Log("corpse gas: init failed (pipelines / buffers)");
         shutdown();
         return false;
@@ -64,6 +71,7 @@ bool CorpseGas::init(GpuContext& gpu, CrowdSim& sim) {
     gpu.uploadNow(accum_, zero.data(), cells_ * 16);
     gpu.uploadNow(out_, zero.data(), (cells_ + kStatWords) * 4);
     gpu.uploadNow(rot_buf_, zero.data(), corpseCap_ * 16);
+    gpu.uploadNow(decay_, zero.data(), corpseCap_ * 16);
     zero[0] = kVertsPerCell;
     gpu.uploadNow(list_, zero.data(), (cells_ + 4) * 4);
     cpu_.assign(cells_ + kStatWords, 0u);
@@ -76,8 +84,8 @@ void CorpseGas::shutdown() {
     SDL_GPUDevice* d = gpu_->device();
     SDL_WaitForGPUIdle(d);
     for (Slot& s : ring_) { if (s.tb) SDL_ReleaseGPUTransferBuffer(d, s.tb); s = Slot{}; }
-    for (SDL_GPUBuffer** b : {&field_[0], &field_[1], &accum_, &out_, &list_, &rot_buf_}) gpu_->releaseBuffer(*b);
-    for (SDL_GPUComputePipeline** p : {&pCorpse_, &pField_}) { if (*p) SDL_ReleaseGPUComputePipeline(d, *p); *p = nullptr; }
+    for (SDL_GPUBuffer** b : {&field_[0], &field_[1], &accum_, &out_, &list_, &rot_buf_, &decay_}) gpu_->releaseBuffer(*b);
+    for (SDL_GPUComputePipeline** p : {&pCorpse_, &pField_, &pGib_}) { if (*p) SDL_ReleaseGPUComputePipeline(d, *p); *p = nullptr; }
     gpu_ = nullptr;
 }
 
@@ -96,6 +104,7 @@ void CorpseGas::postSim(SDL_GPUCommandBuffer* cmd) {
     if (dt < 1.f / 40.f && cones_.empty() && sinceReadback_ < kReadbackEvery) return;   // ~30 Hz is plenty
     lastSim_ = now;
     sinceReadback_ += dt;
+    days_ += (double)dt * clockRate_;   // R18 #15: game days (the time-of-day clock rate, not wall time)
     const SimUniforms su = sim_->uniforms();
     const float ox = su.world.x, oz = su.world.y;
     GasUniforms u{};
@@ -111,6 +120,8 @@ void CorpseGas::postSim(SDL_GPUCommandBuffer* cmd) {
     u.airP = {rot_->diffusion, rot_->decay, rot_->maxGas, flame_->groundFireTime};
     u.fireP = {flame_->corpseIgnite, flame_->corpseBurnTime, flame_->zombieDps, flame_->groundFireDps};
     u.miscP = {(float)corpseCap_, (float)now, 0.6f, 2.5f};
+    u.decayP = {(float)days_, rot_->decayStartDays, rot_->decayDays, std::clamp(rot_->decayJitter, 0.f, 0.9f)};
+    u.decayQ = {rot_->decaySettleSpeed, 0.f, 0.f, 0.f};
     // cones: the strongest kMaxCones of this update (more than 16 flamers spraying at once share the next update)
     drawn_.clear();
     uint32_t n = 0;
@@ -127,11 +138,17 @@ void CorpseGas::postSim(SDL_GPUCommandBuffer* cmd) {
 
     const uint32_t U = sizeof(SimUniforms);
     sim_->fillBuffer(cmd, out_, cells_ + ST_BURNING, 4, 0u);   // per-update stats (burned / ignited are totals)
+    sim_->fillBuffer(cmd, out_, cells_ + ST_ALIVE, 4, 0u);     // R18 #15 per-update decay stats
     sim_->fillBuffer(cmd, list_, 1, 1, 0u);                     // render list instance count
     SDL_PushGPUComputeUniformData(cmd, 1, &u, sizeof(u));
-    // 1. corpses: age, emit, count, ignite, burn, remove
-    dispatchIndirect(Dispatch{cmd, pCorpse_, {sim_->counters(), field_[cur_]}, {sim_->corpses(), sim_->corpseHeight(), rot_buf_, accum_, out_}, &su, U},
+    // 1. corpses: age, emit, count, ignite, burn, decay (R18 #15), remove, free slots
+    dispatchIndirect(Dispatch{cmd, pCorpse_, {field_[cur_], sim_->staticHeight()},
+                              {sim_->corpses(), sim_->corpseHeight(), rot_buf_, accum_, out_, sim_->counters(), decay_}, &su, U},
                      sim_->indirect(), I_CORPSE_DISPATCH * 4);
+    // 1b. R18 #15: resting body parts decay; corpse list trimmed when every slot is free
+    SDL_PushGPUComputeUniformData(cmd, 1, &u, sizeof(u));
+    dispatch(Dispatch{cmd, pGib_, {sim_->staticHeight(), sim_->corpseHeight()}, {sim_->gibs(), out_, sim_->counters()}, &su, U},
+             (gibCap_ + 255) / 256);
     // 2. field: shift + diffuse + emit + decay, fire, readback cells, render list
     SDL_PushGPUComputeUniformData(cmd, 1, &u, sizeof(u));
     dispatch(Dispatch{cmd, pField_, {sim_->staticHeight(), field_[cur_]}, {field_[1 - cur_], accum_, out_, list_}, &su, U}, (gw_ + 15) / 16, (gh_ + 15) / 16);
@@ -178,6 +195,9 @@ void CorpseGas::harvest() {
     const uint32_t* st = cpu_.data() + cells_;
     stats_.burned = st[ST_BURNED]; stats_.burning = st[ST_BURNING]; stats_.rotting = st[ST_ROTTING];
     stats_.corpses = st[ST_CORPSES]; stats_.flamed = st[ST_FLAMED]; stats_.ignited = st[ST_IGNITED];
+    stats_.alive = st[ST_ALIVE]; stats_.decaying = st[ST_DECAYING]; stats_.gibs = st[ST_GIBS]; stats_.gibsDecaying = st[ST_GIBS_DECAYING];
+    stats_.decayed = st[ST_DECAYED]; stats_.gibsDecayed = st[ST_GIBS_DECAYED]; stats_.freed = st[ST_FREED];
+    stats_.maxJump = st[ST_MAXJUMP]; stats_.nan = st[ST_NAN]; stats_.dropped = st[ST_DROPPED];
     stats_.maxGas = 0.f; stats_.totalGas = 0.f; stats_.fireCells = 0; stats_.gasCells = 0;
     const float avoid = rot_ ? rot_->navAvoidLevel : 0.35f;
     for (uint32_t c = 0; c < cells_; ++c) {

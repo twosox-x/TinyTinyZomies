@@ -1,0 +1,56 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+// R18 #15 body-part decay (decay.glsl, src/game/CorpseGas): one thread per gib slot, after game_gas_corpse. A part that
+// came to rest (gore_update: vel.w 2) is stamped with the game day, then decays on the corpse schedule (shrink, sink,
+// slot freed: vel.w 0). Resting parts settle down as the pile under them decays (same support rule as gore_update).
+// Thread 0 also trims the corpse list when every stored slot is free (all bodies gone: dispatches shrink to nothing).
+#include "common.glsl"
+layout(local_size_x = 256) in;
+layout(std430, set = 0, binding = 0) readonly buffer StaticH  { float staticH[]; };
+layout(std430, set = 0, binding = 1) readonly buffer CorpseH  { int corpseH[]; };
+layout(std430, set = 1, binding = 0) buffer Gibs     { vec4 gibW[]; };      // Gib = 4 x vec4: pos, vel, rot, info
+layout(std430, set = 1, binding = 1) buffer Out      { uint outW[]; };
+layout(std430, set = 1, binding = 2) buffer Counters { uint counters[]; };
+#include "fields.glsl"
+#include "gas.glsl"
+#include "decay.glsl"
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i == 0u) {
+        uint n = min(counters[C_CORPSES], uint(miscP.x));
+        if (n > 0u && counters[C_CORPSE_FREE] >= n && counters[C_CORPSE_FREE] < 0x80000000u) {
+            counters[C_CORPSES] = 0u;
+            counters[C_CORPSE_FREE] = 0u;
+        }
+    }
+    if (i >= goreCap.y) return;
+    vec4 pos = gibW[i * 4u], vel = gibW[i * 4u + 1u];
+    if (vel.w < 0.5) return;                 // free
+    atomicAdd(outW[gdim.z + GAS_STAT_GIBS], 1u);
+    if (vel.w < 1.5) return;                 // flying: gore_update owns it
+    if (any(isnan(pos)) || any(isinf(pos))) atomicAdd(outW[gdim.z + GAS_STAT_NAN], 1u);
+    if (vel.w < 2.2) { pos.w = decayP.x + 1.0; vel.w = DECAY_GIB_BASE; }   // just came to rest: stamp the day
+    float d0 = gibDecay(vel.w), d = d0;
+    if (decayP.z > 0.0) {
+        float jit = 1.0 + decayP.w * (hash01(i * 2654435761u ^ floatBitsToUint(pos.w)) * 2.0 - 1.0);
+        d = max(d0, clamp((decayP.x - (pos.w - 1.0) - decayP.y * jit) / max(decayP.z * jit, 1e-4), 0.0, 1.0));
+    }
+    if (d > d0) atomicMax(outW[gdim.z + GAS_STAT_MAXJUMP], uint(ceil((d - d0) * float(DECAY_LEVELS))));
+    if (d >= 0.999) {                        // decayed away (sunk below the ground): slot free
+        gibW[i * 4u + 1u] = vec4(0.0);
+        atomicAdd(outW[gdim.z + GAS_STAT_GIBS_DECAYED], 1u);
+        return;
+    }
+    if (d > 0.0) atomicAdd(outW[gdim.z + GAS_STAT_GIBS_DECAYING], 1u);
+    vel.w = DECAY_GIB_BASE + 0.5 * d;
+    vec2 wlo = world.xy + vec2(1.0), whi = world.xy + vec2(grid.xy) * world.z - vec2(1.0);
+    if (all(greaterThan(pos.xz, wlo)) && all(lessThan(pos.xz, whi))) {
+        float target = groundHeight(pos.xz, pos.y) + 0.09;
+        if (target < pos.y - 0.005) {
+            pos.y = max(target, pos.y - decayQ.x * rotP.x);
+            atomicAdd(outW[gdim.z + GAS_STAT_DROPPED], 1u);
+        }
+    }
+    gibW[i * 4u] = pos;
+    gibW[i * 4u + 1u].w = vel.w;
+}

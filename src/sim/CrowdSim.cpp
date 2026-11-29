@@ -54,7 +54,7 @@ bool CrowdSim::init(GpuContext& gpu, const SimParams& p, const Sandbox& sb) {
     navDist_[1] = mk(cells * 4, "navDist1");
     navDir_ = mk(cells * 8, "navDir");
     corpses_ = mk((uint32_t)p_.corpseCapacity * sizeof(GpuCorpse), "corpses");
-    counters_ = mk(C_COUNT * 4, "counters");
+    counters_ = mk((C_COUNT + (uint32_t)p_.corpseCapacity) * 4, "counters");   // + R18 #15 corpse free-list stack (decay.glsl)
     indirect_ = gpu_->createBuffer(SDL_GPU_BUFFERUSAGE_INDIRECT | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ |
                                        SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE,
                                    I_COUNT * 4, "indirect");
@@ -528,6 +528,7 @@ void CrowdSim::recordStatsReadback(SDL_GPUCommandBuffer* cmd) {
                 stats_.elevated = c[C_ELEVATED];
                 stats_.reactivated = c[C_REACTIVATED];
                 stats_.corpseOverflow = c[C_CORPSE_OVERFLOW];
+                stats_.corpsesFree = std::min<uint32_t>(c[C_CORPSE_FREE], stats_.corpses);
                 stats_.maxStackHeight = c[C_MAX_HEIGHT_MM] * 0.001f;
                 stats_.particlesAlive = g[G_PARTICLES_ALIVE];
                 stats_.gibsSpawned = g[G_GIB_HEAD];
