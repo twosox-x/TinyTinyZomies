@@ -148,6 +148,7 @@ bool SoldierAI::levelTransit(GameContext& ctx, uint32_t i) {
     if (m.t > 0.f) return true;
     P.pos[i] = m.next;              // out of the stair core: hatch on the roof / door on the street
     P.progressPos[i] = m.next;
+    if (P.post[i] == POST_INSIDE) P.post[i] = POST_NONE;
     m.mode = 0;
     ++stairTrips_;
     startPath(ctx, i, m.goal);
@@ -165,7 +166,10 @@ bool SoldierAI::levelMove(GameContext& ctx, uint32_t i, int r) {
         V3 a, b;
         (void)stairRoute(ctx, P.pos[i].y > 2.f ? P.pos[i] : m.next, a, b, floors);
         m.mode = 2;
-        m.t = 2.5f + 2.2f * (float)floors;
+        // owner r18 #9: 2.2 s per storey, at most kStairMaxS for the storeys (a 39-storey tower took 88 s, the soldier
+        // standing visibly at the hatch looked stuck); he is inside the building (not drawn, not a target) meanwhile
+        m.t = 2.5f + std::min(2.2f * (float)floors, kStairMaxS);
+        P.post[i] = POST_INSIDE;
         return true;
     }
     if (m.mode == 3 && r == 1) {    // at the roof edge: parachute down
@@ -1173,6 +1177,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         return;
     }
     P.wounded[i] = P.health[i] < P.woundedFraction * std::max(1.f, P.maxHealth[i]) ? 1 : 0;
+    if (P.post[i] == POST_INSIDE && i < level_.size() && level_[i].mode == 2) { levelTransit(ctx, i); return; }   // r18 #9: in the stair core
     if (P.post[i] == POST_ENTERING || P.post[i] == POST_INSIDE) { P.vel[i] = {}; return; }   // B3a owns them (clip / hospital)
     const bool outside = ctx.horde && !ctx.horde->simulated(P.pos[i].x, P.pos[i].z);   // B1: no fighting there
 
