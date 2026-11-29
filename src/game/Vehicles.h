@@ -78,6 +78,7 @@ enum class VehiclePhase : uint8_t { Airdrop = 0, Ready = 1, Wreck = 2 };
 struct GameVehicle {
     int id = 0;
     VehiclePhase phase = VehiclePhase::Airdrop;
+    uint8_t kind = 0; // 0 humvee, 1 gun humvee [GUN HUMVEE ASSETS]
     V3 pos;                            // sim origin (midway between the axles, ground)
     float yaw = 0.f;                   // heading (sin yaw, cos yaw) = vehicle +Z
     float hp = 800.f;

@@ -798,7 +798,7 @@
    "noise": 0.08
   }
  ],
- "vertexCount": 984102,
+ "vertexCount": 1348614,
  "models": [
   {
    "name": "humvee_clean",
@@ -1871,10 +1871,799 @@
     0,
     0.4
    ]
+  },
+  {
+   "name": "humvee_gun_clean",
+   "label": "Gun Humvee",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     2.6,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 984102,
+     "count": 46062,
+     "rigid": true,
+     "voxels": 26978
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1030164,
+     "count": 846,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1031010,
+     "count": 840,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1031850,
+     "count": 828,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1032678,
+     "count": 822,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1033500,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1033536,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1033572,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1033608,
+     "count": 36,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1033644,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1039458,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1045272,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1051086,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "turret",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.2
+     ],
+     "unit": 0.05,
+     "first": 1056900,
+     "count": 5262,
+     "rigid": true,
+     "voxels": 1336,
+     "note": "ring centre; traverse = rotate Y"
+    },
+    {
+     "name": "gun",
+     "parent": 13,
+     "slot": null,
+     "pivot": [
+      0,
+      2.3,
+      0.15
+     ],
+     "unit": 0.05,
+     "first": 1062162,
+     "count": 1326,
+     "rigid": true,
+     "voxels": 428,
+     "note": "trunnion (turret frame); elevation = rotate X (negative = up)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 26462,
+   "footprint": [
+    2.3,
+    4.6
+   ],
+   "height": 2.6,
+   "anchor": "ground",
+   "vehicle": "humvee_gun",
+   "damage": 0
+  },
+  {
+   "name": "humvee_gun_damaged",
+   "label": "Gun Humvee (damaged)",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.15,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     2.6,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1063488,
+     "count": 74322,
+     "rigid": true,
+     "voxels": 26957
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1137810,
+     "count": 1620,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1139430,
+     "count": 1632,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1141062,
+     "count": 1608,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1142670,
+     "count": 1614,
+     "rigid": true,
+     "voxels": 673,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1144284,
+     "count": 132,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1144416,
+     "count": 126,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1144542,
+     "count": 126,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1144668,
+     "count": 102,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1144770,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1150584,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1156398,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1162212,
+     "count": 5814,
+     "rigid": true,
+     "voxels": 1460,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "turret",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.2
+     ],
+     "unit": 0.05,
+     "first": 1168026,
+     "count": 6348,
+     "rigid": true,
+     "voxels": 1336,
+     "note": "ring centre; traverse = rotate Y"
+    },
+    {
+     "name": "gun",
+     "parent": 13,
+     "slot": null,
+     "pivot": [
+      0,
+      2.3,
+      0.15
+     ],
+     "unit": 0.05,
+     "first": 1174374,
+     "count": 1326,
+     "rigid": true,
+     "voxels": 428,
+     "note": "trunnion (turret frame); elevation = rotate X (negative = up)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 37404,
+   "footprint": [
+    2.3,
+    4.6
+   ],
+   "height": 2.6,
+   "anchor": "ground",
+   "vehicle": "humvee_gun",
+   "damage": 1
+  },
+  {
+   "name": "humvee_gun_wreck",
+   "label": "Gun Humvee (wreck)",
+   "class": "vehicle",
+   "bounds": {
+    "min": [
+     -1.6,
+     0,
+     -2.3
+    ],
+    "max": [
+     1.15,
+     2.6,
+     2.3
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1175700,
+     "count": 126522,
+     "rigid": true,
+     "voxels": 26465
+    },
+    {
+     "name": "doorFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1302222,
+     "count": 3366,
+     "rigid": true,
+     "voxels": 570,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -1.1,
+      0,
+      0.8
+     ],
+     "unit": 0.05,
+     "first": 1305588,
+     "count": 5904,
+     "rigid": true,
+     "voxels": 569,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "doorRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      1.1,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 1311492,
+     "count": 3420,
+     "rigid": true,
+     "voxels": 574,
+     "note": "hinge at the door's front edge; open = rotate Y by openAngle"
+    },
+    {
+     "name": "armFL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1314912,
+     "count": 156,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armFR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1315068,
+     "count": 150,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRL",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1315218,
+     "count": 168,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "armRR",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.55,
+      0.45,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1315386,
+     "count": 180,
+     "rigid": true,
+     "voxels": 12,
+     "note": "body mount; swing = rotate Z"
+    },
+    {
+     "name": "wheelFL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.35,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1315566,
+     "count": 5466,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelFR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.35,
+      1.65
+     ],
+     "unit": 0.05,
+     "first": 1321032,
+     "count": 5460,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRL",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0.9,
+      0.35,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1326492,
+     "count": 5466,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "wheelRR",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      -0.9,
+      0.35,
+      -1.65
+     ],
+     "unit": 0.05,
+     "first": 1331958,
+     "count": 5460,
+     "rigid": true,
+     "voxels": 1424,
+     "note": "wheel centre; spin = rotate X, steer = rotate Y (front)"
+    },
+    {
+     "name": "turret",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      1.85,
+      -0.2
+     ],
+     "unit": 0.05,
+     "first": 1337418,
+     "count": 9120,
+     "rigid": true,
+     "voxels": 1237,
+     "note": "ring centre; traverse = rotate Y"
+    },
+    {
+     "name": "gun",
+     "parent": 12,
+     "slot": null,
+     "pivot": [
+      0,
+      2.3,
+      0.15
+     ],
+     "unit": 0.05,
+     "first": 1346538,
+     "count": 2076,
+     "rigid": true,
+     "voxels": 428,
+     "note": "trunnion (turret frame); elevation = rotate X (negative = up)"
+    }
+   ],
+   "sockets": [],
+   "triangles": 57638,
+   "footprint": [
+    2.75,
+    4.6
+   ],
+   "height": 2.6,
+   "anchor": "ground",
+   "vehicle": "humvee_gun",
+   "damage": 2
   }
  ],
  "vehicleSource": "tools/vehicle_lab/humvee_model.js",
  "vehicleColoursFrom": 114,
+ "gunVehicleSource": "tools/r20_lab/gun_humvee_model.js",
  "vehicles": {
   "humvee": {
    "label": "Humvee",
@@ -2409,6 +3198,584 @@
       "tail": []
      }
     }
+   }
+  },
+  "humvee_gun": {
+   "label": "Gun Humvee",
+   "unitM": 0.05,
+   "dims": {
+    "L": 4.6,
+    "W": 2.2,
+    "H": 1.85,
+    "wheelBase": 3.3,
+    "track": 1.8,
+    "wheelRadius": 0.45,
+    "groundClearance": 0.4,
+    "Wmirrors": 2.3,
+    "Hturret": 2.6
+   },
+   "seats": [
+    {
+     "name": "driver",
+     "pos": [
+      0.575,
+      0.72,
+      0.3
+     ],
+     "yaw": 0,
+     "door": "doorFL",
+     "pose": "sit"
+    },
+    {
+     "name": "front",
+     "pos": [
+      -0.575,
+      0.72,
+      0.3
+     ],
+     "yaw": 0,
+     "door": "doorFR",
+     "pose": "sit"
+    },
+    {
+     "name": "rearL",
+     "pos": [
+      0.575,
+      0.72,
+      -0.55
+     ],
+     "yaw": 0,
+     "door": "doorRL",
+     "pose": "sit"
+    },
+    {
+     "name": "rearR",
+     "pos": [
+      -0.575,
+      0.72,
+      -0.55
+     ],
+     "yaw": 0,
+     "door": "doorRR",
+     "pose": "sit"
+    }
+   ],
+   "doors": [
+    {
+     "part": "doorFL",
+     "side": 1,
+     "openAngle": -1.3,
+     "entry": [
+      1.6,
+      0,
+      0.345
+     ],
+     "seat": "driver",
+     "hinge": [
+      1.1,
+      0,
+      0.8
+     ]
+    },
+    {
+     "part": "doorFR",
+     "side": -1,
+     "openAngle": 1.3,
+     "entry": [
+      -1.6,
+      0,
+      0.345
+     ],
+     "seat": "front",
+     "hinge": [
+      -1.1,
+      0,
+      0.8
+     ]
+    },
+    {
+     "part": "doorRL",
+     "side": 1,
+     "openAngle": -1.3,
+     "entry": [
+      1.6,
+      0,
+      -0.455
+     ],
+     "seat": "rearL",
+     "hinge": [
+      1.1,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "doorRR",
+     "side": -1,
+     "openAngle": 1.3,
+     "entry": [
+      -1.6,
+      0,
+      -0.455
+     ],
+     "seat": "rearR",
+     "hinge": [
+      -1.1,
+      0,
+      0
+     ]
+    }
+   ],
+   "wheels": [
+    {
+     "part": "wheelFL",
+     "pos": [
+      0.9,
+      0.45,
+      1.65
+     ],
+     "radius": 0.45,
+     "steer": true
+    },
+    {
+     "part": "wheelFR",
+     "pos": [
+      -0.9,
+      0.45,
+      1.65
+     ],
+     "radius": 0.45,
+     "steer": true
+    },
+    {
+     "part": "wheelRL",
+     "pos": [
+      0.9,
+      0.45,
+      -1.65
+     ],
+     "radius": 0.45,
+     "steer": false
+    },
+    {
+     "part": "wheelRR",
+     "pos": [
+      -0.9,
+      0.45,
+      -1.65
+     ],
+     "radius": 0.45,
+     "steer": false
+    }
+   ],
+   "capacity": 2,
+   "crew": [
+    {
+     "role": "driver",
+     "cls": "engineer",
+     "seat": "driver"
+    },
+    {
+     "role": "gunner",
+     "cls": "mg",
+     "seat": "turret"
+    }
+   ],
+   "hatch": null,
+   "turretRing": null,
+   "lights": {
+    "head": [
+     [
+      0.875,
+      1,
+      2.25
+     ],
+     [
+      -0.875,
+      1,
+      2.25
+     ]
+    ],
+    "tail": [
+     [
+      1.05,
+      1.075,
+      -2.3
+     ],
+     [
+      -1.05,
+      1.075,
+      -2.3
+     ]
+    ]
+   },
+   "chuteRig": [
+    [
+     1.05,
+     1.4,
+     2.025
+    ],
+    [
+     -1.05,
+     1.4,
+     2.025
+    ],
+    [
+     1.05,
+     1.4,
+     -2.175
+    ],
+    [
+     -1.05,
+     1.4,
+     -2.175
+    ]
+   ],
+   "variants": [
+    "humvee_gun_clean",
+    "humvee_gun_damaged",
+    "humvee_gun_wreck"
+   ],
+   "chutes": [
+    "humvee_chute0",
+    "humvee_chute1",
+    "humvee_chute2",
+    "humvee_chute3"
+   ],
+   "chuteTilt": [
+    [
+     0.22,
+     0,
+     -0.4
+    ],
+    [
+     0.22,
+     0,
+     0.4
+    ],
+    [
+     -0.22,
+     0,
+     -0.4
+    ],
+    [
+     -0.22,
+     0,
+     0.4
+    ]
+   ],
+   "variantInfo": {
+    "humvee_gun_clean": {
+     "damage": 0,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      }
+     ],
+     "wheelsFlat": false,
+     "wheelPos": [
+      [
+       0.9,
+       0.45,
+       1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       1.65
+      ],
+      [
+       0.9,
+       0.45,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [
+       [
+        0.875,
+        1,
+        2.25
+       ],
+       [
+        -0.875,
+        1,
+        2.25
+       ]
+      ],
+      "tail": [
+       [
+        1.05,
+        1.075,
+        -2.3
+       ],
+       [
+        -1.05,
+        1.075,
+        -2.3
+       ]
+      ]
+     }
+    },
+    "humvee_gun_damaged": {
+     "damage": 1,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 1.3,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      }
+     ],
+     "wheelsFlat": false,
+     "wheelPos": [
+      [
+       0.9,
+       0.45,
+       1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       1.65
+      ],
+      [
+       0.9,
+       0.45,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.45,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [
+       [
+        0.875,
+        1,
+        2.25
+       ],
+       [
+        -0.875,
+        1,
+        2.25
+       ]
+      ],
+      "tail": [
+       [
+        1.05,
+        1.075,
+        -2.3
+       ],
+       [
+        -1.05,
+        1.075,
+        -2.3
+       ]
+      ]
+     }
+    },
+    "humvee_gun_wreck": {
+     "damage": 2,
+     "doors": [
+      {
+       "part": "doorFL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        0.345
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorFR",
+       "openAngle": 0,
+       "entry": [
+        -1.4,
+        0,
+        -0.05
+       ],
+       "jammed": true,
+       "missing": false
+      },
+      {
+       "part": "doorRL",
+       "openAngle": -1.3,
+       "entry": [
+        1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": false
+      },
+      {
+       "part": "doorRR",
+       "openAngle": 0,
+       "entry": [
+        -1.6,
+        0,
+        -0.455
+       ],
+       "jammed": false,
+       "missing": true
+      }
+     ],
+     "wheelsFlat": true,
+     "wheelPos": [
+      [
+       0.9,
+       0.35,
+       1.65
+      ],
+      [
+       -0.9,
+       0.35,
+       1.65
+      ],
+      [
+       0.9,
+       0.35,
+       -1.65
+      ],
+      [
+       -0.9,
+       0.35,
+       -1.65
+      ]
+     ],
+     "lights": {
+      "head": [],
+      "tail": []
+     }
+    }
+   },
+   "turret": {
+    "part": "turret",
+    "gun": "gun",
+    "traverse": [
+     -3.141593,
+     3.141593
+    ],
+    "elevation": [
+     -0.35,
+     0.18
+    ],
+    "elevationAxis": [
+     1,
+     0,
+     0
+    ],
+    "upIsNegative": true,
+    "rpm": 500,
+    "ringCentre": [
+     0,
+     1.85,
+     -0.2
+    ],
+    "trunnion": [
+     0,
+     0.45,
+     0.35
+    ],
+    "muzzle": [
+     0,
+     -0.025,
+     1.45
+    ],
+    "gunnerFeet": [
+     0,
+     -0.55,
+     -0.2
+    ]
    }
   }
  }
