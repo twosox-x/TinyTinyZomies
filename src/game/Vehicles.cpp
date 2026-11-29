@@ -2,6 +2,7 @@
 #include "game/Vehicles.h"
 
 #include "game/Config.h"
+#include "game/CorpseGas.h"
 #include "game/HordeInterface.h"
 #include "game/NavGrid.h"
 
@@ -569,7 +570,7 @@ void Vehicles::tick(GameContext& ctx) {
             // owner R18 #2: satisfying: the body is flung forward / up with gore (a tiny blast just behind it)
             if (fling && cfg.runOverFling > 0.f && v->flingT > 0.12f) {
                 v->flingT = 0.f;
-                fling({k.pos.x - std::sin(v->yaw) * 0.9f, v->pos.y + 0.2f, k.pos.z - std::cos(v->yaw) * 0.9f}, cfg.runOverFling);
+                fling({k.pos.x - std::sin(v->yaw) * 0.9f, v->pos.y + 0.2f, k.pos.z - std::cos(v->yaw) * 0.9f}, 1.8f, 7.f * cfg.runOverFling, 0.3f);
             }
             damage(ctx, *v, cfg.runOverHp, "ran over too many zombies");
         }
@@ -833,6 +834,19 @@ void Vehicles::tick(GameContext& ctx) {
             n.intensity = v.mode == DriveMode::Fast ? cfg.noiseFast : cfg.noiseQuiet;
             n.radius = v.mode == DriveMode::Fast ? cfg.noiseFastRadius : cfg.noiseQuietRadius;
             noise_.push_back(n);
+        }
+        // owner R18 #2: Fast through a corpse pile: bodies and parts are pushed / tumbled out of the path (silent push
+        // just ahead of the bumper where the gas readback sees corpses) with a squelch
+        v.pileT += dt;
+        if (fling && ctx.gas && v.mode == DriveMode::Fast && v.sim.speed > 3.f && v.pileT >= cfg.pileInterval) {
+            const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f});
+            const int n = ctx.gas->corpsesNear(front, cfg.pileRadius);
+            if (n > 0) {
+                v.pileT = 0.f; ++stats_.pilePushes;
+                fling({front.x, v.pos.y + 0.1f, front.z}, cfg.pileRadius, cfg.pileStrength + 0.4f * v.sim.speed, 0.2f);
+                v.sim.impulse(-0.15f, 0.f, (stats_.pilePushes & 1u) ? 0.015f : -0.015f);   // bodies under the wheels
+                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::VehicleRunOver, front, std::min(1.4f, 0.6f + 0.05f * (float)n)});
+            }
         }
         // parked: a gameplay obstacle once it has stood still for a moment
         v.parkedFor = (moving || v.driving) ? 0.f : v.parkedFor + dt;   // never stamp itself while it still drives

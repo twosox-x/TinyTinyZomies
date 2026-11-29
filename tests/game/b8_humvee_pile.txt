@@ -1,0 +1,17 @@
+# Owner R18 #2: Fast through a corpse pile: bodies and parts are pushed / tumbled out of the path (silent sim push,
+# no scorch / debris), with a squelch, and the Humvee never stops. City seed1. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_pile.txt
+at 0.0  camera -11 110 0.6 0.95 26
+at 0.1  humvee -11 125 180                           # facing south
+at 0.1  buy rifle -11 133
+at 25   board 1 -11 125
+at 30   corpses 40 -11 110 1.8                       # a pile on the street ahead (settles before the drive)
+at 45   expect vehicle 1 aboard == 5
+at 46   shot docs/review/ws-d/r18_pile_before.png
+at 46   drivestraight 1 -11 90                       # TEST HOOK: Fast, straight through it
+at 50.5 shot docs/review/ws-d/r18_pile_through.png
+at 55   log
+at 55   expect vehicles_pile_pushes >= 1
+at 55   expect vehicle 1 z < 100                     # through the pile
+at 56   shot docs/review/ws-d/r18_pile_after.png
+at 58   end

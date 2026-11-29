@@ -55,6 +55,10 @@ public:
     void requestExplosion(float x, float y, float z, float scale = 1.f);
     // Flames + smoke only (a burning vehicle, footprint `size` m): uses explosion slots left free in the next step.
     void requestFire(float x, float y, float z, float size);
+    // A silent push (Humvee run-over / corpse piles, R18): the blast physics only (bodies and resting parts thrown,
+    // corpses inside 0.7 r woken and flung, light damage), no debris / sparks / scorch decal / fireball, not logged
+    // (parked cars do not react). Uses free blast slots after the real explosions.
+    void requestPush(float x, float y, float z, float radius, float strength, float lethality, float upBias = 0.8f);
     struct ExplosionEvent { float x, y, z, scale; };
     std::vector<ExplosionEvent> takeExplosionLog() { std::vector<ExplosionEvent> v; v.swap(explosionLog_); return v; }
     // Rows [z0, z0 + rows) of the static height grid (gridW floats per row), recorded into cmd (dynamic obstacles).
@@ -184,6 +188,7 @@ private:
     std::vector<SpawnRequest> pendingSpawns_;   // one request is consumed per step
     std::vector<std::array<float, 4>> pendingExplosions_;
     std::vector<std::array<float, 4>> pendingFires_;
+    std::vector<std::array<float, 7>> pendingPushes_;
     std::vector<ExplosionEvent> explosionLog_;
     double simTime_ = 0.0;
     uint64_t stepIndex_ = 0;
