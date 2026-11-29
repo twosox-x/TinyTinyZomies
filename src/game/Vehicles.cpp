@@ -384,7 +384,7 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
         }
     }
     v->path = path;
-    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false; v->reverses = 0; v->reverseT = 0.f; v->noProgress = 0; v->squeezeT = 0.f;
+    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false; v->reverses = 0; v->reverseT = 0.f; v->noProgress = 0; v->squeezeT = 0.f; v->turnT = 0.f; v->backT = 0.f;
     for (size_t d = 0; d < 4; ++d) if (v->doorOpen[d]) { v->doorOpen[d] = false; v->doorSince[d] = 0.f; }
     ++stats_.drives;
     return true;
@@ -726,6 +726,26 @@ void Vehicles::tick(GameContext& ctx) {
             in.throttle = v.sim.speed < target - 0.3f ? 1.f : 0.f;
             in.brake = v.sim.speed > target + 0.5f ? std::clamp((v.sim.speed - target) / 3.f, 0.2f, 1.f) : 0.f;
             if (toGoal < cfg.arriveRadius && v.pathI + 1 >= v.path.size()) { v.driving = false; v.path.clear(); ++stats_.arrived; in = {}; in.brake = 1.f; }
+            // owner R19 #10: turning round in tight spots. Target far behind the nose at low speed: a 3-point turn (reverse on
+            // opposite lock until the nose points within ~60 deg of the route, then forward on full lock); a goal close
+            // and nearly straight behind: just reverse to it.
+            if (v.turnT < 0.f) v.turnT = std::min(0.f, v.turnT + dt);   // cooldown after a blocked reverse leg (forward leg first)
+            if (v.driving && v.reverseT <= 0.f && v.turnT == 0.f && v.backT <= 0.f && std::fabs(v.sim.speed) < 1.5f && std::fabs(err) > 1.9f) {
+                if (toGoal < 12.f && std::fabs(err) > 2.6f) { v.backT = 5.f; ++stats_.backups; }
+                else { v.turnT = 2.4f; ++stats_.threePoint; }
+            }
+            if (v.driving && v.backT > 0.f) {
+                v.backT = std::max(0.f, v.backT - dt);
+                const float tailErr = wrapPi(want - (v.yaw + kPi));
+                in = {}; in.reverse = toGoal < 2.f ? 0.4f : 1.f;
+                in.steer = -std::clamp(tailErr / VehicleSim::kMaxSteer, -1.f, 1.f);   // reversing: the tail steers the other way
+                if (std::fabs(tailErr) > 1.3f) v.backT = 0.f;                      // no longer behind: drive normally
+            } else if (v.driving && v.turnT > 0.f) {
+                v.turnT -= dt;
+                in = {}; in.reverse = 1.f;
+                in.steer = err >= 0.f ? -1.f : 1.f;   // reversing on opposite lock swings the nose towards the target
+                if (v.turnT <= 0.f || std::fabs(err) < 1.05f) v.turnT = -1.5f;   // then the forward leg on full lock (1.5 s at least)
+            }
             if (v.reverseT > 0.f) {   // backing out: opposite lock swings the nose towards the route
                 v.reverseT -= dt;
                 in = {}; in.reverse = 1.f;
@@ -742,7 +762,7 @@ void Vehicles::tick(GameContext& ctx) {
         v.sim.step(dt, in, v.mode, ground);
         V3 hit;
         bool free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw, &hit);
-        if (!free && (v.driving || v.reverseT > 0.f)) {   // a step that strictly reduces an existing overlap is allowed (turning / backing away)
+        if (!free && (v.driving || v.reverseT > 0.f || v.turnT > 0.f || v.backT > 0.f)) {   // a step that strictly reduces an existing overlap is allowed (turning / backing away)
             const int now = footprintHits(ctx, v, v.sim.pos, v.sim.yaw), was = footprintHits(ctx, v, before, yawBefore);
             if (was > 0 && now <= was) free = true;   // already overlapping (nav grid changed under it): may move out, never deeper
             if (v.squeezeT > 0.f && now <= 4) free = true;   // last resort (wedged front and back): graze past, never into a building
@@ -798,7 +818,8 @@ void Vehicles::tick(GameContext& ctx) {
             v.sim.pos.x = before.x; v.sim.pos.z = before.z; v.sim.yaw = yawBefore; v.sim.setSpeed(0.f);
             v.blockedFor += dt;
             if (!v.blocked) { v.blocked = true; ++stats_.blocked; }
-            if (v.reverseT > 0.f) { v.reverseT = 0.f; v.blockedFor = 0.f; }   // blocked behind too: stop backing, re-plan below
+            if (v.turnT > 0.f || v.backT > 0.f) { v.turnT = -2.f; v.backT = 0.f; v.blockedFor = 0.f; }   // R19 #10: tail blocked: the forward leg (2 s)
+            else if (v.reverseT > 0.f) { v.reverseT = 0.f; v.blockedFor = 0.f; }   // blocked behind too: stop backing, re-plan below
             else if (v.driving && !v.path.empty() && dist2D(v.sim.pos, v.path.back()) < 8.f) {   // close enough: park here
                 v.driving = false; v.path.clear(); ++stats_.arrived; v.blocked = false; v.blockedFor = 0.f;
                 // B's soak: never park nose-against the obstacle (no forward step would be free): back off 0.4 m

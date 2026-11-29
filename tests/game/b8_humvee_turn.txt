@@ -1,0 +1,21 @@
+# Owner R19 #10: turning round in tight spots. (1) a goal close behind: the Humvee reverses straight to it; (2) a goal
+# far behind in a street lined with parked cars: a 3-point turn (reverse on opposite lock, then forward), no big loop,
+# no getting stuck. City seed1: the street at x -11 (parked rows on both sides north of z 135). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_turn.txt
+at 0.1  humvee -11 125 0                             # facing north
+at 0.1  buy rifle -5 102
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45.5 drivemode 1 quiet
+at 46   move 1 -11 116                               # 9 m straight behind
+at 47.5 expect vehicle 1 speed < -0.3                # reversing
+at 58   expect vehicle 1 dist -11 116 < 3.5
+at 58   expect vehicles_backups >= 1
+at 59   move 1 -11 134                               # back north (ahead): normal forward drive
+at 72   expect vehicle 1 dist -11 134 < 4
+at 73   move 1 -10 100                               # far behind, the street between the parked rows
+at 80   expect vehicles_three_point >= 1             # a 3-point turn, not a long loop
+at 105  log
+at 105  expect vehicle 1 dist -10 100 < 6
+at 105  expect vehicles_driven < 110                 # 9 + 18 + ~34 m of route + the turn: no detour round the block
+at 107  end

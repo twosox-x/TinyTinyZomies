@@ -129,6 +129,8 @@ struct GameVehicle {
     int reverses = 0;                  // reverse manoeuvres of the current drive order (max 8)
     V3 revFrom;                        // where the last reverse started (progress check)
     int noProgress = 0;                // reverses that did not move it (wedged front and back)
+    float turnT = 0.f;                 // R19 #10: s left of the reverse leg of a 3-point turn (target far behind the nose)
+    float backT = 0.f;                 // R19 #10: s left of reversing straight to a goal close behind
     float squeezeT = 0.f;              // s of the last-resort escape: partial footprint overlap allowed (never into a building)
     struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };
     std::vector<Clearer> clearing;
@@ -186,7 +188,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
