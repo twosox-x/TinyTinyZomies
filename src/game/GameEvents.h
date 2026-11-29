@@ -25,6 +25,7 @@ struct KillEvent {
     uint32_t shooterPacked = 0;      // Handle::packed() of the shooter (cause Soldier), else 0
     V3 pos;
     bool soldierZombie = false;      // R19 #2: the kill was a risen soldier (paid like any zombie, once)
+    bool runner = false;             // R20: the kill was a runner zombie (paid like any zombie, once)
 };
 
 // Spatial noise (GAME_DESIGN 8): gunfire, explosions, landings. Converted to horde attractors by HordeBridge.
@@ -47,7 +48,11 @@ enum class AudioCueKind : uint8_t {
     AlertAttack, AlertBreach, AlertCasualty, AlertAmmo,
     GenStart, GenStop, GenOutOfFuel, StructureCollapse, TowerCreak, PlaneFlyover, ChuteDeploy, ContainerLand, Radio,
     ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
-    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver   // 14f
+    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver,   // 14f
+    // R20 runner zombies (RunnerSystem): RunnerShriek = a runner first spots a target (once per acquisition, per-runner
+    // cooldown runner.shriekCooldown; pos = the runner, intensity 1). D: rate-limit to 1 per 4 s nearby and play the
+    // shriek. RunnerBite = a runner's bite lands on a soldier (pos = the soldier, intensity = bites / 2 capped to 1).
+    RunnerShriek, RunnerBite
 };
 struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; };
 

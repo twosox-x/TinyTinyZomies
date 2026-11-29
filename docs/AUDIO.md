@@ -134,3 +134,12 @@ b4_gate_car 16/16.
   director). All Alert* beeps stay silent (R18 #5).
 - Verify: `TTZ_CUELOG=1 ./build/ttz ... --game-script tests/game/r19_power_cues.txt` logs every sound event
   ("audio-event <Ev> -> <sound>") and UI sound ("audio-ui <name>").
+
+## Runner zombies (R20, Session B producer; sounds: Session D)
+- `AudioCueKind::RunnerShriek` (src/game/Runners.cpp, `// [SOUND HOOK] D: shriek`): a runner first spots a target (its
+  GPU awareness goes from not pursuing to pursuing an attractor). Once per acquisition and at most once per
+  `runner.shriekCooldown` s (balance.json, 8) per runner; pos = the runner, intensity 1. D: rate-limit to one shriek per
+  4 s nearby (docs/R20_APPROVED.md decisions) and map it to the shriek event.
+- `AudioCueKind::RunnerBite` (src/game/Combat.cpp): a runner's bite lands (0.5 s into its 1.0 s attack); pos = the
+  soldier, intensity = bites / 2 (capped at 1).
+- Both map to `Ev::Count` (silent) in GameAudioBridge.cpp `cueEv` until D adds the sounds.

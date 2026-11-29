@@ -397,7 +397,10 @@
   "meatDark",
   "mouth",
   "belt",
-  "eye"
+  "eye",
+  "runnerBruise",
+  "runnerWound",
+  "runnerTorn"
  ],
  "decayBuckets": [
   0.25,
@@ -520,5 +523,70 @@
     "voxel": 238
    }
   }
+ },
+ "runner": {
+  "source": "tools/r20_lab/runner_model.js",
+  "firstMesh": 2277,
+  "meshes": 10,
+  "slots": [
+   "head",
+   "torso",
+   "upperArmL",
+   "forearmL",
+   "upperArmR",
+   "forearmR",
+   "thighL",
+   "shinL",
+   "thighR",
+   "shinR"
+  ],
+  "voxels": 182,
+  "triangles": {
+   "naive": 2184,
+   "culled": 868,
+   "greedy": 490,
+   "voxel": 490
+  },
+  "variants": [
+   {
+    "id": "zombie_runner_a",
+    "label": "Ash grey-brown",
+    "skin": "#b3a999",
+    "shade": "#8f8576",
+    "bruise": "#7d6a68"
+   },
+   {
+    "id": "zombie_runner_b",
+    "label": "Pale clay",
+    "skin": "#c2b6a4",
+    "shade": "#9d907d",
+    "bruise": "#8a6f69"
+   },
+   {
+    "id": "zombie_runner_c",
+    "label": "Dusty taupe",
+    "skin": "#a39684",
+    "shade": "#807361",
+    "bruise": "#6f5c5a"
+   },
+   {
+    "id": "zombie_runner_d",
+    "label": "Light grey",
+    "skin": "#bdb7ae",
+    "shade": "#96908a",
+    "bruise": "#7c6f72"
+   }
+  ],
+  "materials": {
+   "skin": "skin",
+   "shade": "skinDark",
+   "bruise": "runnerBruise",
+   "wound": "runnerWound",
+   "torn": "runnerTorn",
+   "hair": "hair",
+   "mouth": "mouth",
+   "eye": "eye"
+  },
+  "clips": "assets/characters/runner_anims.json"
  }
 }

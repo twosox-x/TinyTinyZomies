@@ -43,6 +43,7 @@ struct SimUniforms
     float4 goreQ;
     float4 roamP;
     float4 roamQ;
+    float4 runnerP;
 };
 
 struct Field
@@ -101,126 +102,162 @@ uint agentState(thread const Agent& a)
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _47)
+bool isRunner(thread const uint& lookY)
 {
-    float2 g = (xz - _47.world.xy) * _47.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_47.grid.x) - 1, int(_47.grid.y) - 1));
+    return ((lookY >> uint(27)) & 7u) == 7u;
 }
 
-kernel void main0(constant SimUniforms& _47 [[buffer(0)]], device Agents& _246 [[buffer(1)]], device Counters& _143 [[buffer(2)]], device Corpses& _163 [[buffer(3)]], device Field& _121 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+static inline __attribute__((always_inline))
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _50)
+{
+    float2 g = (xz - _50.world.xy) * _50.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_50.grid.x) - 1, int(_50.grid.y) - 1));
+}
+
+kernel void main0(constant SimUniforms& _50 [[buffer(0)]], device Agents& _266 [[buffer(1)]], device Counters& _163 [[buffer(2)]], device Corpses& _183 [[buffer(3)]], device Field& _139 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    uint T = _47.counts.z;
-    uint S = ((17u * T) + 4u) + (16u * _47.misc.z);
-    if (_47.misc.y == 0u)
+    uint T = _50.counts.z;
+    uint S = ((17u * T) + 4u) + (16u * _50.misc.z);
+    uint R = (S + 4u) + (8u * _50.counts.y);
+    if (_50.misc.y == 0u)
     {
         if (i < T)
         {
-            _121.field[i] = 0u;
+            _139.field[i] = 0u;
         }
         if (i == 0u)
         {
-            _121.field[17u * T] = 0u;
-            _121.field[S] = 0u;
+            _139.field[17u * T] = 0u;
+            _139.field[S] = 0u;
+            _139.field[R] = 0u;
         }
         return;
     }
-    if (_47.misc.y == 2u)
+    if (_50.misc.y == 2u)
     {
-        if (i >= min(_143.counters[2], uint(_47.corpseP.w)))
+        if (i >= min(_163.counters[2], uint(_50.corpseP.w)))
         {
             return;
         }
         Corpse cp;
-        cp.pos = _163.corpses[i].pos;
-        cp.info = _163.corpses[i].info;
-        bool _177 = (cp.info.z & 1u) == 0u;
-        bool _186;
-        if (!_177)
+        cp.pos = _183.corpses[i].pos;
+        cp.info = _183.corpses[i].info;
+        bool _197 = (cp.info.z & 1u) == 0u;
+        bool _206;
+        if (!_197)
         {
             uint param = cp.info.y;
-            _186 = !isSoldierZombie(param);
+            _206 = !isSoldierZombie(param);
         }
         else
         {
-            _186 = _177;
+            _206 = _197;
         }
-        if (_186)
+        if (_206)
         {
             return;
         }
-        uint _193 = atomic_fetch_add_explicit((device atomic_uint*)&_121.field[S], 1u, memory_order_relaxed);
-        uint k = _193;
-        if (k < _47.misc.x)
+        uint _213 = atomic_fetch_add_explicit((device atomic_uint*)&_139.field[S], 1u, memory_order_relaxed);
+        uint k = _213;
+        if (k < _50.misc.x)
         {
             uint b = (S + 4u) + (8u * k);
             for (uint c = 0u; c < 4u; c++)
             {
-                _121.field[b + c] = as_type<uint>(cp.pos[c]);
-                _121.field[(b + 4u) + c] = cp.info[c];
+                _139.field[b + c] = as_type<uint>(cp.pos[c]);
+                _139.field[(b + 4u) + c] = cp.info[c];
             }
         }
         return;
     }
-    if (i >= _143.counters[0])
+    if (i >= _163.counters[0])
     {
         return;
     }
     Agent a;
-    a.pos = _246.agents[i].pos;
-    a.vel = _246.agents[i].vel;
-    a.prev = _246.agents[i].prev;
-    a.dirs = _246.agents[i].dirs;
-    a.info = _246.agents[i].info;
+    a.pos = _266.agents[i].pos;
+    a.vel = _266.agents[i].vel;
+    a.prev = _266.agents[i].prev;
+    a.dirs = _266.agents[i].dirs;
+    a.info = _266.agents[i].info;
     uint param_1 = a.info.y;
-    bool _265 = isSoldierZombie(param_1);
-    bool _272;
-    if (_265)
+    bool _285 = isSoldierZombie(param_1);
+    bool _292;
+    if (_285)
     {
         Agent param_2 = a;
-        _272 = agentState(param_2) < 4u;
+        _292 = agentState(param_2) < 4u;
     }
     else
     {
-        _272 = _265;
+        _292 = _285;
     }
-    if (_272)
+    if (_292)
     {
-        uint _279 = atomic_fetch_add_explicit((device atomic_uint*)&_121.field[17u * T], 1u, memory_order_relaxed);
-        uint k_1 = _279;
-        if (k_1 < _47.misc.z)
+        uint _299 = atomic_fetch_add_explicit((device atomic_uint*)&_139.field[17u * T], 1u, memory_order_relaxed);
+        uint k_1 = _299;
+        if (k_1 < _50.misc.z)
         {
             uint b_1 = ((17u * T) + 4u) + (16u * k_1);
             for (uint c_1 = 0u; c_1 < 4u; c_1++)
             {
-                _121.field[b_1 + c_1] = as_type<uint>(a.pos[c_1]);
-                _121.field[(b_1 + 4u) + c_1] = as_type<uint>(a.vel[c_1]);
-                _121.field[(b_1 + 8u) + c_1] = as_type<uint>(a.dirs[c_1]);
-                _121.field[(b_1 + 12u) + c_1] = a.info[c_1];
+                _139.field[b_1 + c_1] = as_type<uint>(a.pos[c_1]);
+                _139.field[(b_1 + 4u) + c_1] = as_type<uint>(a.vel[c_1]);
+                _139.field[(b_1 + 8u) + c_1] = as_type<uint>(a.dirs[c_1]);
+                _139.field[(b_1 + 12u) + c_1] = a.info[c_1];
             }
         }
     }
-    Agent param_3 = a;
-    if (agentState(param_3) >= 3u)
+    uint param_3 = a.info.y;
+    bool _361 = isRunner(param_3);
+    bool _368;
+    if (_361)
+    {
+        Agent param_4 = a;
+        _368 = agentState(param_4) < 4u;
+    }
+    else
+    {
+        _368 = _361;
+    }
+    if (_368)
+    {
+        uint _374 = atomic_fetch_add_explicit((device atomic_uint*)&_139.field[R], 1u, memory_order_relaxed);
+        uint k_2 = _374;
+        if (k_2 < _50.counts.w)
+        {
+            uint b_2 = (R + 4u) + (16u * k_2);
+            for (uint c_2 = 0u; c_2 < 4u; c_2++)
+            {
+                _139.field[b_2 + c_2] = as_type<uint>(a.pos[c_2]);
+                _139.field[(b_2 + 4u) + c_2] = as_type<uint>(a.vel[c_2]);
+                _139.field[(b_2 + 8u) + c_2] = as_type<uint>(a.dirs[c_2]);
+                _139.field[(b_2 + 12u) + c_2] = a.info[c_2];
+            }
+        }
+    }
+    Agent param_5 = a;
+    if (agentState(param_5) >= 3u)
     {
         return;
     }
-    float2 param_4 = a.pos.xz;
-    int2 c_2 = cellCoord(param_4, _47);
-    uint t = (uint(c_2.y / 8) * _47.counts.x) + uint(c_2.x / 8);
+    float2 param_6 = a.pos.xz;
+    int2 c_3 = cellCoord(param_6, _50);
+    uint t = (uint(c_3.y / 8) * _50.counts.x) + uint(c_3.x / 8);
     if (t >= T)
     {
         return;
     }
-    uint _375 = atomic_fetch_add_explicit((device atomic_uint*)&_121.field[t], 1u, memory_order_relaxed);
-    uint k_2 = _375;
-    if (k_2 < 4u)
+    uint _468 = atomic_fetch_add_explicit((device atomic_uint*)&_139.field[t], 1u, memory_order_relaxed);
+    uint k_3 = _468;
+    if (k_3 < 4u)
     {
-        uint b_2 = (T + (t * 16u)) + (k_2 * 4u);
-        _121.field[b_2] = as_type<uint>(a.pos.x);
-        _121.field[b_2 + 1u] = as_type<uint>(a.pos.y);
-        _121.field[b_2 + 2u] = as_type<uint>(a.pos.z);
-        _121.field[b_2 + 3u] = as_type<uint>(1.0);
+        uint b_3 = (T + (t * 16u)) + (k_3 * 4u);
+        _139.field[b_3] = as_type<uint>(a.pos.x);
+        _139.field[b_3 + 1u] = as_type<uint>(a.pos.y);
+        _139.field[b_3 + 2u] = as_type<uint>(a.pos.z);
+        _139.field[b_3 + 3u] = as_type<uint>(1.0);
     }
 }
 

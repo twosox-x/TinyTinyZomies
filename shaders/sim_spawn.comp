@@ -44,6 +44,12 @@ void main() {
     a.prev = vec4(a.pos.xyz, 0.0);
     a.dirs = vec4(0.0, 0.0, rand01(rng) * 6.2831, 0.0);
     uvec2 look = generateLook(rng);                  // modular appearance, fixed for the zombie's lifetime
+    // R20: a share runnerP.x of generated looks are runner zombies (equal mix of the 4 skins); own hash, so the other
+    // looks and positions stay exactly what they were
+    if (forcedLook.z == 0u && runnerP.x > 0.0) {
+        uint rr = pcgHash(i * 2654435761u + counts.w * 2246822519u + 0xA511E9B3u);
+        if (float(rr & 0x00FFFFFFu) / 16777216.0 < runnerP.x) look = runnerLook(look, rr >> 30);
+    }
     uint state = ST_WALK;
     float timer = 0.0;
     if (lookB.z > 0.5) { state = ST_DYING; timer = 9.0; a.pos.w = 1.0; }   // bench/test: spawn as a settling corpse

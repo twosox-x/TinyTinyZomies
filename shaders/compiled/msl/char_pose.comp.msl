@@ -75,9 +75,9 @@ struct PoseInput
     float flail;
 };
 
-struct CharCnt
+struct PoseLib
 {
-    uint cc[1];
+    float4 poseLib[1];
 };
 
 struct CharUniforms
@@ -87,6 +87,11 @@ struct CharUniforms
     uint4 ccfg;
     uint4 ccfg2;
     float4 eye;
+};
+
+struct CharCnt
+{
+    uint cc[1];
 };
 
 struct VisList
@@ -154,11 +159,6 @@ struct Corpses
     Corpse_1 corpses[1];
 };
 
-struct PoseLib
-{
-    float4 poseLib[1];
-};
-
 struct Agent_1
 {
     float4 pos;
@@ -200,50 +200,64 @@ struct SimUniforms
     float4 goreQ;
     float4 roamP;
     float4 roamQ;
+    float4 runnerP;
 };
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(64u, 1u, 1u);
 
-constant spvUnsafeArray<int, 10> _1347 = spvUnsafeArray<int, 10>({ 1, 0, 2, 3, 4, 5, 6, 7, 8, 9 });
-constant spvUnsafeArray<int, 10> _1355 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
-constant spvUnsafeArray<float3, 10> _1383 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<uint, 10> _1671 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _1678 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<int, 10> _2422 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<uint, 6> _2424 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 6> _2425 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 37> _2428 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
-constant spvUnsafeArray<uint, 7> _2430 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
-constant spvUnsafeArray<float3, 8> _2463 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
-constant spvUnsafeArray<float3, 9> _2491 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
-constant spvUnsafeArray<float3, 4> _2503 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
-constant spvUnsafeArray<float3, 6> _2517 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
-constant spvUnsafeArray<float3, 6> _2531 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
-constant spvUnsafeArray<float3, 3> _2540 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 5> _2548 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 3> _2554 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
-constant spvUnsafeArray<float3, 9> _2577 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
-constant spvUnsafeArray<uint, 4> _2583 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<int, 10> _1371 = spvUnsafeArray<int, 10>({ 1, 0, 2, 3, 4, 5, 6, 7, 8, 9 });
+constant spvUnsafeArray<int, 10> _1379 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
+constant spvUnsafeArray<float3, 10> _1407 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
+constant spvUnsafeArray<uint, 10> _1709 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _1716 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<uint, 4> _1827 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
+constant spvUnsafeArray<uint, 4> _1931 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
+constant spvUnsafeArray<int, 10> _2764 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<uint, 6> _2766 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 6> _2767 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 37> _2770 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<uint, 7> _2772 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
+constant spvUnsafeArray<float3, 8> _2805 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
+constant spvUnsafeArray<float3, 9> _2833 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
+constant spvUnsafeArray<float3, 4> _2845 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
+constant spvUnsafeArray<float3, 6> _2859 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
+constant spvUnsafeArray<float3, 6> _2873 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
+constant spvUnsafeArray<float3, 3> _2882 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 5> _2890 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 3> _2896 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
+constant spvUnsafeArray<float3, 9> _2919 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
+constant spvUnsafeArray<uint, 4> _2924 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<float3, 4> _2935 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
+constant spvUnsafeArray<float3, 4> _2945 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
+constant spvUnsafeArray<float3, 4> _2954 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
+constant spvUnsafeArray<float3, 5> _2959 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
+constant spvUnsafeArray<float, 4> _2963 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
 
 static inline __attribute__((always_inline))
 float gibDecay(thread const float& velW)
 {
-    float _1760;
+    float _1797;
     if (velW > 2.2000000476837158203125)
     {
-        _1760 = fast::clamp((velW - 2.25) * 2.0, 0.0, 1.0);
+        _1797 = fast::clamp((velW - 2.25) * 2.0, 0.0, 1.0);
     }
     else
     {
-        _1760 = 0.0;
+        _1797 = 0.0;
     }
-    return _1760;
+    return _1797;
 }
 
 static inline __attribute__((always_inline))
 float decayScale(thread const float& d)
 {
     return 1.0 - (0.699999988079071044921875 * d);
+}
+
+static inline __attribute__((always_inline))
+bool isRunner(thread const uint& lookY)
+{
+    return ((lookY >> uint(27)) & 7u) == 7u;
 }
 
 static inline __attribute__((always_inline))
@@ -255,73 +269,78 @@ uint lookBits(thread const uint& w, thread const uint& lo, thread const uint& n)
 static inline __attribute__((always_inline))
 uint slotModule(thread const uint& lx, thread const uint& ly, thread const uint& slot)
 {
+    uint param = ly;
+    if (isRunner(param))
+    {
+        return 0u;
+    }
     if (slot == 0u)
     {
-        uint param = lx;
-        uint param_1 = 8u;
-        uint param_2 = 3u;
-        return lookBits(param, param_1, param_2);
+        uint param_1 = lx;
+        uint param_2 = 8u;
+        uint param_3 = 3u;
+        return lookBits(param_1, param_2, param_3);
     }
     if (slot == 1u)
     {
-        uint param_3 = lx;
-        uint param_4 = 11u;
-        uint param_5 = 3u;
-        return lookBits(param_3, param_4, param_5);
+        uint param_4 = lx;
+        uint param_5 = 11u;
+        uint param_6 = 3u;
+        return lookBits(param_4, param_5, param_6);
     }
     if (slot == 2u)
     {
-        uint param_6 = lx;
-        uint param_7 = 14u;
-        uint param_8 = 3u;
-        return lookBits(param_6, param_7, param_8);
+        uint param_7 = lx;
+        uint param_8 = 14u;
+        uint param_9 = 3u;
+        return lookBits(param_7, param_8, param_9);
     }
     if (slot == 3u)
     {
-        uint param_9 = lx;
-        uint param_10 = 20u;
-        uint param_11 = 3u;
-        return lookBits(param_9, param_10, param_11);
+        uint param_10 = lx;
+        uint param_11 = 20u;
+        uint param_12 = 3u;
+        return lookBits(param_10, param_11, param_12);
     }
     if (slot == 4u)
     {
-        uint param_12 = lx;
-        uint param_13 = 17u;
-        uint param_14 = 3u;
-        return lookBits(param_12, param_13, param_14);
+        uint param_13 = lx;
+        uint param_14 = 17u;
+        uint param_15 = 3u;
+        return lookBits(param_13, param_14, param_15);
     }
     if (slot == 5u)
     {
-        uint param_15 = lx;
-        uint param_16 = 23u;
-        uint param_17 = 3u;
-        return lookBits(param_15, param_16, param_17);
+        uint param_16 = lx;
+        uint param_17 = 23u;
+        uint param_18 = 3u;
+        return lookBits(param_16, param_17, param_18);
     }
     if (slot == 6u)
     {
-        uint param_18 = lx;
-        uint param_19 = 26u;
-        uint param_20 = 3u;
-        return lookBits(param_18, param_19, param_20);
+        uint param_19 = lx;
+        uint param_20 = 26u;
+        uint param_21 = 3u;
+        return lookBits(param_19, param_20, param_21);
     }
     if (slot == 7u)
     {
-        uint param_21 = ly;
-        uint param_22 = 0u;
-        uint param_23 = 3u;
-        return lookBits(param_21, param_22, param_23);
+        uint param_22 = ly;
+        uint param_23 = 0u;
+        uint param_24 = 3u;
+        return lookBits(param_22, param_23, param_24);
     }
     if (slot == 8u)
     {
-        uint param_24 = lx;
-        uint param_25 = 29u;
-        uint param_26 = 3u;
-        return lookBits(param_24, param_25, param_26);
+        uint param_25 = lx;
+        uint param_26 = 29u;
+        uint param_27 = 3u;
+        return lookBits(param_25, param_26, param_27);
     }
-    uint param_27 = ly;
-    uint param_28 = 3u;
+    uint param_28 = ly;
     uint param_29 = 3u;
-    return lookBits(param_27, param_28, param_29);
+    uint param_30 = 3u;
+    return lookBits(param_28, param_29, param_30);
 }
 
 static inline __attribute__((always_inline))
@@ -342,66 +361,71 @@ uint lookSeedVar(thread const uint& lx, thread const uint& ly)
 static inline __attribute__((always_inline))
 uint meshIdForSev(thread const uint& lx, thread const uint& ly, thread const uint& slot, thread const uint& severed)
 {
-    uint param = lx;
-    uint param_1 = ly;
-    uint param_2 = slot;
-    uint m = slotModule(param, param_1, param_2);
+    uint param = ly;
+    if (isRunner(param))
+    {
+        return 2277u + slot;
+    }
+    uint param_1 = lx;
+    uint param_2 = ly;
+    uint param_3 = slot;
+    uint m = slotModule(param_1, param_2, param_3);
     uint stump = 0u;
     if (slot == 2u)
     {
-        uint param_3 = lx;
-        uint param_4 = ly;
-        uint param_5 = 3u;
-        bool _1599 = slotModule(param_3, param_4, param_5) == 5u;
-        bool _1606;
-        if (!_1599)
+        uint param_4 = lx;
+        uint param_5 = ly;
+        uint param_6 = 3u;
+        bool _1637 = slotModule(param_4, param_5, param_6) == 5u;
+        bool _1644;
+        if (!_1637)
         {
-            _1606 = (severed & 8u) != 0u;
+            _1644 = (severed & 8u) != 0u;
         }
         else
         {
-            _1606 = _1599;
+            _1644 = _1637;
         }
-        stump = uint(_1606);
+        stump = uint(_1644);
     }
     if (slot == 4u)
     {
-        uint param_6 = lx;
-        uint param_7 = ly;
-        uint param_8 = 5u;
-        bool _1618 = slotModule(param_6, param_7, param_8) == 5u;
-        bool _1626;
-        if (!_1618)
+        uint param_7 = lx;
+        uint param_8 = ly;
+        uint param_9 = 5u;
+        bool _1656 = slotModule(param_7, param_8, param_9) == 5u;
+        bool _1664;
+        if (!_1656)
         {
-            _1626 = (severed & 32u) != 0u;
+            _1664 = (severed & 32u) != 0u;
         }
         else
         {
-            _1626 = _1618;
+            _1664 = _1656;
         }
-        stump = uint(_1626);
+        stump = uint(_1664);
     }
-    uint param_9 = ly;
-    uint param_10 = 6u;
-    uint param_11 = 2u;
-    uint tier = lookBits(param_9, param_10, param_11);
-    uint param_12 = ly;
-    uint param_13 = 8u;
-    uint param_14 = 2u;
-    uint decay = lookBits(param_12, param_13, param_14);
-    uint _1643;
+    uint param_10 = ly;
+    uint param_11 = 6u;
+    uint param_12 = 2u;
+    uint tier = lookBits(param_10, param_11, param_12);
+    uint param_13 = ly;
+    uint param_14 = 8u;
+    uint param_15 = 2u;
+    uint decay = lookBits(param_13, param_14, param_15);
+    uint _1681;
     if (tier == 0u)
     {
-        _1643 = 0u;
+        _1681 = 0u;
     }
     else
     {
-        uint param_15 = lx;
-        uint param_16 = ly;
-        _1643 = ((1u + ((tier - 1u) * 16u)) + (decay * 4u)) + lookSeedVar(param_15, param_16);
+        uint param_16 = lx;
+        uint param_17 = ly;
+        _1681 = ((1u + ((tier - 1u) * 16u)) + (decay * 4u)) + lookSeedVar(param_16, param_17);
     }
-    uint deco = _1643;
-    return (_1671[slot] + (((m * _1678[slot]) + stump) * 33u)) + deco;
+    uint deco = _1681;
+    return (_1709[slot] + (((m * _1716[slot]) + stump) * 33u)) + deco;
 }
 
 static inline __attribute__((always_inline))
@@ -484,48 +508,274 @@ float agentVary(thread const Agent& a)
 }
 
 static inline __attribute__((always_inline))
+float4 rclipAt(thread const uint& clip, thread const uint& frame, thread const uint& k, device PoseLib& _1822)
+{
+    return _1822.poseLib[(1280u + ((_1827[clip] + frame) * 12u)) + k];
+}
+
+static inline __attribute__((always_inline))
+float4 qaxis(thread const float3& axis, thread const float& a)
+{
+    return float4(axis * sin(0.5 * a), cos(0.5 * a));
+}
+
+static inline __attribute__((always_inline))
+float4 qmul(thread const float4& a, thread const float4& b)
+{
+    return float4(((b.xyz * a.w) + (a.xyz * b.w)) + cross(a.xyz, b.xyz), (a.w * b.w) - dot(a.xyz, b.xyz));
+}
+
+static inline __attribute__((always_inline))
+float3 qrot(thread const float4& q, thread const float3& v)
+{
+    float3 t = cross(q.xyz, v) * 2.0;
+    return (v + (t * q.w)) + cross(q.xyz, t);
+}
+
+static inline __attribute__((always_inline))
+float4 qeulerXYZ(thread const float3& e)
+{
+    float3 param = float3(1.0, 0.0, 0.0);
+    float param_1 = e.x;
+    float3 param_2 = float3(0.0, 1.0, 0.0);
+    float param_3 = e.y;
+    float4 param_4 = qaxis(param, param_1);
+    float4 param_5 = qaxis(param_2, param_3);
+    float3 param_6 = float3(0.0, 0.0, 1.0);
+    float param_7 = e.z;
+    float4 param_8 = qmul(param_4, param_5);
+    float4 param_9 = qaxis(param_6, param_7);
+    return qmul(param_8, param_9);
+}
+
+static inline __attribute__((always_inline))
+void evaluatePose(thread const spvUnsafeArray<float3, 10>& E, thread const float& bob, thread const float& tilt, thread const float& roll, thread const float& prone, thread float& lift, thread const float& scale, thread spvUnsafeArray<float4, 10>& q, thread spvUnsafeArray<float3, 10>& t)
+{
+    float3 c = float3(0.0, 9.0, 0.0);
+    float3 param = float3(1.0, 0.0, 0.0);
+    float param_1 = tilt;
+    float3 param_2 = float3(0.0, 0.0, 1.0);
+    float param_3 = roll;
+    float4 param_4 = qaxis(param, param_1);
+    float4 param_5 = qaxis(param_2, param_3);
+    float4 qb = qmul(param_4, param_5);
+    lift += ((0.12999999523162841796875 * (1.0 - cos(roll))) * prone);
+    float4 param_6 = qb;
+    float3 param_7 = c;
+    float3 tb = (((-qrot(param_6, param_7)) + mix(c, float3(0.0, 1.7999999523162841796875, 0.0), float3(prone))) * scale) + float3(0.0, lift, 0.0);
+    float3 _1387;
+    for (int n = 0; n < 10; n++)
+    {
+        int i = _1371[n];
+        int par = _1379[i];
+        if (par < 0)
+        {
+            _1387 = _1407[i];
+        }
+        else
+        {
+            _1387 = _1407[i] - _1407[par];
+        }
+        float3 local = _1387;
+        if (i == 1)
+        {
+            local.y += bob;
+        }
+        float3 param_8 = E[i];
+        float4 ql = qeulerXYZ(param_8);
+        if (par < 0)
+        {
+            float4 param_9 = qb;
+            float4 param_10 = ql;
+            q[i] = qmul(param_9, param_10);
+            float4 param_11 = qb;
+            float3 param_12 = local * scale;
+            t[i] = tb + qrot(param_11, param_12);
+        }
+        else
+        {
+            float4 param_13 = q[par];
+            float4 param_14 = ql;
+            q[i] = qmul(param_13, param_14);
+            float4 param_15 = q[par];
+            float3 param_16 = local * scale;
+            t[i] = t[par] + qrot(param_15, param_16);
+        }
+    }
+}
+
+static inline __attribute__((always_inline))
+bool runnerClipPose(thread const Agent& a, thread spvUnsafeArray<float4, 10>& q, thread spvUnsafeArray<float3, 10>& t, device PoseLib& _1822, constant CharUniforms& _1910)
+{
+    uint st = a.info.x & 255u;
+    float spd = length(a.vel.xz);
+    float prone = a.pos.w;
+    uint clip;
+    float ct;
+    if (st == 3u)
+    {
+        if (abs(a.vel.y) > 1.5)
+        {
+            return false;
+        }
+        clip = 2u;
+        ct = fast::max(a.dirs.w, 0.0);
+    }
+    else
+    {
+        if ((st != 0u) || (prone > 0.5))
+        {
+            return false;
+        }
+        else
+        {
+            if (a.dirs.w > 0.0)
+            {
+                clip = 1u;
+                ct = a.dirs.w;
+            }
+            else
+            {
+                if (spd >= 2.0)
+                {
+                    clip = 0u;
+                    ct = a.vel.w / 21.159999847412109375;
+                }
+                else
+                {
+                    if (spd < 0.300000011920928955078125)
+                    {
+                        clip = 3u;
+                        Agent param = a;
+                        ct = _1910.cparams.y + (agentVary(param) * 2.400000095367431640625);
+                    }
+                    else
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    bool loop = (clip == 0u) || (clip == 3u);
+    uint n = _1931[clip];
+    float fr = ct * 30.0;
+    uint f0;
+    uint f1;
+    float w;
+    if (loop)
+    {
+        fr = mod(fr, float(n));
+        f0 = uint(fr) % n;
+        f1 = (f0 + 1u) % n;
+        w = fract(fr);
+    }
+    else
+    {
+        fr = fast::clamp(fr, 0.0, float(n - 1u));
+        f0 = min(uint(fr), (n - 1u));
+        f1 = min((f0 + 1u), (n - 1u));
+        w = fr - float(f0);
+    }
+    spvUnsafeArray<float3, 10> E;
+    for (uint s = 0u; s < 10u; s++)
+    {
+        uint param_1 = clip;
+        uint param_2 = f0;
+        uint param_3 = s;
+        uint param_4 = clip;
+        uint param_5 = f1;
+        uint param_6 = s;
+        E[s] = mix(rclipAt(param_1, param_2, param_3, _1822).xyz, rclipAt(param_4, param_5, param_6, _1822).xyz, float3(w));
+    }
+    uint param_7 = clip;
+    uint param_8 = f0;
+    uint param_9 = 10u;
+    uint param_10 = clip;
+    uint param_11 = f1;
+    uint param_12 = 10u;
+    float3 rp = mix(rclipAt(param_7, param_8, param_9, _1822).xyz, rclipAt(param_10, param_11, param_12, _1822).xyz, float3(w));
+    uint param_13 = clip;
+    uint param_14 = f0;
+    uint param_15 = 11u;
+    uint param_16 = clip;
+    uint param_17 = f1;
+    uint param_18 = 11u;
+    float3 rr = mix(rclipAt(param_13, param_14, param_15, _1822).xyz, rclipAt(param_16, param_17, param_18, _1822).xyz, float3(w));
+    if (clip == 2u)
+    {
+        rp.x = 0.0;
+        rp.z = 0.0;
+    }
+    spvUnsafeArray<float3, 10> param_19 = E;
+    float param_20 = 0.0;
+    float param_21 = 0.0;
+    float param_22 = 0.0;
+    float param_23 = 0.0;
+    float param_24 = 0.0;
+    float param_25 = _1910.cparams.x;
+    spvUnsafeArray<float4, 10> param_26;
+    spvUnsafeArray<float3, 10> param_27;
+    evaluatePose(param_19, param_20, param_21, param_22, param_23, param_24, param_25, param_26, param_27);
+    spvUnsafeArray<float4, 10> ql = param_26;
+    spvUnsafeArray<float3, 10> tl = param_27;
+    float3 param_28 = rr;
+    float4 qr = qeulerXYZ(param_28);
+    for (uint s_1 = 0u; s_1 < 10u; s_1++)
+    {
+        float4 param_29 = qr;
+        float4 param_30 = ql[s_1];
+        q[s_1] = qmul(param_29, param_30);
+        float4 param_31 = qr;
+        float3 param_32 = tl[s_1];
+        t[s_1] = rp + qrot(param_31, param_32);
+    }
+    return true;
+}
+
+static inline __attribute__((always_inline))
 void poseTumble(thread PoseInput& p, thread const float4& dirs, thread const float3& vel)
 {
-    bool _336 = p.state == 2u;
-    bool _343;
-    if (!_336)
+    bool _360 = p.state == 2u;
+    bool _367;
+    if (!_360)
     {
-        _343 = p.state == 3u;
+        _367 = p.state == 3u;
     }
     else
     {
-        _343 = _336;
+        _367 = _360;
     }
-    bool tumbling = _343;
-    bool _351;
+    bool tumbling = _367;
+    bool _375;
     if (tumbling)
     {
-        _351 = p.state == 3u;
+        _375 = p.state == 3u;
     }
     else
     {
-        _351 = tumbling;
+        _375 = tumbling;
     }
-    float _352;
-    if (_351)
+    float _376;
+    if (_375)
     {
-        _352 = dirs.x;
+        _376 = dirs.x;
     }
     else
     {
-        _352 = 0.0;
+        _376 = 0.0;
     }
-    p.roll = _352;
-    float _362;
+    p.roll = _376;
+    float _386;
     if (tumbling)
     {
-        _362 = smoothstep(0.800000011920928955078125, 3.5, length(vel));
+        _386 = smoothstep(0.800000011920928955078125, 3.5, length(vel));
     }
     else
     {
-        _362 = 0.0;
+        _386 = 0.0;
     }
-    p.flail = _362;
+    p.flail = _386;
 }
 
 static inline __attribute__((always_inline))
@@ -564,32 +814,32 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
     float wFlail = 0.0;
     if (anim == 0u)
     {
-        bool _429 = p.state == 2u;
-        bool _436;
-        if (!_429)
+        bool _453 = p.state == 2u;
+        bool _460;
+        if (!_453)
         {
-            _436 = p.state == 3u;
+            _460 = p.state == 3u;
         }
         else
         {
-            _436 = _429;
+            _460 = _453;
         }
-        if (_436)
+        if (_460)
         {
             wFlail = 1.0;
         }
         else
         {
-            float _443;
+            float _467;
             if (p.state == 1u)
             {
-                _443 = 1.0;
+                _467 = 1.0;
             }
             else
             {
-                _443 = smoothstep(0.3499999940395355224609375, 0.89999997615814208984375, p.prone);
+                _467 = smoothstep(0.3499999940395355224609375, 0.89999997615814208984375, p.prone);
             }
-            wClimb = _443;
+            wClimb = _467;
             wWalk = smoothstep(0.119999997317790985107421875, 0.60000002384185791015625, p.speed);
             wReach = (1.0 - wWalk) * smoothstep(0.20000000298023223876953125, 0.550000011920928955078125, p.blocked);
             wIdle = (1.0 - wWalk) - wReach;
@@ -630,16 +880,16 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
     float upright = 1.0 - wClimb;
     if (wWalk > 0.0)
     {
-        float _502;
+        float _526;
         if (anim == 2u)
         {
-            _502 = ((p.time * 4.599999904632568359375) * (0.85000002384185791015625 + (0.300000011920928955078125 * p.vary))) + (p.vary * 20.0);
+            _526 = ((p.time * 4.599999904632568359375) * (0.85000002384185791015625 + (0.300000011920928955078125 * p.vary))) + (p.vary * 20.0);
         }
         else
         {
-            _502 = p.phase;
+            _526 = p.phase;
         }
-        float ph = _502;
+        float ph = _526;
         float k = wWalk * upright;
         E[6].x += ((k * sin(ph)) * 0.5);
         E[8].x += ((k * (-sin(ph))) * 0.5);
@@ -696,16 +946,16 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
     }
     if (wClimb > 0.0)
     {
-        float _969;
+        float _993;
         if (anim == 4u)
         {
-            _969 = (p.time * 9.0) + (p.vary * 20.0);
+            _993 = (p.time * 9.0) + (p.vary * 20.0);
         }
         else
         {
-            _969 = p.phase;
+            _993 = p.phase;
         }
-        float ph_3 = _969;
+        float ph_3 = _993;
         float k_3 = wClimb;
         E[2].x += (k_3 * ((-2.599999904632568359375) + (0.5 * sin(ph_3))));
         E[4].x += (k_3 * ((-2.599999904632568359375) + (0.5 * sin(ph_3 + 3.1415927410125732421875))));
@@ -722,16 +972,16 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
     if (wFlail > 0.0)
     {
         float ft = (p.time * (3.099999904632568359375 + (p.vary * 2.0))) + (p.vary * 30.0);
-        float _1116;
+        float _1140;
         if (anim == 0u)
         {
-            _1116 = p.flail;
+            _1140 = p.flail;
         }
         else
         {
-            _1116 = 1.0;
+            _1140 = 1.0;
         }
-        float fk = _1116;
+        float fk = _1140;
         E[2] = float3((-2.599999904632568359375) + (1.10000002384185791015625 * sin(ft + 2.0)), 0.0, 0.5 + (0.300000011920928955078125 * sin(ft * 1.7000000476837158203125)));
         E[4] = float3((-2.599999904632568359375) + (1.10000002384185791015625 * sin(ft - 2.0)), 0.0, -(0.5 + (0.300000011920928955078125 * sin((ft * 1.7000000476837158203125) + 1.0))));
         E[3] = float3((-0.60000002384185791015625) * fast::max(0.0, sin((ft * 1.2999999523162841796875) + 1.0)), 0.0, 0.0);
@@ -743,8 +993,8 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
         E[0] = float3(0.300000011920928955078125 * sin(ft * 0.60000002384185791015625), 0.0, 0.0);
         E[1] = float3(0.0, 0.0, 0.20000000298023223876953125 * sin(ft * 0.800000011920928955078125));
         float sgn = (p.vary > 0.5) ? 1.0 : (-1.0);
-        spvUnsafeArray<float3, 10> _1239 = spvUnsafeArray<float3, 10>({ float3(0.300000011920928955078125, 0.0, 0.25 * sgn), float3(0.0), float3((-2.599999904632568359375) + (0.4000000059604644775390625 * p.vary), 0.0, 0.449999988079071044921875), float3(-0.300000011920928955078125, 0.0, 0.0), float3((-2.75) + (0.300000011920928955078125 * p.vary), 0.0, -0.4000000059604644775390625), float3(-0.20000000298023223876953125, 0.0, 0.0), float3(-0.100000001490116119384765625, 0.0, 0.300000011920928955078125), float3(0.300000011920928955078125, 0.0, 0.0), float3(-0.1500000059604644775390625, 0.0, -0.319999992847442626953125), float3(0.25, 0.0, 0.0) });
-        spvUnsafeArray<float3, 10> L = _1239;
+        spvUnsafeArray<float3, 10> _1263 = spvUnsafeArray<float3, 10>({ float3(0.300000011920928955078125, 0.0, 0.25 * sgn), float3(0.0), float3((-2.599999904632568359375) + (0.4000000059604644775390625 * p.vary), 0.0, 0.449999988079071044921875), float3(-0.300000011920928955078125, 0.0, 0.0), float3((-2.75) + (0.300000011920928955078125 * p.vary), 0.0, -0.4000000059604644775390625), float3(-0.20000000298023223876953125, 0.0, 0.0), float3(-0.100000001490116119384765625, 0.0, 0.300000011920928955078125), float3(0.300000011920928955078125, 0.0, 0.0), float3(-0.1500000059604644775390625, 0.0, -0.319999992847442626953125), float3(0.25, 0.0, 0.0) });
+        spvUnsafeArray<float3, 10> L = _1263;
         for (int i_1 = 0; i_1 < 10; i_1++)
         {
             E[i_1] = mix(L[i_1], E[i_1], float3(fk));
@@ -757,142 +1007,51 @@ void animTargets(thread const PoseInput& p, thread spvUnsafeArray<float3, 10>& E
     }
     else
     {
-        bool _1284 = anim == 0u;
-        bool _1290;
-        if (_1284)
+        bool _1308 = anim == 0u;
+        bool _1314;
+        if (_1308)
         {
-            _1290 = p.state == 3u;
+            _1314 = p.state == 3u;
         }
         else
         {
-            _1290 = _1284;
+            _1314 = _1308;
         }
-        if (_1290)
+        if (_1314)
         {
             roll = p.roll;
         }
     }
 }
 
-static inline __attribute__((always_inline))
-float4 qaxis(thread const float3& axis, thread const float& a)
-{
-    return float4(axis * sin(0.5 * a), cos(0.5 * a));
-}
-
-static inline __attribute__((always_inline))
-float4 qmul(thread const float4& a, thread const float4& b)
-{
-    return float4(((b.xyz * a.w) + (a.xyz * b.w)) + cross(a.xyz, b.xyz), (a.w * b.w) - dot(a.xyz, b.xyz));
-}
-
-static inline __attribute__((always_inline))
-float3 qrot(thread const float4& q, thread const float3& v)
-{
-    float3 t = cross(q.xyz, v) * 2.0;
-    return (v + (t * q.w)) + cross(q.xyz, t);
-}
-
-static inline __attribute__((always_inline))
-float4 qeulerXYZ(thread const float3& e)
-{
-    float3 param = float3(1.0, 0.0, 0.0);
-    float param_1 = e.x;
-    float3 param_2 = float3(0.0, 1.0, 0.0);
-    float param_3 = e.y;
-    float4 param_4 = qaxis(param, param_1);
-    float4 param_5 = qaxis(param_2, param_3);
-    float3 param_6 = float3(0.0, 0.0, 1.0);
-    float param_7 = e.z;
-    float4 param_8 = qmul(param_4, param_5);
-    float4 param_9 = qaxis(param_6, param_7);
-    return qmul(param_8, param_9);
-}
-
-static inline __attribute__((always_inline))
-void evaluatePose(thread const spvUnsafeArray<float3, 10>& E, thread const float& bob, thread const float& tilt, thread const float& roll, thread const float& prone, thread float& lift, thread const float& scale, thread spvUnsafeArray<float4, 10>& q, thread spvUnsafeArray<float3, 10>& t)
-{
-    float3 c = float3(0.0, 9.0, 0.0);
-    float3 param = float3(1.0, 0.0, 0.0);
-    float param_1 = tilt;
-    float3 param_2 = float3(0.0, 0.0, 1.0);
-    float param_3 = roll;
-    float4 param_4 = qaxis(param, param_1);
-    float4 param_5 = qaxis(param_2, param_3);
-    float4 qb = qmul(param_4, param_5);
-    lift += ((0.12999999523162841796875 * (1.0 - cos(roll))) * prone);
-    float4 param_6 = qb;
-    float3 param_7 = c;
-    float3 tb = (((-qrot(param_6, param_7)) + mix(c, float3(0.0, 1.7999999523162841796875, 0.0), float3(prone))) * scale) + float3(0.0, lift, 0.0);
-    float3 _1363;
-    for (int n = 0; n < 10; n++)
-    {
-        int i = _1347[n];
-        int par = _1355[i];
-        if (par < 0)
-        {
-            _1363 = _1383[i];
-        }
-        else
-        {
-            _1363 = _1383[i] - _1383[par];
-        }
-        float3 local = _1363;
-        if (i == 1)
-        {
-            local.y += bob;
-        }
-        float3 param_8 = E[i];
-        float4 ql = qeulerXYZ(param_8);
-        if (par < 0)
-        {
-            float4 param_9 = qb;
-            float4 param_10 = ql;
-            q[i] = qmul(param_9, param_10);
-            float4 param_11 = qb;
-            float3 param_12 = local * scale;
-            t[i] = tb + qrot(param_11, param_12);
-        }
-        else
-        {
-            float4 param_13 = q[par];
-            float4 param_14 = ql;
-            q[i] = qmul(param_13, param_14);
-            float4 param_15 = q[par];
-            float3 param_16 = local * scale;
-            t[i] = t[par] + qrot(param_15, param_16);
-        }
-    }
-}
-
-kernel void main0(constant CharUniforms& _1800 [[buffer(0)]], device Agents& _2088 [[buffer(1)]], device Corpses& _2004 [[buffer(2)]], device VisList& _1812 [[buffer(3)]], device SegLocal& _1878 [[buffer(4)]], device PoseLib& _2059 [[buffer(5)]], device CharCnt& _1793 [[buffer(6)]], device Gibs& _1847 [[buffer(7)]], device SegInsts& _1975 [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant CharUniforms& _1910 [[buffer(0)]], device Agents& _2405 [[buffer(1)]], device Corpses& _2325 [[buffer(2)]], device VisList& _2136 [[buffer(3)]], device SegLocal& _2202 [[buffer(4)]], device PoseLib& _1822 [[buffer(5)]], device CharCnt& _2121 [[buffer(6)]], device Gibs& _2171 [[buffer(7)]], device SegInsts& _2297 [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    if (i >= min(_1793.cc[0], _1800.ccfg.y))
+    if (i >= min(_2121.cc[0], _1910.ccfg.y))
     {
         return;
     }
-    uint ref = _1812.visList[i];
+    uint ref = _2136.visList[i];
     bool corpse = (ref & 2147483648u) != 0u;
     bool gib = (ref & 1073741824u) != 0u;
     uint idx = ref & 1073741823u;
     uint sev = 0u;
     uint blood = 0u;
     float decayD = 0.0;
-    bool poseVS = (_1800.ccfg.w & 2u) != 0u;
+    bool poseVS = (_1910.ccfg.w & 2u) != 0u;
     uint lx;
     uint ly;
     if (gib)
     {
         Gib g;
-        g.pos = _1847.gibs[idx].pos;
-        g.vel = _1847.gibs[idx].vel;
-        g.rot = _1847.gibs[idx].rot;
-        g.info = _1847.gibs[idx].info;
+        g.pos = _2171.gibs[idx].pos;
+        g.vel = _2171.gibs[idx].vel;
+        g.rot = _2171.gibs[idx].rot;
+        g.info = _2171.gibs[idx].info;
         uint s = g.info.x & 15u;
         lx = g.info.x & 4294967040u;
         ly = g.info.y;
-        uint sl = _1878.segLocal[(i * 10u) + s];
+        uint sl = _2202.segLocal[(i * 10u) + s];
         if (sl == 4294967295u)
         {
             return;
@@ -918,10 +1077,10 @@ kernel void main0(constant CharUniforms& _1800 [[buffer(0)]], device Agents& _20
         o.a = uint4(as_type<uint>(half2(qw.xy)), as_type<uint>(half2(qw.zw)), (meshIdForSev(param_2, param_3, param_4, param_5) | (s << uint(12))) | (sevG << uint(16)), appearanceWordGore(param_6, param_7, param_8, param_9));
         float param_10 = dg;
         o.b = float4(g.pos.xyz - float3(0.0, decaySink(param_10), 0.0), as_type<float>(ref));
-        uint _1980 = _1793.cc[32u + (sl >> uint(24))];
-        uint _1983 = _1980 + (sl & 16777215u);
-        _1975.segs[_1983].a = o.a;
-        _1975.segs[_1983].b = o.b;
+        uint _2302 = _2121.cc[32u + (sl >> uint(24))];
+        uint _2305 = _2302 + (sl & 16777215u);
+        _2297.segs[_2305].a = o.a;
+        _2297.segs[_2305].b = o.b;
         return;
     }
     float3 pos;
@@ -931,8 +1090,8 @@ kernel void main0(constant CharUniforms& _1800 [[buffer(0)]], device Agents& _20
     if (corpse)
     {
         Corpse c;
-        c.pos = _2004.corpses[idx].pos;
-        c.info = _2004.corpses[idx].info;
+        c.pos = _2325.corpses[idx].pos;
+        c.info = _2325.corpses[idx].info;
         lx = c.info.x;
         ly = c.info.y;
         pos = c.pos.xyz;
@@ -948,19 +1107,19 @@ kernel void main0(constant CharUniforms& _1800 [[buffer(0)]], device Agents& _20
         {
             for (uint s_1 = 0u; s_1 < 10u; s_1++)
             {
-                q[s_1] = _2059.poseLib[((k * 10u) + s_1) * 2u];
-                t[s_1] = _2059.poseLib[(((k * 10u) + s_1) * 2u) + 1u].xyz;
+                q[s_1] = _1822.poseLib[((k * 10u) + s_1) * 2u];
+                t[s_1] = _1822.poseLib[(((k * 10u) + s_1) * 2u) + 1u].xyz;
             }
         }
     }
     else
     {
         Agent a;
-        a.pos = _2088.agents[idx].pos;
-        a.vel = _2088.agents[idx].vel;
-        a.prev = _2088.agents[idx].prev;
-        a.dirs = _2088.agents[idx].dirs;
-        a.info = _2088.agents[idx].info;
+        a.pos = _2405.agents[idx].pos;
+        a.vel = _2405.agents[idx].vel;
+        a.prev = _2405.agents[idx].prev;
+        a.dirs = _2405.agents[idx].dirs;
+        a.info = _2405.agents[idx].info;
         lx = a.info.x & 4294967040u;
         ly = a.info.y;
         pos = a.pos.xyz;
@@ -969,148 +1128,189 @@ kernel void main0(constant CharUniforms& _1800 [[buffer(0)]], device Agents& _20
         sev = agentSevered(param_14);
         uint param_15 = a.info.z;
         blood = agentBlood(param_15);
-        bool _2122 = !poseVS;
-        bool _2128;
-        if (_2122)
+        bool _2439 = !poseVS;
+        bool _2445;
+        if (_2439)
         {
-            _2128 = _1800.ccfg2.x == 7u;
+            _2445 = _1910.ccfg2.x == 7u;
         }
         else
         {
-            _2128 = _2122;
+            _2445 = _2439;
         }
-        if (_2128)
+        if (_2445)
         {
             uint param_16 = a.info.y;
             uint k_1 = pcgHash(param_16) % 64u;
             for (uint s_2 = 0u; s_2 < 10u; s_2++)
             {
-                q[s_2] = _2059.poseLib[((k_1 * 10u) + s_2) * 2u];
-                t[s_2] = _2059.poseLib[(((k_1 * 10u) + s_2) * 2u) + 1u].xyz;
+                q[s_2] = _1822.poseLib[((k_1 * 10u) + s_2) * 2u];
+                t[s_2] = _1822.poseLib[(((k_1 * 10u) + s_2) * 2u) + 1u].xyz;
             }
         }
         else
         {
-            if (!poseVS)
+            bool _2486 = !poseVS;
+            bool _2492;
+            if (_2486)
             {
-                PoseInput p;
-                p.anim = _1800.ccfg2.x;
-                p.state = a.info.x & 255u;
-                p.speed = length(a.vel.xz);
-                p.phase = a.vel.w;
-                p.prone = fast::clamp(a.pos.w, 0.0, 1.0);
-                p.blocked = a.prev.w;
-                p.timer = a.dirs.w;
-                Agent param_17 = a;
-                p.vary = agentVary(param_17);
-                p.time = _1800.cparams.y;
-                PoseInput param_18 = p;
-                float4 param_19 = a.dirs;
-                float3 param_20 = a.vel.xyz;
-                poseTumble(param_18, param_19, param_20);
-                p = param_18;
-                PoseInput param_21 = p;
-                applyForcedPosture(param_21);
-                p = param_21;
-                PoseInput param_22 = p;
-                spvUnsafeArray<float3, 10> param_23;
-                float param_24;
-                float param_25;
-                float param_26;
-                animTargets(param_22, param_23, param_24, param_25, param_26);
-                spvUnsafeArray<float3, 10> E = param_23;
-                float bob = param_24;
-                float tilt = param_25;
-                float roll = param_26;
-                spvUnsafeArray<float3, 10> param_27 = E;
-                float param_28 = bob;
-                float param_29 = tilt;
-                float param_30 = roll;
-                float param_31 = p.prone;
-                float param_32 = 0.0;
-                float param_33 = _1800.cparams.x;
-                spvUnsafeArray<float4, 10> param_34;
-                spvUnsafeArray<float3, 10> param_35;
-                evaluatePose(param_27, param_28, param_29, param_30, param_31, param_32, param_33, param_34, param_35);
-                q = param_34;
-                t = param_35;
+                _2492 = _1910.ccfg2.x == 0u;
+            }
+            else
+            {
+                _2492 = _2486;
+            }
+            bool _2499;
+            if (_2492)
+            {
+                uint param_17 = a.info.y;
+                _2499 = isRunner(param_17);
+            }
+            else
+            {
+                _2499 = _2492;
+            }
+            bool _2509;
+            if (_2499)
+            {
+                Agent param_18 = a;
+                spvUnsafeArray<float4, 10> param_19;
+                spvUnsafeArray<float3, 10> param_20;
+                bool _2506 = runnerClipPose(param_18, param_19, param_20, _1822, _1910);
+                q = param_19;
+                t = param_20;
+                _2509 = _2506;
+            }
+            else
+            {
+                _2509 = _2499;
+            }
+            if (_2509)
+            {
+            }
+            else
+            {
+                if (!poseVS)
+                {
+                    PoseInput p;
+                    p.anim = _1910.ccfg2.x;
+                    p.state = a.info.x & 255u;
+                    p.speed = length(a.vel.xz);
+                    p.phase = a.vel.w;
+                    p.prone = fast::clamp(a.pos.w, 0.0, 1.0);
+                    p.blocked = a.prev.w;
+                    p.timer = a.dirs.w;
+                    Agent param_21 = a;
+                    p.vary = agentVary(param_21);
+                    p.time = _1910.cparams.y;
+                    PoseInput param_22 = p;
+                    float4 param_23 = a.dirs;
+                    float3 param_24 = a.vel.xyz;
+                    poseTumble(param_22, param_23, param_24);
+                    p = param_22;
+                    PoseInput param_25 = p;
+                    applyForcedPosture(param_25);
+                    p = param_25;
+                    PoseInput param_26 = p;
+                    spvUnsafeArray<float3, 10> param_27;
+                    float param_28;
+                    float param_29;
+                    float param_30;
+                    animTargets(param_26, param_27, param_28, param_29, param_30);
+                    spvUnsafeArray<float3, 10> E = param_27;
+                    float bob = param_28;
+                    float tilt = param_29;
+                    float roll = param_30;
+                    spvUnsafeArray<float3, 10> param_31 = E;
+                    float param_32 = bob;
+                    float param_33 = tilt;
+                    float param_34 = roll;
+                    float param_35 = p.prone;
+                    float param_36 = 0.0;
+                    float param_37 = _1910.cparams.x;
+                    spvUnsafeArray<float4, 10> param_38;
+                    spvUnsafeArray<float3, 10> param_39;
+                    evaluatePose(param_31, param_32, param_33, param_34, param_35, param_36, param_37, param_38, param_39);
+                    q = param_38;
+                    t = param_39;
+                }
             }
         }
     }
-    float3 param_36 = float3(0.0, 1.0, 0.0);
-    float param_37 = yaw;
-    float4 qy = qaxis(param_36, param_37);
-    float param_38 = decayD;
-    float dSc = decayScale(param_38);
-    float _2269;
+    float3 param_40 = float3(0.0, 1.0, 0.0);
+    float param_41 = yaw;
+    float4 qy = qaxis(param_40, param_41);
+    float param_42 = decayD;
+    float dSc = decayScale(param_42);
+    float _2612;
     if (decayD > 0.0)
     {
-        _2269 = sqrt(dSc);
+        _2612 = sqrt(dSc);
     }
     else
     {
-        _2269 = 1.0;
+        _2612 = 1.0;
     }
-    float dRt = _2269;
-    float param_39 = decayD;
-    float3 dSink = float3(0.0, decaySink(param_39), 0.0);
-    uint param_40 = lx;
-    uint param_41 = ly;
-    uint param_42 = blood;
-    bool param_43 = false;
-    uint look = appearanceWordGore(param_40, param_41, param_42, param_43);
-    float4 _2322;
-    float3 _2339;
-    float3 _2346;
+    float dRt = _2612;
+    float param_43 = decayD;
+    float3 dSink = float3(0.0, decaySink(param_43), 0.0);
+    uint param_44 = lx;
+    uint param_45 = ly;
+    uint param_46 = blood;
+    bool param_47 = false;
+    uint look = appearanceWordGore(param_44, param_45, param_46, param_47);
+    float4 _2664;
+    float3 _2681;
+    float3 _2688;
     SegInst o_1;
     for (uint s_3 = 0u; s_3 < 10u; s_3++)
     {
-        uint sl_1 = _1878.segLocal[(i * 10u) + s_3];
+        uint sl_1 = _2202.segLocal[(i * 10u) + s_3];
         if (sl_1 == 4294967295u)
         {
             continue;
         }
-        uint dst = _1793.cc[32u + (sl_1 >> uint(24))] + (sl_1 & 16777215u);
+        uint dst = _2121.cc[32u + (sl_1 >> uint(24))] + (sl_1 & 16777215u);
         if (poseVS)
         {
-            _2322 = float4(0.0, 0.0, 0.0, 1.0);
+            _2664 = float4(0.0, 0.0, 0.0, 1.0);
         }
         else
         {
-            float4 param_44 = qy;
-            float4 param_45 = q[s_3];
-            _2322 = qmul(param_44, param_45) * dRt;
+            float4 param_48 = qy;
+            float4 param_49 = q[s_3];
+            _2664 = qmul(param_48, param_49) * dRt;
         }
-        float4 qw_1 = _2322;
+        float4 qw_1 = _2664;
         if (poseVS)
         {
-            _2339 = pos;
+            _2681 = pos;
         }
         else
         {
             if (decayD > 0.0)
             {
-                float4 param_46 = qy;
-                float3 param_47 = t[s_3];
-                _2346 = (pos + (qrot(param_46, param_47) * dSc)) - dSink;
+                float4 param_50 = qy;
+                float3 param_51 = t[s_3];
+                _2688 = (pos + (qrot(param_50, param_51) * dSc)) - dSink;
             }
             else
             {
-                float4 param_48 = qy;
-                float3 param_49 = t[s_3];
-                _2346 = pos + qrot(param_48, param_49);
+                float4 param_52 = qy;
+                float3 param_53 = t[s_3];
+                _2688 = pos + qrot(param_52, param_53);
             }
-            _2339 = _2346;
+            _2681 = _2688;
         }
-        float3 tw = _2339;
-        uint param_50 = lx;
-        uint param_51 = ly;
-        uint param_52 = s_3;
-        uint param_53 = sev;
-        o_1.a = uint4(as_type<uint>(half2(qw_1.xy)), as_type<uint>(half2(qw_1.zw)), (meshIdForSev(param_50, param_51, param_52, param_53) | (s_3 << uint(12))) | (sev << uint(16)), look);
+        float3 tw = _2681;
+        uint param_54 = lx;
+        uint param_55 = ly;
+        uint param_56 = s_3;
+        uint param_57 = sev;
+        o_1.a = uint4(as_type<uint>(half2(qw_1.xy)), as_type<uint>(half2(qw_1.zw)), (meshIdForSev(param_54, param_55, param_56, param_57) | (s_3 << uint(12))) | (sev << uint(16)), look);
         o_1.b = float4(tw, as_type<float>(ref));
-        _1975.segs[dst].a = o_1.a;
-        _1975.segs[dst].b = o_1.b;
+        _2297.segs[dst].a = o_1.a;
+        _2297.segs[dst].b = o_1.b;
     }
 }
 

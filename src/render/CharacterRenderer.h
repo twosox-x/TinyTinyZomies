@@ -108,6 +108,7 @@ private:
     SDL_GPUGraphicsPipeline* pDraw_ = nullptr;
     SDL_GPUBuffer *verts_ = nullptr, *counters_ = nullptr, *args_ = nullptr, *visList_ = nullptr, *segLocal_ = nullptr,
                   *segInsts_ = nullptr, *poseLib_ = nullptr;
+    uint32_t runnerClipFrames_ = 0;   // R20 runner clip frames uploaded after the corpse pose library
     SDL_GPUBuffer *meshVoxBuf_ = nullptr, *tagBuf_ = nullptr, *occluders_ = nullptr, *quadVerts_ = nullptr, *quadIndex_ = nullptr;
     uint32_t occluderCount_ = 0;
     SDL_GPUBuffer* extCounters_ = nullptr;   // all zero: class base 0 for drawExternal

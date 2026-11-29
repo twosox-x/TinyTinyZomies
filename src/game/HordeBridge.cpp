@@ -28,7 +28,7 @@ constexpr uint32_t kRbContacts = kRbHits + kHitResBytes, kContactBytes = kMaxGpu
 constexpr uint32_t kRbField = kRbContacts + kContactBytes;
 constexpr uint32_t kNearBytesPerSoldier = 10 * 16;   // 4 x (pos, dist) + 4 x (vel) + lock (pos, dist) + lock vel (game_contacts.comp)
 // R19 #2: soldier zombie list (walking / dying) then their corpses, after the field (game_field)
-constexpr uint32_t kSzBytes = (4 + 16 * kMaxTrackedZombies + 4 + 8 * kMaxTrackedCorpses) * 4;
+constexpr uint32_t kSzBytes = (4 + 16 * kMaxTrackedZombies + 4 + 8 * kMaxTrackedCorpses + 4 + 16 * kMaxTrackedRunners) * 4;   // + R20 runners
 uint32_t fieldBytes(uint32_t tiles) { return tiles * 4 + tiles * kFieldSamples * 16 + kSzBytes; }
 float halfToFloat(uint16_t h) {   // IEEE half (packHalf2x16) -> float
     const uint32_t sgn = (uint32_t)(h >> 15) << 31, e = (h >> 10) & 31u, m = h & 1023u;
@@ -109,7 +109,7 @@ void HordeBridge::reset() {
     field_.tilesZ = tilesZ_;
     if (sim_) field_.tileSize = sim_->params().cellSize * (float)kFieldTileCells;
     field_.tiles.assign(tiles, ZombieFieldTile{});
-    szombies_.clear(); szCorpses_.clear();
+    szombies_.clear(); szCorpses_.clear(); runners_.clear(); runnersLive_ = 0;
     for (Slot& s : ring_) s.pending = false;   // kill seq continues (GPU counter and lastKillSeq_ are kept)
     seedsDirty_ = true;
 }
@@ -257,6 +257,7 @@ void HordeBridge::postSim(SDL_GPUCommandBuffer* cmd, uint64_t frameIndex) {
     if (grid) {   // ---- coarse field, then contacts (which read it) ---------------------------------------------------
         u.counts.x = tilesX_; u.counts.z = tiles;
         u.misc.y = 0; u.misc.z = kMaxTrackedZombies;
+        u.counts.y = kMaxTrackedCorpses; u.counts.w = kMaxTrackedRunners;   // R20: runner list after the corpse list
         dispatch(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters(), sim_->corpses()}, {fieldBuf_}, &u, U}, groups(tiles, 256));
         u.misc.y = 1;
         dispatchIndirect(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters(), sim_->corpses()}, {fieldBuf_}, &u, U}, sim_->indirect(), I_AGENT_DISPATCH * 4);
@@ -269,6 +270,10 @@ void HordeBridge::postSim(SDL_GPUCommandBuffer* cmd, uint64_t frameIndex) {
         if (frameSoldiers_) {
             u.misc.y = 0; u.misc.z = frameSoldiers_;
             u.extraP.x = attackReach_; u.extraP.y = nearbyRadius_; u.extraP.z = threatRadius_;
+            // R20 bite window: sim time stepped since the last contacts pass (each attack clock crosses the bite once)
+            const double now = sim_->simTime();
+            u.extraP.w = lastContactsSimTime_ < 0.0 ? 0.f : (float)std::clamp(now - lastContactsSimTime_, 0.0, 0.5);
+            lastContactsSimTime_ = now;
             dispatch(Dispatch{cmd, pContacts_, {sim_->gameSolid(), sim_->agents(), sim_->cellStart(), sim_->cellCount(), sim_->counters(), fieldBuf_},
                               {contactBuf_, nearBuf_}, &u, U},
                      groups(frameSoldiers_, 64));
@@ -353,6 +358,8 @@ void HordeBridge::parseSlot(int si) {
         k.pos = {r.p.x, r.p.y, r.p.z};
         k.soldierZombie = r.a.w == 1u;
         if (k.soldierZombie) ++st_.soldierZombieKills;
+        k.runner = r.a.w == 2u;
+        if (k.runner) ++st_.runnerKills;
         kills_.push_back(k);
         ++st_.killsHarvested;
         ++st_.killsTotal;
@@ -378,7 +385,9 @@ void HordeBridge::parseSlot(int si) {
             std::memcpy(w, b + kRbContacts + i * 16, 16);
             SoldierContact& c = contacts_[i];
             c.packedId = s.ids[i];
-            c.attackers = (uint16_t)std::min<uint32_t>(w[0], 0xFFFFu);
+            c.attackers = (uint16_t)(w[0] & 0xFFFFu);
+            c.bites = (uint16_t)(w[0] >> 16);   // R20 runner bites (game_contacts)
+            st_.runnerBites += c.bites;
             c.nearby = (uint16_t)std::min<uint32_t>(w[1], 0xFFFFu);
             std::memcpy(&c.nearestDist, &w[2], 4);
             float nb[40];
@@ -453,6 +462,34 @@ void HordeBridge::parseSlot(int si) {
                 c.severed = (w[6] >> 16) & 0x3FFu;
                 c.decay = (float)(((w[6] >> 3) & 31u) | (((w[6] >> 14) & 3u) << 5)) / 127.f;   // decay.glsl corpseDecay
                 if (!(std::isfinite(c.pos.x) && std::isfinite(c.pos.y) && std::isfinite(c.pos.z) && std::isfinite(c.yaw))) { ++st_.soldierZombieNaN; c.pos = {0, -1000.f, 0}; }
+            }
+            {   // R20: living runners (after the corpse list)
+                const uint8_t* rb = cb + 16 + kMaxTrackedCorpses * 32;
+                uint32_t nr = 0;
+                std::memcpy(&nr, rb, 4);
+                runnersLive_ = nr;
+                nr = std::min(nr, kMaxTrackedRunners);
+                runners_.resize(nr);
+                for (uint32_t k = 0; k < nr; ++k) {
+                    uint32_t w[16];
+                    std::memcpy(w, rb + 16 + k * 64, 64);
+                    float f[12];
+                    std::memcpy(f, w, 48);
+                    TrackedRunner& r = runners_[k];
+                    r.pos = {f[0], f[1], f[2]}; r.prone = f[3];
+                    r.vel = {f[4], f[5], f[6]}; r.phase = f[7];
+                    r.heading = f[10]; r.timer = f[11];
+                    r.state = w[12] & 0xFFu;
+                    r.lookX = w[12] & 0xFFFFFF00u;
+                    r.lookY = w[13];
+                    r.variant = (w[13] >> 10) & 3u;
+                    r.health = halfToFloat((uint16_t)(w[14] & 0xFFFFu));
+                    r.alert = w[14] >> 28;
+                    const bool ok = std::isfinite(r.pos.x) && std::isfinite(r.pos.y) && std::isfinite(r.pos.z) && std::isfinite(r.vel.x) &&
+                                    std::isfinite(r.vel.y) && std::isfinite(r.vel.z) && std::isfinite(r.heading) && std::isfinite(r.timer);
+                    if (!ok) { ++st_.runnerNaN; r.pos = {0, -1000.f, 0}; r.vel = {}; r.state = 4u; }
+                }
+                runFrame_ = s.frame;
             }
             szFrame_ = s.frame;
             szLag_ = sim_->submittedFrames() > s.frame ? (uint32_t)std::min<uint64_t>(sim_->submittedFrames() - s.frame, 8) : 0u;

@@ -34,6 +34,16 @@ vec3 tagColorSRGB(uint tag, uint look) {
     uint skin = look & 7u, top = (look >> 3) & 15u, shirt = (look >> 7) & 3u, pants = (look >> 9) & 7u;
     uint hair = (look >> 12) & 7u, tie = (look >> 15) & 3u, hat = (look >> 17) & 7u, shoe = (look >> 20) & 3u;
     uint torso = (look >> 24) & 7u;
+    if (hat == 7u) {                          // R20 runner zombie (common.glsl isRunner): its own approved palette
+        uint rv = skin & 3u;
+        if (tag == TAG_SKIN) return ZP_RUNNER_SKIN[rv];
+        if (tag == TAG_SKIN_DARK) return ZP_RUNNER_SHADE[rv];
+        if (tag == TAG_RUNNER_BRUISE) return ZP_RUNNER_BRUISE[rv];
+        if (tag == TAG_RUNNER_WOUND) return ZP_RUNNER_FIXED[0];
+        if (tag == TAG_RUNNER_TORN) return ZP_RUNNER_FIXED[1];
+        if (tag == TAG_HAIR) return ZP_RUNNER_FIXED[2];
+        if (tag == TAG_MOUTH) return ZP_RUNNER_FIXED[3];
+    }
     if (tag == TAG_SLEEVE || tag == TAG_SLEEVE_DARK) {
         uint sl = ZP_TORSO_SLEEVE[torso];     // 0 cloth, 1 shirt, 2 skin
         bool dark = tag == TAG_SLEEVE_DARK;
@@ -50,8 +60,8 @@ vec3 tagColorSRGB(uint tag, uint look) {
     if (tag == TAG_PANTS_LIGHT) return ZP_PANTS[pants] * 1.22;
     if (tag == TAG_HAIR) return ZP_HAIRS[hair];
     if (tag == TAG_TIE) return ZP_TIES[min(tie, 2u)];   // 3: soldier zombie marker (common.glsl)
-    if (tag == TAG_HAT) return ZP_HATS[hat];
-    if (tag == TAG_HAT_DARK) return ZP_HATS[hat] * 0.72;
+    if (tag == TAG_HAT) return ZP_HATS[min(hat, 4u)];
+    if (tag == TAG_HAT_DARK) return ZP_HATS[min(hat, 4u)] * 0.72;
     if (tag == TAG_SHOE) return ZP_SHOES[shoe];
     if (tag >= TAG_BLOOD && tag <= TAG_BELT) return ZP_FIXED[tag - TAG_BLOOD];
     return vec3(1.0, 0.0, 1.0);
@@ -83,7 +93,8 @@ void main() {
     vec3 N = normalize(vNormal);
     bool dead = (vInfo.z & (1u << 24)) != 0u;
     if (tag == TAG_EYE && !dead) {                // emissive, unlit (Zombie Lab: 0.55, 2.2, 0.45 linear)
-        outColor = finishA(vec3(0.55, 2.2, 0.45), vWorld);
+        // R20 runners: glowing red eyes (R20 Lab #ff3a26, same 2.2 peak as the zombies' green)
+        outColor = finishA(((look >> 17) & 7u) == 7u ? srgbToLinear(ZP_RUNNER_FIXED[4]) * 2.2 : vec3(0.55, 2.2, 0.45), vWorld);
         return;
     }
     // dead eyes: dull, lit like the rest of the body

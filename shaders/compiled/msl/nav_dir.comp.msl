@@ -32,6 +32,7 @@ struct SimUniforms
     float4 goreQ;
     float4 roamP;
     float4 roamQ;
+    float4 runnerP;
 };
 
 struct Dist
@@ -92,7 +93,7 @@ float D(thread const int2& c, thread const float& fallback, constant SimUniforms
     return (d >= 5000000.0) ? fallback : d;
 }
 
-kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[buffer(1)]], device NavDir& _342 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[buffer(1)]], device NavDir& _366 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     int2 c = int2(gl_GlobalInvocationID.xy);
     bool _116 = c.x >= int(_35.grid.x);
@@ -113,27 +114,37 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
     uint id = cellIndex(param, _35);
     float d0 = _88.dist[id];
     float2 dir = float2(0.0);
-    bool _145 = d0 < 5000000.0;
-    bool _161;
-    if (_145)
+    bool _149 = _35.roamP.x > 0.5;
+    bool _156;
+    if (_149)
     {
-        bool _152 = _35.goreQ.z > 0.0;
-        bool _159;
-        if (_152)
-        {
-            _159 = d0 > _35.goreQ.z;
-        }
-        else
-        {
-            _159 = _152;
-        }
-        _161 = !_159;
+        _156 = _35.runnerP.x > 0.0;
     }
     else
     {
-        _161 = _145;
+        _156 = _149;
     }
-    if (_161)
+    float _157;
+    if (_156)
+    {
+        _157 = _35.goreQ.z * fast::max(_35.runnerP.z, 1.0);
+    }
+    else
+    {
+        _157 = _35.goreQ.z;
+    }
+    float gate = _157;
+    bool _174 = d0 < 5000000.0;
+    bool _185;
+    if (_174)
+    {
+        _185 = !((_35.goreQ.z > 0.0) && (d0 > gate));
+    }
+    else
+    {
+        _185 = _174;
+    }
+    if (_185)
     {
         if (d0 <= 0.0)
         {
@@ -154,44 +165,44 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
             int2 param_7 = c + int2(0, 1);
             float param_8 = bump;
             float zp = D(param_7, param_8, _35, _88);
-            float _212;
+            float _236;
             if (fast::min(xm, xp) < d0)
             {
-                float _218;
+                float _242;
                 if (xm < xp)
                 {
-                    _218 = d0 - xm;
+                    _242 = d0 - xm;
                 }
                 else
                 {
-                    _218 = xp - d0;
+                    _242 = xp - d0;
                 }
-                _212 = _218;
+                _236 = _242;
             }
             else
             {
-                _212 = 0.0;
+                _236 = 0.0;
             }
-            float gx = _212;
-            float _237;
+            float gx = _236;
+            float _261;
             if (fast::min(zm, zp) < d0)
             {
-                float _243;
+                float _267;
                 if (zm < zp)
                 {
-                    _243 = d0 - zm;
+                    _267 = d0 - zm;
                 }
                 else
                 {
-                    _243 = zp - d0;
+                    _267 = zp - d0;
                 }
-                _237 = _243;
+                _261 = _267;
             }
             else
             {
-                _237 = 0.0;
+                _261 = 0.0;
             }
-            float gz = _237;
+            float gz = _261;
             float2 g = float2(gx, gz);
             float gl = length(g);
             if (gl > 9.9999997473787516355514526367188e-06)
@@ -223,6 +234,6 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
             }
         }
     }
-    _342.navDir[id] = dir;
+    _366.navDir[id] = dir;
 }
 

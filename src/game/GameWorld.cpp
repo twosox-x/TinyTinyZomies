@@ -64,6 +64,11 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         app.sim.setSoldierZombie(std::clamp(rc.armour, 0.05f, 1.f), std::clamp(rc.critChance, 0.f, 1.f), std::clamp(rc.helmetDeflect, 0.f, 1.f),
                                  std::clamp(rc.speedMul, 0.25f, 3.f));
     }
+    {   // R20 runner zombies (sim_spawn share, sim_predict sprint / hearing, attack reach; balance.json "runner")
+        const RunnerConfig& rn = cfg_.runner;
+        app.sim.setRunner(rn.enabled && rn.rarity >= 1.f ? 1.f / rn.rarity : 0.f, std::clamp(rn.sprint, 0.5f, 12.f),
+                          std::clamp(rn.hearingMul, 1.f, 5.f), std::clamp(rn.attackReach, 0.1f, 3.f));
+    }
     if (vertical_.init(app.gpu, app.sim, horde_)) {   // B3b: building-local zombie navigation (GAME_DESIGN 7)
         horde_.setVertical(true);
         vertical_.setSync(opt.syncReadback);
@@ -429,6 +434,7 @@ void GameWorld::tick(AppState& app) {
     }
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
+    runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
     // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)
     for (const NoiseEvent& n : events_.noise) if (n.intensity >= kWakeNoise) bhorde_.noise(n);
