@@ -104,11 +104,15 @@ bool roofJumpSpot(const NavGrid& nav, V3 from, V3 goal, uint32_t goalIsl, V3& ed
     std::vector<V3> cells;
     nav.islandCells(from, 90.f, 8000, cells);
     float best = 1e9f;
+    // owner r18 #9: a tall stepped tower has lower roof levels / a podium all round its top: the street is only found
+    // farther out. 12 m first, then up to 40 m (a canopy from 100+ m drifts that far; the clearance test below holds)
+    for (const float dmax : {12.f, 40.f}) {
+    if (best < 1e8f) break;
     for (const V3& c : cells) {
         if (nav.edgeClearance(c.x, c.z) > 0.9f) continue;
         for (int k = 0; k < 16; ++k) {
             const float a = (float)k * 0.3926991f, dx = std::cos(a), dz = std::sin(a);
-            for (float d = 1.f; d <= 12.f; d += 0.75f) {
+            for (float d = 1.f; d <= dmax; d += 0.75f) {
                 const V3 q{c.x + dx * d, 0.f, c.z + dz * d};
                 const float s = nav.surface(q.x, q.z);
                 if (s > c.y + 1.3f) break;                // a wall / roof object in the way (parapets are fine)
@@ -129,6 +133,7 @@ bool roofJumpSpot(const NavGrid& nav, V3 from, V3 goal, uint32_t goalIsl, V3& ed
                 break;
             }
         }
+    }
     }
     return best < 1e8f;
 }
@@ -217,6 +222,35 @@ bool SoldierAI::orderShootCar(const GameContext& ctx, SquadId squad, uint32_t ve
     o = ShootCar{};
     o.active = true; o.vehicle = vehicle; o.pos = carPos; o.serial = s->order.serial;
     return true;
+}
+
+void SoldierAI::fleeDanger(GameContext& ctx) {
+    danger_.clear();
+    if (dangerZones) dangerZones(danger_);
+    if (danger_.empty() || !ctx.nav || !ctx.nav->ready()) return;
+    SoldierPool& P = *ctx.soldiers;
+    const NavGrid& nav = *ctx.nav;
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i] || !P.alive(i) || P.post[i] != POST_NONE) continue;
+        const SoldierState st = P.state[i];
+        if (st != SoldierState::Idle && st != SoldierState::Engaging && st != SoldierState::Reloading) continue;
+        for (const V3& z : danger_) {
+            const float d = dist2D(P.pos[i], z);
+            if (d >= kDangerRadius || std::fabs(P.pos[i].y - z.y) > 3.f) continue;
+            V3 dir{P.pos[i].x - z.x, 0.f, P.pos[i].z - z.z};
+            const float l = std::max(0.1f, std::sqrt(dir.x * dir.x + dir.z * dir.z));
+            dir = l > 0.15f ? dir * (1.f / l) : V3{1, 0, 0};
+            V3 g = z + dir * kDangerFlee, o;
+            if (!nav.nearestWalkable(g, 4.f, o, nav.island(P.pos[i].x, P.pos[i].z))) break;
+            P.home[i] = o;
+            P.target[i].active = false;
+            P.setState(i, SoldierState::Moving);
+            P.phase[i] |= PH_RETURNING;
+            startPath(ctx, i, o);
+            ++dangerFlees_;
+            break;
+        }
+    }
 }
 
 int SoldierAI::carRoundsFired(SquadId s) const {
@@ -1662,6 +1696,7 @@ void SoldierAI::tick(GameContext& ctx) {
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
         if (P.used[i]) { soldier(ctx, sup, i); getDown(ctx, i); }
     shootCars(ctx);   // owner r16 #15
+    fleeDanger(ctx);  // owner r18 #6
     // Squad status flags (UI markers, GAME_DESIGN 14b).
     for (Squad& s : ctx.squads->squads) {
         uint32_t f = 0;

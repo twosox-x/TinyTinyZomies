@@ -217,7 +217,8 @@ void FlameAI::stepOutOfFire(GameContext& ctx) {
     SoldierPool& P = *ctx.soldiers;
     const NavGrid& nav = *ctx.nav;
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
-        if (!P.used[i] || !P.alive(i) || P.cls[i] != SoldierClass::Flamethrower) continue;
+        // owner r18 #6: every soldier (not only flamethrowers) steps out of a burning cell; posted soldiers stay put
+        if (!P.used[i] || !P.alive(i) || P.post[i] != POST_NONE) continue;
         const SoldierState st = P.state[i];
         if (st != SoldierState::Idle && st != SoldierState::Engaging) continue;
         if (ctx.gas->at(P.pos[i].x, P.pos[i].z).fire <= 0.05f) continue;

@@ -16,6 +16,11 @@
 namespace ttz::game {
 
 namespace {
+// the walk surface under a soldier (fire cells are on the street / roof surface he stands on)
+float nav0Y(const GameContext& ctx, V3 p) { return ctx.nav && ctx.nav->ready() ? ctx.nav->surface(p.x, p.z) : p.y; }
+}
+
+namespace {
 constexpr SDL_GPUBufferUsageFlags kStorage = SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ | SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE;
 constexpr uint32_t kStatWords = 16;          // == GAS_STAT_WORDS (gas.glsl)
 enum : uint32_t { ST_BURNED = 0, ST_BURNING = 1, ST_ROTTING = 2, ST_CORPSES = 3, ST_FLAMED = 4, ST_IGNITED = 5 };
@@ -324,6 +329,12 @@ void CorpseGas::tick(GameContext& ctx) {
         if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending) continue;
         if (P.post[i] == POST_INSIDE) continue;                       // hospital patients are indoors
         const GasCell g = at(P.pos[i].x, P.pos[i].z);
+        // owner r18 #6: fire hurts soldiers too (a burning ground cell: burning corpses, flame spray, fuel)
+        if (g.fire > 0.5f && std::fabs(P.pos[i].y - nav0Y(ctx, P.pos[i])) < 1.5f) {
+            const float fd = kSoldierFireDps * ctx.dt;
+            P.health[i] -= fd;
+            fireDamage_ += fd;
+        }
         if (P.pos[i].y > 3.f && g.gas <= 0.f) continue;
         exposure_[i] = g.gas;
         if (g.gas <= R.damageThreshold) continue;

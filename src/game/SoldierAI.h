@@ -133,6 +133,11 @@ public:
     uint64_t hunts() const { return hunts_; }
     uint64_t deadLockDrops() const { return deadLockDrops_; }
     uint64_t topUps() const { return topUps_; }
+    // owner r18 #6: soldiers fear fire / blasts: within kDangerRadius of a burning car (about to explode) an idle or
+    // fighting soldier on the street moves kDangerFlee m away from it (GameWorld fills the zones each tick)
+    std::function<void(std::vector<V3>&)> dangerZones;
+    static constexpr float kDangerRadius = 8.f, kDangerFlee = 10.f;   // m (UNAPPROVED)
+    uint64_t dangerFlees() const { return dangerFlees_; }
     // owner r16 #15 "Shoot to destroy": the squad walks within range of the parked car and fires at it (real rounds,
     // shot events: sound / tracers); after kCarRounds rounds hit it the car is set burning (igniteCar). Zombies within
     // threat range are fought first. A new player order cancels it.
@@ -146,7 +151,9 @@ public:
 
 private:
     LogisticsSupply logisticsSupply_;
-    uint64_t deadLockDrops_ = 0, topUps_ = 0, carsShot_ = 0;
+    uint64_t deadLockDrops_ = 0, topUps_ = 0, carsShot_ = 0, dangerFlees_ = 0;
+    std::vector<V3> danger_;
+    void fleeDanger(GameContext& ctx);
     struct ShootCar { bool active = false; uint32_t vehicle = 0, serial = 0; V3 pos; int rounds = 0; };
     std::vector<ShootCar> shootCar_;     // per squad slot
     std::vector<double> carShotT_;       // per soldier slot: last round at the car

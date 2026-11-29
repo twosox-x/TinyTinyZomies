@@ -75,6 +75,8 @@ public:
     int corpsesNear(V3 c, float r, bool unlitOnly = false) const;   // corpses (readback) in gas cells within r (unlit: cells not on fire)
     struct Stats { uint32_t burned = 0, burning = 0, rotting = 0, corpses = 0, flamed = 0, ignited = 0; float maxGas = 0, totalGas = 0; int fireCells = 0, gasCells = 0; };
     const Stats& stats() const { return stats_; }
+    static constexpr float kSoldierFireDps = 8.f;   // owner r18 #6: hp / s for a soldier in a burning cell (UNAPPROVED)
+    double fireDamage() const { return fireDamage_; }
     uint64_t readbacks() const { return readbacks_; }
     uint64_t updates() const { return updates_; }
 
@@ -83,6 +85,7 @@ public:
     void tick(GameContext& ctx);
     void groundFire(GameContext& ctx);               // zombies in ground fire: hit rays (called by tick)
     float soldierGas(uint32_t i) const { return i < exposure_.size() ? exposure_[i] : 0.f; }
+    double fireDamage_ = 0;
     double gasDamage() const { return gasDamage_; }
     uint64_t groundFireRays() const { return groundFireRays_; }   // ground-fire damage rays queued (session)
     // NavGrid gas cost layer (cells above rot.navAvoidLevel cost extra): rebuilt per readback.

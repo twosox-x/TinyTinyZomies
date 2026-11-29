@@ -83,6 +83,7 @@ public:
     bool handleEvent(AppState& app, const SDL_Event& e);       // true: consumed (App skips its own handling)
     void preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt);
     void postSim(AppState& app, SDL_GPUCommandBuffer* cmd);
+    void noteBlast(float x, float y, float z, float scale) { combat_.addBlast({x, y, z}, scale); }   // owner r18 #6 (App: car blasts)
     void render(AppState& app, float frameDt);                 // before Renderer::render
     void drawUI(AppState& app);                                // inside the ImGui frame
     void afterSubmit(AppState& app);
