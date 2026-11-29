@@ -4307,6 +4307,9 @@ function placeProps(ctx) {
     }
     for (const [c, L] of byBlock) {
       const ring = L.filter(p => p.depth < 3.6), inner = L.filter(p => p.depth > 7);
+      // big plazas: the plaza kit (towers/plazakit.js) lays out the interior; its light furniture comes back as props
+      const lay = CityCore.plazaLayout ? CityCore.plazaLayout(net, F, R, c) : null;
+      if (lay) for (const q of lay.props) out.push({ type: q.type, x: q.x, y: hsM + lay.y, z: q.z, yaw: q.yaw, road: lay.road });
       ring.forEach((p) => {
         const k = Math.round((p.x - net.bounds.x0) / step) + Math.round((p.z - net.bounds.z0) / step);   // position-based: same from any box
         const r = net.roads[p.road], [px, pz] = pointAt(r, Math.max(0, Math.min(r.len, p.s)));
@@ -4314,7 +4317,7 @@ function placeProps(ctx) {
         if (k % 2 === 0) out.push({ type: 'tree', x: p.x, y: hsM, z: p.z, yaw, road: p.road });
         else if (k % 4 === 1) out.push({ type: 'bench', x: p.x, y: hsM, z: p.z, yaw: yaw + Math.PI, road: p.road });
       });
-      if (inner.length >= 6) {
+      if (!lay && inner.length >= 6) {
         let cx = 0, cz = 0; for (const p of inner) { cx += p.x; cz += p.z; } cx /= inner.length; cz /= inner.length;
         inner.sort((a, b2) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b2.x - cx, b2.z - cz));
         const hub = inner[0], h = hash2(c, 3, 9);
