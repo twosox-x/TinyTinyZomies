@@ -1,38 +1,45 @@
-/* ---- R20 #2 Runner zombie (PREVIEW ONLY, PENDING OWNER REVIEW): model variant + clips. Renderer-free library code,
+/* ---- R20 #2 Runner zombie (PREVIEW ONLY, PENDING OWNER REVIEW): model variants + clips. Renderer-free library code,
    evaluated in the military library scope (PAL, pal, makeSet, SLOTS, PIVOT, PARENT, SIDE, armCol, legRows, shoe, fk,
    solveLeg, gaitFoot, pelvisFor, posedMinY, ANIM_HZ, BODY_STRIDE, V_M). Same Zombie Lab v3 body template and voxel size as
-   the approved drone / walker (which stay untouched): a lean marathon-runner zombie in a torn singlet with a race bib,
-   short shorts, bare limbs, red eyes, one torn sneaker. Clips use the lab's 44-float body frame (MILITARY_ANIMS §2). */
+   the approved drone / walker (which stay untouched). Owner R20 feedback: naked (plain mannequin-like voxel body, no
+   anatomical detail), washed-out light grey-brown skin in 4 variants; lean and ragged: thin shins, rib / spine shading,
+   bruises, wounds, torn skin, bare feet, glowing red eyes, open jaw, ragged hair. Clips use the lab's 44-float body frame. */
 const RUNNER_SPEC = { sprint: 4.8, walker: 1.6, hearingMul: 1.8, rarity: 40 };   // m/s (walker = SimParams baseSpeed 1.6), proposal
-function runnerSets() {
-  const reg = (k, hex) => { const n = "z_runner_" + k; if (!(n in PAL)) pal(n, hex, 0); return n; };
-  const t = { skin: reg("skin", "#b8c25e"), skinDark: reg("skinDark", "#87903f"), wound: reg("wound", "#7a1f1c"), rim: reg("rim", "#9c2a22"),
-              top: reg("top", "#d9562a"), topDark: reg("topDark", "#9e3b1c"), bib: reg("bib", "#ece6d2"), bibNum: reg("bibNum", "#202024"),
-              shorts: reg("shorts", "#24272c"), hair: reg("hair", "#231d18"), sock: reg("sock", "#d8d4c6"), shoe: reg("shoe", "#c9c6bb"),
-              shoeDark: reg("shoeDark", "#6f6c64"), mouth: reg("mouth", "#1a0c0e"), eye: reg("eye", "#ff3a26") };   // *_eye: emissive
+const RUNNER_VARIANTS = [   // skin, shade (ribs / spine / soles), bruise, label
+  { id: "a", label: "Ash grey-brown", skin: "#b3a999", shade: "#8f8576", bruise: "#7d6a68" },
+  { id: "b", label: "Pale clay", skin: "#c2b6a4", shade: "#9d907d", bruise: "#8a6f69" },
+  { id: "c", label: "Dusty taupe", skin: "#a39684", shade: "#807361", bruise: "#6f5c5a" },
+  { id: "d", label: "Light grey", skin: "#bdb7ae", shade: "#96908a", bruise: "#7c6f72" },
+];
+function runnerSets(V) {
+  const reg = (k, hex) => { const n = "z_runner_" + V.id + "_" + k; if (!(n in PAL)) pal(n, hex, 0); return n; };
+  const t = { skin: reg("skin", V.skin), shade: reg("shade", V.shade), bruise: reg("bruise", V.bruise), wound: reg("wound", "#6e221e"), torn: reg("torn", "#94504a"),
+              hair: reg("hair", "#2a241f"), mouth: reg("mouth", "#1a0c0e"), eye: reg("eye", "#ff3a26") };   // *_eye: emissive
   const Z = {};
   for (const slot of SLOTS) {
     const v = makeSet(1), s = SIDE[slot];
     if (slot === "head") {
       v.set(0, 14.5, 0, t.skin); v.box(-1, 1, 15.5, 17.5, -1, 1, t.skin);
       v.set(-1, 16.5, 1, t.eye); v.set(1, 16.5, 1, t.eye); v.set(0, 15.5, 1, t.mouth); v.set(0, 14.5, 1, t.mouth);   // gaping jaw
-      v.box(-1, 1, 17.5, 17.5, -1, 0, t.hair); v.box(-1, 1, 17.5, 17.5, 1, 1, t.skinDark);   // ragged hair, bare dark brow
-      v.set(-1, 16.5, -1, t.hair); v.set(1, 16.5, -1, t.hair); v.set(1, 15.5, -1, t.hair); v.del(1, 17.5, -1);                  // torn patch
+      v.box(-1, 1, 17.5, 17.5, -1, 0, t.hair); v.box(-1, 1, 17.5, 17.5, 1, 1, t.shade);                            // ragged hair, bare brow
+      v.set(-1, 16.5, -1, t.hair); v.set(1, 16.5, -1, t.hair); v.set(1, 15.5, -1, t.hair); v.del(1, 17.5, -1);      // torn patch
+      v.set(1, 15.5, 1, t.bruise);
     } else if (slot === "torso") {
-      v.box(-2, 2, 10.5, 13.5, -1, 1, t.top); v.box(-1, 1, 9.5, 9.5, -1, 1, t.skin); v.box(-2, 2, 8.5, 8.5, -1, 1, t.shorts);   // narrow bare waist
-      v.box(-1, 0, 11.5, 12.5, 1, 1, t.bib); v.set(0, 12.5, 1, t.bibNum);                                                        // race bib
-      v.set(1, 11.5, 1, t.skin); v.set(2, 10.5, 1, t.wound); v.set(-2, 10.5, -1, t.skin); v.set(-1, 13.5, -1, t.topDark); v.del(2, 10.5, -1);   // tears
-      v.set(1, 9.5, 1, t.wound);
-    } else if (slot.startsWith("upperArm")) armCol(v, s, 13.5, [t.skin, t.skin, s > 0 ? t.wound : t.skin, t.skinDark]);
-    else if (slot.startsWith("forearm")) armCol(v, s, 9.5, [t.skin, t.skin, t.skinDark, t.skin]);
-    else if (slot.startsWith("thigh")) legRows(v, s, 7.5, [t.shorts, t.shorts, t.skin, t.skin]);
-    else {
-      legRows(v, s, 3.5, [t.skin, s > 0 ? t.skinDark : t.skin, t.sock]); shoe(v, s, t.shoe); v.set(s, 0.5, -0.5, t.shoeDark); v.set(2 * s, 0.5, -0.5, t.shoeDark);
-      if (s > 0) { v.set(s, 0.5, 1.5, t.skin); v.set(2 * s, 0.5, 1.5, t.skinDark); }   // left sneaker torn open at the toe
+      v.box(-2, 2, 10.5, 13.5, -1, 1, t.skin); v.box(-1, 1, 9.5, 9.5, -1, 1, t.skin); v.box(-2, 2, 8.5, 8.5, -1, 1, t.skin);   // narrow waist
+      for (const y of [10.5, 12.5]) for (const x of [-2, -1, 1, 2]) v.set(x, y, 1, t.shade);                               // rib shading
+      for (const y of [9.5, 10.5, 11.5, 12.5]) v.set(0, y, -1, t.shade);                                                    // spine
+      v.set(1, 11.5, 1, t.torn); v.set(2, 11.5, 1, t.wound); v.set(-2, 13.5, 1, t.bruise); v.set(-1, 11.5, -1, t.torn); v.set(2, 12.5, -1, t.bruise);   // wounds, torn skin
+      v.del(2, 10.5, -1); v.del(-2, 10.5, -1);                                                                               // gaunt flanks
+    } else if (slot.startsWith("upperArm")) armCol(v, s, 13.5, [t.skin, t.skin, s > 0 ? t.wound : t.bruise, t.shade]);
+    else if (slot.startsWith("forearm")) armCol(v, s, 9.5, [t.skin, s > 0 ? t.torn : t.skin, t.shade, t.skin]);
+    else if (slot.startsWith("thigh")) legRows(v, s, 7.5, [t.skin, t.skin, s > 0 ? t.bruise : t.skin, t.shade]);
+    else {   // thin shins (2 x 1 voxels) and bare feet with dirty soles / toes
+      for (const [y, m] of [[3.5, t.skin], [2.5, s > 0 ? t.skin : t.torn], [1.5, t.skin]]) for (const x of [s, 2 * s]) v.set(x, y, 0, m);
+      shoe(v, s, t.skin); v.set(s, 0.5, 1.5, t.shade); v.set(2 * s, 0.5, 1.5, t.shade); v.set(s, 0.5, -0.5, t.shade);
     }
     Z[slot] = v;
   }
-  return { name: "zombie_runner", label: "Zombie: Runner (R20 proposal)", kind: "infantry", cls: "zombie", unitM: V_M,
+  return { name: "zombie_runner_" + V.id, label: "Zombie: Runner " + V.label + " (R20 proposal)", kind: "infantry", cls: "zombie", unitM: V_M, variant: V,
            parts: SLOTS.map(s => ({ name: s, slot: s, parent: PARENT[s], set: Z[s], pivot: PIVOT[s], unitM: V_M, rigid: true })), sockets: [], poses: { rest: { rot: {} }, carry: { rot: {} } } };
 }
 // ---- clip authoring: S = { torso, head, pelvis (V, clip space), rootRot, legs: { L: { foot } | { thigh, shin } }, arms: { L: [upper, fore], R }, footL, footR, ground }
@@ -118,4 +125,4 @@ function buildRunnerClips(model, walkerModel) {
         arms: { L: rArm(1, -1.25 + 0.08 * sw, -0.2, 0.1), R: rArm(-1, -1.05 - 0.08 * sw, -0.35, 0.14) } }) }) });
   return C;
 }
-const RUNNER_MODEL = runnerSets();
+const RUNNER_MODELS = RUNNER_VARIANTS.map(runnerSets), RUNNER_MODEL = RUNNER_MODELS[0];
