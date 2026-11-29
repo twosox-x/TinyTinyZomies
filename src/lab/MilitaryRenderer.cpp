@@ -191,9 +191,12 @@ void MilitaryRenderer::buildZombieMaterials() {
             m.r = srgbToLinear(0.66f * k); m.g = srgbToLinear(0.74f * k); m.b = srgbToLinear(0.36f * k);   // ~ZP_SKINS[0], a touch paler
         } else if (n == "lip") {
             m.r = srgbToLinear(0.30f); m.g = srgbToLinear(0.10f); m.b = srgbToLinear(0.09f);
-        } else if (n == "eyeDark") {   // character.frag TAG_EYE: emissive green (0.55, 2.2, 0.45 linear)
-            m.r = 0.25f; m.g = 1.f; m.b = 0.2f;
-            m.flags |= MAT_EMISSIVE; m.emissiveMode = EM_STEADY; m.emissiveNight = 3.0f; m.emissiveDay = 2.6f;
+        } else if (n == "eyeDark") {   // the zombies' eyes (character.frag TAG_EYE: unlit emissive 0.55, 2.2, 0.45 linear):
+            // albedo x 2.0 steady emission + the small lit albedo term of city.frag ~= the same colour and strength, day
+            // and night (the soldier's eye voxels: one voxel each, like the zombies')
+            m.r = 0.25f; m.g = 1.f; m.b = 0.2045f;
+            m.gloss = 0.f; m.roughness = 1.f;
+            m.flags |= MAT_EMISSIVE; m.emissiveMode = EM_STEADY; m.emissiveNight = 2.15f; m.emissiveDay = 2.0f;
         } else if (starts(n, "olive") || starts(n, "coyote") || starts(n, "ranger") || starts(n, "mc") || n == "webbing" || n == "tan" ||
                    n == "khaki" || n == "fde" || starts(n, "scarf") || starts(n, "nomex") || n == "canvas" || n == "strap") {
             // desaturated and sickly: the camo keeps its light / dark pattern (his uniform) but loses its colour towards
@@ -214,6 +217,20 @@ void MilitaryRenderer::buildZombieMaterials() {
     blood.flags = 0; blood.emissiveMode = EM_NONE; blood.emissiveNight = blood.emissiveDay = 0.f; blood.roughness = 0.6f; blood.gloss = 0.f;
     zombieBlood_ = (int)lib_.palette.size();
     lib_.palette.push_back(blood);
+    // the zombies' glowing eyes, readable from the RTS camera: the soldier's own eye voxels sit under the helmet brim,
+    // so one emissive voxel per eye (zombie eye size: one body voxel) is drawn just in front of them (pushSoldier)
+    zombieEyes_ = -1;
+    for (size_t i = 0; i < n0 && i < 256; ++i)
+        if (lib_.palette[i].name == "eyeDark" && zombieMat_[i] >= 0) {
+            MilVoxelModel e;
+            e.name = "zombie_eyes"; e.nx = 3; e.ny = 1; e.nz = 1; e.voxel = bodyVoxel_;
+            e.pivot[0] = 1.5f; e.pivot[1] = 0.5f; e.pivot[2] = 0.5f;
+            e.vox.assign(3, 0);
+            e.vox[0] = e.vox[2] = (uint8_t)(zombieMat_[i] + 1);
+            zombieEyes_ = (int)lib_.models.size();
+            lib_.models.push_back(e);
+            break;
+        }
     SDL_Log("military renderer: %zu soldier-zombie materials (palette %zu)", add.size(), lib_.palette.size());
 }
 
@@ -444,13 +461,21 @@ void MilitaryRenderer::sampleSoldier(const MilPoseInput& so, CharU& C, float mou
     mountQ[0] = mountQ[1] = mountQ[2] = 0; mountQ[3] = 1;
     C.look[0] = inf.lookX; C.look[1] = inf.lookY; C.look[2] = inf.ownBody ? 1u : 0u; C.look[3] = (uint32_t)(so.infantry * 389 + (int)(so.pos.x * 7.f));
     if (so.zombie) {   // R19 #2: the zombie animation set from the horde agent's inputs (mil_pose ANIM_AUTO)
-        C.anim[0] = 0.f; C.anim[1] = so.zTimer; C.anim[2] = so.zPhase; C.anim[3] = so.zSpeed;
+        // per-instance shamble: a limp (the stride phase warped one way or the other, by how much per zombie) so no
+        // two walk in step, plus a slow side-to-side lurch below
+        const float vary = (float)(so.zVary & 1023u) / 1023.f;
+        const float limp = (vary < 0.5f ? -1.f : 1.f) * (0.25f + 0.3f * std::fabs(vary - 0.5f) * 2.f);
+        const float phase = so.zPhase + vary * 6.2831853f + limp * std::sin(so.zPhase + vary * 6.2831853f);
+        C.anim[0] = 0.f; C.anim[1] = so.zTimer; C.anim[2] = phase; C.anim[3] = so.zSpeed;
         C.look[2] |= 0x10000u | ((so.zState & 0xFFu) << 8);
         C.look[3] = so.zVary;
         C.rot[0][0] = so.zProne; C.rot[0][1] = so.zBlocked;
         // hunched lurch: the whole body leans forward about the feet (clip root rotation, mil_pose), more when walking
         const float lean = (so.zState == 0u ? 0.16f + 0.08f * std::min(1.f, so.zSpeed / 2.f) : 0.08f) * (1.f - std::clamp(so.zProne, 0.f, 1.f));
-        C.rootQ[0] = std::sin(0.5f * lean); C.rootQ[1] = 0.f; C.rootQ[2] = 0.f; C.rootQ[3] = std::cos(0.5f * lean);
+        const float sway = (so.zState == 0u ? 0.07f * std::min(1.f, so.zSpeed / 1.5f) + 0.02f : 0.f) * (1.f - std::clamp(so.zProne, 0.f, 1.f)) *
+                           std::sin(0.5f * phase + vary * 3.1f);   // lurch: roll about the walking direction, one sway per stride
+        const float qx[4] = {std::sin(0.5f * lean), 0.f, 0.f, std::cos(0.5f * lean)}, qz[4] = {0.f, 0.f, std::sin(0.5f * sway), std::cos(0.5f * sway)};
+        qmul(qx, qz, C.rootQ);
         return;
     }
     float t = so.t;
@@ -848,6 +873,13 @@ void MilitaryRenderer::pushSoldier(const MilPoseInput& so, int lod) {
             std::memcpy(O.offset, A.offset, sizeof(A.offset));
             std::memcpy(O.quat, A.quat, sizeof(O.quat));
             attBuckets_[(size_t)(zm >= 0 ? zm : A.model)].push_back(O);
+            if (A.slot == 0 && A.name == "head" && zombieEyes_ >= 0) {   // glowing eyes in front of his eye voxels
+                const float eye[3] = {0.f, 2.5f, 1.75f};   // head part space, body voxels (eyeDark at x +-1, y 2..3, face z 1.5)
+                float r[3];
+                qrotv(A.quat, eye, r);
+                for (int k = 0; k < 3; ++k) O.offset[k] = A.offset[k] + r[k];
+                attBuckets_[(size_t)zombieEyes_].push_back(O);
+            }
             continue;
         }
         AttU O{};
