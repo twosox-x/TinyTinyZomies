@@ -141,6 +141,9 @@ public:
     // GAME_DESIGN 14e: the fuel was siphoned; a blast can still damage / wreck it but it never burns or explodes.
     void setDrained(uint32_t i) { if (i < all_.size()) all_[i].drained = true; }
     void removeObstacle(uint32_t id);
+    // [VEHICLES HOOK] 14f: a game vehicle (Humvee, Fast mode) rams parked car i: pushed along (dx, dz) at `speed` m/s,
+    // `damage` health off (damaged / burning thresholds as a blast; drained cars never burn). False: not rammable.
+    bool ram(uint32_t i, float dx, float dz, float speed, float damage);
     uint32_t obstacleCount() const { uint32_t n = 0; for (const GameObstacle& o : gobst_) n += o.alive ? 1 : 0; return n; }
     // Row runs (first row, count) the last update() uploaded, and a counter bumped by every update() (consumers
     // such as the soldiers' NavGrid patch the same rows instead of rebuilding).

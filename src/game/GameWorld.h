@@ -117,6 +117,7 @@ public:
     BuildingHorde& buildingHorde() { return bhorde_; }          // R16 #13 infested buildings
     Structures& structures() { return structures_; }            // 14e towers, generators, floodlights, fuel stores
     Vehicles& vehicles() { return vehicles_; }                  // [VEHICLES HOOK] 14f Humvee (VehiclesGame.cpp)
+    float tickAlpha() const { return (float)(accumulator_ / kTickDt); }   // [VEHICLES HOOK] render interpolation 0..1
     const Structures& structures() const { return structures_; }
     FuelLogistics& fuel() { return fuel_; }                      // 14e fuel from cars (siphon / disassemble)
     const FuelLogistics& fuel() const { return fuel_; }

@@ -478,6 +478,29 @@ void CityVehicles::sleep(uint32_t i) {
     markDirty(v.sz0, v.sz1);
 }
 
+bool CityVehicles::ram(uint32_t i, float dx, float dz, float speed, float damage) {   // [VEHICLES HOOK] 14f
+    if (i >= all_.size()) return false;
+    Vehicle& v = all_[i];
+    if (v.removed) return false;
+    const VehicleModel& M = models_[v.variant];
+    if (!M.dynamic) return false;
+    if (v.state != VehState::Wrecked) {
+        v.health -= damage;
+        if (v.health <= kDamagedAt && v.state == VehState::Intact) { v.state = VehState::Damaged; setVariant(v, (uint16_t)M.damaged); }
+        if (v.drained) v.health = std::max(v.health, 1.f);
+        if (v.health <= 0.f && v.state != VehState::Burning) { v.state = VehState::Burning; v.fuse = 1.5f + 2.f * rand01(); }
+    }
+    const float l = std::max(1e-3f, std::hypot(dx, dz));
+    F3 lin = ld(v.v) + F3{dx / l * speed, 0.5f + 0.12f * speed, dz / l * speed};
+    const float ll = len3(lin);
+    if (ll > 12.f) lin = lin * (12.f / ll);
+    F3 ang = ld(v.w) + F3{0.f, (rand01() - 0.5f) * 0.8f * speed, 0.f};
+    st(v.v, lin);
+    st(v.w, ang);
+    wake(i);
+    return true;
+}
+
 void CityVehicles::blast(uint32_t i, float cx, float cy, float cz, float scale) {
     Vehicle& v = all_[i];
     const VehicleModel& M = models_[v.variant];
