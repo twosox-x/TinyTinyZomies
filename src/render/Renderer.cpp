@@ -578,28 +578,77 @@ bool Renderer::readFocusWindow(float& out) {
     if (!px) return false;
     const int n = (int)best->side;
     const float a = std::max(1e-3f, best->aperture), f = best->focus, sig2 = 2.f * (0.33f * n) * (0.33f * n);
-    std::vector<std::pair<float, float>> dw;   // (distance, weight)
-    dw.reserve((size_t)n * n);
+    // The distance of a pixel depends only on its alpha code (256 values) and its weight only on its place in the
+    // window, so the weighted percentile needs no sort of n * n (distance, weight) pairs: pixel order by ascending
+    // weight is cached per window size, and a stable bucket pass by distance yields exactly the sequence the pair sort
+    // gave (ascending distance, ascending weight within equal distances), summed in the same order.
+    static int cachedN = -1;
+    static float cachedSig2 = 0.f;
+    static std::vector<float> wts;          // per pixel (row-major)
+    static std::vector<uint32_t> byWeight;  // pixel indices, ascending weight
+    if (cachedN != n || cachedSig2 != sig2) {
+        cachedN = n; cachedSig2 = sig2;
+        wts.resize((size_t)n * n);
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x) {
+                const float fx = (float)x + 0.5f - 0.5f * n, fy = (float)y + 0.5f - 0.5f * n;
+                wts[(size_t)y * n + x] = std::exp(-(fx * fx + fy * fy) / sig2);
+            }
+        byWeight.resize(wts.size());
+        for (uint32_t i = 0; i < (uint32_t)byWeight.size(); ++i) byWeight[i] = i;
+        std::stable_sort(byWeight.begin(), byWeight.end(), [](uint32_t p, uint32_t q) { return wts[p] < wts[q]; });
+    }
+    float distOf[256];
+    bool hitOf[256];
+    for (int code = 0; code < 256; ++code) {
+        const float c = (float)code * (2.f / 255.f) - 1.f;
+        float r = std::fabs(c) < 1.5f / 255.f ? 0.f : (c > 0.f ? 1.f : -1.f) * (std::fabs(c) / a + best->band);
+        if (c <= -0.999f) r = -(1.f / a + best->band);
+        hitOf[code] = !(r >= 0.97f);   // sky / beyond 30x the focus distance: skipped
+        distOf[code] = f / (1.f - r);
+    }
+    static std::vector<uint8_t> codes;
+    codes.resize((size_t)n * n);
+    uint32_t present[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // bit set of the hit codes in the window
     float wAll = 0.f, wHit = 0.f;
     for (int y = 0; y < n; ++y)
         for (int x = 0; x < n; ++x) {
-            const float fx = (float)x + 0.5f - 0.5f * n, fy = (float)y + 0.5f - 0.5f * n;
-            const float wt = std::exp(-(fx * fx + fy * fy) / sig2);
+            const float wt = wts[(size_t)y * n + x];
             wAll += wt;
-            const float c = (float)px[(y * n + x) * 4 + 3] * (2.f / 255.f) - 1.f;
-            float r = std::fabs(c) < 1.5f / 255.f ? 0.f : (c > 0.f ? 1.f : -1.f) * (std::fabs(c) / a + best->band);
-            if (c <= -0.999f) r = -(1.f / a + best->band);
-            if (r >= 0.97f) continue;   // sky / beyond 30x the focus distance
-            dw.push_back({f / (1.f - r), wt});
+            const uint8_t code = px[(y * n + x) * 4 + 3];
+            codes[(size_t)y * n + x] = code;
+            if (!hitOf[code]) continue;
+            present[code >> 5] |= 1u << (code & 31);
             wHit += wt;
         }
     SDL_UnmapGPUTransferBuffer(d, best->tb);
     if (wHit < 0.1f * wAll) return false;   // (almost) only sky
-    std::sort(dw.begin(), dw.end());
+    // distinct distances ascending; codes with an equal distance share a bucket (their pixels interleave by weight)
+    float dists[256];
+    int nd = 0;
+    for (int code = 0; code < 256; ++code) if (present[code >> 5] >> (code & 31) & 1u) dists[nd++] = distOf[code];
+    std::sort(dists, dists + nd);
+    nd = (int)(std::unique(dists, dists + nd) - dists);
+    int bucketOf[256];
+    for (int code = 0; code < 256; ++code)
+        bucketOf[code] = (present[code >> 5] >> (code & 31) & 1u) ? (int)(std::lower_bound(dists, dists + nd, distOf[code]) - dists) : -1;
+    // pixels into their distance bucket in ascending weight order (counting sort, stable), then the weighted walk
+    static std::vector<uint32_t> start, sorted;
+    start.assign((size_t)nd + 1, 0);
+    for (uint32_t p : byWeight) { const int b = bucketOf[codes[p]]; if (b >= 0) ++start[(size_t)b + 1]; }
+    for (int b = 0; b < nd; ++b) start[(size_t)b + 1] += start[(size_t)b];
+    sorted.resize(start[(size_t)nd]);
+    {
+        static std::vector<uint32_t> fill;
+        fill.assign(start.begin(), start.end() - 1);
+        for (uint32_t p : byWeight) { const int b = bucketOf[codes[p]]; if (b >= 0) sorted[fill[(size_t)b]++] = p; }
+    }
     float acc = 0.f;
-    out = dw.back().first;
-    for (const auto& [dist, wt] : dw)
-        if ((acc += wt) >= 0.25f * wHit) { out = dist; break; }
+    out = dists[nd - 1];
+    bool done = false;
+    for (int b = 0; b < nd && !done; ++b)
+        for (uint32_t q = start[(size_t)b]; q < start[(size_t)b + 1]; ++q)
+            if ((acc += wts[sorted[q]]) >= 0.25f * wHit) { out = dists[b]; done = true; break; }
     out = std::max(out, 1.f);
     return true;
 }
