@@ -1020,6 +1020,16 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         if (m == "posted_min_y" && out > 1e8) out = -1;
         return true;
     }
+    if (m == "squad_goal") {   // r18 #13: the farthest member from his own move goal (formation slot), m
+        if (k >= a.size()) { err = m + " N"; return false; }
+        const Squad* s = squadNo(ctx, std::atoi(a[k++].c_str()));
+        if (!s) { err = "no squad"; return false; }
+        out = 0;
+        for (const SoldierId& id : s->members)
+            if (P.valid(id) && P.alive(id.index))
+                out = std::max(out, (double)std::hypot(P.pos[id.index].x - P.goal[id.index].x, P.pos[id.index].z - P.goal[id.index].z));
+        return true;
+    }
     if (m == "squad_posted" || m == "squad_inside" || m == "squad_maxhp" || m == "squad_hp") {
         if (k >= a.size()) { err = m + " N"; return false; }
         const Squad* s = squadNo(ctx, std::atoi(a[k++].c_str()));
@@ -1035,6 +1045,11 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         }
         return true;
     }
+    if (m == "fort_inside") { out = bp.fortInside(ctx); return true; }          // r18 #13: soldiers inside a fort piece now
+    if (m == "fort_inside_max") { out = bp.fortInsideMax(); return true; }      // ... the most at any tick so far
+    if (m == "fort_stuck") { out = bp.fortStuck(ctx); return true; }            // ... on an unwalkable cell next to one
+    if (m == "fort_pushed") { out = bp.fortPushed(); return true; }
+    if (m == "fort_repaths") { out = bp.fortRepaths(); return true; }
     if (m == "bstat") {
         if (k >= a.size()) { err = "bstat FIELD"; return false; }
         const std::string f = a[k++];
@@ -1102,6 +1117,7 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         else if (f == "nests") { for (const FiringPosition& p : B->firing) out += p.nest ? 1 : 0; }
         else if (f == "fortpieces") out = (double)B->fortPieces.size();
         else if (f == "fortpending") out = B->fortLevel < B->defence ? 1 : 0;
+        else if (f == "fortlane") out = bp.fortLane(ctx, *B) ? 1 : 0;   // kept door reachable from outside the position (NavGrid)
         else if (f == "doors" || f == "windows") { for (const Opening& o : B->openings) out += o.type == (f == "doors" ? OpeningType::Door : OpeningType::Window) ? 1 : 0; }
         else if (f == "roofpos") { for (const FiringPosition& p : B->firing) out += p.kind == FiringKind::RoofEdge ? 1 : 0; }
         else { err = "unknown building field " + f; return false; }

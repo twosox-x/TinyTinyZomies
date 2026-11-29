@@ -1,0 +1,62 @@
+# Owner round 18 item 13 (s03: a rifleman stuck in the sandbags of a garrison). A house is garrisoned by one squad while a
+# second squad stands in formation right in front of the kept door (where the L1 blast wall goes), then fortified
+# L1 -> L2 -> L3 around them. Checks: nobody ever stands inside a fort piece's footprint (fort_inside_max, sampled every
+# tick; soldiers caught under a new piece are walked out), the kept door stays reachable on the soldier NavGrid from
+# outside the perimeter (building fortlane), and both squads still get in and out of the fortified house.
+# City seed1, the B3a house (-252.5 453). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r18_fort_stuck.txt
+at 0.1  camera -245 452 0.6 0.8 60
+at 3    bselect -252.5 453
+at 3    expect building supported == 1
+at 3    bcapture
+at 3    buy rifle -239 452
+at 4    buy rifle -240 458
+at 30   expect landed == 10
+at 30   brole garrison
+at 31   bgarrison 1
+at 31   move 2 -245.7 451.6                        # squad 2 in formation in front of the door, where the blast wall goes
+at 52   log
+at 52   expect squad_posted 1 == 5
+at 52   expect fort_inside == 0
+at 53   camera -247 452 0.6 0.9 45                # the entrance side, 45 m
+at 54   bfortify free                              # TEST HOOK: not charged
+at 55   expect building defence == 1
+at 59   expect building fortpending == 0           # placed once the blast wall's footprint was clear (<= 4 s)
+at 59   expect fort_inside == 0
+at 59   expect building fortlane == 1
+at 59   shot docs/review/r18/fort_stuck_L1.png
+at 60   bfortify free
+at 65   expect building fortpending == 0
+at 65   expect fort_inside == 0
+at 65   expect building fortlane == 1
+at 65   shot docs/review/r18/fort_stuck_L2.png
+at 66   bfortify free
+at 71   expect building defence == 3
+at 71   expect building fortpending == 0
+at 71   expect fort_inside == 0
+at 71   expect building fortlane == 1
+at 71   expect fort_stuck == 0
+at 71   shot docs/review/r18/fort_stuck_L3.png
+# ---- in and out through the chicane and the gate
+at 72   bgarrison 2                                # two free positions: two of squad 2 walk in
+at 96   log
+at 96   expect squad_posted 2 == 2
+at 96   expect fort_inside == 0
+at 97   move 1 -239 452                            # squad 1 steps out of the door and leaves through the gate
+at 126  log
+at 126  expect squad_posted 1 == 0
+at 126  expect squad 1 maxdist -239 452 < 7          # formation round the point
+at 126  expect squad_goal 1 < 1                    # every member at his formation slot
+at 127  bgarrison 1                                # back in (5 free positions)
+at 156  log
+at 156  expect squad_posted 1 == 5
+at 156  expect squad_posted 2 == 2
+at 157  move 2 -240 458                            # squad 2 out (the two posted ones through the door)
+at 186  expect squad 2 maxdist -240 458 < 7
+at 186  expect squad_goal 2 < 1
+at 186  expect fort_inside_max == 0
+at 186  expect fort_stuck == 0
+at 186  expect fort_pushed >= 1                     # squad 2 stepped aside for the blast wall
+at 186  expect fort_repaths >= 0                    # info
+at 186  log
+at 187  end

@@ -86,6 +86,17 @@ public:
     // is refused). N by building size: floor area w x d x floors (balance.json buildings.squadCapacity, UNAPPROVED)
     static int squadCapacity(const BuildingConfig& bc, const Building& B);
     int squadsIn(const GameContext& ctx, BuildingId b) const;   // squads inside / on their way in (garrison or hospital)
+    // Fort pieces vs soldiers (owner round 18 item 13; tests / HUD). inside: soldiers (not posted in a building) whose
+    // position lies within a stamped piece's footprint + 0.15 m; insideMax: the most seen at any tick; stuck: such
+    // soldiers on a NavGrid cell that is not walkable within 0.8 m of a piece (frozen in the clearance band); pushed:
+    // soldiers walked out of a piece / stepped aside for one; lane: the kept door's exit is reachable on the NavGrid from
+    // outside the whole position (8-connected walkLine flood).
+    int fortInside(const GameContext& ctx) const;
+    int fortInsideMax() const { return fortInsideMax_; }
+    int fortStuck(const GameContext& ctx) const;
+    uint32_t fortPushed() const { return fortPushed_; }
+    uint32_t fortRepaths() const { return fortRepaths_; }
+    bool fortLane(const GameContext& ctx, const Building& B) const;
 
 private:
     void capture(GameContext& ctx, float dt);
@@ -97,6 +108,9 @@ private:
     void hospital(GameContext& ctx, float dt);
     void breachFallback(GameContext& ctx, float dt);
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
+    void fortNav(GameContext& ctx);   // soldiers vs fort pieces: walk out, homes / goals moved off pieces, re-plans
+    bool freeSpot(const GameContext& ctx, V3 p, V3& out) const;   // nearest walkable point clear of every piece
+    bool inPiece(V3 p, float margin, const Building** of = nullptr) const;   // inside a stamped / planned piece box
     void notice(const std::string& t, bool bad) { notices_.push_back({t, bad}); }
     int firingSlotOf(const Building& B, uint32_t soldier, const SoldierPool& P) const;
     int pickSlot(const GameContext& ctx, const Building& B) const;
@@ -117,6 +131,15 @@ private:
     std::vector<uint8_t> block_;             // per building: captureBlock
     float fullNoticeT_ = -1e9f;              // last "hospital full" notice (throttle)
     Stats stats_;
+    // fort pieces (r18 #13): buildings with stamped pieces / waiting to be placed; planned boxes of a placement deferred
+    // while soldiers stand in its footprint (they step aside first, at most kFortWait s); per-soldier push-out target
+    struct FortWait { uint32_t b = ~0u; float since = -1.f, next = 0.f; std::vector<Building::FortPiece> plan; };
+    std::vector<uint32_t> fortB_;
+    std::vector<FortWait> fortWait_;
+    std::vector<V3> pushTo_;
+    std::vector<float> repathT_;
+    int fortInsideMax_ = 0;
+    uint32_t fortPushed_ = 0, fortRepaths_ = 0;
 };
 
 } // namespace ttz::game

@@ -872,6 +872,22 @@ level's pieces and obstacles are taken down first).
   diagonal brace over two horizontals, each board slightly off square (crossing boards 1 cm in front).
 - Review: `tests/game/r17_fort_day.txt` / `r17_fort_night.txt` -> `docs/review/r17-fort/` (`before_*` = round 16 iteration 4).
 
+**Owner round 18, item 13 (s03: a rifleman stuck in the sandbags).** Pieces vs soldiers:
+- *Placement:* each level is planned into an empty list and stamped only when final (the previous level comes down at
+  that moment, not before). Soldiers standing in the new footprint (+0.25 m; not those inside the building, entering,
+  on their way to the door or passing through to a goal outside it) first step aside to `BuildingPlay::freeSpot` (nearest
+  walkable spot on their level >= 1 m (else 0.6 m) clear of every stamped / planned piece, reached without cutting through one);
+  the placement waits for them at most 4 s (`kFortWait`), then is stamped anyway. Pending placements (lot not streamed /
+  soldiers in the way) are kept in a list and retried at most every 0.25 s (no per-tick loop over every building).
+- *Every tick (`BuildingPlay::fortNav`):* a soldier inside a stamped piece (+0.15 m), or on a NavGrid cell he cannot leave
+  within 0.8 m of one (the clearance band, where steering freezes), is walked out to `freeSpot` at 1.6 m/s (no teleport);
+  idle homes / move goals lying on a piece are moved to `freeSpot` (the leash never pulls him back in); a Moving
+  soldier whose current or next path leg cuts through a piece re-plans (at most every 1.5 s; the NavGrid is patched from
+  the obstacle stamp through `Fortifications::patchNav` the frame after).
+- *Metrics:* `fort_inside` / `fort_inside_max` (soldiers in a piece now / most at any tick), `fort_stuck`, `fort_pushed`,
+  `fort_repaths`, `building fortlane` (the kept door's exit reachable on the NavGrid from outside the whole position,
+  8-connected `walkLine` flood). Test: `tests/game/r18_fort_stuck.txt` -> `docs/review/r18/fort_stuck_L*.png`.
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the
