@@ -315,6 +315,7 @@ bool Vehicles::board(GameContext& ctx, SquadId squad, int id, std::string& msg) 
         --room; ++sent;
     }
     if (!sent) { msg = room <= 0 ? "The vehicle is full" : "Nobody can board"; return false; }
+    if (v->kind == 1 && v->crew.empty() && v->repairing.empty()) ++stats_.recrews;   // R20: a crew mans an empty gun Humvee
     v->squad = squad;
     char t[96];
     std::snprintf(t, sizeof(t), "%d soldier%s boarding the Humvee", sent, sent == 1 ? "" : "s");
@@ -745,7 +746,6 @@ void Vehicles::tick(GameContext& ctx) {
                             if (P->cls[i] == SoldierClass::MachineGunner && !v.gunner.valid()) v.gunner = b.s;
                             else if (!v.driver.valid()) v.driver = b.s;
                             if (v.driver.valid() && v.crew.front() != v.driver) { auto it = std::find(v.crew.begin(), v.crew.end(), v.driver); if (it != v.crew.end()) std::iter_swap(v.crew.begin(), it); }
-                            if (v.crew.size() == 2) ++stats_.recrews;
                         }
                         ++stats_.boarded;
                         v.boarding.erase(v.boarding.begin() + (long)k);
