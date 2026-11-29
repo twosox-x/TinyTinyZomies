@@ -212,6 +212,9 @@ private:
     const UiAction* cardForDigit(int n) const;   // n-th (0-based) card of the active tab (number keys)
     int digitOf(const UiAction& a) const;        // its number key 1-9 (0: none)
     std::vector<float> hudRects_;   // x0 y0 x1 y1 of this frame's HUD panels (labels never cover them)
+public:
+    void addHudRect(float x0, float y0, float x1, float y1) { hudRects_.insert(hudRects_.end(), {x0, y0, x1, y1}); }   // cards (BuildingGame): pins / labels keep off
+private:
     std::vector<float> tokenRects_; // x0 y0 x1 y1 of this frame's squad pins (world labels move above them, A R18)
     void flushWorldLabels(AppState& app);
     // R16 squad pins (preview screens_b TTZ.marker "squad"): collected in drawMarkers, drawn after the HUD panels are

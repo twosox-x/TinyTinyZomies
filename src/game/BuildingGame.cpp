@@ -182,7 +182,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::SetNextWindowSizeConstraints(ImVec2(cardW, 0.f), ImVec2(cardW, io.DisplaySize.y * 0.8f));
     }
     auto v4 = [](ImU32 c, float a = -1.f) { ImVec4 v = ImGui::ColorConvertU32ToFloat4(c); if (a >= 0.f) v.w = a; return v; };
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.067f, 0.075f, 0.055f, 0.86f));   // --tok-glass
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.067f, 0.075f, 0.055f, 0.95f));   // --tok-glass, near opaque (A R18: no pins showing through)
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_Text, v4(hs::kBone));
     ImGui::PushStyleColor(ImGuiCol_TextDisabled, v4(hs::kDim));
@@ -191,7 +191,9 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f * S, 7.f * S));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.f * S, 5.f * S));
     ImGui::PushFont(hudFontBold(), hs::fontPx(12.f, S));
-    auto finish = [] {
+    auto finish = [&ui] {
+        const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize();
+        ui.addHudRect(wp.x, wp.y, wp.x + ws.x, wp.y + ws.y);   // A R18: squad pins and labels move off the open card
         ImGui::End();
         ImGui::PopFont();
         ImGui::PopStyleVar(4);
