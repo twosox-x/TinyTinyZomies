@@ -1,0 +1,13 @@
+# Owner review r19 (docs/review/r19-owner/s02.png, "giant area of nothing but empty plazas"): captures of downtown
+# pocket plazas from a high camera (tools/city_lab/towers/plazakit.js themes). Visual check only, no expectations.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r19_plazas.txt
+at 0.0  camera 105 144 0.6 1.25 120
+at 0.5  shot r19_plaza_a.png
+at 0.6  camera 368 189 0.6 1.25 120
+at 1.1  shot r19_plaza_b.png
+at 1.2  camera 168 210 0.6 1.25 120
+at 1.7  shot r19_plaza_c.png
+at 1.8  camera -59 44 0.6 1.25 120
+at 2.3  shot r19_plaza_d.png
+at 2.4  camera 230 200 0.6 1.1 240
+at 2.9  shot r19_plaza_overview.png

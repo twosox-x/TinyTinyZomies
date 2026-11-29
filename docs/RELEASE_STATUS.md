@@ -45,7 +45,9 @@ Session ownership / branches: docs/SESSION_ROSTER.md.
 - A squad at a door also captures the neighbouring building (owner's call).
 - "Ammo!" callout is a radio squelch (no CC0 voice recording found).
 - Balance values (prices, plank cost per building, safe descent 25 m, ...) remain UNAPPROVED.
-- Cities must be re-baked once on the Mac (assets/city is not in git).
+- Cities must be re-baked once on the Mac (assets/city is not in git). R19 plazas: the downtown pocket plazas are now
+  filled by `tools/city_lab/towers/plazakit.js` (checkpoint, field hospital, market, garden, civic, sports themes); the
+  content is baked into the tiles, so the old package shows the empty plazas until it is re-baked (commands below).
 
 ## Mac commands
     cd ~/tinytinyzomies
