@@ -122,6 +122,7 @@ public:
     FuelLogistics& fuel() { return fuel_; }                      // 14e fuel from cars (siphon / disassemble)
     const FuelLogistics& fuel() const { return fuel_; }
     void structureLights(const AppState& app, std::vector<PointLight>& out) const;   // 14e lit floodlights (App)
+    void vehicleLights(const AppState& app, std::vector<PointLight>& out) const;     // [VEHICLES HOOK] Humvee head / tail lights (VehiclesGame.cpp)
     BuildingPlay& buildings() { return buildings_; }            // B3a
     const BuildingPlay& buildings() const { return buildings_; }
     struct SquadStart { int ammo = 0; };          // per squad (purchase order): total rounds when the squad was bought
