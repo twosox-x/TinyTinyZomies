@@ -133,10 +133,11 @@ bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     AppState* app = w.app();
     const DayCpu& d = g_soak.days.back();
     const uint32_t ba = badAgents(w, true);
+    const uint32_t nf = nonFinite(w);   // before the printf: it sets g_firstBad
     std::printf("  [soak] t=%7.1f day %zu %05.2fh zombies %u corpses %u soldiers %u funding %.0f ledger %zu nan %u%s%s bad agents %u | cpu ms day avg: tick %.3f sim %.3f render %.3f frame %.3f (n %llu, tick max %.2f)\n",
                 w.context().time, g_soak.days.size(), app ? app->renderSettings.tod.hours : 0.f, app ? app->sim.stats().live : 0u,
                 app ? app->sim.stats().corpses : 0u, (unsigned)w.context().soldiers->liveCount(), w.economy().funding(), w.economy().ledger().size(),
-                nonFinite(w), g_firstBad.empty() ? "" : " first: ", g_firstBad.c_str(), ba, dayAvg(d, 0), dayAvg(d, 1), dayAvg(d, 2), dayAvg(d, 3), (unsigned long long)d.n, g_soak.tickMax);
+                nf, g_firstBad.empty() ? "" : " first: ", g_firstBad.c_str(), ba, dayAvg(d, 0), dayAvg(d, 1), dayAvg(d, 2), dayAvg(d, 3), (unsigned long long)d.n, g_soak.tickMax);
     std::fflush(stdout);
     return true;
 }
