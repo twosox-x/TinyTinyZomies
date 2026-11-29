@@ -281,6 +281,8 @@ bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
 
 void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     resolve(mil);
+    if (AppState* app = w.app())   // [VEHICLES HOOK] r18: street props knocked over since the last frame: bits + dust
+        for (const CityPropFx& f : app->cityProps.takeFx()) mil.fxKnock({f.x, f.y, f.z}, {f.dirX, 0.f, f.dirZ}, f.length);
     const Vehicles& vs = w.vehicles();
     const float al = std::clamp(w.tickAlpha(), 0.f, 1.f);
     auto lerp = [al](float a, float b) { return a + (b - a) * al; };
@@ -390,6 +392,33 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    // [VEHICLES HOOK] r18 street props: props X Z R (list, test authoring), knockprop X Z [DIRX DIRZ [SPEED]] (knock the
+    // nearest knockable prop within 2 m over, default direction +z, 8 m/s)
+    if (L.verb == "props") {
+        AppState* app = w.app();
+        if (!app || a.size() < 3) { err = "props X Z R"; return true; }
+        const float x = fa(a, 0), z = fa(a, 1), r = fa(a, 2);
+        const CityProps& P = app->cityProps;
+        const NavGrid* nav = ctx.nav;
+        std::printf("  props: %u known, %u down\n", P.count(), P.downCount());
+        for (uint32_t i = 0; i < P.count(); ++i) {
+            const CityProp& p = P.prop(i);
+            if (std::hypot(p.x - x, p.z - z) > r) continue;
+            std::printf("  prop %u %s at %.2f %.2f y %.2f knockable %d down %d cell %.2f %.2f top %.2f walkable %d\n", i, P.name(i).c_str(), p.x, p.z,
+                        p.y, (int)P.knockable(i), (int)p.down, p.cellX, p.cellZ, p.top,
+                        nav && nav->ready() && p.top > -1e8f ? (int)nav->walkable(p.cellX, p.cellZ) : -1);
+        }
+        return true;
+    }
+    if (L.verb == "knockprop") {
+        AppState* app = w.app();
+        if (!app || a.size() < 2) { err = "knockprop X Z [DIRX DIRZ [SPEED]]"; return true; }
+        const uint32_t id = app->cityProps.propAt(fa(a, 0), fa(a, 1), 2.f);
+        if (id == UINT32_MAX) { err = "no knockable prop within 2 m"; return true; }
+        if (!app->cityProps.knock(id, fa(a, 2, 0.f), fa(a, 3, 1.f), fa(a, 4, 8.f))) err = "prop not knockable";
+        else std::printf("  knocked prop %u %s\n", id, app->cityProps.name(id).c_str());
+        return true;
+    }
     if (L.verb == "clearahead") {   // clearahead SQUAD: the driver of the squad's Humvee clears the car in front
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         if (!s) { err = "clearahead SQUAD"; return true; }
@@ -437,6 +466,21 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
     if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
+    // [VEHICLES HOOK] r18 street props: props_down | prop_down X Z (a knocked prop within 2 m) | walkable X Z (soldier NavGrid)
+    if (m == "props_down") { const AppState* app = w.app(); out = app ? app->cityProps.downCount() : 0; return true; }
+    if (m == "prop_down" || m == "walkable") {
+        if (k + 2 > a.size()) { err = m + " X Z"; return true; }
+        const float x = (float)std::atof(a[k].c_str()), z = (float)std::atof(a[k + 1].c_str());
+        k += 2;
+        if (m == "walkable") { const NavGrid* nav = w.context().nav; out = nav && nav->ready() && nav->walkable(x, z) ? 1 : 0; return true; }
+        out = 0;
+        if (const AppState* app = w.app())
+            for (uint32_t i = 0; i < app->cityProps.count(); ++i) {
+                const CityProp& p = app->cityProps.prop(i);
+                if (p.down && std::hypot(p.x - x, p.z - z) < 2.f) { out = 1; break; }
+            }
+        return true;
+    }
     if (m == "squad_aboard") {
         const Squad* s = k < a.size() ? squadNo(w.context(), std::atoi(a[k].c_str())) : nullptr;
         if (!s) { err = "squad_aboard N"; return true; }
