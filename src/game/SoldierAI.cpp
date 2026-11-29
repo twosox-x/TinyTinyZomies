@@ -855,6 +855,25 @@ void SoldierAI::getDown(GameContext& ctx, uint32_t i) {
     ++recoveries_;
 }
 
+bool SoldierAI::vaultStep(GameContext& ctx, uint32_t i) {
+    if (vault_.size() <= i || !vault_[i].active) return false;
+    SoldierPool& P = *ctx.soldiers;
+    Vault& v = vault_[i];
+    if (v.id.gen != P.gen[i] || !P.alive(i)) { v.active = false; return false; }   // slot reused / soldier down
+    if (v.ticked) return true;   // already advanced this tick
+    v.ticked = true;
+    v.t += ctx.dt;
+    const float u = std::min(1.f, v.t / std::max(v.dur, 1e-3f));
+    // straight over the strip, feet on an arc that clears its top by 0.15 m at the middle
+    const float base = v.from.y + (v.to.y - v.from.y) * u, lift = std::max(0.f, v.top + 0.15f - (v.from.y + v.to.y) * 0.5f);
+    const V3 n{v.from.x + (v.to.x - v.from.x) * u, base + lift * std::sin(kPi * u), v.from.z + (v.to.z - v.from.z) * u};
+    P.vel[i] = V3{(v.to.x - v.from.x) / std::max(v.dur, 1e-3f), 0, (v.to.z - v.from.z) / std::max(v.dur, 1e-3f)};
+    P.pos[i] = n;
+    face(ctx, i, v.to);
+    if (u >= 1.f) { v.active = false; P.pos[i] = v.to; P.stuckTime[i] = 0; P.progressPos[i] = v.to; }
+    return true;
+}
+
 void SoldierAI::startPath(GameContext& ctx, uint32_t i, V3 goal) {
     SoldierPool& P = *ctx.soldiers;
     PathFollow& pf = P.path[i];
@@ -875,6 +894,7 @@ int SoldierAI::followPath(GameContext& ctx, uint32_t i, float speed) {
         startPath(ctx, i, goal);
         P.repaths[i] = (uint8_t)(r + 1);
     };
+    if (vaultStep(ctx, i)) return 0;   // mid-vault over a low wall
     if (pf.request) {
         std::vector<V3> out;
         bool failed = false;
@@ -896,7 +916,27 @@ int SoldierAI::followPath(GameContext& ctx, uint32_t i, float speed) {
         steer(ctx, i, {});
         return 2;
     }
-    const V3 t = pf.points[pf.next];
+    V3 t = pf.points[pf.next];
+    // Vault link (low wall / fence, NavGrid::vaultLeg): from the take-off cell hop to the landing waypoint; short of the
+    // take-off cell walk to it first (the previous waypoint).
+    float top = 0.f;
+    if (ctx.nav && ctx.nav->ready() && !ctx.nav->walkLine(p, t)) {
+        if (ctx.nav->vaultLeg(p, t, top)) {
+            constexpr float kVaultMinTime = 0.6f;   // s (UNAPPROVED)
+            if (vault_.size() < P.capacity()) vault_.resize(P.capacity());
+            Vault& v = vault_[i];
+            v = Vault{};
+            v.id = P.idOf(i); v.from = p; v.to = {t.x, ctx.nav->surface(t.x, t.z), t.z}; v.top = top;
+            v.dur = std::max(kVaultMinTime, dist2D(p, t) / std::max(speed, 0.5f));
+            v.active = true;
+            ++vaults_;
+            ++pf.next;
+            pf.blockedFor = 0.f;
+            vaultStep(ctx, i);
+            return 0;
+        }
+        if (pf.next > 0 && ctx.nav->vaultLeg(pf.points[pf.next - 1], t, top)) t = pf.points[pf.next - 1];
+    }
     const float dx = t.x - p.x, dz = t.z - p.z, d = std::max(1e-4f, std::sqrt(dx * dx + dz * dz));
     // A leg that became blocked (vehicle stamped in, wall built, pushed off the line): quick re-plan from here.
     if (ctx.nav && ctx.nav->ready() && !ctx.nav->walkLine(p, t)) pf.blockedFor += ctx.dt; else pf.blockedFor = 0.f;
@@ -1699,7 +1739,12 @@ void SoldierAI::tick(GameContext& ctx) {
     squadOrders(ctx, sup);
     ammoRunners(ctx, sup);
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
-        if (P.used[i]) { soldier(ctx, sup, i); getDown(ctx, i); }
+        if (P.used[i]) {
+            vaultStep(ctx, i);   // a hop always lands, whatever the state machine does this tick
+            soldier(ctx, sup, i);
+            if (vault_.size() > i) vault_[i].ticked = false;
+            getDown(ctx, i);
+        }
     shootCars(ctx);   // owner r16 #15
     fleeDanger(ctx);  // owner r18 #6
     // Squad status flags (UI markers, GAME_DESIGN 14b).
