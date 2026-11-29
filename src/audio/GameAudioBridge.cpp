@@ -43,6 +43,9 @@ Ev cueEv(game::AudioCueKind k) {
         case K::VehicleStart: return Ev::VehicleStart;       case K::VehicleStop: return Ev::VehicleStop;
         case K::VehicleDoorOpen: return Ev::VehicleDoorOpen; case K::VehicleDoorClose: return Ev::VehicleDoorClose;
         case K::VehicleRam: return Ev::VehicleRam;           case K::VehicleRunOver: return Ev::VehicleRunOver;
+        // R20 runner zombies (game/Runners.h): Session D maps these to the shriek / bite sounds (and rate-limits the
+        // shriek to 1 per 4 s nearby). Until then they are silent.
+        case K::RunnerShriek: return Ev::Count;              case K::RunnerBite: return Ev::Count;
     }
     return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }

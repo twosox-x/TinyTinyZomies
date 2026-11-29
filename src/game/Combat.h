@@ -79,6 +79,15 @@ private:
     uint64_t overCover_ = 0;
     uint64_t syntheticRounds_ = 0, reloads_ = 0, collected_ = 0, kills_ = 0, handedOver_ = 0;
     double damageTaken_ = 0;
+    // R20 runner bites (contacts frame already applied; totals / first bite time for tests and the HUD)
+    uint64_t contactsFrame_ = 0;
+    uint64_t runnerBites_ = 0;
+    double runnerBiteDamage_ = 0, runnerFirstBite_ = -1.0;
+public:
+    uint64_t runnerBites() const { return runnerBites_; }
+    double runnerBiteDamage() const { return runnerBiteDamage_; }
+    double runnerFirstBite() const { return runnerFirstBite_; }   // game time of the first bite (-1: none)
+private:
     std::vector<HitRequest> hits_;
     std::vector<HordeSoldier> upload_;
     std::vector<Attractor> attractors_;

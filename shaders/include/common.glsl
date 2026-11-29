@@ -102,6 +102,8 @@ layout(std140, set = 2, binding = 0) uniform SimUniforms {
     vec4  goreQ;     // x tumble damping (1/s), y metres per voxel
     vec4  roamP;     // ambient roaming (city): x enabled, y wander speed (m/s), z pause fraction, w alert memory (s)
     vec4  roamQ;     // x separation strength, y lurker fraction, z crawler fraction, w noise-field wavelength (m)
+    vec4  runnerP;   // R20 runner zombies (game only, CrowdSim::setRunner): x spawn share of generated looks (0 = none),
+                     // y sprint speed (m/s), z hearing multiplier (x the walker's awareness reach), w attack reach (m)
 };
 
 #define FLAG_VERTICAL 1u
@@ -177,5 +179,20 @@ uint gameFlags() { return uint(goreQ.w); }
 // headshot (deflected: a body round), w speed multiplier.
 bool isSoldierZombie(uint lookY) { return ((lookY >> 25) & 3u) == 3u; }
 vec4 soldierZombieParams() { return uintBitsToFloat(forcedLook); }
+// R20 runner zombies (owner-approved R20 Lab, tools/r20_lab/runner_model.js): look bits hat == 7 (generateLook never makes
+// hat > 4), skin variant 0..3 in skin bits 10..11 (zombie_runner_a..d), tier / decay / shins / tie cleared; info.x keeps its
+// random module bits (identity only: runners use their own meshes, char_common.glsl meshIdForSev). Spawned as a share
+// runnerP.x of generated looks (sim_spawn). While walking, the state timer (dirs.w, unused by walkers) is the attack clock:
+// 0 = not attacking, else the time into the 1.0 s runner/attack clip (bite at RUNNER_BITE_T; sim_finalize advances it while a
+// soldier is within reach, flagged by sim_solve in contactAux.w + RUNNER_NEAR_FLAG).
+bool isRunner(uint lookY) { return ((lookY >> 27) & 7u) == 7u; }
+uint runnerVariant(uint lookY) { return (lookY >> 10) & 3u; }
+uvec2 runnerLook(uvec2 look, uint variant) {
+    uint y = look.y & ~(0x3FFu | (7u << 10) | (3u << 25) | (7u << 27));
+    return uvec2(look.x, y | ((variant & 3u) << 10) | (7u << 27));
+}
+#define RUNNER_BITE_T 0.5
+#define RUNNER_ATTACK_T 1.0
+#define RUNNER_NEAR_FLAG 1000.0
 
 #endif

@@ -73,6 +73,7 @@ struct SimUniforms
     float4 goreQ;
     float4 roamP;
     float4 roamQ;
+    float4 runnerP;
 };
 
 struct SpawnPts
@@ -115,25 +116,32 @@ struct Agents
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
-constant spvUnsafeArray<uint, 6> _225 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 6> _234 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 37> _260 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
-constant spvUnsafeArray<uint, 7> _621 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
-constant spvUnsafeArray<int, 10> _1339 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<int, 10> _1341 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
-constant spvUnsafeArray<float3, 10> _1359 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<uint, 10> _1368 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _1369 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<float3, 8> _1402 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
-constant spvUnsafeArray<float3, 9> _1430 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
-constant spvUnsafeArray<float3, 4> _1442 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
-constant spvUnsafeArray<float3, 6> _1457 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
-constant spvUnsafeArray<float3, 6> _1471 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
-constant spvUnsafeArray<float3, 3> _1480 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 5> _1488 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 3> _1494 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
-constant spvUnsafeArray<float3, 9> _1517 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
-constant spvUnsafeArray<uint, 4> _1523 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<uint, 6> _249 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 6> _258 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 37> _284 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<uint, 7> _645 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
+constant spvUnsafeArray<int, 10> _1400 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<int, 10> _1402 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
+constant spvUnsafeArray<float3, 10> _1420 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
+constant spvUnsafeArray<uint, 10> _1429 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _1430 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<float3, 8> _1463 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
+constant spvUnsafeArray<float3, 9> _1491 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
+constant spvUnsafeArray<float3, 4> _1503 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
+constant spvUnsafeArray<float3, 6> _1518 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
+constant spvUnsafeArray<float3, 6> _1532 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
+constant spvUnsafeArray<float3, 3> _1541 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 5> _1549 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 3> _1555 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
+constant spvUnsafeArray<float3, 9> _1578 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
+constant spvUnsafeArray<uint, 4> _1584 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<float3, 4> _1596 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
+constant spvUnsafeArray<float3, 4> _1606 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
+constant spvUnsafeArray<float3, 4> _1615 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
+constant spvUnsafeArray<float3, 5> _1620 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
+constant spvUnsafeArray<uint, 4> _1624 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
+constant spvUnsafeArray<uint, 4> _1627 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
+constant spvUnsafeArray<float, 4> _1632 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
 
 static inline __attribute__((always_inline))
 uint pcgHash(thread const uint& v)
@@ -152,16 +160,16 @@ float rand01(thread uint& s)
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _130)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _136)
 {
-    float2 g = (xz - _130.world.xy) * _130.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_130.grid.x) - 1, int(_130.grid.y) - 1));
+    float2 g = (xz - _136.world.xy) * _136.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_136.grid.x) - 1, int(_136.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _130)
+uint cellIndex(thread const int2& c, constant SimUniforms& _136)
 {
-    return (uint(c.y) * _130.grid.x) + uint(c.x);
+    return (uint(c.y) * _136.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
@@ -197,42 +205,42 @@ uint pickLevel(thread const uint& cat, thread const bool& limb, thread uint& rng
     bool param_1 = limb;
     float2 p = catLevels(param, param_1);
     uint param_2 = rng;
-    float _356 = rand01(param_2);
+    float _380 = rand01(param_2);
     rng = param_2;
-    float r = _356;
-    uint _362;
+    float r = _380;
+    uint _386;
     if (r < p.x)
     {
-        _362 = 0u;
+        _386 = 0u;
     }
     else
     {
-        _362 = (r < (p.x + p.y)) ? 1u : 2u;
+        _386 = (r < (p.x + p.y)) ? 1u : 2u;
     }
-    return _362;
+    return _386;
 }
 
 static inline __attribute__((always_inline))
 uint pickModule(thread const uint& family, thread uint& level0, thread uint& rng)
 {
-    uint first = _225[family];
-    uint count = _234[family];
+    uint first = _249[family];
+    uint count = _258[family];
     for (int attempt = 0; attempt < 3; attempt++)
     {
         uint n = 0u;
         for (uint m = 0u; m < count; m++)
         {
-            bool _269 = _260[first + m] == level0;
-            bool _278;
-            if (_269)
+            bool _293 = _284[first + m] == level0;
+            bool _302;
+            if (_293)
             {
-                _278 = !((family == 3u) && (m == 5u));
+                _302 = !((family == 3u) && (m == 5u));
             }
             else
             {
-                _278 = _269;
+                _302 = _293;
             }
-            if (_278)
+            if (_302)
             {
                 n++;
             }
@@ -240,22 +248,22 @@ uint pickModule(thread const uint& family, thread uint& level0, thread uint& rng
         if (n > 0u)
         {
             uint param = rng;
-            float _292 = rand01(param);
+            float _316 = rand01(param);
             rng = param;
-            uint k = uint(_292 * float(n));
+            uint k = uint(_316 * float(n));
             for (uint m_1 = 0u; m_1 < count; m_1++)
             {
-                bool _314 = _260[first + m_1] == level0;
-                bool _323;
-                if (_314)
+                bool _338 = _284[first + m_1] == level0;
+                bool _347;
+                if (_338)
                 {
-                    _323 = !((family == 3u) && (m_1 == 5u));
+                    _347 = !((family == 3u) && (m_1 == 5u));
                 }
                 else
                 {
-                    _323 = _314;
+                    _347 = _338;
                 }
-                if (_323)
+                if (_347)
                 {
                     if (k == 0u)
                     {
@@ -275,23 +283,23 @@ uint pickModule(thread const uint& family, thread uint& level0, thread uint& rng
 }
 
 static inline __attribute__((always_inline))
-uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
+uint2 generateLook(thread uint& rng, constant SimUniforms& _136)
 {
-    if (_130.forcedLook.z != 0u)
+    if (_136.forcedLook.z != 0u)
     {
-        return _130.forcedLook.xy;
+        return _136.forcedLook.xy;
     }
-    spvUnsafeArray<float, 6> _405 = spvUnsafeArray<float, 6>({ _130.lookA.x, _130.lookA.y, _130.lookA.z, _130.lookA.w, _130.lookB.x, _130.lookB.y });
-    spvUnsafeArray<float, 6> w = _405;
+    spvUnsafeArray<float, 6> _429 = spvUnsafeArray<float, 6>({ _136.lookA.x, _136.lookA.y, _136.lookA.z, _136.lookA.w, _136.lookB.x, _136.lookB.y });
+    spvUnsafeArray<float, 6> w = _429;
     float total = 0.0;
     for (int i = 0; i < 6; i++)
     {
         total += fast::max(w[i], 0.0);
     }
     uint param = rng;
-    float _427 = rand01(param);
+    float _451 = rand01(param);
     rng = param;
-    float r = _427 * fast::max(total, 9.9999999747524270787835121154785e-07);
+    float r = _451 * fast::max(total, 9.9999999747524270787835121154785e-07);
     uint cat = 0u;
     for (uint i_1 = 0u; i_1 < 6u; i_1++)
     {
@@ -305,114 +313,114 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
     uint param_1 = cat;
     bool param_2 = false;
     uint param_3 = rng;
-    uint _466 = pickLevel(param_1, param_2, param_3);
+    uint _490 = pickLevel(param_1, param_2, param_3);
     rng = param_3;
     uint param_4 = 0u;
-    uint param_5 = _466;
+    uint param_5 = _490;
     uint param_6 = rng;
-    uint _472 = pickModule(param_4, param_5, param_6);
+    uint _496 = pickModule(param_4, param_5, param_6);
     rng = param_6;
     spvUnsafeArray<uint, 10> m;
-    m[0] = _472;
+    m[0] = _496;
     uint param_7 = cat;
     bool param_8 = false;
     uint param_9 = rng;
-    uint _480 = pickLevel(param_7, param_8, param_9);
+    uint _504 = pickLevel(param_7, param_8, param_9);
     rng = param_9;
     uint param_10 = 1u;
-    uint param_11 = _480;
+    uint param_11 = _504;
     uint param_12 = rng;
-    uint _486 = pickModule(param_10, param_11, param_12);
+    uint _510 = pickModule(param_10, param_11, param_12);
     rng = param_12;
-    m[1] = _486;
+    m[1] = _510;
     uint param_13 = cat;
     bool param_14 = true;
     uint param_15 = rng;
-    uint _496 = pickLevel(param_13, param_14, param_15);
+    uint _520 = pickLevel(param_13, param_14, param_15);
     rng = param_15;
     uint param_16 = 2u;
-    uint param_17 = _496;
+    uint param_17 = _520;
     uint param_18 = rng;
-    uint _502 = pickModule(param_16, param_17, param_18);
+    uint _526 = pickModule(param_16, param_17, param_18);
     rng = param_18;
-    m[2] = _502;
+    m[2] = _526;
     uint param_19 = cat;
     bool param_20 = true;
     uint param_21 = rng;
-    uint _510 = pickLevel(param_19, param_20, param_21);
+    uint _534 = pickLevel(param_19, param_20, param_21);
     rng = param_21;
     uint param_22 = 2u;
-    uint param_23 = _510;
+    uint param_23 = _534;
     uint param_24 = rng;
-    uint _516 = pickModule(param_22, param_23, param_24);
+    uint _540 = pickModule(param_22, param_23, param_24);
     rng = param_24;
-    m[3] = _516;
+    m[3] = _540;
     uint param_25 = cat;
     bool param_26 = true;
     uint param_27 = rng;
-    uint _525 = pickLevel(param_25, param_26, param_27);
+    uint _549 = pickLevel(param_25, param_26, param_27);
     rng = param_27;
     uint param_28 = 3u;
-    uint param_29 = _525;
+    uint param_29 = _549;
     uint param_30 = rng;
-    uint _531 = pickModule(param_28, param_29, param_30);
+    uint _555 = pickModule(param_28, param_29, param_30);
     rng = param_30;
-    m[4] = _531;
+    m[4] = _555;
     uint param_31 = cat;
     bool param_32 = true;
     uint param_33 = rng;
-    uint _540 = pickLevel(param_31, param_32, param_33);
+    uint _564 = pickLevel(param_31, param_32, param_33);
     rng = param_33;
     uint param_34 = 3u;
-    uint param_35 = _540;
+    uint param_35 = _564;
     uint param_36 = rng;
-    uint _546 = pickModule(param_34, param_35, param_36);
+    uint _570 = pickModule(param_34, param_35, param_36);
     rng = param_36;
-    m[5] = _546;
+    m[5] = _570;
     uint param_37 = cat;
     bool param_38 = true;
     uint param_39 = rng;
-    uint _554 = pickLevel(param_37, param_38, param_39);
+    uint _578 = pickLevel(param_37, param_38, param_39);
     rng = param_39;
     uint param_40 = 4u;
-    uint param_41 = _554;
+    uint param_41 = _578;
     uint param_42 = rng;
-    uint _560 = pickModule(param_40, param_41, param_42);
+    uint _584 = pickModule(param_40, param_41, param_42);
     rng = param_42;
-    m[6] = _560;
+    m[6] = _584;
     uint param_43 = cat;
     bool param_44 = true;
     uint param_45 = rng;
-    uint _569 = pickLevel(param_43, param_44, param_45);
+    uint _593 = pickLevel(param_43, param_44, param_45);
     rng = param_45;
     uint param_46 = 4u;
-    uint param_47 = _569;
+    uint param_47 = _593;
     uint param_48 = rng;
-    uint _575 = pickModule(param_46, param_47, param_48);
+    uint _599 = pickModule(param_46, param_47, param_48);
     rng = param_48;
-    m[7] = _575;
+    m[7] = _599;
     uint param_49 = cat;
     bool param_50 = true;
     uint param_51 = rng;
-    uint _584 = pickLevel(param_49, param_50, param_51);
+    uint _608 = pickLevel(param_49, param_50, param_51);
     rng = param_51;
     uint param_52 = 5u;
-    uint param_53 = _584;
+    uint param_53 = _608;
     uint param_54 = rng;
-    uint _590 = pickModule(param_52, param_53, param_54);
+    uint _614 = pickModule(param_52, param_53, param_54);
     rng = param_54;
-    m[8] = _590;
+    m[8] = _614;
     uint param_55 = cat;
     bool param_56 = true;
     uint param_57 = rng;
-    uint _599 = pickLevel(param_55, param_56, param_57);
+    uint _623 = pickLevel(param_55, param_56, param_57);
     rng = param_57;
     uint param_58 = 5u;
-    uint param_59 = _599;
+    uint param_59 = _623;
     uint param_60 = rng;
-    uint _605 = pickModule(param_58, param_59, param_60);
+    uint _629 = pickModule(param_58, param_59, param_60);
     rng = param_60;
-    m[9] = _605;
+    m[9] = _629;
     if (cat == 1u)
     {
         m[5] = 0u;
@@ -423,45 +431,45 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
         m[6] = 0u;
         m[9] = 0u;
         m[8] = 0u;
-        if (_621[m[1]] == 2u)
+        if (_645[m[1]] == 2u)
         {
             m[1] = 0u;
         }
     }
     uint param_61 = rng;
-    float _634 = rand01(param_61);
+    float _658 = rand01(param_61);
     rng = param_61;
-    if (_634 < 0.550000011920928955078125)
+    if (_658 < 0.550000011920928955078125)
     {
         m[3] = m[2];
     }
     uint param_62 = rng;
-    float _645 = rand01(param_62);
+    float _669 = rand01(param_62);
     rng = param_62;
-    if (_645 < 0.550000011920928955078125)
+    if (_669 < 0.550000011920928955078125)
     {
         m[5] = m[4];
     }
     uint param_63 = rng;
-    float _655 = rand01(param_63);
+    float _679 = rand01(param_63);
     rng = param_63;
-    if (_655 < 0.550000011920928955078125)
+    if (_679 < 0.550000011920928955078125)
     {
         m[7] = m[6];
     }
     uint param_64 = rng;
-    float _665 = rand01(param_64);
+    float _689 = rand01(param_64);
     rng = param_64;
-    if (_665 < 0.550000011920928955078125)
+    if (_689 < 0.550000011920928955078125)
     {
         m[9] = m[8];
     }
     if (cat == 5u)
     {
         uint param_65 = rng;
-        float _680 = rand01(param_65);
+        float _704 = rand01(param_65);
         rng = param_65;
-        float q = _680;
+        float q = _704;
         if ((q < 0.449999988079071044921875) || (q >= 0.800000011920928955078125))
         {
             m[4] = 5u;
@@ -473,36 +481,36 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
     }
     for (int sd = 0; sd < 2; sd++)
     {
-        bool _708 = m[6 + sd] == 1u;
-        bool _716;
-        if (_708)
+        bool _732 = m[6 + sd] == 1u;
+        bool _740;
+        if (_732)
         {
-            _716 = m[8 + sd] == 0u;
+            _740 = m[8 + sd] == 0u;
         }
         else
         {
-            _716 = _708;
+            _740 = _732;
         }
-        if (_716)
+        if (_740)
         {
             m[8 + sd] = 1u;
         }
-        bool _726 = m[6 + sd] == 0u;
-        bool _734;
-        if (_726)
+        bool _750 = m[6 + sd] == 0u;
+        bool _758;
+        if (_750)
         {
-            _734 = m[8 + sd] == 1u;
+            _758 = m[8 + sd] == 1u;
         }
         else
         {
-            _734 = _726;
+            _758 = _750;
         }
-        if (_734)
+        if (_758)
         {
             m[8 + sd] = 0u;
         }
     }
-    if (_621[m[1]] == 2u)
+    if (_645[m[1]] == 2u)
     {
         if (m[2] == 0u)
         {
@@ -522,9 +530,9 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
         }
     }
     uint param_66 = rng;
-    float _777 = rand01(param_66);
+    float _801 = rand01(param_66);
     rng = param_66;
-    float t = _777;
+    float t = _801;
     uint tier;
     uint decay;
     if (cat == 0u)
@@ -538,9 +546,9 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
         {
             tier = (t < 0.5) ? 0u : 1u;
             uint param_67 = rng;
-            float _800 = rand01(param_67);
+            float _824 = rand01(param_67);
             rng = param_67;
-            decay = uint(_800 * 2.0);
+            decay = uint(_824 * 2.0);
         }
         else
         {
@@ -548,9 +556,9 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
             {
                 tier = (t < 0.699999988079071044921875) ? 1u : 2u;
                 uint param_68 = rng;
-                float _815 = rand01(param_68);
+                float _839 = rand01(param_68);
                 rng = param_68;
-                decay = 1u + uint(_815 * 2.0);
+                decay = 1u + uint(_839 * 2.0);
             }
             else
             {
@@ -563,9 +571,9 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
                 {
                     tier = (t < 0.300000011920928955078125) ? 1u : 2u;
                     uint param_69 = rng;
-                    float _832 = rand01(param_69);
+                    float _856 = rand01(param_69);
                     rng = param_69;
-                    decay = 2u + uint(_832 * 2.0);
+                    decay = 2u + uint(_856 * 2.0);
                 }
             }
         }
@@ -574,38 +582,45 @@ uint2 generateLook(thread uint& rng, constant SimUniforms& _130)
     uint x = (((((((m[0] << uint(8)) | (m[1] << uint(11))) | (m[2] << uint(14))) | (m[3] << uint(17))) | (m[4] << uint(20))) | (m[5] << uint(23))) | (m[6] << uint(26))) | (m[7] << uint(29));
     uint y = ((m[8] | (m[9] << uint(3))) | (tier << uint(6))) | (decay << uint(8));
     uint param_70 = rng;
-    float _891 = rand01(param_70);
+    float _915 = rand01(param_70);
     rng = param_70;
-    y |= (uint(_891 * 8.0) << uint(10));
+    y |= (uint(_915 * 8.0) << uint(10));
     uint param_71 = rng;
-    float _902 = rand01(param_71);
+    float _925 = rand01(param_71);
     rng = param_71;
-    y |= (min(uint(_902 * 9.0), 8u) << uint(13));
+    y |= (min(uint(_925 * 9.0), 8u) << uint(13));
     uint param_72 = rng;
-    float _914 = rand01(param_72);
+    float _937 = rand01(param_72);
     rng = param_72;
-    y |= (uint(_914 * 4.0) << uint(17));
+    y |= (uint(_937 * 4.0) << uint(17));
     uint param_73 = rng;
-    float _924 = rand01(param_73);
+    float _947 = rand01(param_73);
     rng = param_73;
-    y |= (min(uint(_924 * 6.0), 5u) << uint(19));
+    y |= (min(uint(_947 * 6.0), 5u) << uint(19));
     uint param_74 = rng;
-    float _935 = rand01(param_74);
+    float _958 = rand01(param_74);
     rng = param_74;
-    y |= (min(uint(_935 * 6.0), 5u) << uint(22));
+    y |= (min(uint(_958 * 6.0), 5u) << uint(22));
     uint param_75 = rng;
-    float _946 = rand01(param_75);
+    float _969 = rand01(param_75);
     rng = param_75;
-    y |= (min(uint(_946 * 3.0), 2u) << uint(25));
+    y |= (min(uint(_969 * 3.0), 2u) << uint(25));
     uint param_76 = rng;
-    float _958 = rand01(param_76);
+    float _981 = rand01(param_76);
     rng = param_76;
-    y |= (min(uint(_958 * 5.0), 4u) << uint(27));
+    y |= (min(uint(_981 * 5.0), 4u) << uint(27));
     uint param_77 = rng;
-    float _970 = rand01(param_77);
+    float _993 = rand01(param_77);
     rng = param_77;
-    y |= (min(uint(_970 * 3.0), 2u) << uint(30));
+    y |= (min(uint(_993 * 3.0), 2u) << uint(30));
     return uint2(x, y);
+}
+
+static inline __attribute__((always_inline))
+uint2 runnerLook(thread const uint2& look, thread const uint& variant)
+{
+    uint y = look.y & 3254771712u;
+    return uint2(look.x, (y | ((variant & 3u) << uint(10))) | 939524096u);
 }
 
 static inline __attribute__((always_inline))
@@ -614,157 +629,178 @@ uint packAgentZ(thread const float& health, thread const uint& severed, thread c
     return ((as_type<uint>(half2(float2(fast::clamp(health, -60000.0, 60000.0), 0.0))) & 65535u) | ((severed & 1023u) << uint(16))) | (min(blood, 3u) << uint(26));
 }
 
-kernel void main0(constant SimUniforms& _130 [[buffer(0)]], device StaticH& _1078 [[buffer(1)]], device SpawnPts& _1026 [[buffer(2)]], device Agents& _1323 [[buffer(3)]], device Counters& _1163 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _136 [[buffer(0)]], device StaticH& _1101 [[buffer(1)]], device SpawnPts& _1049 [[buffer(2)]], device Agents& _1384 [[buffer(3)]], device Counters& _1186 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    if (i >= _130.counts.z)
+    if (i >= _136.counts.z)
     {
         return;
     }
-    uint param = ((i * 9781u) + (_130.counts.w * 6271u)) + 17u;
+    uint param = ((i * 9781u) + (_136.counts.w * 6271u)) + 17u;
     uint rng = pcgHash(param);
     float2 p = float2(0.0);
     bool found = false;
     float sh = 0.0;
-    if (_130.misc.y == 1u)
+    if (_136.misc.y == 1u)
     {
-        float4 sp = _1026.spawnPts[_130.misc.x + i];
-        float _1047;
+        float4 sp = _1049.spawnPts[_136.misc.x + i];
+        float _1070;
         for (int t = 0; (t < 8) && (!found); t++)
         {
             if (t == 0)
             {
-                _1047 = 0.0;
+                _1070 = 0.0;
             }
             else
             {
-                _1047 = (sp.z * float(t)) / 4.0;
+                _1070 = (sp.z * float(t)) / 4.0;
             }
-            float r = _1047;
+            float r = _1070;
             uint param_1 = rng;
-            float _1061 = rand01(param_1);
+            float _1084 = rand01(param_1);
             rng = param_1;
-            float an = _1061 * 6.283185482025146484375;
+            float an = _1084 * 6.283185482025146484375;
             p = sp.xy + (float2(cos(an), sin(an)) * r);
             float2 param_2 = p;
-            int2 param_3 = cellCoord(param_2, _130);
-            sh = _1078.staticH[cellIndex(param_3, _130)];
-            found = sh <= _130.moveP.w;
+            int2 param_3 = cellCoord(param_2, _136);
+            sh = _1101.staticH[cellIndex(param_3, _136)];
+            found = sh <= _136.moveP.w;
         }
     }
     else
     {
-        bool _1134;
+        bool _1157;
         for (int t_1 = 0; (t_1 < 32) && (!found); t_1++)
         {
             uint param_4 = rng;
-            float _1111 = rand01(param_4);
+            float _1134 = rand01(param_4);
             rng = param_4;
             uint param_5 = rng;
-            float _1120 = rand01(param_5);
+            float _1143 = rand01(param_5);
             rng = param_5;
-            p = float2(mix(_130.spawnRect.x, _130.spawnRect.z, _1111), mix(_130.spawnRect.y, _130.spawnRect.w, _1120));
+            p = float2(mix(_136.spawnRect.x, _136.spawnRect.z, _1134), mix(_136.spawnRect.y, _136.spawnRect.w, _1143));
             float2 param_6 = p;
-            int2 param_7 = cellCoord(param_6, _130);
-            sh = _1078.staticH[cellIndex(param_7, _130)];
-            if (_130.lookB.w > 0.5)
+            int2 param_7 = cellCoord(param_6, _136);
+            sh = _1101.staticH[cellIndex(param_7, _136)];
+            if (_136.lookB.w > 0.5)
             {
-                _1134 = abs(sh - (_130.lookB.w - 1.0)) <= _130.moveP.w;
+                _1157 = abs(sh - (_136.lookB.w - 1.0)) <= _136.moveP.w;
             }
             else
             {
-                _1134 = sh <= _130.moveP.w;
+                _1157 = sh <= _136.moveP.w;
             }
-            found = _1134;
+            found = _1157;
         }
     }
     if (!found)
     {
         return;
     }
-    uint _1165 = _1163.counters[0];
-    uint _1167 = atomic_fetch_add_explicit((device atomic_uint*)&_1163.counters[1], 1u, memory_order_relaxed);
-    uint slot = _1165 + _1167;
-    if (slot >= _130.grid.w)
+    uint _1188 = _1186.counters[0];
+    uint _1190 = atomic_fetch_add_explicit((device atomic_uint*)&_1186.counters[1], 1u, memory_order_relaxed);
+    uint slot = _1188 + _1190;
+    if (slot >= _136.grid.w)
     {
         return;
     }
     Agent a;
     a.pos = float4(p.x, fast::max(sh, 0.0), p.y, 0.0);
     uint param_8 = rng;
-    float _1189 = rand01(param_8);
+    float _1212 = rand01(param_8);
     rng = param_8;
-    a.vel = float4(0.0, 0.0, 0.0, _1189 * 6.283100128173828125);
+    a.vel = float4(0.0, 0.0, 0.0, _1212 * 6.283100128173828125);
     a.prev = float4(a.pos.xyz, 0.0);
     uint param_9 = rng;
-    float _1206 = rand01(param_9);
+    float _1229 = rand01(param_9);
     rng = param_9;
-    a.dirs = float4(0.0, 0.0, _1206 * 6.283100128173828125, 0.0);
+    a.dirs = float4(0.0, 0.0, _1229 * 6.283100128173828125, 0.0);
     uint param_10 = rng;
-    uint2 _1215 = generateLook(param_10, _130);
+    uint2 _1237 = generateLook(param_10, _136);
     rng = param_10;
-    uint2 look = _1215;
+    uint2 look = _1237;
+    bool _1241 = _136.forcedLook.z == 0u;
+    bool _1247;
+    if (_1241)
+    {
+        _1247 = _136.runnerP.x > 0.0;
+    }
+    else
+    {
+        _1247 = _1241;
+    }
+    if (_1247)
+    {
+        uint param_11 = ((i * 2654435761u) + (_136.counts.w * 2246822519u)) + 2769414579u;
+        uint rr = pcgHash(param_11);
+        if ((float(rr & 16777215u) / 16777216.0) < _136.runnerP.x)
+        {
+            uint2 param_12 = look;
+            uint param_13 = rr >> uint(30);
+            look = runnerLook(param_12, param_13);
+        }
+    }
     uint state = 0u;
     float timer = 0.0;
-    if (_130.lookB.z > 0.5)
+    if (_136.lookB.z > 0.5)
     {
         state = 3u;
         timer = 9.0;
         a.pos.w = 1.0;
     }
-    bool _1228 = _130.lookB.w < (-0.5);
-    bool _1234;
-    if (_1228)
+    bool _1289 = _136.lookB.w < (-0.5);
+    bool _1295;
+    if (_1289)
     {
-        _1234 = _130.misc.y != 1u;
+        _1295 = _136.misc.y != 1u;
     }
     else
     {
-        _1234 = _1228;
+        _1295 = _1289;
     }
-    if (_1234)
+    if (_1295)
     {
-        float yo = (-_130.lookB.z) - 1.0;
-        a.pos.y = fast::max((-_130.lookB.w) - 1.0, sh);
-        uint param_11 = rng;
-        float _1253 = rand01(param_11);
-        rng = param_11;
-        float out_ = 0.25 + (0.20000000298023223876953125 * _1253);
-        float3 _1265 = float3(sin(yo) * out_, 0.0, cos(yo) * out_);
-        a.vel.x = _1265.x;
-        a.vel.y = _1265.y;
-        a.vel.z = _1265.z;
-        float4 _1273 = a.pos;
-        a.prev.x = _1273.xyz.x;
-        a.prev.y = _1273.xyz.y;
-        a.prev.z = _1273.xyz.z;
+        float yo = (-_136.lookB.z) - 1.0;
+        a.pos.y = fast::max((-_136.lookB.w) - 1.0, sh);
+        uint param_14 = rng;
+        float _1314 = rand01(param_14);
+        rng = param_14;
+        float out_ = 0.25 + (0.20000000298023223876953125 * _1314);
+        float3 _1326 = float3(sin(yo) * out_, 0.0, cos(yo) * out_);
+        a.vel.x = _1326.x;
+        a.vel.y = _1326.y;
+        a.vel.z = _1326.z;
+        float4 _1334 = a.pos;
+        a.prev.x = _1334.xyz.x;
+        a.prev.y = _1334.xyz.y;
+        a.prev.z = _1334.xyz.z;
         a.dirs.z = yo;
         state = 2u;
         timer = -100.0;
     }
     a.dirs.w = timer;
-    if (_130.forcedLook.z == 1u)
+    if (_136.forcedLook.z == 1u)
     {
         a.dirs.z = 0.0;
     }
-    float _1296;
-    if (_130.forcedLook.w != 0u)
+    float _1357;
+    if (_136.forcedLook.w != 0u)
     {
-        _1296 = as_type<float>(_130.forcedLook.w);
+        _1357 = as_type<float>(_136.forcedLook.w);
     }
     else
     {
-        _1296 = 1.0;
+        _1357 = 1.0;
     }
-    float health = _1296;
-    float param_12 = health;
-    uint param_13 = 0u;
-    uint param_14 = 0u;
-    a.info = uint4(state | look.x, look.y, packAgentZ(param_12, param_13, param_14), as_type<uint>(0.0));
-    _1323.agents[slot].pos = a.pos;
-    _1323.agents[slot].vel = a.vel;
-    _1323.agents[slot].prev = a.prev;
-    _1323.agents[slot].dirs = a.dirs;
-    _1323.agents[slot].info = a.info;
+    float health = _1357;
+    float param_15 = health;
+    uint param_16 = 0u;
+    uint param_17 = 0u;
+    a.info = uint4(state | look.x, look.y, packAgentZ(param_15, param_16, param_17), as_type<uint>(0.0));
+    _1384.agents[slot].pos = a.pos;
+    _1384.agents[slot].vel = a.vel;
+    _1384.agents[slot].prev = a.prev;
+    _1384.agents[slot].dirs = a.dirs;
+    _1384.agents[slot].info = a.info;
 }
 

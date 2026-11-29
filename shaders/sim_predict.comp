@@ -182,6 +182,7 @@ void main() {
     const bool sz = isSoldierZombie(ly);   // R19 #2: risen soldier (armour, helmet, faster; common.glsl)
     vec4 szP = soldierZombieParams();
     const float szArmour = szP.x > 0.0 ? szP.x : 1.0, szSpeed = szP.w > 0.0 ? szP.w : 1.0;
+    const bool runner = isRunner(ly);       // R20 runner zombie: sprints (runnerP.y), hears runnerP.z x as far
     const bool game = (gameFlags() & GAME_HITS) != 0u;
     uint shooter = 0u;
     bool shot = false;
@@ -315,7 +316,11 @@ void main() {
     bool aware = true;
     if (roam) {
         float nd = navDist[cellIndex(cellCoord(p.xz))];
-        aware = nd < 0.5e7 && !(goreQ.z > 0.0 && nd > goreQ.z);
+        // R20: navDist = path distance + (gate - reach) of the attractor (HordeBridge); a runner hears runnerP.z x as far:
+        // path < hm x reach <=> nd < gate + (hm - 1) x reach, exact for the attractor that sets the gate (reach = gate,
+        // e.g. the default awareness radius); weaker attractors are heard up to (hm - 1) x gate further than their reach
+        float gateR = goreQ.z > 0.0 && runner ? goreQ.z * max(runnerP.z, 1.0) : goreQ.z;
+        aware = nd < 0.5e7 && !(goreQ.z > 0.0 && nd > gateR);
         if (aware) alert = 15u;
         else if (alert > 0u && rand01(rng) < dt * 15.0 / max(roamP.w, 0.1)) alert -= 1u;   // ~roamP.w s from 15 to 0
     }
@@ -329,11 +334,12 @@ void main() {
         flow = vec2(cw * flow.x - sw * flow.y, sw * flow.x + cw * flow.y);
         float rhoAhead = sampleDensity(p.xz + flow * crowdP.w);
         float speedF = clamp(1.0 - (rhoAhead - crowdP.x) / max(crowdP.y - crowdP.x, 1e-3), crowdP.z, 1.0);
-        float baseSpeed = agentP.w * (0.7 + 0.6 * vary) * (sz ? szSpeed : 1.0);
+        float baseSpeed = runner ? runnerP.y * (0.97 + 0.06 * vary)   // R20 runner: sprint (balance.json runner.sprint)
+                                 : agentP.w * (0.7 + 0.6 * vary) * (sz ? szSpeed : 1.0);
         float speed = mix(baseSpeed * speedF, extraP.w * (0.8 + 0.4 * vary), clamp(a.pos.w, 0.0, 1.0));
         desired = flow * speed;
     } else {       // idle: wander; after losing the attractor keep the last heading, then drift back to wandering
-        vec2 wv = roamVelocity(p, vary, a.info.y, sz ? 0u : agentRoamKind(a.info.y));
+        vec2 wv = roamVelocity(p, vary, a.info.y, (sz || runner) ? 0u : agentRoamKind(a.info.y));
         vec2 prevD = (st0 == ST_WALK || st0 == ST_CLIMB) ? a.dirs.xy : vec2(0.0);
         float pl = length(prevD);
         if (pl > 0.05) prevD = steerFree(p.xz, p.y, prevD / pl, vary < 0.5 ? 1.0 : -1.0) * pl;   // keep going, around walls
@@ -356,7 +362,8 @@ void main() {
         v.y -= moveP.y * dt;
     }
     float sp = length(v);
-    if (sp > extraP.x) v *= extraP.x / sp;
+    float vCap = runner && st == ST_WALK ? max(extraP.x, runnerP.y * 1.15) : extraP.x;
+    if (sp > vCap) v *= vCap / sp;
 
     a.prev.xyz = p;
     p += v * dt;
@@ -377,7 +384,7 @@ void main() {
             gameIO[b] = seq;
             gameIO[b + 1u] = shot ? 0u : (counts.y > 0u ? 1u : 2u);   // KillCause: Soldier / Explosion / Other
             gameIO[b + 2u] = shot ? shooter : 0u;
-            gameIO[b + 3u] = sz ? 1u : 0u;                             // R19 #2: a soldier zombie
+            gameIO[b + 3u] = sz ? 1u : (runner ? 2u : 0u);             // R19 #2: a soldier zombie, R20: a runner
             gameIO[b + 4u] = floatBitsToUint(p.x);
             gameIO[b + 5u] = floatBitsToUint(p.y);
             gameIO[b + 6u] = floatBitsToUint(p.z);

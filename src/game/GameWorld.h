@@ -32,6 +32,7 @@
 // removed in tests by --game-sync. Save / load of game state is out of scope.
 #include "game/BuildingPlay.h"
 #include "game/Combat.h"
+#include "game/Runners.h"
 #include "game/Commands.h"
 #include "game/Config.h"
 #include "game/CorpseGas.h"
@@ -101,6 +102,7 @@ public:
     GameUI& ui() { return ui_; }
     const Combat& combat() const { return combat_; }
     Combat& combat() { return combat_; }
+    const RunnerSystem& runners() const { return runners_; }   // R20 runner zombies (shriek events, stats)
     const SoldierAI& ai() const { return ai_; }
     const HordeBridge& horde() const { return horde_; }
     const Deploy& deploy() const { return deploy_; }
@@ -164,6 +166,7 @@ private:
     Fortifications fort_;
     EngineerAI engineers_;           // 14d: engineers build walls / gates and clear cars (jobs, radius)
     Reanimation reanim_;
+    RunnerSystem runners_;   // R20
     HordeVertical vertical_;         // B3b: zombies in buildings (entrances, stairs, roofs, barricades)
     BuildingHorde bhorde_;           // R16 #13: infested buildings, waves on noise
     BuildingPlay buildings_;         // B3a: capture, garrison, hospital, barricades

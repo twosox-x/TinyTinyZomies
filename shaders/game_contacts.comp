@@ -4,7 +4,7 @@
 // attackers = live walkers / climbers whose centre is within reach of the capsule surface (5 x 5 cells, exact),
 // nearestDist = nearest of those cells (else of the tile samples around), nearby = walkers in the tiles whose centre
 // lies within the nearby radius (coarse, from game_field).
-// out[4 * s]: attackers, nearby, float bits of nearestDist, packed id.  extraP is reused: x reach, y nearby radius,
+// out[4 * s]: attackers (low 16 bits; R20: runner bites since the last pass in the high 16), nearby, float bits of nearestDist, packed id.  extraP is reused: x reach, y nearby radius,
 // z threat radius of the exact nearest list.
 // near[32 * s ...]: the 4 nearest live walkers / climbers within extraP.z (any height: rooftop soldiers see the street),
 // exact positions of this step: 4 x (pos.xyz, dist) then 4 x (vel.xz, prone, 0); dist 1e9 = empty. Searched tile ring by
@@ -31,7 +31,7 @@ void main() {
     const float reach = extraP.x, nearR = extraP.y;
     const uint live = counters[C_LIVE];
     vec3 sp = soP.xyz;
-    uint attackers = 0u, nearby = 0u;
+    uint attackers = 0u, nearby = 0u, bites = 0u;
     float nearest = 1e9;
     vec2 g = (sp.xz - world.xy) * world.w;
     bool inside = all(greaterThanEqual(g, vec2(0.0))) && all(lessThan(g, vec2(grid.xy)));
@@ -50,7 +50,12 @@ void main() {
                 if (a.pos.y > sp.y + soI.x + 0.3 || a.pos.y + bodyHeight(a.pos.w) < sp.y - 0.3) continue;
                 float dist = distance(a.pos.xz, sp.xz);
                 nearest = min(nearest, dist);
-                if (st <= ST_CLIMB && dist - soP.w <= reach) ++attackers;
+                // R20 runners do not wear soldiers down: they bite once per attack (the attack clock in dirs.w passed
+                // RUNNER_BITE_T during the sim steps since the last pass: extraP.w s)
+                if (isRunner(a.info.y)) {
+                    if (st == ST_WALK && a.dirs.w >= RUNNER_BITE_T && a.dirs.w < RUNNER_BITE_T + extraP.w &&
+                        dist - soP.w <= runnerP.w + agentP.x + 0.15) ++bites;
+                } else if (st <= ST_CLIMB && dist - soP.w <= reach) ++attackers;
             }
         }
         // nearby: coarse tiles (6 m) whose centre is within the radius
@@ -136,7 +141,7 @@ void main() {
     for (uint q = 0u; q < 4u; ++q) { nearOut[10u * s + q] = bp[q]; nearOut[10u * s + 4u + q] = vec4(bv[q], 0.0); }
     nearOut[10u * s + 8u] = lp;
     nearOut[10u * s + 9u] = lv;
-    contacts[4u * s] = attackers;
+    contacts[4u * s] = min(attackers, 0xFFFFu) | (min(bites, 0xFFFFu) << 16);   // R20: runner bites in the high half
     contacts[4u * s + 1u] = nearby;
     contacts[4u * s + 2u] = floatBitsToUint(nearest);
     contacts[4u * s + 3u] = floatBitsToUint(soI.z);

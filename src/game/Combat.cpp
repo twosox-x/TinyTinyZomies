@@ -222,9 +222,17 @@ void Combat::tick(GameContext& ctx) {
     if (ctx.horde)
         for (const SoldierContact& c : ctx.horde->contacts()) {
             const uint32_t i = c.packedId & 0xFFFFu;
-            if (i >= P.capacity() || !P.used[i] || (P.gen[i] & 0xFFFFu) != (c.packedId >> 16) || !P.alive(i) || c.attackers == 0) continue;
+            if (i >= P.capacity() || !P.used[i] || (P.gen[i] & 0xFFFFu) != (c.packedId >> 16) || !P.alive(i) || (c.attackers == 0 && c.bites == 0)) continue;
             if (P.state[i] == SoldierState::Descending) continue;
-            const float dmg = (float)c.attackers * cfg.threat.damagePerSecond * dt;
+            // walkers wear the soldier down per second; R20 runners bite once per attack (the bite frame at 0.5 s, GPU)
+            float dmg = (float)c.attackers * cfg.threat.damagePerSecond * dt;
+            if (c.bites && contactsFrame_ != ctx.horde->contactsFrame()) {   // each harvested contacts frame applies its bites once
+                dmg += (float)c.bites * cfg.runner.biteDamage;
+                runnerBiteDamage_ += (float)c.bites * cfg.runner.biteDamage;
+                runnerBites_ += c.bites;
+                if (runnerFirstBite_ < 0.0) runnerFirstBite_ = ctx.time;
+                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerBite, P.pos[i], std::min(1.f, (float)c.bites * 0.5f)});   // [SOUND HOOK]
+            }
             P.health[i] -= dmg;
             damageTaken_ += dmg;
             const bool fresh = P.contactAge[i] > 1.f;
@@ -241,6 +249,7 @@ void Combat::tick(GameContext& ctx) {
                 if (ctx.events) ctx.events->cues.push_back({AudioCueKind::SoldierHurt, P.pos[i], std::clamp((float)c.attackers / 3.f, 0.3f, 1.f)});   // [SOUND HOOK]
             }
         }
+    if (ctx.horde) contactsFrame_ = ctx.horde->contactsFrame();
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
         if (P.used[i] && P.health[i] <= 0.f && P.alive(i) && P.state[i] != SoldierState::Descending) {
             if (P.supply[i].valid()) { sup.release(P.supply[i], P.idOf(i)); P.supply[i] = SupplyId{}; }

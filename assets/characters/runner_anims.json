@@ -1,0 +1,81 @@
+{
+ "format": "TTZR",
+ "version": 1,
+ "source": "tools/r20_lab/runner_model.js",
+ "note": "R20 runner zombie clips (owner-approved R20 Lab), lab body frames (44 floats, docs/MILITARY_ANIMS.md layout); played on the GPU by char_pose.comp",
+ "sampleRate": 30,
+ "floatsPerFrame": 44,
+ "spec": {
+  "sprint": 4.8,
+  "walker": 1.6,
+  "hearingMul": 1.8,
+  "rarity": 40
+ },
+ "clips": [
+  {
+   "id": 0,
+   "name": "runner/sprint",
+   "duration": 0.54,
+   "frames": 16,
+   "loop": true,
+   "speed": 4.8,
+   "events": [
+    {
+     "t": 0,
+     "type": "footstep",
+     "foot": "L"
+    },
+    {
+     "t": 0.27,
+     "type": "footstep",
+     "foot": "R"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "name": "runner/attack",
+   "duration": 1,
+   "frames": 31,
+   "loop": false,
+   "rootMotion": [
+    0,
+    0,
+    0.45
+   ],
+   "events": [
+    {
+     "t": 0.5,
+     "type": "hit",
+     "note": "claw + bite connect (damage frame)"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "runner/death",
+   "duration": 1.4,
+   "frames": 43,
+   "loop": false,
+   "rootMotion": [
+    0,
+    0,
+    2.2
+   ],
+   "events": [
+    {
+     "t": 0.55,
+     "type": "body_fall"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "runner/idle_twitch",
+   "duration": 2.4,
+   "frames": 72,
+   "loop": true,
+   "events": []
+  }
+ ]
+}

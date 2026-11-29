@@ -1,0 +1,25 @@
+# R20 runner zombies, review captures (docs/review/r20): the 4 runner skins (zombie_runner_a..d, naked, red eyes) idling
+# (runner/idle_twitch) among normal zombies, day and night, 25 m and 45 m; then a noise down the street: the runners
+# sprint (runner/sprint) ahead of the shambling walkers.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_runner_look.txt
+at 0.0  camera -11 117 0.6 0.55 25
+at 0.0  tod 16.5 0
+at 0.5  rspawn runner -12 115.5 0
+at 0.5  rspawn runner -10 118.5 1
+at 0.5  rspawn runner -13.5 118 2
+at 0.5  rspawn runner -9 116 3
+at 0.5  spawn 6 -11 117 2.5
+at 4.0  shot r20_runner_25m_day.png
+at 4.3  camera -11 117 0.6 0.75 45
+at 4.6  shot r20_runner_45m_day.png
+at 4.8  tod 23 0
+at 5.0  camera -11 117 0.6 0.55 25
+at 5.6  shot r20_runner_25m_night.png
+at 5.8  camera -11 117 0.6 0.75 45
+at 6.2  shot r20_runner_45m_night.png
+at 6.5  tod 16.5 0
+at 6.5  noise 30 117 60 10
+at 8.0  camera -1 117 0.6 0.75 45
+at 8.3  shot r20_runner_45m_sprint.png
+at 8.6  rlog
+at 9    end
