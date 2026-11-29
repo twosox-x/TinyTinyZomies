@@ -8,20 +8,20 @@ at 0.3  buy engineer -14 132
 at 24   expect vehicles_landed == 1
 at 24   expect vehicle 1 phase == 1
 at 26   expect squad 1 alive == 3
-at 27   damagevehicle 1 400                        # TEST HOOK: 600 -> 200 hp
+at 27   damagevehicle 1 600                        # TEST HOOK: 800 -> 200 hp (R19 balance: 800 hp)
 at 27.2 expect vehicle 1 hp < 250
 at 29   jobs
 at 29   expect eng_auto == 1                       # "auto: repairing vehicle" (idle, within the leash)
 at 45   jobs
-at 45   expect vehicle 1 hp == 600                 # 3 engineers x 20 engineer-s for the bar: ~7 s
+at 45   expect vehicle 1 hp == 800                 # 3 engineers x 20 engineer-s for the bar: ~7 s
 at 45   expect vehicle_repairs == 1
 # by order: the squad is moved away (outside its 20 m leash), damaged again, then ordered to repair it
 at 46   move 1 -14 152
-at 66   damagevehicle 1 100                        # 500 hp: above 90 %? no (83 %), but out of the leash: not autonomous
-at 70   expect vehicle 1 hp < 510
+at 66   damagevehicle 1 100                        # 700 hp: above 90 %? no (87.5 %), but out of the leash: not autonomous
+at 70   expect vehicle 1 hp < 710
 at 70.5 repairvehicle 1                            # the player's order (within the 40 m construction radius)
 at 100  jobs
-at 100  expect vehicle 1 hp == 600
+at 100  expect vehicle 1 hp == 800
 at 100  expect vehicle_repairs == 2
 at 100  shot docs/review/ws-d/r17_humvee_repair.png
 at 101  end

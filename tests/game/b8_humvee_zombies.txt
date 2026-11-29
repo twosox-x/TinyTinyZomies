@@ -10,7 +10,7 @@ at 45.5 spawn 14 -11 117 2                           # in front of the parked, c
 at 52   log
 at 55   expect vehicle 1 attackers >= 3              # pressing on the hull
 at 55   expect vehicles_zombie_damage > 5
-at 55   expect vehicle 1 hp < 600
+at 55   expect vehicle 1 hp < 800
 at 55   expect vehicles_zombie_hits >= 2             # metal attack cues
 at 55   expect vehicle 1 aboard == 5                 # safe inside (not soldier targets)
 at 56   drivemode 1 fast
@@ -19,6 +19,7 @@ at 56   corpses 30 -11 98 1.6                        # R18: a corpse pile on the
 at 57   drivestraight 1 -11 92                       # TEST HOOK: straight through it
 at 64   log
 at 64   expect vehicles_runovers >= 5
+at 64   expect vehicles_shake_offs >= 1                # R19: zombies on the hull knocked off while driving
 at 64   expect vehicle 1 z < 96                      # ploughed through the crowd and the pile
 at 64   expect vehicle 1 phase == 1
 at 66   end
