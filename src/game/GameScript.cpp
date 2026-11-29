@@ -379,10 +379,6 @@ bool GameScript::tick(GameWorld& world, double time) {
                 if (n) { cen = cen * (1.f / n); c.facing = std::atan2(c.pos.x - cen.x, c.pos.z - cen.z); }
             }
             q.push(c);
-        } else if (L.verb == "damagevehicle") {   // TEST HOOK (r17): damagevehicle K HP: vehicle K (1-based) loses HP
-            const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
-            if (k < 1 || k > (int)world.vehicles().all().size()) { bad("damagevehicle K HP"); continue; }
-            if (GameVehicle* v = world.vehicles().get(world.vehicles().all()[(size_t)k - 1].id)) v->hp = std::max(1.f, v->hp - f(a, 1, 100.f));
         } else if (L.verb == "repairvehicle") {   // r17: repairvehicle K: engineers ordered to repair vehicle K (1-based)
             const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
             if (k < 1 || k > (int)world.vehicles().all().size()) { bad("repairvehicle K"); continue; }
