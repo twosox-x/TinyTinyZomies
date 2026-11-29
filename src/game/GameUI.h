@@ -212,10 +212,11 @@ private:
     const UiAction* cardForDigit(int n) const;   // n-th (0-based) card of the active tab (number keys)
     int digitOf(const UiAction& a) const;        // its number key 1-9 (0: none)
     std::vector<float> hudRects_;   // x0 y0 x1 y1 of this frame's HUD panels (labels never cover them)
+    std::vector<float> tokenRects_; // x0 y0 x1 y1 of this frame's squad pins (world labels move above them, A R18)
     void flushWorldLabels(AppState& app);
     // R16 squad pins (preview screens_b TTZ.marker "squad"): collected in drawMarkers, drawn after the HUD panels are
     // known (drawSquadPins, background list, pushed out of hudRects_); x, y = the stem foot on screen.
-    struct SquadPin { float x, y, hp; const char* icon; uint32_t number; bool sel, hit; uint8_t ammo; bool gas; std::string name; };
+    struct SquadPin { float x, y, hp; const char* icon; uint32_t number; bool sel, hit; uint8_t ammo; bool gas; std::string name; bool noSupply = false; };
     std::vector<SquadPin> pins_;
     void drawSquadPins(AppState& app);
     std::vector<UiAction> actions_;

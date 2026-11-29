@@ -299,7 +299,6 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     case SDL_EVENT_KEY_DOWN: {
         if (e.key.repeat) return false;
         const SDL_Keycode k = e.key.key;
-        auto toggle = [&](Tool t) { tool_ = tool_ == t ? Tool::Select : t; forced_ = false; return true; };
         if (k == SDLK_H && !sel_.squads.empty()) {
             Command c; c.type = CommandType::Stop; c.squads = sel_.squads; out.push(c);
             return true;
@@ -536,6 +535,10 @@ void GameUI::drawMarkers(AppState& app, const GameContext& ctx) {
         pin.hit = (s.flags & SQ_UNDER_ATTACK) != 0;
         pin.ammo = (s.flags & SQ_OUT_OF_AMMO) ? 2 : (s.flags & SQ_LOW_AMMO) ? 1 : 0;
         pin.gas = (s.flags & SQ_GAS) != 0;
+        if (pin.ammo && ctx.logistics && ctx.cfg && !s.deploying) {   // GAME_DESIGN 2a: low ammo and no ammo point in resupply reach
+            const SoldierClass cls = ctx.cfg->squad[(size_t)s.type].cls;
+            pin.noSupply = !ctx.logistics->findNearest(ctx, c, ammoOf(cls), ctx.cfg->soldier[(size_t)cls].resupplySearchRadius).valid();
+        }
         if (pin.sel && dist < 160.f) {
             char lab[48];
             std::snprintf(lab, sizeof(lab), "%s %u", squadName(s.type), s.number);
@@ -591,11 +594,19 @@ void GameUI::drawSquadPins(AppState& app) {
         std::snprintf(num, sizeof(num), "%u", p.number);
         t.num = num;
         hs::token(dl, c, t, p.icon, S);
+        tokenRects_.insert(tokenRects_.end(), {c.x - d * 0.5f - 4.f * S, c.y - d * 0.5f - 4.f * S, c.x + d * 0.5f + 4.f * S, y});   // pin + stem
         // small status marks right of the token: ammo (amber low / red out), corpse gas (pulsing green)
         float sx = c.x + d * 0.5f + 7.f * S;
         auto pip = [&](ImU32 col) { dl->AddCircleFilled(ImVec2(sx, c.y - 4.f * S), 3.f * S, col, 10); dl->AddCircle(ImVec2(sx, c.y - 4.f * S), 3.f * S, kShadow, 10, 1.f); sx += 8.f * S; };
         if (p.ammo == 2) pip(hs::kBad);
         else if (p.ammo == 1) pip(hs::kWarn);
+        if (p.noSupply) {   // the same red "no ammo in reach" badge as the HUD tokens, bottom-left of the pin
+            const ImVec2 bc(c.x - d * 0.5f, c.y + d * 0.5f);
+            const float pulse = 0.75f + 0.25f * (float)std::sin(now_ * 5.0);
+            dl->AddCircleFilled(bc, 6.5f * S, IM_COL32(21, 23, 15, 235));
+            dl->AddCircle(bc, 6.5f * S, (hs::kBad & 0x00FFFFFFu) | ((ImU32)(255 * pulse) << 24), 0, 1.3f * S);
+            hs::icon(dl, "ammo", bc, 9 * S, hs::kBad);
+        }
         if (p.gas) pip(((int)(now_ * 3.0) & 1) ? IM_COL32(150, 190, 40, 255) : IM_COL32(90, 120, 20, 255));
         if (!p.name.empty()) {   // selected: the name above the pin (decluttered with the other labels)
             const ImVec2 ls = ImGui::CalcTextSize(p.name.c_str());

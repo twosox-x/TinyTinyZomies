@@ -1950,6 +1950,7 @@ void GameUI::flushWorldLabels(AppState& app) {
     std::vector<std::pair<const WorldLabel*, R>> keep;
     for (size_t k = 0; k + 3 < hudRects_.size(); k += 4) placed.push_back({hudRects_[k], hudRects_[k + 1], hudRects_[k + 2], hudRects_[k + 3]});
     const size_t hudN = placed.size();
+    for (size_t k = 0; k + 3 < tokenRects_.size(); k += 4) placed.push_back({tokenRects_[k], tokenRects_[k + 1], tokenRects_[k + 2], tokenRects_[k + 3]});   // units: never covered
     auto overlaps = [&](const R& r, size_t from) {
         for (size_t k = from; k < placed.size(); ++k) {
             const R& q = placed[k];
@@ -1972,7 +1973,7 @@ void GameUI::flushWorldLabels(AppState& app) {
         if (overlaps(r, 0)) {
             bool ok = false;
             const float h = r.y1 - r.y0 + 2 * S;
-            for (float dy : {h, -h, 2 * h}) {
+            for (float dy : {-h, -2 * h, -3 * h, h}) {   // above the token stack first
                 R q{r.x0, r.y0 + dy, r.x1, r.y1 + dy};
                 if (!overlaps(q, 0)) { r = q; ok = true; break; }
             }
@@ -2004,6 +2005,7 @@ void GameUI::flushWorldLabels(AppState& app) {
     }
     labels_.clear();
     hudRects_.clear();
+    tokenRects_.clear();
 }
 
 // per-frame HUD setup (scale, font, animation step); called by GameUI::draw
@@ -2036,6 +2038,20 @@ void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const ImU32 col = withA(hs::kGold, 0.65f), sh = IM_COL32(0, 0, 0, 100);
     const float dash = 3.f, gap = 2.f, step = 1.f;   // m
+    // occlusion (A R18: the line must not cut across a tower's facade): march from the ground point toward the eye over
+    // the walkable-surface height field (roofs); a sample above the ray hides that part of the line
+    const V3 eye = app.camera.eye();
+    auto visible = [&](float x, float z) {
+        if (!nav) return true;
+        const float y0 = gref + 0.15f, dx = eye.x - x, dy = eye.y - y0, dz = eye.z - z;
+        const float hl = std::sqrt(dx * dx + dz * dz);
+        if (hl < 1.f) return true;
+        for (float u = 2.f; u < std::min(hl, 220.f); u += 2.5f) {
+            const float f = u / hl;
+            if (ctx.nav->surface(x + dx * f, z + dz * f) > y0 + dy * f + 0.3f) return false;
+        }
+        return true;
+    };
     for (size_t k = 0; k < A.size(); ++k) {
         const auto& b = A[k];
         // perimeter: 4 straight sides + 4 quarter circles, walked at `step` m
@@ -2073,7 +2089,7 @@ void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
             for (float v = u; v <= std::min(u + dash, per); v += step) {
                 at(v, qx, qz);
                 float sx, sy;
-                if (!worldToScreen(app, V3{qx, gref + 0.15f, qz}, sx, sy)) { have = false; continue; }
+                if (!visible(qx, qz) || !worldToScreen(app, V3{qx, gref + 0.15f, qz}, sx, sy)) { have = false; continue; }
                 const ImVec2 cur(sx, sy);
                 if (have) { dl->AddLine(ImVec2(prev.x + 1, prev.y + 1), ImVec2(cur.x + 1, cur.y + 1), sh, 2.5f); dl->AddLine(prev, cur, col, 2.f); }
                 prev = cur; have = true;

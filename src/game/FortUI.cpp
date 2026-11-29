@@ -14,6 +14,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <unordered_map>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -313,12 +314,21 @@ void GameUI::drawConstruction(AppState& app, const GameContext& ctx) {
         dl->AddRectFilled(ImVec2(s.x - bw * 0.5f - 1, s.y - 3), ImVec2(s.x + bw * 0.5f + 1, s.y + 3), kShadow);
         dl->AddRectFilled(ImVec2(s.x - bw * 0.5f, s.y - 2), ImVec2(s.x - bw * 0.5f + bw * f, s.y + 2), col);
         if (!close) continue;
-        const char* t = !j.inRange ? "Engineers too far away" : j.blocked ? "Waiting for engineers" : j.workers > 0 ? nullptr
+        const char* t = !j.inRange ? "Out of range" : j.blocked ? "Waiting for engineers" : j.workers > 0 ? nullptr
                       : j.kind == EngineerAI::JobKind::Car ? "Waiting for engineers" : "Queued";
         if (j.kind == EngineerAI::JobKind::Car && j.workers > 0) t = "Clearing car";
         if (j.kind == EngineerAI::JobKind::GateConvert && j.workers > 0) t = "Fitting gate";
         if (j.kind == EngineerAI::JobKind::External && j.workers > 0) t = "Working";   // 14e structures / siphoning
-        if (t) worldLabel(s.x + bw * 0.5f + 4, s.y - 8, t, alpha(col, 0.9f), kLabelStatus);
+        if (!t) continue;
+        {   // A R18: job notices say it briefly, then fade (the coloured bar stays); short words
+            static std::unordered_map<uint64_t, std::pair<std::string, double>> seen;   // job (position) -> text, since
+            const uint64_t key = ((uint64_t)(uint32_t)std::lround(j.box.cx * 4.f) << 32) | (uint32_t)std::lround(j.box.cz * 4.f);
+            auto& e = seen[key];
+            if (e.first != t) e = {t, now_};
+            const float fa = std::clamp(1.f - (float)(now_ - e.second - 4.0) / 1.0f, 0.f, 1.f);
+            if (fa <= 0.02f) continue;
+            worldLabel(s.x + bw * 0.5f + 4, s.y - 8, t, alpha(col, 0.9f * fa), kLabelStatus);
+        }
     }
 }
 

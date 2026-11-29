@@ -171,6 +171,7 @@ const char* iconName(UiIcon i) {
 static float clipMargin(float S) { return 12.f * S; }
 static void checkUnclipped(const ImVec4& cr, float m, ImVec2 p0, ImVec2 p1, const char* what) {
     static int warned = 0;
+    if (ImGui::IsWindowAppearing()) return;   // an auto-sized window's first frame (not placed / sized yet): not a real clip
     if (warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
         ++warned; std::fprintf(stderr, "hud: WARNING %s clipped at (%.0f, %.0f)-(%.0f, %.0f)\n", what, p0.x, p0.y, p1.x, p1.y);
     }
@@ -236,7 +237,7 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     dl->PushClipRect(ImVec2(cr.x - m, cr.y - m), ImVec2(cr.z + m, cr.w + m), false);
     auto checkClip = [&](ImVec2 p0, ImVec2 p1, const char* what) {
         static int warned = 0;
-        if (warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
+        if (!ImGui::IsWindowAppearing() && warned < 8 && (p0.x < cr.x - m || p0.y < cr.y - m || p1.x > cr.z + m || p1.y > cr.w + m)) {
             ++warned; std::fprintf(stderr, "hud: WARNING %s badge clipped at (%.0f, %.0f)\n", what, p0.x, p0.y);
         }
     };
