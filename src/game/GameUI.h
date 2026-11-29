@@ -18,6 +18,7 @@
 #include "game/GameContext.h"
 #include "game/UiActions.h"
 #include "game/UiR20.h"
+#include "game/UiGiants.h"
 
 #include <functional>
 #include <set>
@@ -138,8 +139,17 @@ public:
     struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
     bool r20Stub = false;   // GameScript 'ui r20stub on': abilities / gun Humvee / runner stub data (captures before C/D/B land)
     bool abilityTargeting() const { return !abilityTarget_.empty() && tool_ == Tool::Target; }
+    // release: a category tab with nothing behind it is hidden (Abilities until the abilities gameplay fills r20.abilities)
+    bool tabShown(UiCategory c) const { return c != UiCategory::Abilities || (bool)r20.abilities.list || r20Stub; }
+    // ---- giants HUD (docs/GIANTS_APPROVED.md 6): gameplay fills the hook; giantStub = preview giants (GameScript 'ui giant')
+    UiGiantHooks giants;
+    std::vector<UiGiant> giantStub;
+    static bool projectAny(const AppState& app, V3 p, float& sx, float& sy);   // screen point even off-screen / behind (arrows)
     // R20 (A / D): the gun Humvee's hybrid crew squad: 0 no, 1 aboard (or boarding) a gun Humvee, 2 on foot after bailing out
     int gunCrewState(const GameContext& ctx, const Squad& s) const;
+    // release (A): a freshly landed squad shows no "Out of supply" for its first 90 s (the supply tip explains it once instead)
+    double landedFor(const GameContext& ctx, const Squad& s) const;
+    bool supplyWarn(const GameContext& ctx, const Squad& s) const;   // the "Out of supply" tag: out of the zone, landed > 90 s, not aboard a gun Humvee
     std::string squadLabel(const GameContext& ctx, const Squad& s) const;   // "Rifle squad 1", "Gun crew 1", "Gun crew 1 (on foot)"
         bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
     bool pauseMenuOpen() const { return pauseMenu_; }
@@ -187,7 +197,11 @@ private:
     bool abilityPlan(const GameContext& ctx, const std::string& id, V3 target, float heading, UiRunPlan& out);
     bool abilityStatus(const GameContext& ctx, UiRunStatus& out);
     bool gunView(const GameContext& ctx, int vehicleId, UiGunVehicle& out);
+    mutable std::vector<std::pair<uint32_t, double>> landedAt_;   // squad (packed id) -> game time it first stood on the ground
     mutable std::set<uint32_t> gunCrews_;   // squads that crewed a gun Humvee (packed ids): "(on foot)" after a bail-out
+    struct GiantSeen { int id = 0; float lag = 1.f; float shownHp = 1.f; double alertT = -1e9; double hitT = -1e9; };
+    std::vector<GiantSeen> giantSeen_;
+    void drawGiants(AppState& app, const GameContext& ctx);
     const GameContext* r20Ctx_ = nullptr;   // for the targeting preview (AppState-only callback)
     int followKind_ = 0;            // 0 none, 1 squad, 2 vehicle
     SquadId followSquad_{};
@@ -232,6 +246,7 @@ private:
 public:
     // script / capture hook (GameScript 'ui menu main'): the main menu without pausing the simulation clock
     bool gameRunning_ = false;      // a game was started: the main menu offers Continue
+    void openMenuConfirm(int c) { menuConfirm_ = c; }   // captures: 1 quit, 2 new game (abandon)
     void openMainMenu() { gameRunning_ = true; mainMenu_ = true; mainMenuDone_ = true; menuForced_ = true; pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0; }
 private:
     float busVol_[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f}, uiScaleDrag_ = -1.f;   // pause settings: master + 5 audio buses

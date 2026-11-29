@@ -340,6 +340,24 @@ struct ProgressionConfig {
     int pressureMaxLive = 6000;       // live agents above which pressure spawns pause (besides the GPU budget)
 };
 
+// R20 abilities (docs/R20_APPROVED.md 3; prices / cooldowns PROPOSED, UNAPPROVED; balance.json "abilities").
+// Index 0 Bombardment (HE), 1 Flame bombardment (incendiary). Flight numbers from tools/r20_lab/bomber_scene.js.
+struct AbilityConfig {
+    std::array<int, 2> price{600, 750};
+    std::array<float, 2> cooldown{120.f, 150.f};
+    float speed = 32.f;                 // m/s over the strip
+    float approach = 150.f;             // m out where the glide starts
+    float drag = 0.8f;                  // 1/s horizontal drag of a falling bomb
+    int bombs = 10;
+    float stripLength = 36.f, stripWidth = 9.f;   // aim line, m (bombs alternate +-2.4 m beside it)
+    float corridorHalf = 21.f;          // m: (span 40 + 2) / 2
+    float clearance = 3.5f, ceiling = 160.f;      // belly over the tallest roof in the strip window; refused above the ceiling (OWNER 160 m)
+    float autoTurnMaxDeg = 90.f, autoTurnStepDeg = 5.f;
+    float heScale = 1.6f, fireScale = 0.8f;       // engine blast volume scale per bomb
+    float carRadius = 6.f;              // m: parked cars this close to an HE impact burn (wreck)
+    float poolRadius = 3.4f, poolTime = 15.f;     // incendiary fire pool per bomb
+};
+
 struct BalanceConfig {
     std::string status = "UNAPPROVED";   // anything else must come from an owner decision
     std::array<WeaponStats, kSoldierClasses> weapon;   // per SoldierClass
@@ -360,6 +378,7 @@ struct BalanceConfig {
     FlameConfig flame;                   // GAME_DESIGN 14d flamethrower squad (FlameAI / CorpseGas)
     ProgressionConfig progression;       // owner R16 #10 / #15 (Progression)
     StructureConfig structures;          // GAME_DESIGN 14e towers, generators, lights, fuel (Structures / FuelLogistics)
+    AbilityConfig abilities;             // R20 bombardment abilities (Abilities)
     bool load(const std::string& path, std::string* error = nullptr);   // missing keys keep the defaults above
     bool approved() const { return status == "APPROVED"; }
 };

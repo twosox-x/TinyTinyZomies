@@ -74,16 +74,16 @@ const Map kMap[(size_t)Ev::Count] = {
     {"impact_flesh", Bus::Sfx, Cls::Individual, -10, 0.1f, 2, 0},       // BodyFall
     {"crate_thud", Bus::Sfx, Cls::Individual, -6, 0.1f, 3, 1},          // Landing (soldier / tower / wall piece)
     {"crate_thud", Bus::Sfx, Cls::Individual, 0, 0.1f, 3, 2},           // CrateLand
-    {"container_land", Bus::Sfx, Cls::Big, 0, 0.5f, 2, 4},
+    {"container_land", Bus::Sfx, Cls::Big, -2, 0.5f, 2, 4},
     {"plane_flyover", Bus::Sfx, Cls::Big, 0, 5.f, 1, 4},
     {"chute_deploy", Bus::Sfx, Cls::Individual, -2, 0.15f, 3, 1},
     {"", Bus::Sfx, Cls::Weapon, 0, 0, 0, 0},                            // Flame: loop driven
     {"flame_stop", Bus::Sfx, Cls::Weapon, -2, 0.3f, 2, 2},
-    {"vo_contact", Bus::Voice, Cls::Individual, 0, 8.f, 1, 3},      // R16: global spacing, callouts are seasoning
-    {"vo_ammo", Bus::Voice, Cls::Individual, 0, 20.f, 1, 3},
-    {"vo_kill", Bus::Voice, Cls::Individual, 0, 6.f, 1, 3},
+    {"vo_contact", Bus::Voice, Cls::Individual, -2, 8.f, 1, 3},      // R16: global spacing, callouts are seasoning
+    {"vo_ammo", Bus::Voice, Cls::Individual, -2, 20.f, 1, 3},
+    {"vo_kill", Bus::Voice, Cls::Individual, -2, 6.f, 1, 3},
     {"vo_panic", Bus::Voice, Cls::Individual, -2, 25.f, 1, 3},       // R16 #12 / #17: rare
-    {"vo_orders", Bus::Voice, Cls::Individual, 0, 4.f, 1, 3},
+    {"vo_orders", Bus::Voice, Cls::Individual, -2, 4.f, 1, 3},
     {"vo_hurt", Bus::Voice, Cls::Individual, -3, 3.f, 1, 2},
     {"vo_death", Bus::Voice, Cls::Individual, 0, 0.3f, 3, 3},
     {"radio_chirp", Bus::Voice, Cls::Individual, -6, 30.f, 1, 2},
@@ -101,15 +101,15 @@ const Map kMap[(size_t)Ev::Count] = {
     {"zattack_metal", Bus::Sfx, Cls::Individual, -3, 0.35f, 3, 1},
     {"zattack_sandbag", Bus::Sfx, Cls::Individual, -3, 0.35f, 3, 1},
     {"tower_climb", Bus::Sfx, Cls::Individual, -2, 1.0f, 2, 1},
-    {"veh_engine_start", Bus::Sfx, Cls::Individual, -1, 0.5f, 2, 2},   // VehicleStart
+    {"veh_engine_start", Bus::Sfx, Cls::Individual, -3, 0.5f, 2, 2},   // VehicleStart
     {"veh_engine_stop", Bus::Sfx, Cls::Individual, -3, 0.5f, 2, 2},    // VehicleStop
-    {"veh_door_open", Bus::Sfx, Cls::Individual, -3, 0.12f, 3, 1},     // VehicleDoorOpen
-    {"veh_door_close", Bus::Sfx, Cls::Individual, -2, 0.12f, 3, 1},    // VehicleDoorClose
-    {"container_land", Bus::Sfx, Cls::Big, -3, 0.25f, 2, 3},           // VehicleRam (heavy metal crunch)
+    {"veh_door_open", Bus::Sfx, Cls::Individual, -6, 0.12f, 3, 1},     // VehicleDoorOpen (release balance: -3 -> -6, repeats on boarding)
+    {"veh_door_close", Bus::Sfx, Cls::Individual, -5, 0.12f, 3, 1},    // VehicleDoorClose (release balance: -2 -> -5, was above a rifle shot)
+    {"container_land", Bus::Sfx, Cls::Big, -9, 0.25f, 2, 3},           // VehicleRam (heavy metal crunch; release balance: was -3 at up to 2x, the loudest common event)
     {"gore_splat", Bus::Sfx, Cls::Individual, -2, 0.08f, 4, 1},        // VehicleRunOver
     // R20 (docs/AUDIO.md "R20 sounds")
     {"turret_mg", Bus::Sfx, Cls::Weapon, -4, 0.1f, 4, 3},              // ShotTurretMG: one round per cue; 500 rpm = 0.12 s
-    {"runner_shriek", Bus::Voice, Cls::Individual, -1, 4.f, 1, 3},     // RunnerShriek: >= 4 s between AUDIBLE shrieks (doEmit)
+    {"runner_shriek", Bus::Voice, Cls::Individual, -3, 4.f, 1, 3},     // RunnerShriek: >= 4 s between AUDIBLE shrieks (doEmit)
     {"runner_step", Bus::Sfx, Cls::Individual, -6, 0.06f, 4, 0},       // RunnerFootfall: capped ~16 / s whatever the runner count
     {"bomber_flyover", Bus::Sfx, Cls::Big, 2, 5.f, 2, 5},              // BomberFlyover: travelling voice + doppler
     {"bomb_whistle", Bus::Sfx, Cls::Big, 2, 0.12f, 3, 4},             // BombWhistle: 1.6 s, ends at the impact
@@ -538,7 +538,7 @@ void updateEngines(const std::vector<EngineState>& en, float dt) {
         float& L = S->engineLoad[k];   // smoothed: revs rise / fall over ~0.4 s
         L += (std::clamp(e.load, 0.f, 1.f) - L) * (1.f - std::exp(-dt / 0.4f));
         Voice& v = S->voices[vi];
-        v.p = e.pos; v.base = 0.32f + 0.5f * L; v.rate = 0.82f + 0.55f * L;
+        v.p = e.pos; v.base = 0.28f + 0.37f * L; v.rate = 0.82f + 0.55f * L;   // release balance: flat out 0.65 (was 0.82), a long bed
         spatialise(v);
     }
 }

@@ -27,6 +27,8 @@ bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::
 bool giantFxVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT FX] (GiantFx.cpp)
 bool giantFxMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
+bool abilityVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // R20 abilities (Abilities.cpp)
+bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
 bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // [GIANT ASSETS]
@@ -318,6 +320,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (giantFxMetric(w, m, a, k, out, err)) return err.empty();     // [GIANT FX] giant_pools / giant_pool_damage / giant_fx KIND
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
+    if (abilityMetric(w, m, a, k, out, err)) return err.empty();     // R20 abilities (Abilities.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
@@ -531,12 +534,25 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "follow" && a.size() >= 2) {   // ui follow N: as a double-click on squad N (R19 #12)
                 if (const Squad* q = squadN(world, std::atoi(a[1].c_str()))) ui.followSquad(*q);
             } else if (a[0] == "r20stub" && a.size() >= 2) { ui.r20Stub = a[1] == "on";   // R20 HUD preview stub data (captures)
+            } else if (a[0] == "giant" && a.size() >= 2 && a[1] == "off") { ui.giantStub.clear();   // giants HUD preview stubs
+            } else if (a[0] == "giant" && a.size() >= 7) {   // ui giant ID TIER X Z HPFRAC SACS: add / update a preview giant (HUD captures)
+                UiGiant g; g.id = std::atoi(a[1].c_str()); g.tier = std::clamp(std::atoi(a[2].c_str()), 1, 3);
+                static const char* kN[] = {"Hulk", "Behemoth", "Colossus"}; static const float kH[] = {5.25f, 10.5f, 21.f}, kHp[] = {400.f, 1500.f, 6000.f}; static const int kS[] = {7, 12, 19};
+                g.name = kN[g.tier - 1]; g.height = kH[g.tier - 1]; g.hpMax = kHp[g.tier - 1];
+                g.pos = {(float)std::atof(a[3].c_str()), 0.f, (float)std::atof(a[4].c_str())};
+                if (const NavGrid* nv = world.context().nav; nv && nv->ready()) g.pos.y = nv->surface(g.pos.x, g.pos.z);
+                g.hp = g.hpMax * std::clamp((float)std::atof(a[5].c_str()), 0.f, 1.f); g.sacsMax = kS[g.tier - 1]; g.sacs = std::clamp(std::atoi(a[6].c_str()), 0, g.sacsMax);
+                g.dying = a.size() >= 8 && a[7] == "dying";
+                bool found = false; for (UiGiant& x : ui.giantStub) if (x.id == g.id) { x = g; found = true; }
+                if (!found) ui.giantStub.push_back(g);
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
+                else if (a[1] == "howto") ui.openMenu(3);   // the How to play page
+                else if (a[1] == "newgame") { ui.openMainMenu(); ui.openMenuConfirm(2); }   // the main menu with the New game confirm open
                 else ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
             } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
@@ -827,6 +843,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string gaerr; giantVerb(world, L, gaerr)) {   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
             if (!gaerr.empty()) bad(gaerr.c_str());
+        } else if (std::string aerr; abilityVerb(world, L, aerr)) {   // R20 abilities (Abilities.cpp)
+            if (!aerr.empty()) bad(aerr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)

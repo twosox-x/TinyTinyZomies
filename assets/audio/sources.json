@@ -1159,7 +1159,7 @@
   "runner_step": {
    "title": "Runner bare-foot slap",
    "category": "Zombies",
-   "processing": "One sprinting bare-foot footfall: wet towel slap on a floor (qubodup) + stone heel step (qubodup / Fantozzi), tape x1.7, hp 200, tiny room.",
+   "processing": "One sprinting bare-foot footfall: wet squish impact slap (8 wet squish impacts, CC0) + stone heel step (Fantozzi, CC0), tape x1.7, hp 200, tiny room. Re-sourced for the release (the earlier wet-towel pack ships an MIT/zlib licence file, not CC0).",
    "variations": 6,
    "files": [
     "assets/audio/sfx/zombies/runner_step_0.ogg",
@@ -1607,16 +1607,19 @@
     "x/impsplat/impactsplat01.mp3.flac": [
      "impact_flesh",
      "roof_fall",
-     "giant_sac_burst"
+     "giant_sac_burst",
+     "runner_step"
     ],
     "x/impsplat/impactsplat02.mp3.flac": [
      "impact_flesh",
-     "giant_hit"
+     "giant_hit",
+     "runner_step"
     ],
     "x/impsplat/impactsplat03.mp3.flac": [
      "impact_flesh",
      "roof_fall",
-     "giant_sac_burst"
+     "giant_sac_burst",
+     "runner_step"
     ],
     "x/impsplat/impactsplat04.mp3.flac": [
      "zattack_flesh",
@@ -1626,20 +1629,23 @@
      "zattack_flesh",
      "gore_splat",
      "giant_sac_burst",
-     "giant_core_burst"
+     "giant_core_burst",
+     "runner_step"
     ],
     "x/impsplat/impactsplat06.mp3.flac": [
-     "zattack_flesh",
-     "roof_fall",
      "gore_splat",
-     "giant_hit"
+     "roof_fall",
+     "giant_hit",
+     "runner_step",
+     "zattack_flesh"
     ],
     "x/impsplat/impactsplat07.mp3.flac": [
      "gore_splat",
      "giant_sac_burst"
     ],
     "x/impsplat/impactsplat08.mp3.flac": [
-     "giant_hit"
+     "giant_hit",
+     "runner_step"
     ]
    }
   },
@@ -3643,37 +3649,6 @@
    "files": {
     "hungry-ghoul_0.ogg": [
      "runner_shriek"
-    ]
-   }
-  },
-  "12-wet-towel-hittingfallingpunching-floor-sounds": {
-   "pack": "12 wet towel hitting/falling/punching floor sounds",
-   "url": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
-   "author": "qubodup",
-   "license": [
-    "CC0"
-   ],
-   "download": [
-    "https://opengameart.org/sites/default/files/wet_towel_on_floor.7z"
-   ],
-   "files": {
-    "x/wet_towel_on_floor/wet_towel_on_floor-01.flac": [
-     "runner_step"
-    ],
-    "x/wet_towel_on_floor/wet_towel_on_floor-03.flac": [
-     "runner_step"
-    ],
-    "x/wet_towel_on_floor/wet_towel_on_floor-05.flac": [
-     "runner_step"
-    ],
-    "x/wet_towel_on_floor/wet_towel_on_floor-07.flac": [
-     "runner_step"
-    ],
-    "x/wet_towel_on_floor/wet_towel_on_floor-09.flac": [
-     "runner_step"
-    ],
-    "x/wet_towel_on_floor/wet_towel_on_floor-11.flac": [
-     "runner_step"
     ]
    }
   },

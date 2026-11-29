@@ -158,6 +158,7 @@ add_executable(ttz
   src/game/GiantFx.cpp
   src/game/GiantFxRender.cpp
   src/game/GiantsGame.cpp   # [GIANT ASSETS] giants: converted models + baked clips, drawGiants, script verbs
+  src/game/Abilities.cpp   # R20 abilities
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/LotCars.cpp

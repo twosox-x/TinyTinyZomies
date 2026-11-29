@@ -877,7 +877,7 @@ void Vehicles::tick(GameContext& ctx) {
                     v.lastRamCar = car; v.sinceRam = 0.f; ++v.rams; ++stats_.rams; stats_.ramDamage += dmg;
                     v.sim.setSpeed(sp * cfg.ramKeepSpeed);
                     v.sim.impulse(-0.6f, -0.08f * sp / 10.f, 0.f);   // the nose kicks down, then the body rocks back
-                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, std::min(2.f, sp / 6.f)}); ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(2.f, sp / 6.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
+                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, std::min(1.2f, sp / 8.f)}); ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(1.2f, sp / 8.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
                     NoiseEvent n; n.pos = hit; n.intensity = 1.2f; n.radius = 70.f; n.duration = 3.f;
                     noise_.push_back(n);
                     damage(ctx, v, dmg, "rammed too many cars");

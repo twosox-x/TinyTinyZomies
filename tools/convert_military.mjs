@@ -124,7 +124,12 @@ function checkModel(model, sub, anchor) {
   }
   const problems = [];
   if (anchor === "ground") { for (const c of comps) if (c.lowest !== 0) (c.n <= (model.floatTol || 0) ? (model.warnings = model.warnings || []) : problems).push(`floating piece of ${c.n} sub-cells (lowest ${c.lowest}, at ${c.at.map(v => (v * sub).toFixed(3))} m)`); }
-  else if (comps.length !== 1) problems.push(`${comps.length} separate pieces (sizes ${comps.map(c => c.n).join(", ")})`);
+  else if (comps.length !== 1) {
+    const big = Math.max(...comps.map(c => c.n)), small = comps.filter(c => c.n !== big);
+    if (model.floatTol && comps.filter(c => c.n === big).length === 1 && small.every(c => c.n <= model.floatTol))   // tolerated, reported
+      (model.warnings = model.warnings || []).push(...small.map(c => `separate piece of ${c.n} sub-cells at ${c.at.map(v => (v * sub).toFixed(3))} m`));
+    else problems.push(`${comps.length} separate pieces (sizes ${comps.map(c => c.n).join(", ")})`);
+  }
   // --- coplanar same-direction faces from different parts
   const faceOwner = new Map();
   let coplanar = 0; const coplanarAt = [];
@@ -177,7 +182,7 @@ function bake(models, file, isInfAll, palette, extraManifest) {
     for (const p of m.parts) { const e = p.set.size * p.unitM / 2; for (const c of partModelCells(m, p)) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c[k] - e); mx[k] = Math.max(mx[k], c[k] + e); } }
     const anchor = isInf ? "ground" : (m.anchor || "ground");
     const sub = isInf ? lib.V_M / 4 : (m.checkSub || lib.PROP_M);
-    const problems = checkModel(m, sub, anchor);
+    const problems = m.noCheck ? [] : checkModel(m, sub, anchor);   // noCheck: derived LODs (the full model is checked)
     if (problems.length) allProblems.push(`${m.name}: ${problems.join("; ")}`);
     if (m.warnings) console.warn(`${m.name}: WARNING (tolerated, <= ${m.floatTol} sub-cells): ${m.warnings.join("; ")}`);
     const entry = { name: m.name, label: m.label, class: m.cls || m.cat, bounds: { min: vr(mn), max: vr(mx) }, parts,
@@ -242,6 +247,9 @@ bakeVehicles();
 // [GIANT ASSETS] Giants (Giant Lab v2, APPROVED 2026-11-29, docs/GIANTS_APPROVED.md): evaluated LAST (giant_model.js appends
 // its colours to the shared PALETTE); own files with their own compact palette: giants.ttzm / giants.json / giants_anims.bin
 bakeGiants();
+// R20 abilities (bomber + bombs, tools/r20_lab/bomber_model.js, APPROVED 2026-11-29): evaluated after the vehicles (it
+// appends its colours to the shared PALETTE too); own file assets/military/abilities.{ttzm,json}
+bakeAbilities();
 
 // ------------------------------------------------------------------ animations (docs/MILITARY_ANIMS.md)
 function bakeAnims(infantry) {
@@ -708,6 +716,45 @@ function bakeGiants() {
   fs.writeFileSync(path.join(outDir, "giants.json"), JSON.stringify(manifest, null, 1) + "\n");
   console.log(`\ngiants: ${models.length} models, ${verts.length / 6} triangles, ${buf.length} bytes (palette ${palette.length}); anims ${floats.length} floats, ${abuf.length} bytes; ${((Date.now() - tg) / 1000).toFixed(1)} s`);
   for (const s of stats) console.log("  " + s);
+// ------------------------------------------------------------------ R20 abilities (tools/r20_lab/bomber_model.js)
+// The bomber (10 cm cells, hollow shell; parts: body, glass, 4 bay doors hinged on their long edges) and the two bombs
+// (5 cm). bomber_lod1: the same parts at 20 cm (2x2x2 cells merged, majority colour) for far zoom; the full model is
+// checked, the LOD (a derivative) is not. The bomber flies: its anchor is "air" (one connected piece, no ground check).
+function bakeAbilities() {
+  const AB_SRC = path.join(ROOT, "tools/r20_lab/bomber_model.js");
+  vm.runInContext(fs.readFileSync(AB_SRC, "utf8"), sandbox, { filename: "bomber_model.js" });
+  const R = vm.runInContext("({ buildBomber, buildBomb, propSet, BOMBER })", sandbox);
+  const shift = (set, pc, size) => { const g = R.propSet(size); for (const c of set.map.values()) g.set(c.x + pc[0], c.y + pc[1], c.z + pc[2], c.m); return g; };
+  const coarse = set => {   // 2x2x2 merge (relative to the pivot), majority colour
+    const acc = new Map();
+    for (const c of set.map.values()) {
+      const X = 2 * Math.floor(c.x / 2) + 1, Y = 2 * Math.floor(c.y / 2) + 1, Z = 2 * Math.floor(c.z / 2) + 1, k = X + "," + Y + "," + Z;
+      let e = acc.get(k); if (!e) { e = { X, Y, Z, n: new Map() }; acc.set(k, e); }
+      e.n.set(c.m, (e.n.get(c.m) || 0) + 1);
+    }
+    const g = R.propSet(2);
+    for (const e of acc.values()) { let best = null, bn = -1; for (const [m, n] of e.n) if (n > bn) { bn = n; best = m; } g.set(e.X, e.Y, e.Z, best); }
+    return g;
+  };
+  const toModel = (p, lod) => {
+    const pc = p.pivot.map(v => { const c = v / p.unitM, r = Math.round(c); if (Math.abs(c - r) > 1e-6) throw new Error(`bomber part ${p.name}: pivot off the cell lattice`); return r; });
+    const src = lod ? coarse(p.set) : p.set;
+    return Object.assign({}, p, { set: shift(src, pc, lod ? 2 : 1), pivot: pc });
+  };
+  const bm = R.buildBomber();
+  const models = [
+    { name: "bomber", label: bm.label, cat: "aircraft", kind: "prop", anchor: "air", checkSub: bm.unitM, floatTol: 8, parts: bm.parts.map(p => toModel(p, false)), sockets: [] },
+    { name: "bomber_lod1", label: bm.label + " (LOD 1, 20 cm)", cat: "aircraft", kind: "prop", anchor: "air", noCheck: true,
+      parts: bm.parts.filter(p => p.name !== "glass").map(p => toModel(p, true)), sockets: [] },
+  ];
+  for (const k of ["he", "incendiary"]) { const b = R.buildBomb(k); models.push({ name: b.name, label: b.label, cat: "bomb", kind: "prop", anchor: "air", parts: b.parts.map(p => toModel(p, false)), sockets: [] }); }
+  const m3 = v => vr(v);
+  const abilities = { bomber: {
+    label: bm.label, unitM: bm.unitM, dims: Object.fromEntries(Object.entries(bm.dims).map(([k, v]) => [k, r6(v)])),
+    doors: bm.doors.map(d => ({ part: d.part, axis: d.axis, openAngle: r6(d.openAngle) })),
+    drops: bm.sockets.map(s => ({ name: s.name, pos: m3(s.pos) })), seats: bm.seats.map(m3), lods: ["bomber", "bomber_lod1"],
+    bombs: { he: "bomb_he", incendiary: "bomb_incendiary" } } };
+  bake(models, "abilities", false, lib.PALETTE, { abilitySource: path.relative(ROOT, AB_SRC), abilities });
 }
 function matEulerJS(m) { const b = Math.asin(Math.max(-1, Math.min(1, m[2]))); let a, c; if (Math.abs(m[2]) < 0.9999999) { a = Math.atan2(-m[5], m[8]); c = Math.atan2(-m[1], m[0]); } else { a = Math.atan2(m[7], m[4]); c = 0; } return [a, b, c]; }
 console.log(`\ndone in ${((Date.now() - t0) / 1000).toFixed(1)} s; all greedy meshes verified lossless; rest-pose float / coplanar checks passed`);

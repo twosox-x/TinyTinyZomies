@@ -2,7 +2,7 @@
 """Owner ear check (R18): a ~30 s WAV of the Humvee / generator sounds at the game's own mix levels.
 
 Uses the game-ready clips in assets/audio/sfx and the same numbers as src/audio/Audio.cpp:
-  kMap dB per event, Sfx bus gain 1.0, master 0.9, engine loop base 0.32 + 0.5 x load and pitch 0.82 + 0.55 x load
+  kMap dB per event, Sfx bus gain 1.0, master 0.9, engine loop base 0.28 + 0.37 x load and pitch 0.82 + 0.55 x load
   (load smoothed over 0.4 s), generator loop base 0.5, then the master peak limiter (0.89) + tanh soft clip.
 The listener stands right next to the vehicle (no distance attenuation / lowpass), a rifle shot is included as a
 level reference. usage: python3 tools/audio/ear_check_mix.py [out.wav]   (default docs/review/ws-d/r18_mix.wav)
@@ -33,15 +33,15 @@ def put(x, t, gain):
 
 # one-shots (kMap dB)
 put(clip("weapons", "rifle_shot", 0), 0.0, db(-2))
-put(clip("vehicles", "veh_door_open", 0), 1.5, db(-3))
-put(clip("vehicles", "veh_door_close", 0), 2.3, db(-2))
-put(clip("vehicles", "veh_engine_start", 0), 3.0, db(-1))
+put(clip("vehicles", "veh_door_open", 0), 1.5, db(-6))
+put(clip("vehicles", "veh_door_close", 0), 2.3, db(-5))
+put(clip("vehicles", "veh_engine_start", 0), 3.0, db(-3))
 for k, t in enumerate([12.5, 13.1, 13.6, 14.4]):
     put(clip("zombies", "gore_splat", k % 4), t, db(-2) * 1.2)     # VehicleRunOver, intensity 1.2
     put(clip("weapons", "impact_metal", k % 3), t, db(-8) * 0.5)   # thump on the bull bar
-put(clip("supply", "container_land", 0), 15.5, db(-3) * 1.6)      # VehicleRam at ~10 m/s
-put(clip("weapons", "impact_metal", 1), 15.5, db(-8) * 1.6)
-put(clip("vehicles", "veh_door_open", 1), 19.5, db(-3))
+put(clip("supply", "container_land", 0), 15.5, db(-9) * 1.2)      # VehicleRam at ~10 m/s (release balance: -9 dB, x1.2 max)
+put(clip("weapons", "impact_metal", 1), 15.5, db(-8) * 1.2)
+put(clip("vehicles", "veh_door_open", 1), 19.5, db(-6))
 put(clip("vehicles", "veh_engine_stop", 0), 20.3, db(-3))
 
 # engine loop: load curve -> pitch (resampled) + level, smoothed like updateEngines()
@@ -59,7 +59,7 @@ pos = np.cumsum(rate) % (len(eng) - 1)
 i0 = pos.astype(np.int64); fr = (pos - i0).astype(np.float32)
 loop = eng[i0] + (eng[(i0 + 1) % len(eng)] - eng[i0]) * fr
 env = np.clip((tt - t0) / 0.3, 0, 1) * np.clip((t1 - tt) / 0.3, 0, 1)
-put((loop * (0.32 + 0.5 * load) * env).astype(np.float32), t0, 1.0)
+put((loop * (0.28 + 0.37 * load) * env).astype(np.float32), t0, 1.0)
 
 # generator hum
 gen = clip("structures", "gen_run", 0)

@@ -958,9 +958,9 @@ def _(v):
     return CUT(y, 0.85, 0.25)
 
 
-@recipe("runner_step", "Zombies", "Runner bare-foot slap", "One sprinting bare-foot footfall: wet towel slap on a floor (qubodup) + stone heel step (qubodup / Fantozzi), tape x1.7, hp 200, tiny room.", 6, -22)
+@recipe("runner_step", "Zombies", "Runner bare-foot slap", "One sprinting bare-foot footfall: wet squish impact slap (8 wet squish impacts, CC0) + stone heel step (Fantozzi, CC0), tape x1.7, hp 200, tiny room. (Re-sourced for the release: the earlier wet-towel pack ships an MIT/zlib licence file, not CC0.)", 6, -22)
 def _(v):
-    slap = CUT(D.autotrim(L("12-wet-towel", f"wet_towel_on_floor-{[1, 3, 5, 7, 9, 11][v]:02d}")), 0.1, 0.05)
+    slap = CUT(D.autotrim(L("8-wet-squish", f"impactsplat0{[1, 2, 3, 5, 6, 8][v]}")), 0.1, 0.05)
     heel = CUT(D.autotrim(ev("fantozzi", ["Fantozzi-StoneL1", "Fantozzi-StoneR1", "Fantozzi-StoneL2", "Fantozzi-StoneR2", "Fantozzi-StoneL3", "Fantozzi-StoneR3"][v], 0)), 0.12, 0.05)
     return CUT(foley(D.mix([(slap, 0, 0), (heel, 0.004, -5)]), 1.7 * jit(0.05), 200, 0.04, 0.1), 0.16, 0.05)
 

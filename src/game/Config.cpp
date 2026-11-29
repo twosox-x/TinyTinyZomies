@@ -2,6 +2,7 @@
 
 #include "city/Json.h"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -211,6 +212,16 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     num(sr, "fuelStoreCapacity", S.fuelStoreCapacity); num(sr, "fuelStoreStart", S.fuelStoreStart);
     num(sr, "carFuel", S.carFuel); num(sr, "siphonTime", S.siphonTime); num(sr, "siphonPrice", S.siphonPrice);
     num(sr, "jerrycanLitres", S.jerrycanLitres); num(sr, "deliverRange", S.deliverRange);
+    const json::Value& ab = root["abilities"];   // R20
+    AbilityConfig& A = abilities;
+    num(ab["price"], "bomb", A.price[0]); num(ab["price"], "flame", A.price[1]);
+    num(ab["cooldown"], "bomb", A.cooldown[0]); num(ab["cooldown"], "flame", A.cooldown[1]);
+    num(ab, "speed", A.speed); num(ab, "approach", A.approach); num(ab, "drag", A.drag); num(ab, "bombs", A.bombs);
+    num(ab, "stripLength", A.stripLength); num(ab, "stripWidth", A.stripWidth); num(ab, "corridorHalf", A.corridorHalf);
+    num(ab, "clearance", A.clearance); num(ab, "ceiling", A.ceiling); num(ab, "autoTurnMaxDeg", A.autoTurnMaxDeg);
+    num(ab, "autoTurnStepDeg", A.autoTurnStepDeg); num(ab, "heScale", A.heScale); num(ab, "fireScale", A.fireScale);
+    num(ab, "carRadius", A.carRadius); num(ab, "poolRadius", A.poolRadius); num(ab, "poolTime", A.poolTime);
+    A.bombs = std::clamp(A.bombs, 1, 10);
     return true;
 }
 

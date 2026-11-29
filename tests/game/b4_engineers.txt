@@ -27,10 +27,10 @@ at 1.8  expect walls == 4
 at 1.8  expect funding > 3639                          # 5000 - 1450 + 90 refunded (+ a few $ passive income)
 at 1.8  expect funding < 3660
 at 2.0  wallpreview cheap -16 125 -16 117 -10 117      # preview capture: T junction onto the middle of a blueprint
-at 2.1  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/eng_preview.png
+at 2.1  shot docs/review/shots/eng_eng_preview.png
 at 2.2  wallpreview off
 at 14   jobs
-at 14   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/eng_building.png
+at 14   shot docs/review/shots/eng_eng_building.png
 at 40   jobs
 at 40   expect walls_built == 4                        # the engineers built the run
 at 40   expect pieces_built == 4
@@ -44,5 +44,5 @@ at 41   expect walls_built == 5
 at 75   jobs
 at 75   expect walls_built == 7
 at 75   expect wall -20 125 joint == 3                 # a T post at the split point
-at 75   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/eng_built.png
+at 75   shot docs/review/shots/eng_eng_built.png
 at 76   end
