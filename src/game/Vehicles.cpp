@@ -941,8 +941,10 @@ void Vehicles::tick(GameContext& ctx) {
         // just ahead of the bumper where the gas readback sees corpses) with a squelch
         v.pileT += dt;
         if (fling && ctx.gas && v.mode == DriveMode::Fast && v.sim.speed > 3.f && v.pileT >= cfg.pileInterval) {
-            const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f});
-            const int n = ctx.gas->corpsesNear(front, cfg.pileRadius);
+            // look ahead with the speed: at 12 m/s the pile is crossed in ~0.3 s and the gas readback is async (lags
+            // under load): see it earlier and over more probes (release sweep: 1 of 2 runs saw no pile)
+            const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f + 0.2f * v.sim.speed});
+            const int n = ctx.gas->corpsesNear(front, cfg.pileRadius + 0.15f * v.sim.speed);
             if (getenv("TTZ_VDBG")) SDL_Log("vehicles: pile probe t=%.2f at %.1f %.1f corpses %d (window %u, ready %d)", ctx.time, front.x, front.z, n, ctx.gas->stats().corpses, (int)ctx.gas->ready());
             if (n > 0) {
                 v.pileT = 0.f; ++stats_.pilePushes;
