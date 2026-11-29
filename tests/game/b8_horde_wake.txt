@@ -1,0 +1,15 @@
+# Owner (r18): infested buildings wake on REAL player noise only (gunfire, explosions, flame, a Humvee in Fast mode), not
+# on ambient / incidental noise (generator hum, quiet driving, parachute landings, construction, crates). The B3a
+# mid-rise (24 93.2, door 27.8 110.2, residential, cap 1500): a rifle squad lands right in front of the door (landing
+# noise 0.3, 20 m) -> stays dormant; the squad then fires at a few zombies -> the building wakes. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_horde_wake.txt
+at 0.0  hordes on
+at 0.5  hpick 30 110 200 residential
+at 0.5  expect hbuilding state == 0
+at 0.6  buy rifle 30 118                         # lands ~8 m from the door
+at 26   expect landed == 5
+at 26   expect hbuilding state == 0               # the landing did not wake it (was: woke on the landing noise)
+at 27   spawn 6 30 130 2                          # a few zombies 10 m up the street: the squad opens fire
+at 45   expect shots > 0
+at 45   expect hbuilding state >= 1               # gunfire woke it
+at 46   end

@@ -340,6 +340,12 @@ void GameWorld::applyCommands(AppState& app) {
     applying_.clear();
 }
 
+namespace {
+// r18: the weakest noise that wakes an infested building: gunfire (rifle 1.0, MG 1.6), flame (1.8), a Humvee in Fast
+// mode (1.4); not quiet driving (0.15), landings (0.3), construction (0.4 / 0.8), crates (0.6), suppressed snipers (0.1)
+constexpr float kWakeNoise = 0.9f;
+}
+
 void GameWorld::tick(AppState& app) {
     const double t0 = nowMs();
     events_.shots.clear(); events_.kills.clear(); events_.noise.clear();   // per tick (fx: per frame, see preSim)
@@ -385,10 +391,12 @@ void GameWorld::tick(AppState& app) {
         structures_.night = h >= 18.f || h < 6.f;
         structures_.tick(ctx_);
         fuel_.tick(ctx_, structures_);
-        for (const NoiseEvent& n : structures_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }
+        // r18 (owner: infested buildings wake on REAL player noise only): of the structures' noise only a collapse (3 s
+        // event) wakes them, never the generator hum (recurring ~1 s pulses) or a structure finishing
+        for (const NoiseEvent& n : structures_.noise()) { combat_.addNoise(n); if (n.duration >= 2.5f) bhorde_.noise(n); }
         structures_.noise().clear();
         vehicles_.tick(ctx_);                                  // [VEHICLES HOOK] 14f: airdrop, boarding, driving, noise
-        for (const NoiseEvent& n : vehicles_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }
+        for (const NoiseEvent& n : vehicles_.noise()) { combat_.addNoise(n); if (n.intensity >= kWakeNoise) bhorde_.noise(n); }   // Fast mode only
         vehicles_.noise().clear();
         { std::vector<Vehicles::Notice> vn; vehicles_.takeNotices(vn); for (const auto& n : vn) ui_.notifyAt(n.text, n.bad, ctx_.time, n.pos); }
         std::vector<StructureNotice> sn;
@@ -401,10 +409,11 @@ void GameWorld::tick(AppState& app) {
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
-    for (const NoiseEvent& n : events_.noise) bhorde_.noise(n);   // R16 #13: gunfire wakes infested buildings
+    // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)
+    for (const NoiseEvent& n : events_.noise) if (n.intensity >= kWakeNoise) bhorde_.noise(n);
     bhorde_.tick(buildings_.registry(), app.sim, app.camera.target(), (float)ctx_.dt, ctx_.time);
     buildings_.postCombat(ctx_);                               // f' nests: contact damage scaled (defence value)
-    for (const NoiseEvent& n : flame_.noise()) { combat_.addNoise(n); bhorde_.noise(n); }   // f3 14d: flamethrower noise, gas damage / warnings
+    for (const NoiseEvent& n : flame_.noise()) { combat_.addNoise(n); if (n.intensity >= kWakeNoise) bhorde_.noise(n); }   // f3 14d: flamethrower noise, gas damage / warnings
     flame_.noise().clear();
     if (ctx_.gas) {
         gas_.tick(ctx_);
