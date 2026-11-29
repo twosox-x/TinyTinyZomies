@@ -1,0 +1,55 @@
+# R18 release sweep (UI, session E), part A: main menu, HUD, every dock tab, squad / multi selection, tower card,
+# floodlight aim, pause, settings per preset, key bindings, game over. Captures only (sweep_a_*.png). Run per size:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --game-script tests/game/r18_sweep_a.txt --width W --height H
+at 0.0  ui menu main
+at 0.3  shot sweep_a01_mainmenu.png
+at 0.4  ui menu off
+at 0.5  camera -14 120 0.6 0.9 70
+at 0.5  cheat build 1
+at 0.5  structure tower -12 124 0
+at 0.5  structure generator -10 118
+at 0.5  structure light -18 121 200
+at 0.6  buy rifle -11 117
+at 0.6  buy sniper -48 116
+at 1.2  shot sweep_a02_deploy.png
+at 2.0  ui tab units
+at 2.0  ui tip unit.rifle
+at 2.2  shot sweep_a03_tab_units.png
+at 2.3  ui tip off
+at 2.4  ui tab structures
+at 2.6  shot sweep_a04_tab_structures.png
+at 2.7  ui tab supplies
+at 2.9  shot sweep_a05_tab_supplies.png
+at 3.0  ui tab engineering
+at 3.2  shot sweep_a06_tab_engineering.png
+at 3.3  ui tab vehicles
+at 3.5  shot sweep_a07_tab_vehicles.png
+at 3.6  ui tab units
+at 24   select 1
+at 24.3 shot sweep_a08_squad.png
+at 24.5 select 1 2
+at 24.7 shot sweep_a09_multi.png
+at 25   select 1
+at 25.1 ui hover -12 124
+at 25.4 shot sweep_a10_tower_card.png
+at 25.5 ui hover off
+at 25.6 select
+at 25.7 ui hoverclick -18 121 0
+at 26.0 shot sweep_a11_flood_aim.png
+at 26.1 key esc
+at 26.5 ui menu pause
+at 26.7 shot sweep_a12_pause.png
+at 26.8 ui menu settings
+at 26.9 ui gfx 0
+at 27.1 shot sweep_a13_settings_low.png
+at 27.2 ui gfx 1
+at 27.4 shot sweep_a14_settings_medium.png
+at 27.5 ui gfx 3
+at 27.7 shot sweep_a15_settings_ultra.png
+at 27.8 ui gfx 2
+at 27.9 ui menu keys
+at 28.1 shot sweep_a16_keys.png
+at 28.2 ui menu off
+at 28.5 ui gameover
+at 29.0 shot sweep_a17_gameover.png
+at 29.2 end
