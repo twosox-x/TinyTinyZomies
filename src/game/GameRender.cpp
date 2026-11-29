@@ -121,15 +121,56 @@ void GameRender::update(AppState& app, const GameContext& ctx, float frameDt, fl
             if (soldierRings && shown && P->alive(i) && P->state[i] != SoldierState::Descending)
                 mil_->addMarker(MilMarker::Ring, classColor(P->cls[i]), P->pos[i] + V3{0, 0.02f, 0}, 0.f);
         }
-        // R19 #2: soldier zombies (risen soldiers, GPU agents): the dead soldier's model with zombie skin and the zombie
-        // animation set, at the agent's last reported state led by its velocity over the readback lag
-        if (ctx.horde)
+        // R19 #2: soldier zombies (risen soldiers, GPU agents) drawn as the dead soldier (his model, zombie skin and eyes):
+        // walking with the zombie animation set, dying and lying as a corpse with his own death clip. The zombie renderer
+        // draws none of them (char_cull), and a readback agent that a risen body still stands in for is skipped
+        // (Reanimation::claims): exactly one representation of each at every frame (szReps counts them).
+        int reps = reanimation ? (int)reanimation->bodies() : 0;
+        if (ctx.horde) {
+            for (DeathTrack& t : deathTracks_) { t.unseen += fdt; t.matched = false; }
+            auto track = [&](V3 pos, uint32_t lookY, int inf, float yaw, bool corpse) -> DeathTrack& {
+                DeathTrack* best = nullptr;
+                float bd = 4.f;
+                for (DeathTrack& t : deathTracks_) {
+                    const float d = (t.pos.x - pos.x) * (t.pos.x - pos.x) + (t.pos.z - pos.z) * (t.pos.z - pos.z);
+                    if (!t.matched && t.lookY == lookY && d < bd) { bd = d; best = &t; }
+                }
+                if (!best) {
+                    DeathTrack t;
+                    t.lookY = lookY; t.inf = inf; t.yaw = yaw; t.pos = pos;
+                    const uint32_t h = pcg(lookY ^ (uint32_t)(int)(pos.x * 8.f) * 73856093u ^ (uint32_t)(int)(pos.z * 8.f) * 19349663u);
+                    t.clip = anim_.clipFor(inf, AnimAction::Death, (uint8_t)(1u + h % 3u));
+                    t.t = corpse ? 1e3f : 0.f;   // a corpse first seen lying (loaded, or older than the track): the last frame
+                    deathTracks_.push_back(t);
+                    best = &deathTracks_.back();
+                } else if (best->unseen > 0.f) best->t += fdt;
+                best->matched = true; best->unseen = 0.f; best->pos = pos;
+                return *best;
+            };
+            auto drawDead = [&](const DeathTrack& t, V3 pos, uint32_t severed) {
+                MilPoseInput p;
+                p.infantry = t.inf; p.clip = t.clip >= 0 ? t.clip : 0;
+                const float len = t.clip >= 0 && t.clip < (int)lib.infantry[(size_t)t.inf].clips.size() ? lib.infantry[(size_t)t.inf].clips[(size_t)t.clip].length : 1.f;
+                p.t = std::min(t.t, std::max(0.f, len - 1e-3f));
+                p.pos = pos; p.yaw = t.yaw;
+                p.zombie = true; p.zClip = true; p.zSevered = severed; p.noWeapon = true;
+                ++mil_->stats().soldiers;
+                mil_->addSoldier(p);
+            };
             if (const std::vector<TrackedZombie>* zs = ctx.horde->soldierZombies()) {
                 const float lead = std::min(0.25f, (float)ctx.horde->soldierZombiesLag() * frameDt * app.simSpeed + ahead);
                 for (const TrackedZombie& z : *zs) {
                     if (!(z.pos.y > -100.f)) continue;
+                    if (reanimation && ctx.soldiers && reanimation->claims(z, *ctx.soldiers)) continue;   // the risen body is still drawn
+                    const int inf = z.infantry < (int)lib.infantry.size() ? z.infantry : 0;
+                    ++reps;
+                    if (z.state >= 3u) {   // dying: his death clip from the first dying frame (then held by the corpse)
+                        DeathTrack& t = track(z.pos, z.lookY, inf, z.heading, false);
+                        drawDead(t, z.pos, z.severed);
+                        continue;
+                    }
                     MilPoseInput p;
-                    p.infantry = z.infantry < (int)lib.infantry.size() ? z.infantry : 0;
+                    p.infantry = inf;
                     p.clip = 0;
                     p.pos = z.state < 2u ? z.pos + V3{z.vel.x, 0.f, z.vel.z} * (app.paused ? 0.f : lead) : z.pos;
                     p.yaw = z.heading;
@@ -140,6 +181,19 @@ void GameRender::update(AppState& app, const GameContext& ctx, float frameDt, fl
                     mil_->addSoldier(p);
                 }
             }
+            if (const std::vector<TrackedCorpse>* cs = ctx.horde->soldierZombieCorpses())
+                for (const TrackedCorpse& c : *cs) {
+                    if (!(c.pos.y > -100.f) || c.decay > 0.65f) continue;   // decomposed (R18 #15): gone with its zombie-renderer peers
+                    const int inf = c.infantry < (int)lib.infantry.size() ? c.infantry : 0;
+                    DeathTrack& t = track(c.pos, c.lookY, inf, c.yaw, true);
+                    const float u = std::clamp((c.decay - 0.45f) / 0.55f, 0.f, 1.f);
+                    drawDead(t, c.pos - V3{0.f, 0.30f * u * u * (3.f - 2.f * u), 0.f}, c.severed);   // decay.glsl decaySink
+                    ++reps;
+                }
+            deathTracks_.erase(std::remove_if(deathTracks_.begin(), deathTracks_.end(), [](const DeathTrack& t) { return t.unseen > 1.f; }), deathTracks_.end());
+        }
+        if (szRepsOn) { szRepsMin = std::min(szRepsMin, reps); szRepsMax = std::max(szRepsMax, reps); ++szRepsFrames; }
+        szRepsLast = reps;
         if (droppedWeapons)
             for (const DroppedWeapon& w : *droppedWeapons) {
                 MilPoseInput p;

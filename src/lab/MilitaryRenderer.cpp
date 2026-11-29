@@ -460,7 +460,7 @@ void MilitaryRenderer::sampleSoldier(const MilPoseInput& so, CharU& C, float mou
     C.rootQ[3] = 1.f;
     mountQ[0] = mountQ[1] = mountQ[2] = 0; mountQ[3] = 1;
     C.look[0] = inf.lookX; C.look[1] = inf.lookY; C.look[2] = inf.ownBody ? 1u : 0u; C.look[3] = (uint32_t)(so.infantry * 389 + (int)(so.pos.x * 7.f));
-    if (so.zombie) {   // R19 #2: the zombie animation set from the horde agent's inputs (mil_pose ANIM_AUTO)
+    if (so.zombie && !so.zClip) {   // R19 #2: the zombie animation set from the horde agent's inputs (mil_pose ANIM_AUTO)
         // per-instance shamble: a limp (the stride phase warped one way or the other, by how much per zombie) so no
         // two walk in step, plus a slow side-to-side lurch below
         const float vary = (float)(so.zVary & 1023u) / 1023.f;
@@ -924,7 +924,7 @@ void MilitaryRenderer::pushSoldier(const MilPoseInput& so, int lod) {
     }
     // specialists: the held tool (flags bits 8..11) takes the weapon's place at the right hand (mount channels), or lies
     // where the death clip's weapon track puts it once released (bit 7)
-    const int toolId = C.anim[0] > 8.5f ? (((int)C.anim[3] >> 8) & 15) : 0;
+    const int toolId = C.anim[0] > 8.5f && !so.zombie ? (((int)C.anim[3] >> 8) & 15) : 0;
     if (toolId > 0 && lib_.toolModels[toolId] >= 0) {
         const int tm = lib_.toolModels[toolId];
         bool dropped = false;
@@ -951,7 +951,7 @@ void MilitaryRenderer::pushSoldier(const MilPoseInput& so, int lod) {
     }
     // flamer hose: a sagging chain of voxels from the tank valve (torso) to the gun (weapon space), drawn at LOD0 / 1
     if (inf.hose && lib_.hoseModel >= 0 && lod <= 1 && !so.noWeapon && !so.zombie) addHose(so, C, mountQ, inf);
-    const int item = C.anim[0] > 8.5f ? ((int)C.anim[3] & 15) : 0;   // hand item at the left hand: (0, -3.5, 0) V in forearmL space
+    const int item = C.anim[0] > 8.5f && !so.zombie ? ((int)C.anim[3] & 15) : 0;   // hand item at the left hand: (0, -3.5, 0) V in forearmL space
     if (item > 0 && item < 6 && lib_.handItemModels[item] >= 0) {
         AttU O{};
         O.info[0] = ci; O.info[1] = 3;

@@ -96,6 +96,14 @@ struct TrackedZombie {
     int infantry = 0;        // MilitaryLibrary::infantry index of the soldier he was
 };
 constexpr uint32_t kMaxTrackedZombies = 128;
+// R19 #2 follow-up: a soldier zombie's corpse (drawn as the dead soldier, the zombie renderer skips it)
+struct TrackedCorpse {
+    V3 pos;
+    float yaw = 0.f, decay = 0.f;   // decay 0 .. 1 (R18 #15 decomposition)
+    uint32_t lookY = 0, severed = 0;
+    int infantry = 0;
+};
+constexpr uint32_t kMaxTrackedCorpses = 512;   // beyond it a soldier zombie corpse is not drawn
 // look bits of a soldier zombie (common.glsl isSoldierZombie): tie = 3, infantry index in skin | shoe bit 0 << 3
 inline bool lookIsSoldierZombie(uint32_t lookY) { return ((lookY >> 25) & 3u) == 3u; }
 inline int lookInfantry(uint32_t lookY) { return (int)(((lookY >> 10) & 7u) | (((lookY >> 30) & 1u) << 3)); }
@@ -120,7 +128,8 @@ public:
     virtual bool spawnZombie(V3 pos, float yaw, float health, uint32_t lookX, uint32_t lookY) { (void)pos; (void)yaw; (void)health; (void)lookX; (void)lookY; return false; }
     // ---- outputs, newest harvested data (never blocks) ------------------------------------------------------------
     virtual const std::vector<TrackedZombie>* soldierZombies() const { return nullptr; }   // R19 #2 (null: not supported)
-    virtual uint32_t soldierZombiesLag() const { return 0; }   // frames since the GPU produced soldierZombies()
+    virtual uint32_t soldierZombiesLag() const { return 0; }
+    virtual const std::vector<TrackedCorpse>* soldierZombieCorpses() const { return nullptr; }   // frames since the GPU produced soldierZombies()
     virtual const ZombieField& field() const = 0;
     virtual const std::vector<SoldierContact>& contacts() const = 0;
     // Kill events harvested since the last call, already deduplicated by seq.

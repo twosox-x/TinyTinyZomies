@@ -44,6 +44,7 @@ struct MilPoseInput : MilPlayback {
     // slots hidden) with zombie skin / glowing eyes / grimy uniform (mesh variants), posed by the zombie animation set
     // from the agent's own inputs (mil_pose ANIM_AUTO). clip / t are ignored.
     bool zombie = false;
+    bool zClip = false;               // zombie look posed by clip / t (game: his dying and corpse play the soldier's death clip)
     uint32_t zState = 0, zSevered = 0, zVary = 0;
     float zPhase = 0.f, zSpeed = 0.f, zProne = 0.f, zBlocked = 0.f, zTimer = 0.f;
 };

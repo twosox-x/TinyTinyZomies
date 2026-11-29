@@ -6,6 +6,8 @@
 //                                     that is not one)
 //                                     until a kill of that kind; counts the rounds that hit a zombie
 //   szprobe on|off                    sample tracked soldier zombie speeds each tick (walking, moving)
+//   szrise S                          TEST HOOK: new dead soldiers rise after S s (-1: balance delay)
+//   szreps on|off                     per-frame representation count of soldier zombies (GameRender): on resets, off prints
 //   szlog                             print the tracked soldier zombies
 //   szcamera [YAW PITCH DIST]         the camera on the first tracked soldier zombie (captures; DIST may go below the
 //                                     game's minimum camera distance for close-ups)
@@ -13,11 +15,14 @@
 //   szombie_gpu (sync GPU scan: living agents with the marker) szombie_infantry (infantry index of the first) szombie_kills (kill records flagged as soldier zombies)
 //   szombie_nan (non-finite tracked values seen) szombie_speed (mean sampled m/s) szombie_speed_ratio (mean sampled
 //   speed / the same agent's normal-zombie pursuit speed baseSpeed x (0.7 + 0.6 vary), sim_predict) szombie_samples
-//   firetest_hits normal|soldier   firetest_done normal|soldier
+//   firetest_hits normal|soldier   firetest_done normal|soldier   szreps_min / szreps_max / szreps_frames (while szreps on;
+//   bodies + walking / dying agents + corpses drawn as the soldier) szreps (last frame) szcorpses szombie_dying rise_lost
 #include "game/GameScript.h"
 
 #include "app/App.h"
 #include "game/GameWorld.h"
+#include "game/GameRender.h"
+#include "game/Soldiers.h"
 #include "game/HordeBridge.h"
 #include "game/HordeInterface.h"
 #include "game/NavGrid.h"
@@ -155,11 +160,25 @@ bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (L.verb == "szcamera") {   // szcamera [YAW PITCH DIST]: the camera on the first tracked soldier zombie (captures)
         const std::vector<TrackedZombie>& zs = tracked(w);
         AppState* app = w.app();
-        if (!app || zs.empty()) { err = "szcamera: no soldier zombie tracked"; return true; }
+        // the first tracked soldier zombie, else its corpse, else a dead / rising soldier body
+        V3 at{0.f, -1e9f, 0.f};
+        if (!zs.empty()) at = zs[0].pos;
+        else if (const std::vector<TrackedCorpse>* cs = w.context().horde ? w.context().horde->soldierZombieCorpses() : nullptr; cs && !cs->empty()) at = (*cs)[0].pos;
+        else if (const SoldierPool* P = w.context().soldiers)
+            for (uint32_t i = 0; i < P->capacity() && at.y < -1e8f; ++i) if (P->used[i] && !P->alive(i)) at = P->pos[i];
+        if (!app || at.y < -1e8f) { err = "szcamera: no soldier zombie, corpse or body"; return true; }
         static float gameMin = -1.f;   // close-ups below the game's minimum distance (captures only; restored at >= it)
         if (gameMin < 0.f) gameMin = app->camera.settings.minDistance;
         app->camera.settings.minDistance = std::min(gameMin, std::max(3.f, fa(a, 2, gameMin)));
-        app->camera.setImmediate({zs[0].pos.x, zs[0].pos.y, zs[0].pos.z}, fa(a, 0, app->camera.yaw()), fa(a, 1, app->camera.pitch()), fa(a, 2, app->camera.distance()));
+        app->camera.setImmediate({at.x, at.y, at.z}, fa(a, 0, app->camera.yaw()), fa(a, 1, app->camera.pitch()), fa(a, 2, app->camera.distance()));
+        return true;
+    }
+    if (L.verb == "szrise") { w.reanimation().delayOverride = fa(a, 0, -1.f); return true; }   // TEST HOOK: rise delay s (-1: config)
+    if (L.verb == "szreps") {   // per-frame soldier zombie representation count (GameRender): szreps on (resets) | off
+        GameRender& r = w.gameRender();
+        r.szRepsOn = a.empty() || a[0] != "off";
+        if (r.szRepsOn) { r.szRepsMin = 1 << 30; r.szRepsMax = 0; r.szRepsFrames = 0; }
+        else std::printf("  szreps: %llu frames, representations min %d max %d\n", (unsigned long long)r.szRepsFrames, r.szRepsMin, r.szRepsMax);
         return true;
     }
     if (L.verb == "szprobe") { g_sz.probe = a.empty() || a[0] != "off"; return true; }
@@ -182,6 +201,13 @@ bool soldierZombieMetric(GameWorld& w, const std::string& m, const std::vector<s
     if (m == "szombie_gpu") { out = (double)gpuSoldierZombies(w, false); return true; }
     if (m == "szombie_marked") { out = 0; for (const TrackedZombie& z : zs) out += lookIsSoldierZombie(z.lookY) ? 1 : 0; return true; }
     if (m == "szombie_infantry") { out = zs.empty() ? -1 : zs[0].infantry; return true; }
+    if (m == "szreps_min") { out = w.gameRender().szRepsFrames ? w.gameRender().szRepsMin : -1; return true; }
+    if (m == "szreps_max") { out = w.gameRender().szRepsMax; return true; }
+    if (m == "szreps_frames") { out = (double)w.gameRender().szRepsFrames; return true; }
+    if (m == "szreps") { out = w.gameRender().szRepsLast; return true; }
+    if (m == "szcorpses") { const std::vector<TrackedCorpse>* cs = w.context().horde ? w.context().horde->soldierZombieCorpses() : nullptr; out = cs ? (double)cs->size() : 0; return true; }
+    if (m == "szombie_dying") { out = 0; for (const TrackedZombie& z : zs) out += z.state == 3u ? 1 : 0; return true; }
+    if (m == "rise_lost") { out = (double)w.reanimation().riseLost(); return true; }
     if (m == "szombie_kills") { out = (double)w.horde().stats().soldierZombieKills; return true; }
     if (m == "szombie_nan") { out = (double)w.horde().stats().soldierZombieNaN; return true; }
     if (m == "szombie_speed") { out = g_sz.samples ? g_sz.speedSum / (double)g_sz.samples : 0; return true; }

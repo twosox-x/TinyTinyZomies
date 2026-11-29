@@ -181,6 +181,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     installBuildingUI(ui_, buildings_);
     ai_.medicalSeek = [this](GameContext& c, uint32_t i) { return buildings_.medicalSeek(c, i); };
     render_.droppedWeapons = &reanim_.weapons();
+    render_.reanimation = &reanim_;
     if (const MilitaryLibrary* lib = render_.library()) {
         animator_.init(*lib);
         animator_.configure(cfg_);   // fire / reload clip rates matched to the weapon stats
