@@ -89,6 +89,10 @@ const ImU32 kTok = IM_COL32(26, 29, 23, 235), kTokHi = IM_COL32(37, 42, 32, 240)
             kToxic = IM_COL32(200, 232, 62, 255), kInfo = IM_COL32(124, 198, 226, 255), kInk = IM_COL32(21, 23, 15, 255),
             kShadow = IM_COL32(0, 0, 0, 190);
 
+float fontPx(float pt, float S) {
+    const ImGuiStyle& st = ImGui::GetStyle();
+    return pt * S / std::max(0.01f, st.FontScaleMain * st.FontScaleDpi);
+}
 bool atlasReady() { return !gIcons.empty(); }
 bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, bool shadow) {
     if (!gAtlas || !name) return false;

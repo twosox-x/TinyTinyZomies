@@ -189,7 +189,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4.f * S);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.f * S, 7.f * S));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.f * S, 5.f * S));
-    ImGui::PushFont(hudFontBold(), 12.f * S);
+    ImGui::PushFont(hudFontBold(), hs::fontPx(12.f, S));
     auto finish = [] {
         ImGui::End();
         ImGui::PopFont();
@@ -209,7 +209,20 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::Dummy(ImVec2(sz * S, h));
         ImGui::SameLine(0.f, 4.f * S);
     };
-    auto tip = [](const char* t) { if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", t); };
+    auto tip = [S](const char* t) {   // the HUD tooltip look (HudBar tipBegin): dark glass, Archivo, same padding
+        if (!ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(9 * S, 7 * S));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4 * S);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.07f, 0.08f, 0.05f, 0.96f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.945f, 0.918f, 0.847f, 1.f));
+        ImGui::BeginTooltip();
+        ImGui::PushFont(hudFont(), hs::fontPx(13.f, S));
+        ImGui::TextUnformatted(t);
+        ImGui::PopFont();
+        ImGui::EndTooltip();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
+    };
     // slot dots (filled = taken), 6 per row like the preview
     auto dots = [&](int n, int total, ImU32 col) {
         total = std::clamp(total, 0, 24);
@@ -266,7 +279,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         if (price > 0) {
             char c[24];
             std::snprintf(c, sizeof(c), "$%d", price);
-            ImGui::PushFont(hudFontBold(), 10.5f * S);
+            ImGui::PushFont(hudFontBold(), hs::fontPx(10.5f, S));
             const ImVec2 ts = ImGui::CalcTextSize(c);
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.f, (32.f * S - ts.x) * 0.5f));
             num(c, poor ? hs::kBad : hs::kGold);
@@ -283,12 +296,12 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         char nm[48];
         std::snprintf(nm, sizeof(nm), "%s", B.role == BuildingRole::Hospital ? "Hospital" : kindName(B.kind));
         if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 'a' + 'A');
-        ImGui::PushFont(hudFontBold(), 13.f * S);
+        ImGui::PushFont(hudFontBold(), hs::fontPx(13.f, S));
         ImGui::TextUnformatted(nm);
         ImGui::PopFont();
         char fl[16];
         std::snprintf(fl, sizeof(fl), "%d", (int)B.floors);
-        ImGui::PushFont(hudFontBold(), 12.f * S);
+        ImGui::PushFont(hudFontBold(), hs::fontPx(12.f, S));
         const float fw = 13.f * S + 3.f * S + ImGui::CalcTextSize(fl).x;
         ImGui::SameLine(std::max(ImGui::GetCursorPosX(), 8.f * S + innerW - fw));
         const ImU32 fc = B.capture == CaptureState::Captured ? hs::kOk : B.capture == CaptureState::Contested ? hs::kBad : hs::kDim;
@@ -320,7 +333,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         wl->AddRectFilled(p, ImVec2(p.x + innerW, p.y + h), IM_COL32(255, 255, 255, 30), 1.f * S);
         wl->AddRectFilled(p, ImVec2(p.x + innerW * std::clamp(B.captureProgress, 0.f, 1.f), p.y + h), B.capture == CaptureState::Contested ? hs::kBad : hs::kGold, 1.f * S);
         ImGui::Dummy(ImVec2(innerW, h));
-        ImGui::PushFont(hudFont(), 11.f * S);
+        ImGui::PushFont(hudFont(), hs::fontPx(11.f, S));
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + innerW);
         ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? "Clear the zombies inside\nto capture this building" : "Send a squad to an entrance\nto capture this building");   // balanced two lines, no orphan word
         ImGui::PopTextWrapPos();
@@ -410,7 +423,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         if (!max) {
             ImGui::SameLine(0.f, 4.f * S);
             std::snprintf(t, sizeof(t), "$%d", price);
-            ImGui::PushFont(hudFontBold(), 10.5f * S);
+            ImGui::PushFont(hudFontBold(), hs::fontPx(10.5f, S));
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (22.f * S - ImGui::GetTextLineHeight()) * 0.5f);
             num(t, poor ? hs::kBad : hs::kGold);
             ImGui::PopFont();
