@@ -2193,7 +2193,11 @@ bool GameUI::abilityList(const GameContext& ctx, std::vector<UiAbility>& out) {
 }
 bool GameUI::abilityPlan(const GameContext& ctx, const std::string& id, V3 target, float heading, UiRunPlan& out) {
     out = UiRunPlan{};
-    if (r20.abilities.plan) return r20.abilities.plan(ctx, id, target, heading, out);
+    if (r20.abilities.plan) {   // a refused plan (false / !ok) still carries its strip: drawn red with the reason
+        out = UiRunPlan{};
+        const bool r = r20.abilities.plan(ctx, id, target, heading, out);
+        return r || out.ok || out.start.x != out.end.x || out.start.z != out.end.z;
+    }
     if (!r20Stub) return false;
     // stub: a straight strip on the heading; refused when the cursor is on a building roof (a stand-in for the corridor check)
     const float L = 36.f, dx = std::sin(heading), dz = std::cos(heading);
