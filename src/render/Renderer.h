@@ -44,7 +44,7 @@ struct FrameUniforms {   // std140, matches shaders/include/frame.glsl
 };
 
 // Voxel explosion / fire volumes (shaders/include/fx_volume.glsl): pushed to vertex and fragment uniform slot 1.
-constexpr int kMaxFxVolumes = 24;
+constexpr int kMaxFxVolumes = 48;   // == MAX_FX_VOLUMES (shaders/include/fx_volume.glsl)
 struct FxVolumeUniforms {   // std140
     Vec4 a[kMaxFxVolumes];  // xyz origin, w age (s)
     Vec4 b[kMaxFxVolumes];  // x scale (blast) / footprint length (wreck), y kind (0 blast, 1 wreck), z seed, w strength

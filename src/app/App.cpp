@@ -674,7 +674,7 @@ void App::frame(double dt) {
         if (s.lab) s.lab->injectLights(lamps);
         s.renderer.setLights(lamps);
         std::vector<FireVolume> fireVols;   // burning wrecks: voxel flames + smoke columns
-        s.vehicles.fireVolumes(p.x, p.z, 10, fireVols);
+        s.vehicles.fireVolumes(p.x, p.z, 24, fireVols);   // R18: the renderer keeps the visible ones (kMaxFxVolumes)
         s.renderer.setFireVolumes(fireVols);
         std::vector<FlameVolume> flameVols;   // GAME_DESIGN 14d: flamethrower streams + ground fire (voxel volumes)
         if (s.game) s.game->flameVolumes(p.x, p.z, s.sim.simTime(), flameVols);   // sim time: fades follow the game, not frame pacing

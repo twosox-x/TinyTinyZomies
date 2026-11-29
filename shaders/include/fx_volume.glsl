@@ -6,7 +6,7 @@
 // Must match FxVolumeUniforms in src/render/Renderer.h. Define FX_SET (1 vertex, 3 fragment) first.
 #ifndef TTZ_FX_VOLUME_GLSL
 #define TTZ_FX_VOLUME_GLSL
-#define MAX_FX_VOLUMES 24
+#define MAX_FX_VOLUMES 48
 layout(std140, set = FX_SET, binding = 1) uniform FxVolumes {
     vec4 fxA[MAX_FX_VOLUMES];   // xyz origin (blast centre / wreck centre), w age (s)
     vec4 fxB[MAX_FX_VOLUMES];   // x scale (blast 1 car .. 2.2 tanker; wreck: footprint length m), y kind (0 blast,

@@ -181,6 +181,54 @@ int CorpseGasRender::buildGasVolume() {
         }
     if (boxes.empty()) return 0;
     const V3 eye = app_->camera.eye();
+    // off-screen tiles never take a slot (R18 owner: the budget went to the nearest tiles, visible or not, and the
+    // fog stopped at a hard edge a short way from the camera): conservative test of the tile's corners against the
+    // side / far planes of this frame's view-projection
+    const M4& vp = app_->renderer.frameViewProj();
+    if (vp(3, 2) != 0.f || vp(3, 3) != 0.f) {
+        auto outside = [&](const Box& b) {
+            int out[5] = {0, 0, 0, 0, 0};
+            for (int c = 0; c < 8; ++c) {
+                const float px = (c & 1) ? b.x1 : b.x0, py = (c & 2) ? b.y1 : b.y0, pz = (c & 4) ? b.z1 : b.z0;
+                const float x = vp(0, 0) * px + vp(0, 1) * py + vp(0, 2) * pz + vp(0, 3);
+                const float y = vp(1, 0) * px + vp(1, 1) * py + vp(1, 2) * pz + vp(1, 3);
+                const float z = vp(2, 0) * px + vp(2, 1) * py + vp(2, 2) * pz + vp(2, 3);
+                const float w = vp(3, 0) * px + vp(3, 1) * py + vp(3, 2) * pz + vp(3, 3);
+                out[0] += x < -w; out[1] += x > w; out[2] += y < -w; out[3] += y > w; out[4] += z > w;
+            }
+            for (int k = 0; k < 5; ++k) if (out[k] == 8) return true;
+            return false;
+        };
+        boxes.erase(std::remove_if(boxes.begin(), boxes.end(), outside), boxes.end());
+        if (boxes.empty()) return 0;
+    }
+    // box LOD (R18 owner): the 16 m tiles far from the eye merge into one box per 32 m / 64 m world tile (aligned
+    // parents: boxes stay disjoint and on the 1 m grid). Same voxels, same march (the walk is bounded by the fog's
+    // height, not the box's width), just fewer boxes, so the whole visible play area fits the kMaxGasBoxes budget.
+    // The merge distance starts where the voxels turn 1 m (the far LOD) and pulls in until the boxes fit.
+    const float voxPerM = 2.f * std::tan(app_->camera.settings.fovY * 0.5f) / 720.f * 4.f;
+    std::vector<Box> merged;
+    float R1 = 0.5f / std::max(voxPerM, 1e-4f);
+    for (int iter = 0; iter < 10; ++iter, R1 *= 0.7f) {
+        merged.clear();
+        for (const Box& b : boxes) {
+            auto dParent = [&](int size) {   // eye to the nearest point of the aligned parent tile (size x 16 m)
+                const float S = kTile * (float)size;
+                const float px0 = std::floor((float)b.tx / (float)size) * S, pz0 = std::floor((float)b.tz / (float)size) * S;
+                const float dx = std::max({px0 - eye.x, 0.f, eye.x - (px0 + S)}), dz = std::max({pz0 - eye.z, 0.f, eye.z - (pz0 + S)});
+                const float dy = eye.y - app_->camera.target().y;   // one height for every tile: a parent's level is the same for all its tiles
+                return std::sqrt(dx * dx + dy * dy + dz * dz);
+            };
+            const int size = dParent(4) > 2.f * R1 ? 4 : (dParent(2) > R1 ? 2 : 1);
+            const int ktx = (int)std::floor((float)b.tx / (float)size) * 8 + size, ktz = (int)std::floor((float)b.tz / (float)size);
+            auto it = std::find_if(merged.begin(), merged.end(), [&](const Box& m) { return m.tx == ktx && m.tz == ktz; });
+            if (it == merged.end()) { merged.push_back(b); merged.back().tx = ktx; merged.back().tz = ktz; continue; }
+            it->x0 = std::min(it->x0, b.x0); it->x1 = std::max(it->x1, b.x1); it->z0 = std::min(it->z0, b.z0); it->z1 = std::max(it->z1, b.z1);
+            it->y0 = std::min(it->y0, b.y0); it->y1 = std::max(it->y1, b.y1); it->g = std::min(it->g, b.g);
+        }
+        if ((int)merged.size() <= kMaxGasBoxes) break;
+    }
+    boxes.swap(merged);
     for (Box& b : boxes) {
         b.x0 = std::floor(b.x0); b.z0 = std::floor(b.z0); b.x1 = std::ceil(b.x1); b.z1 = std::ceil(b.z1);
         b.y0 = std::floor(b.y0); b.y1 = std::ceil(b.y1);
@@ -188,11 +236,10 @@ int CorpseGasRender::buildGasVolume() {
         b.d = dx * dx + dz * dz;
     }
     std::sort(boxes.begin(), boxes.end(), [](const Box& a, const Box& b) { return a.d < b.d; });
-    if ((int)boxes.size() > kMaxGasBoxes) boxes.resize(kMaxGasBoxes);
+    if ((int)boxes.size() > kMaxGasBoxes) boxes.resize(kMaxGasBoxes);   // only past ~10 merge rounds (never seen)
     std::reverse(boxes.begin(), boxes.end());   // far to near
     // voxel LOD: ~4 px per voxel at a 720-line reference (0.25 m to ~57 m, 0.5 m to ~115 m, 1 m beyond), chosen here per
     // box (hi.w) with hysteresis: a box keeps last frame's voxel size while within 10 % of the threshold it would cross
-    const float voxPerM = 2.f * std::tan(app_->camera.settings.fovY * 0.5f) / 720.f * 4.f;
     std::vector<VoxLod> lods;
     lods.reserve(boxes.size());
     GasVolumeUniforms& u = volU_;
@@ -372,7 +419,31 @@ void CorpseGasRender::flameVolumes(float camX, float camZ, double time, std::vec
     pools_.clear();
     if (!gas_) return;
     std::vector<std::array<float, 4>> spots;
-    gas_->fireSpots(camX, camZ, maxPools, spots);
+    gas_->fireSpots(camX, camZ, 96, spots);   // nearest first, clustered to <= ~2.5 m
+    {   // far LOD (R18): clusters beyond ~45 m from the pivot merge with their neighbours within a radius growing with
+        // the distance (one bigger carpet, radius <= 5 m), so the whole visible fire fits maxPools
+        std::vector<std::array<float, 4>> merged;
+        for (const auto& p : spots) {
+            const float d = std::sqrt((p[0] - camX) * (p[0] - camX) + (p[2] - camZ) * (p[2] - camZ));
+            const float reach = 2.6f * std::clamp(d / 45.f, 1.f, 3.f);
+            bool done = false;
+            for (auto& m : merged) {
+                const float dx = p[0] - m[0], dz = p[2] - m[2], dd = std::sqrt(dx * dx + dz * dz);
+                if (d < 45.f || dd > reach + m[1] * 0.5f || (m[0] - camX) * (m[0] - camX) + (m[2] - camZ) * (m[2] - camZ) < 40.f * 40.f) continue;
+                if (dd + p[1] > m[1]) {   // smallest circle round both
+                    const float R = 0.5f * (m[1] + dd + p[1]);
+                    if (R > 5.f) continue;
+                    const float k = dd > 1e-3f ? (R - m[1]) / dd : 0.f;
+                    m[0] += dx * k; m[2] += dz * k; m[1] = R;
+                }
+                m[3] = std::max(m[3], p[3]);
+                done = true;
+                break;
+            }
+            if (!done && (int)merged.size() < maxPools) merged.push_back(p);
+        }
+        spots.swap(merged);
+    }
     for (const auto& p : spots) {
         // on the ground / road, never on a car: the centre moves off a parked car / wall to the nearest free spot
         // (rings of 0.375 m), the radius stops short of the nearest obstacle (8 directions)
