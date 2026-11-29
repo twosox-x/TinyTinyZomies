@@ -1,0 +1,1202 @@
+# Launch QA item 2: SOAK. Game days 1 -> 5 with the major systems on, health asserted throughout (SoakScript.cpp).
+# Clock: `tod 8 40` (existing script verb: time-of-day speed x40, one day/night cycle = 40.5 game s; no new hook). Headless
+# --game-script renders only `shot` frames, so nothing is drawn here. City seed1, default window (pivot -17 117). Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/q1_soak.txt
+# Coverage:
+#   infested buildings (`hordes on`, noise wakes the mid-rise + gunfire wakes others), progression director (first shot
+#   -> day 1, a horde each night at 18:00, night hostility) and its siren cars (police / ambulance crowds + attractors),
+#   Humvee bought + boarded + driven + unloaded + re-boarded, a garrisoned mid-rise (24 93.2, squad 1), a fortified
+#   building (8.2 95.1, L1 -> L3), a defence tower occupied (-12 124, sniper squad 4), squads fighting, resupply from a
+#   container (rifles + flamethrower fuel), flamethrower burning rot-gas corpse piles.
+# Health (generated block at the end, every game second): no NaN / Inf in soldiers, Humvees, city cars, zombie field
+#   samples, funding / ledger (soak_nan); 0 < zombies_live < agent capacity; funding == ledger; no duplicate rewards;
+#   kill rewards == kills x reward. Per-day CPU columns (game tick, sim record; lavapipe: relative only) checked at the end.
+# Days (soak_day = midnights passed + 1): day 1 t < ~90, day 2 ~90-130, day 3 ~130-171, day 4 ~171-211, day 5 ~211-252.
+at 0.0  tod 7 1
+at 0.0  rot 4 15                         # TEST HOOK: corpses rot after 4 s (gas for the flamethrowers)
+at 0.0  camera -5 112 0.6 0.9 90
+at 0.1  bselect 24 93.2                  # the 9-floor residential mid-rise (door on the street, z ~ 110)
+at 0.1  buy rifle 20 118                 # squad 1: garrison
+at 0.1  humvee -11 125 0                 # Humvee 1 (charged)
+at 0.1  buy rifle -5 102                 # squad 2: Humvee crew
+at 0.1  buy flamethrower -12 101         # squad 3: flamethrowers
+at 0.3  corpses 30 -17 106 1.6           # a pile for them (rots -> gas)
+at 0.5  expect vehicles == 1
+at 0.5  expect squads == 3
+at 0.5  expect refused == 0
+# ---- day 1: garrison, Humvee, fortify, tower
+at 24   expect landed == 12
+at 24   expect vehicles_landed == 1
+at 24   bdoor 1
+at 25   board 2 -11 125
+at 40   expect building capture == 2
+at 41   brole garrison
+at 42   bgarrison 1
+at 45   expect squad_aboard 2 == 5
+at 46   move 2 -11 160                   # aboard: the Humvee drives
+at 47.5 expect vehicle 1 speed > 1
+at 47   bselect 8.2 95.1                 # second building: fortified L1 -> L3 (TEST HOOK free: not charged)
+at 47   bcapture
+at 48   bfortify free
+at 49   bfortify free
+at 50   bfortify free
+at 51   expect building defence == 3
+at 51   bselect 24 93.2
+at 52   cheat build 1                    # DEBUG: instant construction (no engineer squad in this soak)
+at 52   structure tower -12 124 0
+at 53   cheat build 0
+at 54   expect tower -12 124 built == 1
+at 55   spawn 60 -5 119 6                # zombies in the street in front of the mid-rise (the first shots start day 1)
+at 55   spawn 40 -10 60 8                # and behind it
+# ---- the threat systems join once the posts are set up (the individual feature tests cover them from t=0)
+at 58   hordes on
+at 58   director on
+at 58   director dist 100                # night hordes form 100 m from the hot spot (inside the window: they arrive)
+at 62   noise 32 120 60 200              # wakes the infested mid-rise (R16 #13 waves)
+at 60   tod 8 40                         # clock x40 from here (08:00)
+at 78   buy sniper -6 130                # squad 4: tower post (funding: after the first kill rewards)
+at 70   expect squad_posted 1 >= 4
+at 70   expect building posted >= 4
+at 75   expect vehicle 1 dist -11 160 < 9
+at 75   expect vehicles_arrived >= 1
+at 75   expect prog_started == 1
+at 103  occupy 4 -12 124
+# ---- day 2: reinforcements, a container, the Humvee drives back
+at 100  expect soak_day == 2
+at 100  expect prog_nights >= 1
+at 100  move 2 -11 135                   # drive back
+at 100  log
+at 105  expect siren_cars > 0
+at 108  buy rifle -11 117                # squad 5 (daily reinforcements: the window holds thousands by now)
+at 110  container -29 117 1.57
+at 112  setammo 3 20 0                   # TEST HOOK: flamethrowers nearly out of fuel -> refill at the container
+at 112  spawn 80 -11 150 8
+at 118  expect tower -12 124 occupants == 1
+at 125  log
+# ---- day 3: squad 5 resupplies under fire, the Humvee drives out again
+at 135  setammo 5 10 20                  # TEST HOOK: rifle squad low -> fetches from the container
+at 140  expect soak_day == 3
+at 140  move 2 -11 160
+at 142  buy rifle -8 117                 # squad 6
+at 145  spawn 60 -5 125 6
+at 160  expect supply 1 delivered > 0
+at 165  log
+# ---- day 4: back, unload part of the crew, re-board
+at 180  expect soak_day == 4
+at 180  move 2 -11 135
+at 182  buy rifle -11 117                # squad 7
+at 185  spawn 100 -11 165 8
+at 196  unload 2 1 2                     # unload picker: members 1 and 2 get out ...
+at 203  board 2 -11 135                  # ... and get back in
+at 205  log
+# ---- day 5
+at 215  noise -5 119 60 60
+at 215  spawn 80 -5 119 6
+at 220  expect soak_day == 5
+at 222  buy rifle -8 117                 # squad 8
+at 225  setammo 3 20 0
+at 230  move 2 -11 160
+at 240  unload 2                         # everyone out at the end
+# ---- end of the soak
+at 248  log
+at 248  expect soak_day == 5
+at 248  expect prog_nights >= 4
+at 248  expect siren_spawned > 0
+at 248  expect vehicles_driven >= 3
+at 248  expect vehicles_arrived >= 2
+at 248  expect vehicles_unloaded >= 2
+at 248  expect vehicles_boarded >= 7
+at 248  expect vehicle 1 hp > 0
+at 248  expect flame_sprays > 0
+at 248  expect burned > 0
+at 248  expect delivered > 0
+at 248  expect kills > 300
+at 248  expect hstat wakes > 0
+at 248  expect soak_cpu tick ratio < 2   # last day's average game-tick CPU ms vs the first day's (relative)
+at 248  expect soak_cpu sim ratio < 2
+at 248  expect soak_cpu tick first > 0
+at 249  soak log
+at 250  end
+
+# ---- periodic health checks (generated: every 1 s from t=2, about one in-game hour at night / 0.4 h by day) ----
+at 2 expect soak_nan == 0
+at 2 expect zombies_live < soak_zcap
+at 2 expect ledger_balanced
+at 3 expect soak_nan == 0
+at 3 expect zombies_live < soak_zcap
+at 3 expect ledger_balanced
+at 4 expect soak_nan == 0
+at 4 expect zombies_live < soak_zcap
+at 4 expect ledger_balanced
+at 5 expect soak_nan == 0
+at 5 expect zombies_live < soak_zcap
+at 5 expect ledger_balanced
+at 5 soak log
+at 5 expect no_duplicate_rewards
+at 5 expect funding_reward_matches_kills
+at 6 expect soak_nan == 0
+at 6 expect zombies_live < soak_zcap
+at 6 expect ledger_balanced
+at 7 expect soak_nan == 0
+at 7 expect zombies_live < soak_zcap
+at 7 expect ledger_balanced
+at 8 expect soak_nan == 0
+at 8 expect zombies_live < soak_zcap
+at 8 expect ledger_balanced
+at 9 expect soak_nan == 0
+at 9 expect zombies_live < soak_zcap
+at 9 expect ledger_balanced
+at 10 expect soak_nan == 0
+at 10 expect zombies_live < soak_zcap
+at 10 expect ledger_balanced
+at 10 soak log
+at 10 expect no_duplicate_rewards
+at 10 expect funding_reward_matches_kills
+at 11 expect soak_nan == 0
+at 11 expect zombies_live < soak_zcap
+at 11 expect ledger_balanced
+at 12 expect soak_nan == 0
+at 12 expect zombies_live < soak_zcap
+at 12 expect ledger_balanced
+at 13 expect soak_nan == 0
+at 13 expect zombies_live < soak_zcap
+at 13 expect ledger_balanced
+at 14 expect soak_nan == 0
+at 14 expect zombies_live < soak_zcap
+at 14 expect ledger_balanced
+at 15 expect soak_nan == 0
+at 15 expect zombies_live < soak_zcap
+at 15 expect ledger_balanced
+at 15 soak log
+at 15 expect no_duplicate_rewards
+at 15 expect funding_reward_matches_kills
+at 16 expect soak_nan == 0
+at 16 expect zombies_live < soak_zcap
+at 16 expect ledger_balanced
+at 17 expect soak_nan == 0
+at 17 expect zombies_live < soak_zcap
+at 17 expect ledger_balanced
+at 18 expect soak_nan == 0
+at 18 expect zombies_live < soak_zcap
+at 18 expect ledger_balanced
+at 19 expect soak_nan == 0
+at 19 expect zombies_live < soak_zcap
+at 19 expect ledger_balanced
+at 20 expect soak_nan == 0
+at 20 expect zombies_live < soak_zcap
+at 20 expect ledger_balanced
+at 20 soak log
+at 20 expect no_duplicate_rewards
+at 20 expect funding_reward_matches_kills
+at 21 expect soak_nan == 0
+at 21 expect zombies_live < soak_zcap
+at 21 expect ledger_balanced
+at 22 expect soak_nan == 0
+at 22 expect zombies_live < soak_zcap
+at 22 expect ledger_balanced
+at 23 expect soak_nan == 0
+at 23 expect zombies_live < soak_zcap
+at 23 expect ledger_balanced
+at 24 expect soak_nan == 0
+at 24 expect zombies_live < soak_zcap
+at 24 expect ledger_balanced
+at 25 expect soak_nan == 0
+at 25 expect zombies_live < soak_zcap
+at 25 expect ledger_balanced
+at 25 soak log
+at 25 expect no_duplicate_rewards
+at 25 expect funding_reward_matches_kills
+at 26 expect soak_nan == 0
+at 26 expect zombies_live < soak_zcap
+at 26 expect ledger_balanced
+at 27 expect soak_nan == 0
+at 27 expect zombies_live < soak_zcap
+at 27 expect ledger_balanced
+at 28 expect soak_nan == 0
+at 28 expect zombies_live < soak_zcap
+at 28 expect ledger_balanced
+at 29 expect soak_nan == 0
+at 29 expect zombies_live < soak_zcap
+at 29 expect ledger_balanced
+at 30 expect soak_nan == 0
+at 30 expect zombies_live < soak_zcap
+at 30 expect ledger_balanced
+at 30 soak log
+at 30 expect no_duplicate_rewards
+at 30 expect funding_reward_matches_kills
+at 31 expect soak_nan == 0
+at 31 expect zombies_live < soak_zcap
+at 31 expect ledger_balanced
+at 32 expect soak_nan == 0
+at 32 expect zombies_live < soak_zcap
+at 32 expect ledger_balanced
+at 33 expect soak_nan == 0
+at 33 expect zombies_live < soak_zcap
+at 33 expect ledger_balanced
+at 34 expect soak_nan == 0
+at 34 expect zombies_live < soak_zcap
+at 34 expect ledger_balanced
+at 35 expect soak_nan == 0
+at 35 expect zombies_live < soak_zcap
+at 35 expect ledger_balanced
+at 35 soak log
+at 35 expect no_duplicate_rewards
+at 35 expect funding_reward_matches_kills
+at 36 expect soak_nan == 0
+at 36 expect zombies_live < soak_zcap
+at 36 expect ledger_balanced
+at 37 expect soak_nan == 0
+at 37 expect zombies_live < soak_zcap
+at 37 expect ledger_balanced
+at 38 expect soak_nan == 0
+at 38 expect zombies_live < soak_zcap
+at 38 expect ledger_balanced
+at 39 expect soak_nan == 0
+at 39 expect zombies_live < soak_zcap
+at 39 expect ledger_balanced
+at 40 expect soak_nan == 0
+at 40 expect zombies_live < soak_zcap
+at 40 expect ledger_balanced
+at 40 soak log
+at 40 expect no_duplicate_rewards
+at 40 expect funding_reward_matches_kills
+at 41 expect soak_nan == 0
+at 41 expect zombies_live < soak_zcap
+at 41 expect ledger_balanced
+at 42 expect soak_nan == 0
+at 42 expect zombies_live < soak_zcap
+at 42 expect ledger_balanced
+at 43 expect soak_nan == 0
+at 43 expect zombies_live < soak_zcap
+at 43 expect ledger_balanced
+at 44 expect soak_nan == 0
+at 44 expect zombies_live < soak_zcap
+at 44 expect ledger_balanced
+at 45 expect soak_nan == 0
+at 45 expect zombies_live < soak_zcap
+at 45 expect ledger_balanced
+at 45 soak log
+at 45 expect no_duplicate_rewards
+at 45 expect funding_reward_matches_kills
+at 46 expect soak_nan == 0
+at 46 expect zombies_live < soak_zcap
+at 46 expect ledger_balanced
+at 47 expect soak_nan == 0
+at 47 expect zombies_live < soak_zcap
+at 47 expect ledger_balanced
+at 48 expect soak_nan == 0
+at 48 expect zombies_live < soak_zcap
+at 48 expect ledger_balanced
+at 49 expect soak_nan == 0
+at 49 expect zombies_live < soak_zcap
+at 49 expect ledger_balanced
+at 50 expect soak_nan == 0
+at 50 expect zombies_live < soak_zcap
+at 50 expect ledger_balanced
+at 50 soak log
+at 50 expect no_duplicate_rewards
+at 50 expect funding_reward_matches_kills
+at 51 expect soak_nan == 0
+at 51 expect zombies_live < soak_zcap
+at 51 expect ledger_balanced
+at 52 expect soak_nan == 0
+at 52 expect zombies_live < soak_zcap
+at 52 expect ledger_balanced
+at 53 expect soak_nan == 0
+at 53 expect zombies_live < soak_zcap
+at 53 expect ledger_balanced
+at 54 expect soak_nan == 0
+at 54 expect zombies_live < soak_zcap
+at 54 expect ledger_balanced
+at 55 expect soak_nan == 0
+at 55 expect zombies_live < soak_zcap
+at 55 expect ledger_balanced
+at 55 soak log
+at 55 expect no_duplicate_rewards
+at 55 expect funding_reward_matches_kills
+at 56 expect soak_nan == 0
+at 56 expect zombies_live < soak_zcap
+at 56 expect ledger_balanced
+at 57 expect soak_nan == 0
+at 57 expect zombies_live < soak_zcap
+at 57 expect ledger_balanced
+at 58 expect soak_nan == 0
+at 58 expect zombies_live < soak_zcap
+at 58 expect ledger_balanced
+at 59 expect soak_nan == 0
+at 59 expect zombies_live < soak_zcap
+at 59 expect ledger_balanced
+at 60 expect soak_nan == 0
+at 60 expect zombies_live < soak_zcap
+at 60 expect ledger_balanced
+at 60 expect zombies_live > 0
+at 60 soak log
+at 60 expect no_duplicate_rewards
+at 60 expect funding_reward_matches_kills
+at 61 expect soak_nan == 0
+at 61 expect zombies_live < soak_zcap
+at 61 expect ledger_balanced
+at 61 expect zombies_live > 0
+at 62 expect soak_nan == 0
+at 62 expect zombies_live < soak_zcap
+at 62 expect ledger_balanced
+at 62 expect zombies_live > 0
+at 63 expect soak_nan == 0
+at 63 expect zombies_live < soak_zcap
+at 63 expect ledger_balanced
+at 63 expect zombies_live > 0
+at 64 expect soak_nan == 0
+at 64 expect zombies_live < soak_zcap
+at 64 expect ledger_balanced
+at 64 expect zombies_live > 0
+at 65 expect soak_nan == 0
+at 65 expect zombies_live < soak_zcap
+at 65 expect ledger_balanced
+at 65 expect zombies_live > 0
+at 65 soak log
+at 65 expect no_duplicate_rewards
+at 65 expect funding_reward_matches_kills
+at 66 expect soak_nan == 0
+at 66 expect zombies_live < soak_zcap
+at 66 expect ledger_balanced
+at 66 expect zombies_live > 0
+at 67 expect soak_nan == 0
+at 67 expect zombies_live < soak_zcap
+at 67 expect ledger_balanced
+at 67 expect zombies_live > 0
+at 68 expect soak_nan == 0
+at 68 expect zombies_live < soak_zcap
+at 68 expect ledger_balanced
+at 68 expect zombies_live > 0
+at 69 expect soak_nan == 0
+at 69 expect zombies_live < soak_zcap
+at 69 expect ledger_balanced
+at 69 expect zombies_live > 0
+at 70 expect soak_nan == 0
+at 70 expect zombies_live < soak_zcap
+at 70 expect ledger_balanced
+at 70 expect zombies_live > 0
+at 70 soak log
+at 70 expect no_duplicate_rewards
+at 70 expect funding_reward_matches_kills
+at 71 expect soak_nan == 0
+at 71 expect zombies_live < soak_zcap
+at 71 expect ledger_balanced
+at 71 expect zombies_live > 0
+at 72 expect soak_nan == 0
+at 72 expect zombies_live < soak_zcap
+at 72 expect ledger_balanced
+at 72 expect zombies_live > 0
+at 73 expect soak_nan == 0
+at 73 expect zombies_live < soak_zcap
+at 73 expect ledger_balanced
+at 73 expect zombies_live > 0
+at 74 expect soak_nan == 0
+at 74 expect zombies_live < soak_zcap
+at 74 expect ledger_balanced
+at 74 expect zombies_live > 0
+at 75 expect soak_nan == 0
+at 75 expect zombies_live < soak_zcap
+at 75 expect ledger_balanced
+at 75 expect zombies_live > 0
+at 75 soak log
+at 75 expect no_duplicate_rewards
+at 75 expect funding_reward_matches_kills
+at 76 expect soak_nan == 0
+at 76 expect zombies_live < soak_zcap
+at 76 expect ledger_balanced
+at 76 expect zombies_live > 0
+at 77 expect soak_nan == 0
+at 77 expect zombies_live < soak_zcap
+at 77 expect ledger_balanced
+at 77 expect zombies_live > 0
+at 78 expect soak_nan == 0
+at 78 expect zombies_live < soak_zcap
+at 78 expect ledger_balanced
+at 78 expect zombies_live > 0
+at 79 expect soak_nan == 0
+at 79 expect zombies_live < soak_zcap
+at 79 expect ledger_balanced
+at 79 expect zombies_live > 0
+at 80 expect soak_nan == 0
+at 80 expect zombies_live < soak_zcap
+at 80 expect ledger_balanced
+at 80 expect zombies_live > 0
+at 80 soak log
+at 80 expect no_duplicate_rewards
+at 80 expect funding_reward_matches_kills
+at 81 expect soak_nan == 0
+at 81 expect zombies_live < soak_zcap
+at 81 expect ledger_balanced
+at 81 expect zombies_live > 0
+at 82 expect soak_nan == 0
+at 82 expect zombies_live < soak_zcap
+at 82 expect ledger_balanced
+at 82 expect zombies_live > 0
+at 83 expect soak_nan == 0
+at 83 expect zombies_live < soak_zcap
+at 83 expect ledger_balanced
+at 83 expect zombies_live > 0
+at 84 expect soak_nan == 0
+at 84 expect zombies_live < soak_zcap
+at 84 expect ledger_balanced
+at 84 expect zombies_live > 0
+at 85 expect soak_nan == 0
+at 85 expect zombies_live < soak_zcap
+at 85 expect ledger_balanced
+at 85 expect zombies_live > 0
+at 85 soak log
+at 85 expect no_duplicate_rewards
+at 85 expect funding_reward_matches_kills
+at 86 expect soak_nan == 0
+at 86 expect zombies_live < soak_zcap
+at 86 expect ledger_balanced
+at 86 expect zombies_live > 0
+at 87 expect soak_nan == 0
+at 87 expect zombies_live < soak_zcap
+at 87 expect ledger_balanced
+at 87 expect zombies_live > 0
+at 88 expect soak_nan == 0
+at 88 expect zombies_live < soak_zcap
+at 88 expect ledger_balanced
+at 88 expect zombies_live > 0
+at 89 expect soak_nan == 0
+at 89 expect zombies_live < soak_zcap
+at 89 expect ledger_balanced
+at 89 expect zombies_live > 0
+at 90 expect soak_nan == 0
+at 90 expect zombies_live < soak_zcap
+at 90 expect ledger_balanced
+at 90 expect zombies_live > 0
+at 90 soak log
+at 90 expect no_duplicate_rewards
+at 90 expect funding_reward_matches_kills
+at 91 expect soak_nan == 0
+at 91 expect zombies_live < soak_zcap
+at 91 expect ledger_balanced
+at 91 expect zombies_live > 0
+at 92 expect soak_nan == 0
+at 92 expect zombies_live < soak_zcap
+at 92 expect ledger_balanced
+at 92 expect zombies_live > 0
+at 93 expect soak_nan == 0
+at 93 expect zombies_live < soak_zcap
+at 93 expect ledger_balanced
+at 93 expect zombies_live > 0
+at 94 expect soak_nan == 0
+at 94 expect zombies_live < soak_zcap
+at 94 expect ledger_balanced
+at 94 expect zombies_live > 0
+at 95 expect soak_nan == 0
+at 95 expect zombies_live < soak_zcap
+at 95 expect ledger_balanced
+at 95 expect zombies_live > 0
+at 95 soak log
+at 95 expect no_duplicate_rewards
+at 95 expect funding_reward_matches_kills
+at 96 expect soak_nan == 0
+at 96 expect zombies_live < soak_zcap
+at 96 expect ledger_balanced
+at 96 expect zombies_live > 0
+at 97 expect soak_nan == 0
+at 97 expect zombies_live < soak_zcap
+at 97 expect ledger_balanced
+at 97 expect zombies_live > 0
+at 98 expect soak_nan == 0
+at 98 expect zombies_live < soak_zcap
+at 98 expect ledger_balanced
+at 98 expect zombies_live > 0
+at 99 expect soak_nan == 0
+at 99 expect zombies_live < soak_zcap
+at 99 expect ledger_balanced
+at 99 expect zombies_live > 0
+at 100 expect soak_nan == 0
+at 100 expect zombies_live < soak_zcap
+at 100 expect ledger_balanced
+at 100 expect zombies_live > 0
+at 100 soak log
+at 100 expect no_duplicate_rewards
+at 100 expect funding_reward_matches_kills
+at 101 expect soak_nan == 0
+at 101 expect zombies_live < soak_zcap
+at 101 expect ledger_balanced
+at 101 expect zombies_live > 0
+at 102 expect soak_nan == 0
+at 102 expect zombies_live < soak_zcap
+at 102 expect ledger_balanced
+at 102 expect zombies_live > 0
+at 103 expect soak_nan == 0
+at 103 expect zombies_live < soak_zcap
+at 103 expect ledger_balanced
+at 103 expect zombies_live > 0
+at 104 expect soak_nan == 0
+at 104 expect zombies_live < soak_zcap
+at 104 expect ledger_balanced
+at 104 expect zombies_live > 0
+at 105 expect soak_nan == 0
+at 105 expect zombies_live < soak_zcap
+at 105 expect ledger_balanced
+at 105 expect zombies_live > 0
+at 105 soak log
+at 105 expect no_duplicate_rewards
+at 105 expect funding_reward_matches_kills
+at 106 expect soak_nan == 0
+at 106 expect zombies_live < soak_zcap
+at 106 expect ledger_balanced
+at 106 expect zombies_live > 0
+at 107 expect soak_nan == 0
+at 107 expect zombies_live < soak_zcap
+at 107 expect ledger_balanced
+at 107 expect zombies_live > 0
+at 108 expect soak_nan == 0
+at 108 expect zombies_live < soak_zcap
+at 108 expect ledger_balanced
+at 108 expect zombies_live > 0
+at 109 expect soak_nan == 0
+at 109 expect zombies_live < soak_zcap
+at 109 expect ledger_balanced
+at 109 expect zombies_live > 0
+at 110 expect soak_nan == 0
+at 110 expect zombies_live < soak_zcap
+at 110 expect ledger_balanced
+at 110 expect zombies_live > 0
+at 110 soak log
+at 110 expect no_duplicate_rewards
+at 110 expect funding_reward_matches_kills
+at 111 expect soak_nan == 0
+at 111 expect zombies_live < soak_zcap
+at 111 expect ledger_balanced
+at 111 expect zombies_live > 0
+at 112 expect soak_nan == 0
+at 112 expect zombies_live < soak_zcap
+at 112 expect ledger_balanced
+at 112 expect zombies_live > 0
+at 113 expect soak_nan == 0
+at 113 expect zombies_live < soak_zcap
+at 113 expect ledger_balanced
+at 113 expect zombies_live > 0
+at 114 expect soak_nan == 0
+at 114 expect zombies_live < soak_zcap
+at 114 expect ledger_balanced
+at 114 expect zombies_live > 0
+at 115 expect soak_nan == 0
+at 115 expect zombies_live < soak_zcap
+at 115 expect ledger_balanced
+at 115 expect zombies_live > 0
+at 115 soak log
+at 115 expect no_duplicate_rewards
+at 115 expect funding_reward_matches_kills
+at 116 expect soak_nan == 0
+at 116 expect zombies_live < soak_zcap
+at 116 expect ledger_balanced
+at 116 expect zombies_live > 0
+at 117 expect soak_nan == 0
+at 117 expect zombies_live < soak_zcap
+at 117 expect ledger_balanced
+at 117 expect zombies_live > 0
+at 118 expect soak_nan == 0
+at 118 expect zombies_live < soak_zcap
+at 118 expect ledger_balanced
+at 118 expect zombies_live > 0
+at 119 expect soak_nan == 0
+at 119 expect zombies_live < soak_zcap
+at 119 expect ledger_balanced
+at 119 expect zombies_live > 0
+at 120 expect soak_nan == 0
+at 120 expect zombies_live < soak_zcap
+at 120 expect ledger_balanced
+at 120 expect zombies_live > 0
+at 120 soak log
+at 120 expect no_duplicate_rewards
+at 120 expect funding_reward_matches_kills
+at 121 expect soak_nan == 0
+at 121 expect zombies_live < soak_zcap
+at 121 expect ledger_balanced
+at 121 expect zombies_live > 0
+at 122 expect soak_nan == 0
+at 122 expect zombies_live < soak_zcap
+at 122 expect ledger_balanced
+at 122 expect zombies_live > 0
+at 123 expect soak_nan == 0
+at 123 expect zombies_live < soak_zcap
+at 123 expect ledger_balanced
+at 123 expect zombies_live > 0
+at 124 expect soak_nan == 0
+at 124 expect zombies_live < soak_zcap
+at 124 expect ledger_balanced
+at 124 expect zombies_live > 0
+at 125 expect soak_nan == 0
+at 125 expect zombies_live < soak_zcap
+at 125 expect ledger_balanced
+at 125 expect zombies_live > 0
+at 125 soak log
+at 125 expect no_duplicate_rewards
+at 125 expect funding_reward_matches_kills
+at 126 expect soak_nan == 0
+at 126 expect zombies_live < soak_zcap
+at 126 expect ledger_balanced
+at 126 expect zombies_live > 0
+at 127 expect soak_nan == 0
+at 127 expect zombies_live < soak_zcap
+at 127 expect ledger_balanced
+at 127 expect zombies_live > 0
+at 128 expect soak_nan == 0
+at 128 expect zombies_live < soak_zcap
+at 128 expect ledger_balanced
+at 128 expect zombies_live > 0
+at 129 expect soak_nan == 0
+at 129 expect zombies_live < soak_zcap
+at 129 expect ledger_balanced
+at 129 expect zombies_live > 0
+at 130 expect soak_nan == 0
+at 130 expect zombies_live < soak_zcap
+at 130 expect ledger_balanced
+at 130 expect zombies_live > 0
+at 130 soak log
+at 130 expect no_duplicate_rewards
+at 130 expect funding_reward_matches_kills
+at 131 expect soak_nan == 0
+at 131 expect zombies_live < soak_zcap
+at 131 expect ledger_balanced
+at 131 expect zombies_live > 0
+at 132 expect soak_nan == 0
+at 132 expect zombies_live < soak_zcap
+at 132 expect ledger_balanced
+at 132 expect zombies_live > 0
+at 133 expect soak_nan == 0
+at 133 expect zombies_live < soak_zcap
+at 133 expect ledger_balanced
+at 133 expect zombies_live > 0
+at 134 expect soak_nan == 0
+at 134 expect zombies_live < soak_zcap
+at 134 expect ledger_balanced
+at 134 expect zombies_live > 0
+at 135 expect soak_nan == 0
+at 135 expect zombies_live < soak_zcap
+at 135 expect ledger_balanced
+at 135 expect zombies_live > 0
+at 135 soak log
+at 135 expect no_duplicate_rewards
+at 135 expect funding_reward_matches_kills
+at 136 expect soak_nan == 0
+at 136 expect zombies_live < soak_zcap
+at 136 expect ledger_balanced
+at 136 expect zombies_live > 0
+at 137 expect soak_nan == 0
+at 137 expect zombies_live < soak_zcap
+at 137 expect ledger_balanced
+at 137 expect zombies_live > 0
+at 138 expect soak_nan == 0
+at 138 expect zombies_live < soak_zcap
+at 138 expect ledger_balanced
+at 138 expect zombies_live > 0
+at 139 expect soak_nan == 0
+at 139 expect zombies_live < soak_zcap
+at 139 expect ledger_balanced
+at 139 expect zombies_live > 0
+at 140 expect soak_nan == 0
+at 140 expect zombies_live < soak_zcap
+at 140 expect ledger_balanced
+at 140 expect zombies_live > 0
+at 140 soak log
+at 140 expect no_duplicate_rewards
+at 140 expect funding_reward_matches_kills
+at 141 expect soak_nan == 0
+at 141 expect zombies_live < soak_zcap
+at 141 expect ledger_balanced
+at 141 expect zombies_live > 0
+at 142 expect soak_nan == 0
+at 142 expect zombies_live < soak_zcap
+at 142 expect ledger_balanced
+at 142 expect zombies_live > 0
+at 143 expect soak_nan == 0
+at 143 expect zombies_live < soak_zcap
+at 143 expect ledger_balanced
+at 143 expect zombies_live > 0
+at 144 expect soak_nan == 0
+at 144 expect zombies_live < soak_zcap
+at 144 expect ledger_balanced
+at 144 expect zombies_live > 0
+at 145 expect soak_nan == 0
+at 145 expect zombies_live < soak_zcap
+at 145 expect ledger_balanced
+at 145 expect zombies_live > 0
+at 145 soak log
+at 145 expect no_duplicate_rewards
+at 145 expect funding_reward_matches_kills
+at 146 expect soak_nan == 0
+at 146 expect zombies_live < soak_zcap
+at 146 expect ledger_balanced
+at 146 expect zombies_live > 0
+at 147 expect soak_nan == 0
+at 147 expect zombies_live < soak_zcap
+at 147 expect ledger_balanced
+at 147 expect zombies_live > 0
+at 148 expect soak_nan == 0
+at 148 expect zombies_live < soak_zcap
+at 148 expect ledger_balanced
+at 148 expect zombies_live > 0
+at 149 expect soak_nan == 0
+at 149 expect zombies_live < soak_zcap
+at 149 expect ledger_balanced
+at 149 expect zombies_live > 0
+at 150 expect soak_nan == 0
+at 150 expect zombies_live < soak_zcap
+at 150 expect ledger_balanced
+at 150 expect zombies_live > 0
+at 150 soak log
+at 150 expect no_duplicate_rewards
+at 150 expect funding_reward_matches_kills
+at 151 expect soak_nan == 0
+at 151 expect zombies_live < soak_zcap
+at 151 expect ledger_balanced
+at 151 expect zombies_live > 0
+at 152 expect soak_nan == 0
+at 152 expect zombies_live < soak_zcap
+at 152 expect ledger_balanced
+at 152 expect zombies_live > 0
+at 153 expect soak_nan == 0
+at 153 expect zombies_live < soak_zcap
+at 153 expect ledger_balanced
+at 153 expect zombies_live > 0
+at 154 expect soak_nan == 0
+at 154 expect zombies_live < soak_zcap
+at 154 expect ledger_balanced
+at 154 expect zombies_live > 0
+at 155 expect soak_nan == 0
+at 155 expect zombies_live < soak_zcap
+at 155 expect ledger_balanced
+at 155 expect zombies_live > 0
+at 155 soak log
+at 155 expect no_duplicate_rewards
+at 155 expect funding_reward_matches_kills
+at 156 expect soak_nan == 0
+at 156 expect zombies_live < soak_zcap
+at 156 expect ledger_balanced
+at 156 expect zombies_live > 0
+at 157 expect soak_nan == 0
+at 157 expect zombies_live < soak_zcap
+at 157 expect ledger_balanced
+at 157 expect zombies_live > 0
+at 158 expect soak_nan == 0
+at 158 expect zombies_live < soak_zcap
+at 158 expect ledger_balanced
+at 158 expect zombies_live > 0
+at 159 expect soak_nan == 0
+at 159 expect zombies_live < soak_zcap
+at 159 expect ledger_balanced
+at 159 expect zombies_live > 0
+at 160 expect soak_nan == 0
+at 160 expect zombies_live < soak_zcap
+at 160 expect ledger_balanced
+at 160 expect zombies_live > 0
+at 160 soak log
+at 160 expect no_duplicate_rewards
+at 160 expect funding_reward_matches_kills
+at 161 expect soak_nan == 0
+at 161 expect zombies_live < soak_zcap
+at 161 expect ledger_balanced
+at 161 expect zombies_live > 0
+at 162 expect soak_nan == 0
+at 162 expect zombies_live < soak_zcap
+at 162 expect ledger_balanced
+at 162 expect zombies_live > 0
+at 163 expect soak_nan == 0
+at 163 expect zombies_live < soak_zcap
+at 163 expect ledger_balanced
+at 163 expect zombies_live > 0
+at 164 expect soak_nan == 0
+at 164 expect zombies_live < soak_zcap
+at 164 expect ledger_balanced
+at 164 expect zombies_live > 0
+at 165 expect soak_nan == 0
+at 165 expect zombies_live < soak_zcap
+at 165 expect ledger_balanced
+at 165 expect zombies_live > 0
+at 165 soak log
+at 165 expect no_duplicate_rewards
+at 165 expect funding_reward_matches_kills
+at 166 expect soak_nan == 0
+at 166 expect zombies_live < soak_zcap
+at 166 expect ledger_balanced
+at 166 expect zombies_live > 0
+at 167 expect soak_nan == 0
+at 167 expect zombies_live < soak_zcap
+at 167 expect ledger_balanced
+at 167 expect zombies_live > 0
+at 168 expect soak_nan == 0
+at 168 expect zombies_live < soak_zcap
+at 168 expect ledger_balanced
+at 168 expect zombies_live > 0
+at 169 expect soak_nan == 0
+at 169 expect zombies_live < soak_zcap
+at 169 expect ledger_balanced
+at 169 expect zombies_live > 0
+at 170 expect soak_nan == 0
+at 170 expect zombies_live < soak_zcap
+at 170 expect ledger_balanced
+at 170 expect zombies_live > 0
+at 170 soak log
+at 170 expect no_duplicate_rewards
+at 170 expect funding_reward_matches_kills
+at 171 expect soak_nan == 0
+at 171 expect zombies_live < soak_zcap
+at 171 expect ledger_balanced
+at 171 expect zombies_live > 0
+at 172 expect soak_nan == 0
+at 172 expect zombies_live < soak_zcap
+at 172 expect ledger_balanced
+at 172 expect zombies_live > 0
+at 173 expect soak_nan == 0
+at 173 expect zombies_live < soak_zcap
+at 173 expect ledger_balanced
+at 173 expect zombies_live > 0
+at 174 expect soak_nan == 0
+at 174 expect zombies_live < soak_zcap
+at 174 expect ledger_balanced
+at 174 expect zombies_live > 0
+at 175 expect soak_nan == 0
+at 175 expect zombies_live < soak_zcap
+at 175 expect ledger_balanced
+at 175 expect zombies_live > 0
+at 175 soak log
+at 175 expect no_duplicate_rewards
+at 175 expect funding_reward_matches_kills
+at 176 expect soak_nan == 0
+at 176 expect zombies_live < soak_zcap
+at 176 expect ledger_balanced
+at 176 expect zombies_live > 0
+at 177 expect soak_nan == 0
+at 177 expect zombies_live < soak_zcap
+at 177 expect ledger_balanced
+at 177 expect zombies_live > 0
+at 178 expect soak_nan == 0
+at 178 expect zombies_live < soak_zcap
+at 178 expect ledger_balanced
+at 178 expect zombies_live > 0
+at 179 expect soak_nan == 0
+at 179 expect zombies_live < soak_zcap
+at 179 expect ledger_balanced
+at 179 expect zombies_live > 0
+at 180 expect soak_nan == 0
+at 180 expect zombies_live < soak_zcap
+at 180 expect ledger_balanced
+at 180 expect zombies_live > 0
+at 180 soak log
+at 180 expect no_duplicate_rewards
+at 180 expect funding_reward_matches_kills
+at 181 expect soak_nan == 0
+at 181 expect zombies_live < soak_zcap
+at 181 expect ledger_balanced
+at 181 expect zombies_live > 0
+at 182 expect soak_nan == 0
+at 182 expect zombies_live < soak_zcap
+at 182 expect ledger_balanced
+at 182 expect zombies_live > 0
+at 183 expect soak_nan == 0
+at 183 expect zombies_live < soak_zcap
+at 183 expect ledger_balanced
+at 183 expect zombies_live > 0
+at 184 expect soak_nan == 0
+at 184 expect zombies_live < soak_zcap
+at 184 expect ledger_balanced
+at 184 expect zombies_live > 0
+at 185 expect soak_nan == 0
+at 185 expect zombies_live < soak_zcap
+at 185 expect ledger_balanced
+at 185 expect zombies_live > 0
+at 185 soak log
+at 185 expect no_duplicate_rewards
+at 185 expect funding_reward_matches_kills
+at 186 expect soak_nan == 0
+at 186 expect zombies_live < soak_zcap
+at 186 expect ledger_balanced
+at 186 expect zombies_live > 0
+at 187 expect soak_nan == 0
+at 187 expect zombies_live < soak_zcap
+at 187 expect ledger_balanced
+at 187 expect zombies_live > 0
+at 188 expect soak_nan == 0
+at 188 expect zombies_live < soak_zcap
+at 188 expect ledger_balanced
+at 188 expect zombies_live > 0
+at 189 expect soak_nan == 0
+at 189 expect zombies_live < soak_zcap
+at 189 expect ledger_balanced
+at 189 expect zombies_live > 0
+at 190 expect soak_nan == 0
+at 190 expect zombies_live < soak_zcap
+at 190 expect ledger_balanced
+at 190 expect zombies_live > 0
+at 190 soak log
+at 190 expect no_duplicate_rewards
+at 190 expect funding_reward_matches_kills
+at 191 expect soak_nan == 0
+at 191 expect zombies_live < soak_zcap
+at 191 expect ledger_balanced
+at 191 expect zombies_live > 0
+at 192 expect soak_nan == 0
+at 192 expect zombies_live < soak_zcap
+at 192 expect ledger_balanced
+at 192 expect zombies_live > 0
+at 193 expect soak_nan == 0
+at 193 expect zombies_live < soak_zcap
+at 193 expect ledger_balanced
+at 193 expect zombies_live > 0
+at 194 expect soak_nan == 0
+at 194 expect zombies_live < soak_zcap
+at 194 expect ledger_balanced
+at 194 expect zombies_live > 0
+at 195 expect soak_nan == 0
+at 195 expect zombies_live < soak_zcap
+at 195 expect ledger_balanced
+at 195 expect zombies_live > 0
+at 195 soak log
+at 195 expect no_duplicate_rewards
+at 195 expect funding_reward_matches_kills
+at 196 expect soak_nan == 0
+at 196 expect zombies_live < soak_zcap
+at 196 expect ledger_balanced
+at 196 expect zombies_live > 0
+at 197 expect soak_nan == 0
+at 197 expect zombies_live < soak_zcap
+at 197 expect ledger_balanced
+at 197 expect zombies_live > 0
+at 198 expect soak_nan == 0
+at 198 expect zombies_live < soak_zcap
+at 198 expect ledger_balanced
+at 198 expect zombies_live > 0
+at 199 expect soak_nan == 0
+at 199 expect zombies_live < soak_zcap
+at 199 expect ledger_balanced
+at 199 expect zombies_live > 0
+at 200 expect soak_nan == 0
+at 200 expect zombies_live < soak_zcap
+at 200 expect ledger_balanced
+at 200 expect zombies_live > 0
+at 200 soak log
+at 200 expect no_duplicate_rewards
+at 200 expect funding_reward_matches_kills
+at 201 expect soak_nan == 0
+at 201 expect zombies_live < soak_zcap
+at 201 expect ledger_balanced
+at 201 expect zombies_live > 0
+at 202 expect soak_nan == 0
+at 202 expect zombies_live < soak_zcap
+at 202 expect ledger_balanced
+at 202 expect zombies_live > 0
+at 203 expect soak_nan == 0
+at 203 expect zombies_live < soak_zcap
+at 203 expect ledger_balanced
+at 203 expect zombies_live > 0
+at 204 expect soak_nan == 0
+at 204 expect zombies_live < soak_zcap
+at 204 expect ledger_balanced
+at 204 expect zombies_live > 0
+at 205 expect soak_nan == 0
+at 205 expect zombies_live < soak_zcap
+at 205 expect ledger_balanced
+at 205 expect zombies_live > 0
+at 205 soak log
+at 205 expect no_duplicate_rewards
+at 205 expect funding_reward_matches_kills
+at 206 expect soak_nan == 0
+at 206 expect zombies_live < soak_zcap
+at 206 expect ledger_balanced
+at 206 expect zombies_live > 0
+at 207 expect soak_nan == 0
+at 207 expect zombies_live < soak_zcap
+at 207 expect ledger_balanced
+at 207 expect zombies_live > 0
+at 208 expect soak_nan == 0
+at 208 expect zombies_live < soak_zcap
+at 208 expect ledger_balanced
+at 208 expect zombies_live > 0
+at 209 expect soak_nan == 0
+at 209 expect zombies_live < soak_zcap
+at 209 expect ledger_balanced
+at 209 expect zombies_live > 0
+at 210 expect soak_nan == 0
+at 210 expect zombies_live < soak_zcap
+at 210 expect ledger_balanced
+at 210 expect zombies_live > 0
+at 210 soak log
+at 210 expect no_duplicate_rewards
+at 210 expect funding_reward_matches_kills
+at 211 expect soak_nan == 0
+at 211 expect zombies_live < soak_zcap
+at 211 expect ledger_balanced
+at 211 expect zombies_live > 0
+at 212 expect soak_nan == 0
+at 212 expect zombies_live < soak_zcap
+at 212 expect ledger_balanced
+at 212 expect zombies_live > 0
+at 213 expect soak_nan == 0
+at 213 expect zombies_live < soak_zcap
+at 213 expect ledger_balanced
+at 213 expect zombies_live > 0
+at 214 expect soak_nan == 0
+at 214 expect zombies_live < soak_zcap
+at 214 expect ledger_balanced
+at 214 expect zombies_live > 0
+at 215 expect soak_nan == 0
+at 215 expect zombies_live < soak_zcap
+at 215 expect ledger_balanced
+at 215 expect zombies_live > 0
+at 215 soak log
+at 215 expect no_duplicate_rewards
+at 215 expect funding_reward_matches_kills
+at 216 expect soak_nan == 0
+at 216 expect zombies_live < soak_zcap
+at 216 expect ledger_balanced
+at 216 expect zombies_live > 0
+at 217 expect soak_nan == 0
+at 217 expect zombies_live < soak_zcap
+at 217 expect ledger_balanced
+at 217 expect zombies_live > 0
+at 218 expect soak_nan == 0
+at 218 expect zombies_live < soak_zcap
+at 218 expect ledger_balanced
+at 218 expect zombies_live > 0
+at 219 expect soak_nan == 0
+at 219 expect zombies_live < soak_zcap
+at 219 expect ledger_balanced
+at 219 expect zombies_live > 0
+at 220 expect soak_nan == 0
+at 220 expect zombies_live < soak_zcap
+at 220 expect ledger_balanced
+at 220 expect zombies_live > 0
+at 220 soak log
+at 220 expect no_duplicate_rewards
+at 220 expect funding_reward_matches_kills
+at 221 expect soak_nan == 0
+at 221 expect zombies_live < soak_zcap
+at 221 expect ledger_balanced
+at 221 expect zombies_live > 0
+at 222 expect soak_nan == 0
+at 222 expect zombies_live < soak_zcap
+at 222 expect ledger_balanced
+at 222 expect zombies_live > 0
+at 223 expect soak_nan == 0
+at 223 expect zombies_live < soak_zcap
+at 223 expect ledger_balanced
+at 223 expect zombies_live > 0
+at 224 expect soak_nan == 0
+at 224 expect zombies_live < soak_zcap
+at 224 expect ledger_balanced
+at 224 expect zombies_live > 0
+at 225 expect soak_nan == 0
+at 225 expect zombies_live < soak_zcap
+at 225 expect ledger_balanced
+at 225 expect zombies_live > 0
+at 225 soak log
+at 225 expect no_duplicate_rewards
+at 225 expect funding_reward_matches_kills
+at 226 expect soak_nan == 0
+at 226 expect zombies_live < soak_zcap
+at 226 expect ledger_balanced
+at 226 expect zombies_live > 0
+at 227 expect soak_nan == 0
+at 227 expect zombies_live < soak_zcap
+at 227 expect ledger_balanced
+at 227 expect zombies_live > 0
+at 228 expect soak_nan == 0
+at 228 expect zombies_live < soak_zcap
+at 228 expect ledger_balanced
+at 228 expect zombies_live > 0
+at 229 expect soak_nan == 0
+at 229 expect zombies_live < soak_zcap
+at 229 expect ledger_balanced
+at 229 expect zombies_live > 0
+at 230 expect soak_nan == 0
+at 230 expect zombies_live < soak_zcap
+at 230 expect ledger_balanced
+at 230 expect zombies_live > 0
+at 230 soak log
+at 230 expect no_duplicate_rewards
+at 230 expect funding_reward_matches_kills
+at 231 expect soak_nan == 0
+at 231 expect zombies_live < soak_zcap
+at 231 expect ledger_balanced
+at 231 expect zombies_live > 0
+at 232 expect soak_nan == 0
+at 232 expect zombies_live < soak_zcap
+at 232 expect ledger_balanced
+at 232 expect zombies_live > 0
+at 233 expect soak_nan == 0
+at 233 expect zombies_live < soak_zcap
+at 233 expect ledger_balanced
+at 233 expect zombies_live > 0
+at 234 expect soak_nan == 0
+at 234 expect zombies_live < soak_zcap
+at 234 expect ledger_balanced
+at 234 expect zombies_live > 0
+at 235 expect soak_nan == 0
+at 235 expect zombies_live < soak_zcap
+at 235 expect ledger_balanced
+at 235 expect zombies_live > 0
+at 235 soak log
+at 235 expect no_duplicate_rewards
+at 235 expect funding_reward_matches_kills
+at 236 expect soak_nan == 0
+at 236 expect zombies_live < soak_zcap
+at 236 expect ledger_balanced
+at 236 expect zombies_live > 0
+at 237 expect soak_nan == 0
+at 237 expect zombies_live < soak_zcap
+at 237 expect ledger_balanced
+at 237 expect zombies_live > 0
+at 238 expect soak_nan == 0
+at 238 expect zombies_live < soak_zcap
+at 238 expect ledger_balanced
+at 238 expect zombies_live > 0
+at 239 expect soak_nan == 0
+at 239 expect zombies_live < soak_zcap
+at 239 expect ledger_balanced
+at 239 expect zombies_live > 0
+at 240 expect soak_nan == 0
+at 240 expect zombies_live < soak_zcap
+at 240 expect ledger_balanced
+at 240 expect zombies_live > 0
+at 240 soak log
+at 240 expect no_duplicate_rewards
+at 240 expect funding_reward_matches_kills
+at 241 expect soak_nan == 0
+at 241 expect zombies_live < soak_zcap
+at 241 expect ledger_balanced
+at 241 expect zombies_live > 0
+at 242 expect soak_nan == 0
+at 242 expect zombies_live < soak_zcap
+at 242 expect ledger_balanced
+at 242 expect zombies_live > 0
+at 243 expect soak_nan == 0
+at 243 expect zombies_live < soak_zcap
+at 243 expect ledger_balanced
+at 243 expect zombies_live > 0
+at 244 expect soak_nan == 0
+at 244 expect zombies_live < soak_zcap
+at 244 expect ledger_balanced
+at 244 expect zombies_live > 0
+at 245 expect soak_nan == 0
+at 245 expect zombies_live < soak_zcap
+at 245 expect ledger_balanced
+at 245 expect zombies_live > 0
+at 245 soak log
+at 245 expect no_duplicate_rewards
+at 245 expect funding_reward_matches_kills
+at 246 expect soak_nan == 0
+at 246 expect zombies_live < soak_zcap
+at 246 expect ledger_balanced
+at 246 expect zombies_live > 0
+at 247 expect soak_nan == 0
+at 247 expect zombies_live < soak_zcap
+at 247 expect ledger_balanced
+at 247 expect zombies_live > 0
+at 248 expect soak_nan == 0
+at 248 expect zombies_live < soak_zcap
+at 248 expect ledger_balanced
+at 248 expect zombies_live > 0
+at 249 expect soak_nan == 0
+at 249 expect zombies_live < soak_zcap
+at 249 expect ledger_balanced
+at 249 expect zombies_live > 0

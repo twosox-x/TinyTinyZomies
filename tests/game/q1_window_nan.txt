@@ -1,0 +1,52 @@
+# Soak QA regression: window waves of the 39-floor commercial tower (30 110) spawn zombies up to ~140 m over the street;
+# two of them falling side by side made sim_solve weights exp(-k h) underflow (0 / 0 = NaN position). Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/q1_window_nan.txt
+at 0.0  hordes on
+at 0.5  hpick 30 110 200 commercial
+at 0.5  hinfo
+at 1    camera 30 115 0.3 0.8 90
+at 2    noise 40 125 60 200
+at 10 soak log
+at 10 expect soak_bad_agents == 0
+at 13 soak log
+at 13 expect soak_bad_agents == 0
+at 16 soak log
+at 16 expect soak_bad_agents == 0
+at 19 soak log
+at 19 expect soak_bad_agents == 0
+at 22 soak log
+at 22 expect soak_bad_agents == 0
+at 25 soak log
+at 25 expect soak_bad_agents == 0
+at 28 soak log
+at 28 expect soak_bad_agents == 0
+at 31 soak log
+at 31 expect soak_bad_agents == 0
+at 34 soak log
+at 34 expect soak_bad_agents == 0
+at 37 soak log
+at 37 expect soak_bad_agents == 0
+at 40 soak log
+at 40 expect soak_bad_agents == 0
+at 43 soak log
+at 43 expect soak_bad_agents == 0
+at 46 soak log
+at 46 expect soak_bad_agents == 0
+at 49 soak log
+at 49 expect soak_bad_agents == 0
+at 52 soak log
+at 52 expect soak_bad_agents == 0
+at 55 soak log
+at 55 expect soak_bad_agents == 0
+at 58 soak log
+at 58 expect soak_bad_agents == 0
+at 61 soak log
+at 61 expect soak_bad_agents == 0
+at 64 soak log
+at 64 expect soak_bad_agents == 0
+at 67 soak log
+at 67 expect soak_bad_agents == 0
+at 70 soak log
+at 70 expect soak_bad_agents == 0
+at 71 hinfo
+at 72 end

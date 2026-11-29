@@ -45,7 +45,7 @@ void main() {
     vec2 desiredDir = dsl > 1e-3 ? desiredVel / dsl : vec2(0.0);
 
     float gi = groundHeight(xi.xz, xi.y);
-    float wi = exp(-solverP.z * max(xi.y - gi, 0.0));
+    float hiG = max(xi.y - gi, 0.0);   // height above the ground under i (mass scale: the lower body moves less)
 
     float a0 = xi.y + R, a1 = xi.y + max(hi - R, R);
     vec3 sum = vec3(0.0);
@@ -86,8 +86,9 @@ void main() {
                 nrm = vec3(cos(ang), 0.0, sin(ang));
             }
             float pen = R2 - dist;
-            float wj = exp(-solverP.z * max(pj.y - gi, 0.0));
-            float share = wi / (wi + wj);
+            // share = wi / (wi + wj) with w = exp(-k h), written as a logistic: the exp() weights underflow to 0 for
+            // two bodies ~73 m above the street (R16 #13 window spawns falling side by side) and 0 / 0 was a NaN position
+            float share = 1.0 / (1.0 + exp(solverP.z * (hiG - max(pj.y - gi, 0.0))));
             sum += nrm * (pen * share * solverP.y);
             n += 1.0;
             contacts += 1.0;
