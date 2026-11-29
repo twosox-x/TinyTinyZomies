@@ -1188,7 +1188,8 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             }
             if (s.flags & SQ_GAS) iconWord(dl, wx - 2 * S, a.y + 3 * S, "gas", hs::kToxic, "Gas");
             // ---- members: small round counters with a health ring and an ammo line; scrolls by rows past the fixed area
-            const float tokS = 26 * S, pitchX = 33 * S, pitchY = 33 * S;   // .sel .mem: left 64, top 22, gap 7
+            // owner R16: rings never crammed: clear gap ~0.45 x the ring's outer diameter (token 22 + ring 2 x 4 = 30 -> gap 14)
+            const float tokS = 22 * S, pitchX = 44 * S, pitchY = 40 * S;
             const float listY0 = a.y + 22 * S, listY1 = listEnd - 4 * S;
             const int cols = std::max(1, (int)((pw - 64 * S + (pitchX - tokS)) / pitchX));
             const int rows = ((int)s.members.size() + cols - 1) / cols;
@@ -1216,7 +1217,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 if (mb.y > ma.y + 1) hit(id, ma, mb, &hov);
                 const ImGuiID tid = ImGui::GetID(id);
                 firstSight(tid);
-                hs::Tok mt; mt.size = 26; mt.round = true;
+                hs::Tok mt; mt.size = 22; mt.round = true;
                 mt.ring = dead ? 0.f : hp; mt.ringCol = !dead && P.wounded[i] ? kBad : 0;
                 mt.lift = hs::tween(tid, hov ? 1.f : 0.f);
                 mt.pop = hs::pulse(tid, 0.32f);
@@ -1269,7 +1270,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             wx = iconWord(dl, wx, y + 4 * S, "troops", alive < total ? kBad : kDim, t);
             if (attacked) { std::snprintf(t, sizeof(t), "%d under attack", attacked); iconWord(dl, wx, y + 4 * S, "alert", kBad, t); }
             // one round counter per squad: ring = average health, number = squad, state glyph badge top-right
-            const float tokS = 34 * S, pitchX = 44 * S;
+            const float tokS = 30 * S, pitchX = 54 * S;   // ring row rule: gap ~0.42 x ring diameter
             const float rowY = a.y + 24 * S + tokS * 0.5f;
             for (size_t k = 0; k < shown; ++k) {
                 const Squad& s = *sq[k];
@@ -1286,7 +1287,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 ImU32 sc;
                 const char* st = stateOf(s, sc);
                 std::snprintf(t, sizeof(t), "%u", s.number);
-                hs::Tok qt; qt.size = 34; qt.round = true; qt.ring = n ? hp : 0.f; qt.num = t;
+                hs::Tok qt; qt.size = 30; qt.round = true; qt.ring = n ? hp : 0.f; qt.num = t;
                 qt.lift = hs::tween(tid, hov ? 1.f : 0.f);
                 qt.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
                 qt.pop = hs::pulse(tid, 0.32f);
@@ -1409,7 +1410,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     if (!V) return;
     const ImGuiIO& io = ImGui::GetIO();
     const float H = io.DisplaySize.y;
-    const float pw = 344 * S, ph = 74 * S;   // seats (left) and buttons (right) never meet
+    const float pw = 380 * S, ph = 74 * S;   // seats (left) and buttons (right) never meet
     const ImVec2 a(12 * S, H - 10 * S - 92 * S - 14 * S - ph), c(a.x + pw, a.y + ph);
     hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
     if (!beginPane("##hud_vehicle", ImVec2(a.x - 6 * S, a.y - 6 * S), ImVec2(c.x + 6 * S, c.y + 6 * S))) { ImGui::End(); return; }
@@ -1435,7 +1436,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     vehPick_.erase(std::remove_if(vehPick_.begin(), vehPick_.end(), [&](const SoldierId& s) {   // only soldiers still aboard
         return std::find(V->crew.begin(), V->crew.end(), s) == V->crew.end(); }), vehPick_.end());
     for (int k = 0; k < cap; ++k) {
-        const ImVec2 sc(tx + 11 * S + k * 25 * S, a.y + 42 * S);
+        const ImVec2 sc(tx + 13 * S + k * 37 * S, a.y + 44 * S);   // ring row rule: token 18, pitch 37 (gap ~0.42 x ring diameter)
         const bool in = k < aboard, walking = !in && k < aboard + coming;
         const SoldierId who = in ? V->crew[(size_t)k] : SoldierId{};
         const bool picked = in && std::find(vehPick_.begin(), vehPick_.end(), who) != vehPick_.end();
@@ -1450,7 +1451,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         }
         hoverSound(tid, hov && in);
         if (in || walking) {
-            hs::Tok st; st.size = 20; st.round = true; st.ring = in ? 1.f : 0.35f; st.ringCol = picked ? kKhaki : in ? kOk : kAmber;
+            hs::Tok st; st.size = 18; st.round = true; st.ring = in ? 1.f : 0.35f; st.ringCol = picked ? kKhaki : in ? kOk : kAmber;
             st.on = picked; st.lift = hs::tween(tid, hov ? 1.f : 0.f); st.pop = hs::pulse(tid, 0.3f);
             hs::token(dl, sc, st, k == 0 ? "vehicle" : "helmet", S);
         } else {
@@ -1464,7 +1465,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         }
     }
     char cnt[24]; std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
-    text(dl, tx + cap * 25 * S + 2 * S, a.y + 35 * S, kDim, 12.f, cnt);
+    text(dl, px + tsize(12.f, phase).x + 12 * S, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
     // Fast / Quiet + Unload, right column
     const bool fast = V->mode == DriveMode::Fast;
     const float bx = c.x - 86 * S, by = a.y + 22 * S;
