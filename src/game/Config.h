@@ -119,6 +119,7 @@ struct BuildingConfig {              // B3a buildings (GAME_DESIGN 6 / 7 / 14b);
     float captureTime = 5.f;         // s a squad must hold an entrance (no zombie inside / at the door) to capture
     float captureRadius = 7.f;       // m from an entrance (or inside the footprint) that counts as "at the building"
     float doorClearRadius = 6.f;     // m around the entrance that must be free of zombies (exact contact lists)
+    float captureAdjacent = 3.f;     // R18 #12: m from the footprint (any side) that also counts as "at the building"
     int garrisonPrice = 150;         // role cost (UNAPPROVED)
     int hospitalPrice = 250;         // role cost (UNAPPROVED)
     int garrisonAmmo = 600;          // rounds stocked in the garrison ammo stack (posted soldiers refill from it)

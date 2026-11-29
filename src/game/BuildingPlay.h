@@ -79,6 +79,8 @@ public:
     void forceZombiesInside(BuildingId b, int n) { if (forced_.size() <= b.v) forced_.resize(b.v + 1, -1); forced_[b.v] = n; }
     // door exit (walkable point 1.6 m outside the entrance) of opening k
     static V3 doorExit(const Building& B, int k);
+    // R18 #12: why capture does not progress (UI / scripts): 0 none, 1 zombies inside, 2 zombies at the entrance
+    int captureBlock(BuildingId b) const { return b.v < block_.size() ? block_[b.v] : 0; }
 
 private:
     void capture(GameContext& ctx, float dt);
@@ -107,6 +109,7 @@ private:
     struct DoorCache { std::vector<uint16_t> doors; size_t size = 0; bool prepared = false, valid = false; };
     std::vector<DoorCache> doorCache_;       // per building: indices of its door openings (breachFallback)
     float captureClock_ = 0.f;
+    std::vector<uint8_t> block_;             // per building: captureBlock
     Stats stats_;
 };
 
