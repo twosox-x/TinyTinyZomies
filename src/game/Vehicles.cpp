@@ -382,7 +382,7 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
         }
     }
     v->path = path;
-    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false; v->reverses = 0; v->reverseT = 0.f;
+    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false; v->reverses = 0; v->reverseT = 0.f; v->noProgress = 0; v->squeezeT = 0.f;
     for (size_t d = 0; d < 4; ++d) if (v->doorOpen[d]) { v->doorOpen[d] = false; v->doorSince[d] = 0.f; }
     ++stats_.drives;
     return true;
@@ -538,7 +538,7 @@ void Vehicles::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& caps
                 h.maxDist = reach;
                 h.damage = cfg.runOverDamage;
                 h.shooterPacked = kRunOverIndex | ((uint32_t)v.id << 16);
-                h.flags = 0u;   // full blood
+                h.flags = (r == 1 || r == 2) && y > 0.9f ? 1u : 0u;   // full blood; the centre rays at chest height take heads off
                 hits.push_back(h);
             }
         }
@@ -562,8 +562,15 @@ void Vehicles::tick(GameContext& ctx) {
             if (!v || v->phase != VehiclePhase::Ready) continue;
             ++v->runOvers; ++stats_.runOvers;
             v->sim.setSpeed(v->sim.speed * cfg.runOverSlow);
-            v->sim.impulse(-0.25f, 0.f, (v->runOvers & 1u) ? 0.02f : -0.02f);   // a small bump under a wheel
-            ctx.events->cues.push_back({AudioCueKind::VehicleRunOver, k.pos, 1.f});
+            v->sim.impulse(-0.35f, 0.f, (v->runOvers & 1u) ? 0.03f : -0.03f);   // a bump under a wheel
+            ctx.events->cues.push_back({AudioCueKind::VehicleRunOver, k.pos, 1.2f});
+            ctx.events->cues.push_back({AudioCueKind::ImpactMetal, k.pos, 0.5f});   // thump on the bull bar
+            // owner R18 #2: satisfying: the body is flung forward / up with gore (a tiny blast just behind it)
+            if (fling && cfg.runOverFling > 0.f && v->flingT > 0.12f) {
+                v->flingT = 0.f;
+                fling({k.pos.x - std::sin(v->yaw) * 0.9f, v->pos.y + 0.2f, k.pos.z - std::cos(v->yaw) * 0.9f}, cfg.runOverFling);
+            }
+            damage(ctx, *v, cfg.runOverHp, "ran over too many zombies");
         }
     for (GameVehicle& v : list_) {
         if (v.phase != VehiclePhase::Ready || v.attackers <= 0) { v.attackCue = 0.f; continue; }
@@ -581,6 +588,8 @@ void Vehicles::tick(GameContext& ctx) {
         for (float& d : v.doorSince) d += dt;
         v.stampGhost = std::max(0.f, v.stampGhost - dt);
         v.sinceRam += dt;
+        v.flingT += dt;
+        v.squeezeT = std::max(0.f, v.squeezeT - dt);
         v.prev = v.cur;
         GroundFn ground = [&](float x, float z) { return groundAt(ctx, v, x, z); };
         // ---- airdrop: VehicleSim timeline (descent under 4 canopies, touchdown kick, canopies collapse / dissolve)
@@ -733,6 +742,7 @@ void Vehicles::tick(GameContext& ctx) {
         if (!free && (v.driving || v.reverseT > 0.f)) {   // a step that strictly reduces an existing overlap is allowed (turning / backing away)
             const int now = footprintHits(ctx, v, v.sim.pos, v.sim.yaw), was = footprintHits(ctx, v, before, yawBefore);
             if (was > 0 && now <= was) free = true;   // already overlapping (nav grid changed under it): may move out, never deeper
+            if (v.squeezeT > 0.f && now <= 4) free = true;   // last resort (wedged front and back): graze past, never into a building
         }
         if (!free && v.mode == DriveMode::Fast && v.sim.speed > cfg.ramMinSpeed && carAt && ramCar) {
             // owner 14f: Fast mode rams through parked cars (pushed, damaged, maybe set burning); every ram costs the
@@ -766,6 +776,9 @@ void Vehicles::tick(GameContext& ctx) {
                 const V3 back{v.sim.pos.x - std::sin(v.sim.yaw) * 0.4f, v.sim.pos.y, v.sim.pos.z - std::cos(v.sim.yaw) * 0.4f};
                 if (footprintFree(ctx, v, back, v.sim.yaw)) { v.sim.pos.x = back.x; v.sim.pos.z = back.z; }
             } else if (v.driving && !v.straight && v.reverses < 8 && v.blockedFor > 0.4f) {   // owner R18: never stuck: back out, re-plan
+                if (v.reverses > 0 && dist2D(v.sim.pos, v.revFrom) < 0.3f) ++v.noProgress; else v.noProgress = 0;
+                v.revFrom = v.sim.pos;
+                if (v.noProgress >= 2) { v.squeezeT = 2.f; v.noProgress = 0; ++stats_.squeezes; }   // wedged: squeeze out
                 v.reverseT = 1.2f + 0.25f * (float)v.reverses; ++v.reverses; v.blockedFor = 0.f; ++stats_.reverses;
                 if (getenv("TTZ_VDBG")) SDL_Log("vehicles: reverse #%d at %.1f %.1f yaw %.2f (blocked at %.1f %.1f)", v.reverses, v.sim.pos.x, v.sim.pos.z, v.sim.yaw, hit.x, hit.z);
             }

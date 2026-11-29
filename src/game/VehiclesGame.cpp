@@ -131,6 +131,7 @@ void installVehicles(GameWorld& w, AppState& app) {
     vs.removeCar = [&w, &app](uint32_t car) {   // the engineers' removal path (fuel yield, persistent), else the city directly
         if (w.engineers().removeVehicle) w.engineers().removeVehicle(car); else app.vehicles.removeVehicle(car);
     };
+    vs.fling = [&app](V3 at, float scale) { app.sim.requestExplosion(at.x, at.y, at.z, scale); };   // R18 #2 run-over
     vs.exploded = [&app](const GameVehicle& v) {   // the existing blast path: zombies, nearby cars (chain), FX, sound
         app.sim.requestExplosion(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
         app.renderer.addBlast(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
@@ -361,11 +362,13 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.commands().push(c);
         return true;
     }
-    if (L.verb == "drivestraight") {   // TEST HOOK: drivestraight N X Z (squad N's vehicle, straight line: ram tests)
+    if (L.verb == "drivestraight" || L.verb == "driveline") {   // TEST HOOK: drivestraight N X Z (straight line, stops when
+        // blocked: ram tests) / driveline N X Z (straight at it, but blocked -> the normal unstick: reverse + re-plan)
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         const int v = s ? w.vehicles().vehicleOf(s->id) : -1;
-        if (v < 0 || a.size() < 3) { err = "drivestraight SQUAD X Z (squad aboard a vehicle)"; return true; }
+        if (v < 0 || a.size() < 3) { err = L.verb + " SQUAD X Z (squad aboard a vehicle)"; return true; }
         if (!w.vehicles().driveStraight(ctx, v, ground(w, fa(a, 1), fa(a, 2)))) err = "vehicle cannot drive";
+        else if (L.verb == "driveline") if (GameVehicle* g = w.vehicles().get(v)) g->straight = false;
         return true;
     }
     if (L.verb == "damagevehicle") {   // TEST HOOK: damagevehicle K HP
@@ -431,6 +434,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_cars_cleared") { out = st.carsCleared; return true; }
     if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
     if (m == "vehicles_reverses") { out = st.reverses; return true; }          // backing out of a tight spot
+    if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
     if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
     if (m == "squad_aboard") {
