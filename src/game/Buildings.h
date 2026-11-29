@@ -48,7 +48,7 @@ const char* roleName(BuildingRole r);
 enum class BuildingKind : uint8_t { Unknown = 0, House = 1, Row = 2, Mid = 3, Tower = 4, Shop = 5, Other = 6 };
 const char* kindName(BuildingKind k);
 
-// Capture (PROPOSED, owner approval): Unclaimed -> (a squad stands at an entrance / inside with no zombie inside for
+// Capture (PROPOSED, owner approval): Unclaimed -> (a squad stands at an entrance / next to it / inside, no zombie inside, for
 // BuildingConfig::captureTime s) -> Captured. Zombies inside (B3b counts) make it Contested (progress pauses; a
 // captured building with zombies inside shows a warning but stays captured; the role keeps working at reduced value).
 enum class CaptureState : uint8_t { Unclaimed = 0, Capturing = 1, Captured = 2, Contested = 3 };

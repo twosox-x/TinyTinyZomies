@@ -1,0 +1,38 @@
+# R18 #12 (owner screenshot docs/review/r18-owner/s02.png): engineers standing beside a suburban house could not capture
+# it. Cause: capture counted only soldiers within captureRadius (7 m) of an entrance or inside the footprint; a squad
+# beside a wall whose door is on another side was never "at the building" (no progress, no label). Rule now: any squad
+# within buildings.captureAdjacent (3 m, UNAPPROVED) of the footprint at ground level also captures; the panel says why
+# capture does not progress (zombies inside / at the entrance / nobody next to it). Sample of building types: a 1-floor
+# house (engineers, door on the far side), a 1-floor house (at the door), a 1-floor commercial block (back wall), an "other" 3-floor block (rifles).
+# City seed1. Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --time 12 --tod-paused --game-script tests/game/r18_capture_house.txt
+at 0.1  camera -262 462 0.6 0.8 60             # the window follows the camera to the suburbs
+at 4    bselect -267 471.3                     # house 261: 1 floor, door on the west side (-271.3 473.1)
+at 4    expect building supported == 1
+at 4    bzombies 2                             # TEST HOOK: zombies inside (what B3b reports)
+at 4    buy engineer -239 452                  # squad 1: engineers, east street (25 m from the house)
+at 4    buy rifle -244 466                     # squad 2: rifles at the door of house 258 (1 floor)
+at 27   expect landed == 8
+at 27   expect building capture == 0           # nobody next to it yet
+at 27   expect building blocked == 0
+at 27   move 1 -266 463                        # engineers beside the south wall, 11 m from the door (s02)
+at 27   move 2 -214.5 449                      # rifles beside the back (west) wall of the commercial block 272, doors east
+at 42   log
+at 42   expect building capture == 3           # contested: the panel says "Clear the zombies inside"
+at 42   expect building blocked == 1
+at 42   bzombies 0                             # cleared
+at 44   camera -266 466 0.6 0.9 35
+at 46   shot docs/review/r18-capture/engineers_capture_house.png
+at 52   expect building capture == 2           # captured by the engineers beside the wall
+at 52   expect building blocked == 0
+at 52   bselect -204.1 449.1                   # 1-floor commercial
+at 52   binfo
+at 52   expect building capture == 2
+at 52   move 2 -221 427.5                      # beside the north wall of "other" 279 (3 floors, door south)
+at 74   bselect -217 420.4
+at 74   binfo
+at 74   expect building capture == 2
+at 74   bselect -251.1 466.3                   # house 258 (1 floor): rifles landed at its door
+at 74   expect building capture == 2
+at 74   expect bstat captured >= 4
+at 75   end

@@ -60,7 +60,7 @@ bool BuildingPlay::setRole(GameContext& ctx, BuildingId id, BuildingRole role, s
     Building* B = reg_.get(id);
     if (!B) { msg = "Select a building first"; return false; }
     if (!B->supported) { msg = "This building can't be used"; return false; }
-    if (B->capture != CaptureState::Captured) { msg = "Capture it first: send a squad to an entrance"; return false; }
+    if (B->capture != CaptureState::Captured) { msg = "Capture it first: move a squad next to it"; return false; }
     if (B->role == role) { msg = std::string("Already a ") + (role == BuildingRole::Garrison ? "garrison" : "hospital"); return false; }
     const BuildingConfig& bc = ctx.cfg->buildings;
     const int price = role == BuildingRole::Garrison ? bc.garrisonPrice : role == BuildingRole::Hospital ? bc.hospitalPrice : 0;
@@ -791,7 +791,9 @@ void BuildingPlay::capture(GameContext& ctx, float dt) {
         for (BuildingId id : near) {
             const Building& B = *reg_.get(id);
             if (!B.prepared || !B.supported) continue;
-            bool at = P.building[i] == id.v || B.contains(p.x, p.z, 0.5f);
+            // R18 #12: any squad standing next to the building (within captureAdjacent of the footprint, ground level) counts,
+            // not only at an entrance: the owner's engineers beside a house (door on another side) never captured it
+            bool at = P.building[i] == id.v || (B.contains(p.x, p.z, bc.captureAdjacent) && std::fabs(p.y - B.y0) < 2.5f);
             int door = -1;
             for (size_t k = 0; k < B.openings.size() && !at; ++k)
                 if (B.openings[k].type == OpeningType::Door && d2D(p, B.openings[k].pos) < r && std::fabs(p.y - B.openings[k].pos.y) < 2.f) { at = true; door = (int)k; }
@@ -807,13 +809,14 @@ void BuildingPlay::capture(GameContext& ctx, float dt) {
             (void)door;
         }
     }
+    block_.assign(reg_.size(), 0);
     for (uint32_t b = 0; b < (uint32_t)reg_.size(); ++b) {
         Building& B = *reg_.get(BuildingId{b});
         if (B.capture == CaptureState::Captured) continue;
         const int forced = b < forced_.size() ? forced_[b] : -1;
         const bool inside = forced >= 0 ? forced > 0 : B.zombiesInside > 0;   // B3b counts (-1 unknown: not simulated -> not blocking)
         if (present[b]) {
-            if (contested[b] || inside) B.capture = CaptureState::Contested;
+            if (contested[b] || inside) { B.capture = CaptureState::Contested; block_[b] = inside ? 1 : 2; }
             else {
                 B.capture = CaptureState::Capturing;
                 B.captureProgress += dt / std::max(0.1f, bc.captureTime);
