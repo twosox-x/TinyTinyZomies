@@ -116,6 +116,8 @@ struct GameVehicle {
     // 2c: the parked car that stopped it (~0u none) and the driver out clearing it
     uint32_t blockCar = ~0u;
     bool straight = false;             // TEST HOOK driveStraight: no re-plan when blocked (it just stops)
+    float reverseT = 0.f;              // s left of a reverse manoeuvre (blocked nose-in: back out, nose swings to the route)
+    int reverses = 0;                  // reverse manoeuvres of the current drive order (max 3)
     struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };
     std::vector<Clearer> clearing;
 };
@@ -168,7 +170,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
@@ -176,14 +178,17 @@ public:
     // Vehicle navigation (owner: road-preferring paths): a 1 m grid over the NavGrid window; a cell is free when a disc of
     // the vehicle's half width is open street level (no buildings, walls, parked cars, roofs, steps). A* cost grows near
     // obstacles, so routes keep to the middle of roads. Built on demand when the NavGrid changed (lazy, ~ms).
-    bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast = false);   // fast: through parked cars
+    // self: the vehicle that plans (its own parked stamp, inflated by the clearance, counts as free street: B's soak found
+    // "No route" on a 2nd drive from a tight parking spot)
+    bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast = false, const GameVehicle* self = nullptr);   // fast: through parked cars
     bool driveStraight(GameContext& ctx, int vehicle, V3 goal);   // TEST HOOK: straight line, no planner (ram tests)
 private:
     struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; std::vector<uint8_t> free, near, car; };
     VNav vnav_;
     void buildVNav(const GameContext& ctx);
     float groundAt(const GameContext& ctx, const GameVehicle& v, float x, float z) const;
-    bool footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr) const;
+    bool footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr) const { return footprintHits(ctx, v, p, yaw, blockedAt, true) == 0; }
+    int footprintHits(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr, bool firstOnly = false) const;   // blocked samples (of 12)
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
     void stepOut(GameContext& ctx, GameVehicle& v, uint32_t i, int door);
     void park(GameVehicle& v, bool on);

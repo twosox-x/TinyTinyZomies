@@ -141,6 +141,10 @@ void VehicleSim::step(float dtf, const DriveInput& input, DriveMode md, const Gr
     if (v0 > P.vmax) a = std::min(a, -1.5);
     double v1 = v0 + a * dt;
     if (v1 < 0) v1 = 0;
+    // game extension: reverse gear (backing out of a tight spot), max 2.5 m/s; braking from reverse back to 0
+    const double rev = c01(input.reverse);
+    if (rev > 0 && v0 <= 0.05) v1 = std::max(-2.5, std::min(0.0, v0 - rev * 2.5 * dt));
+    else if (v0 < 0) v1 = std::min(0.0, v0 + P.brake * dt);
     speed_ = v1;
     const double aReal = (v1 - v0) / dt;
     // steering (rate limited), yaw rate with a lateral grip limit (cartoon understeer)
@@ -148,7 +152,7 @@ void VehicleSim::step(float dtf, const DriveInput& input, DriveMode md, const Gr
     steerA_ += clampN(sT - steerA_, -P.steerRate * dt, P.steerRate * dt);
     const double vm = (v0 + v1) / 2;
     double yr = vm * std::tan(steerA_) / wb_;
-    if (std::fabs(vm * yr) > P.latMax) yr = sgn(yr) * P.latMax / std::max(vm, 1e-3);
+    if (std::fabs(vm * yr) > P.latMax) yr = sgn(yr) * P.latMax / std::max(std::fabs(vm), 1e-3);
     yawRate = float(yr);
     yaw_ = wrapPI(yaw_ + yr * dt);
     const double fx = std::sin(yaw_), fz = std::cos(yaw_);
