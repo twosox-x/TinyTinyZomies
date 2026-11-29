@@ -212,8 +212,25 @@ std::string GameUI::settingsText(const AppState& app) const {
     o << "],\n  \"mute\": [";
     for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << (busMute_[k] ? 1 : 0);
     o << "],\n  \"uiScale\": " << uiScaleUser_ << ",\n  \"dof\": " << (app.renderSettings.tiltShift ? 1 : 0)
-      << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0) << "\n}\n";
+      << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0)
+      << ",\n  \"gfx\": " << gfxPreset_
+      << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
     return o.str();
+}
+// graphics quality presets (Settings > Graphics), wired to the existing RenderSettings; applied live
+static void applyGfx(RenderSettings& rs, int q) {
+    struct P { float scale; bool map; int mapSize; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights; };
+    static const P k[4] = {
+        {0.6f, false, 1024, false, false, true, true, 4, 4},    // Low: 60 % 3D resolution, simple shadows, no DOF / clouds
+        {0.8f, true, 1024, true, true, true, true, 2, 6},       // Medium
+        {1.0f, true, 2048, true, true, true, true, 2, 8},       // High (default: the engine defaults)
+        {1.0f, true, 4096, true, true, false, false, 2, 12},    // Ultra: full-res gas / explosions, 4K shadow map
+    };
+    if (q < 0 || q > 3) return;
+    const P& p = k[q];
+    rs.renderScale = p.scale; rs.shadows = true; rs.shadowMap = p.map; rs.shadowMapSize = p.mapSize;
+    rs.tiltShift = p.dof; rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
+    rs.maxFireLights = p.lights;
 }
 static void applyAudio(const float* vol, const bool* mute) {
     static const audio::Bus kBus[6] = {audio::Bus::Count, audio::Bus::Sfx, audio::Bus::Voice, audio::Bus::Amb, audio::Bus::Ui, audio::Bus::Music};
@@ -226,7 +243,9 @@ void GameUI::loadSettings(AppState& app) {
     settingsLoaded_ = true;
     const std::string path = settingsFile();
     std::ifstream f(path);
-    if (!f.good()) { settingsSnap_ = settingsText(app); return; }
+    // the command line's render options (--render-scale, --perf-off, --gas/fx-full-res) win over the preset
+    const bool cliGfx = app.opt.renderScale != 1.f || !app.opt.perfOff.empty() || app.opt.gasFullRes || app.opt.fxFullRes;
+    if (!f.good()) { if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_); settingsSnap_ = settingsText(app); return; }
     std::stringstream ss; ss << f.rdbuf(); const std::string j = ss.str();
     auto arr = [&](const char* key, float* out, int n) {   // tiny reader for this file's own format
         const size_t p = j.find(std::string("\"") + key + "\"");
@@ -246,8 +265,12 @@ void GameUI::loadSettings(AppState& app) {
     applyAudio(busVol_, busMute_);
     uiScaleUser_ = std::clamp(num("uiScale", 0.f), 0.f, 2.f);
     if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
+    gfxPreset_ = std::clamp((int)std::lround(num("gfx", 2.f)), -1, 3);
+    if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
     app.renderSettings.tiltShift = num("dof", app.renderSettings.tiltShift ? 1.f : 0.f) > 0.5f;
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
+    tipsOff_ = num("tips", 1.f) < 0.5f;
+    tipsSeen_ = (uint32_t)std::max(0.f, num("tipsSeen", 0.f));
     settingsSnap_ = settingsText(app);
     std::printf("settings: loaded %s\n", path.c_str());
 }
@@ -262,7 +285,19 @@ void GameUI::saveSettings(AppState& app) {
 
 void GameUI::drawMenus(AppState& app) {
     if (!settingsLoaded_ && app.window) loadSettings(app);
+    if (gfxForce_ >= 0 && gfxForce_ <= 3) {
+        gfxPreset_ = gfxForce_; applyGfx(app.renderSettings, gfxPreset_);
+        const RenderSettings& r = app.renderSettings;
+        std::printf("settings: graphics preset %d (scale %.2f, shadow map %d/%d, dof %d, clouds %d, gas half %d, fx half %d/%d, lights %d)\n",
+                    gfxPreset_, r.renderScale, r.shadowMap ? 1 : 0, r.shadowMapSize, r.tiltShift ? 1 : 0, r.clouds ? 1 : 0,
+                    r.gasHalfRes ? 1 : 0, r.fxHalfRes ? 1 : 0, r.fxResDiv, r.maxFireLights);
+    }
+    gfxForce_ = -2;
     if (app.window && settingsLoaded_ && (pauseMenu_ || mainMenu_) && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
+    {   // tips seen during play are saved too (writes only when the text changed)
+        static double lastSave = 0.0;
+        if (app.window && settingsLoaded_ && ImGui::GetTime() - lastSave > 5.0) { lastSave = ImGui::GetTime(); saveSettings(app); }
+    }
     // the main menu: once at the start of a windowed game (app.window null = headless: never; --skip-menu: never)
     if (!mainMenuDone_) { mainMenuDone_ = true; if (app.window && !app.opt.skipMenu) { mainMenu_ = true; menuConfirm_ = 0; pausePage_ = 0; } }
     app.menuDrift = mainMenu_ && app.window;   // [UI MENU HOOK] App: slow camera orbit, no camera input
@@ -466,12 +501,26 @@ void GameUI::drawMenus(AppState& app) {
         value(sc, hs::kBone);
         sy += rowH + 13 * mS;
 
+        {   // quality presets on the heading's line (no extra row: the column is fixed size)
+            static const char* kQ[4] = {"Low", "Medium", "High", "Ultra"};
+            float qx = cx + labelW + 20 * mS;
+            for (int q = 0; q < 4; ++q) {
+                char id[24]; std::snprintf(id, sizeof(id), "##set_gfx%d", q);
+                if (word(dl, id, kQ[q], qx, sy + 3 * mS, 13.f, gfxPreset_ == q, false)) {
+                    gfxPreset_ = q; applyGfx(app.renderSettings, q); audio::ui("ui_select");
+                }
+                qx += msize(mFB, 13.f, kQ[q]).x + 16 * mS;
+            }
+        }
         head("Graphics");
         label("Depth of field");
-        if (toggle(dl, "##set_dof", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.tiltShift)) { app.renderSettings.tiltShift = !app.renderSettings.tiltShift; audio::ui("ui_select"); }
+        if (toggle(dl, "##set_dof", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.tiltShift)) { app.renderSettings.tiltShift = !app.renderSettings.tiltShift; gfxPreset_ = -1; audio::ui("ui_select"); }
         sy += rowH;
         label("Cloud shadows");
-        if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; audio::ui("ui_select"); }
+        if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; gfxPreset_ = -1; audio::ui("ui_select"); }
+        sy += rowH;
+        label("First-play tips");
+        if (toggle(dl, "##set_tips", cx + labelW - 4 * mS, sy - 1 * mS, !tipsOff_)) { tipsOff_ = !tipsOff_; if (!tipsOff_) { tipsSeen_ = 0; tipCur_ = -1; } audio::ui("ui_select"); }   // on again: replay all tips
         sy += rowH + 13 * mS;
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
     }

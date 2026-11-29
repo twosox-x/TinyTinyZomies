@@ -29,6 +29,9 @@ extern const ImU32 kTok, kTokHi, kBone, kDim, kMute, kGold, kOk, kWarn, kBad, kT
 bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, bool shadow = false);
 bool atlasReady();   // false when assets/ui/icons.png was not found (callers may draw their own fallback)
 const char* iconName(UiIcon i);
+// size to pass to ImGui::PushFont so text renders at `pt` HUD points x S on screen (ImGui itself multiplies by
+// FontScaleMain x FontScaleDpi; S already contains them and the resolution factor): one scale, applied once
+float fontPx(float pt, float S);
 
 // a token (counter): square (round = false) or round; returns nothing, draws only. `lift` 0..1 (hover), `press` 0..1.
 struct Tok {

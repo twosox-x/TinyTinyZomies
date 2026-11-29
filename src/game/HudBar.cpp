@@ -42,14 +42,14 @@ constexpr float kPi = 3.14159265f;
 // HUD sizes in one place (unscaled px; multiplied by the UI scale S). Panels have FIXED sizes (owner round 15 #2):
 // content scrolls / truncates inside, the panels never grow or shrink with what they show.
 namespace hudsz {
-constexpr float cardW = 48, cardH = 62, cardGap = 6;   // v2 dock slot: 46 pt token + price line (preview .dock .slot)
-constexpr float dockW = 412, dockH = 92;           // preview .dock
+constexpr float cardW = 48, cardH = 62, cardGap = 8;   // dock slot: 42 pt token + price line; owner: clear gap ~0.3 x token (14 pt)
+constexpr float dockW = 424, dockH = 92;           // 7 slots x 48 + 6 gaps x 8 + arrows
 constexpr int barCards = 7;                        // command bar width = 7 card slots (keys 1-7)
 constexpr float selW = 372;                        // selection panel width
 constexpr int selRows = 8;                         // member rows (single squad) in the fixed list area
 constexpr int selSumRows = 6;                      // squad summary rows (multi selection), last one "+ N more"
 constexpr int selActRows = 2;                      // action button rows (compact icon buttons when more are needed)
-constexpr float noticeW = 330;                     // notification rows
+constexpr float noticeW = 440;                     // alert stack area: one-line alerts are never cut short (owner R16 polish)
 }
 
 float S = 1.f;          // UI scale of this frame
@@ -127,7 +127,7 @@ void tipBegin() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4 * S);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.07f, 0.08f, 0.05f, 0.96f));
     ImGui::BeginTooltip();
-    ImGui::PushFont(F, 13.f);
+    ImGui::PushFont(F, hs::fontPx(13.f, S));
 }
 void tipEnd() {
     ImGui::PopFont();
@@ -581,7 +581,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     auto resourceTip = [&](int kind) {
         ImFont* tf = hudFontBold() ? hudFontBold() : F;
         if (kind == 0) {
-            ImGui::PushFont(tf, 14.f);
+            ImGui::PushFont(tf, hs::fontPx(14.f, S));
             ImGui::TextColored(v4(kKhaki), "Income %s", signedRate(br.totalPerMin).c_str());
             ImGui::PopFont();
             ImGui::TextColored(v4(kSand), "Base %s", signedRate(br.basePerMin).c_str());
@@ -741,22 +741,69 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         }
     }
     ImGui::End();
-    // ---- owner R16 #9 first-play tip strip: top centre under the clock line, clear of the alert column; cycles every
-    // 12 s for the first 3 minutes of game time or until dismissed. Never in headless runs (captures unchanged).
-    if (!app.window) return;
-    static bool tipsDismissed = false; static double tipsLastT = -1.0;
-    if (ctx.time + 1e-6 < tipsLastT) tipsDismissed = false;   // new game: tips again
-    tipsLastT = ctx.time;
-    const double tipsFor = 180.0, tipEvery = 12.0;
-    if (tipsDismissed || ctx.time >= tipsFor || tool_ != Tool::Select) return;   // the placement banner owns this spot
-    static const char* const kTips[3] = {
-        "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street.",
-        "*Earn money:* build walls (*Structures*, engineers) to enclose an area; cleared, enclosed ground pays *income* every minute.",
-        "Kills pay a *bounty*. Keep squads supplied: *ammo containers* and *drops* in *Supplies*.",
+    // ---- first-play tips (owner R16 #9 + onboarding): CONTEXTUAL. Each tip appears when its situation first comes up
+    // (no squad yet, nothing selected, never moved, low ammo, no income, a Humvee to board, a squad aboard, a building),
+    // stays at least a few seconds, and is marked seen once done (or after ~18 s). Seen tips are saved in settings.json
+    // (HudMenus.cpp), so each shows once per player. The x hides the current tip; "Tips" in Settings turns them off.
+    // Windowed only (headless captures unchanged) unless a script forces them ('ui tips on').
+    if ((!app.window && !tipsForce_) || tipsOff_ || tool_ != Tool::Select) return;   // the placement banner owns this spot
+    static const char* const kTips[8] = {
+        "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street or a flat roof.",
+        "*Select a squad:* click its marker, or press *Ctrl+1*.",
+        "*Move:* right-click the ground. *P* switches the pace (auto, run, walk).",
+        "*Low on ammo:* drop an *ammo crate* near the squad (*Supplies*), or park it at an *ammo container*.",
+        "*Earn more:* engineers build *walls* around an area; once it is cleared, it pays *income* every minute.",
+        "*Humvee:* hover it with a squad selected and click *Board*. Right-click the ground to drive.",
+        "*Unload:* click seats in the vehicle panel to choose who gets out, then *Unload*.",
+        "*Garrison:* click a building, then send the selected squad in (*G*). Upgrade its doors and windows.",
     };
-    const int tipIdx = (int)(ctx.time / tipEvery) % 3;
-    const float phase = (float)std::fmod(ctx.time, tipEvery);
-    const float tipA = std::clamp(std::min(phase, (float)tipEvery - phase) / 0.4f, 0.f, 1.f) * std::clamp((float)(tipsFor - ctx.time) / 1.f, 0.f, 1.f);
+    const SoldierPool* SP = ctx.soldiers;
+    int nSquads = 0, nMoved = 0; bool lowAmmo = false;
+    if (ctx.squads && SP) for (const Squad& q : ctx.squads->squads) {
+        if (ctx.squads->aliveMembers(q, *SP) <= 0) continue;
+        ++nSquads; nMoved += q.order.serial > 0 ? 1 : 0;
+        if (!q.deploying && ctx.cfg && squadAmmo(q, *SP, *ctx.cfg).state >= 2) lowAmmo = true;
+    }
+    const bool anySel = !sel_.squads.empty();
+    bool selAboard = false, humvee = false;
+    if (ctx.vehicles) {
+        for (const GameVehicle& g : ctx.vehicles->all()) humvee = humvee || g.phase == VehiclePhase::Ready;
+        for (const SquadId& id : sel_.squads) selAboard = selAboard || ctx.vehicles->vehicleOf(id) >= 0;
+    }
+    const bool noTerritory = !ctx.territory || ctx.territory->controlledArea() < 1.f;
+    auto want = [&](int k) {   // situation for tip k is current
+        switch (k) {
+        case 0: return nSquads == 0;
+        case 1: return nSquads > 0 && !anySel;
+        case 2: return anySel && nMoved == 0;
+        case 3: return lowAmmo;
+        case 4: return ctx.time > 60.0 && noTerritory;
+        case 5: return humvee && anySel && !selAboard;
+        case 6: return selAboard;
+        case 7: return ctx.time > 120.0 && anySel && !selAboard;
+        default: return false;
+        }
+    };
+    auto done = [&](int k) {   // the player did it
+        switch (k) {
+        case 0: return nSquads > 0;
+        case 1: return anySel;
+        case 2: return nMoved > 0;
+        case 4: return !noTerritory;
+        case 5: return selAboard;
+        default: return false;
+        }
+    };
+    const double nowT = ctx.time;   // game time: tips pace with play (and with headless captures), pause with the game
+    if (tipCur_ >= 0) {
+        const double shown = nowT - tipShownAt_;
+        if ((done(tipCur_) && shown > 3.0) || shown > 18.0 || shown < -1.0) { tipsSeen_ |= 1u << tipCur_; tipCur_ = -1; }   // < -1: new game
+    }
+    if (tipCur_ < 0)
+        for (int k = 0; k < 8; ++k) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }
+    if (tipCur_ < 0) return;
+    const int tipIdx = tipCur_;
+    const float tipA = app.window ? std::clamp((float)(nowT - tipShownAt_) / 0.35f, 0.f, 1.f) : 1.f;   // fade in (headless captures: at rest)
     const float alertX0 = W - 12 * S - std::min(hudsz::noticeW * S, W * 0.42f) - 8 * S;
     const float stripH = 26 * S, padX = 10 * S, icW = 18 * S, closeW = 20 * S;
     float tpx = 12.5f;
@@ -777,19 +824,19 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         hs::icon(dl, "info", ImVec2(sx + padX + 7 * S, cy), 14 * S, withA(kKhaki, tipA), true);
         const ImVec2 th = tsize(tpx, "Ag");
         richText(dl, sx + padX + icW, cy - th.y * 0.5f, tpx, kTips[tipIdx], withA(kSand, tipA), withA(kKhaki, tipA));
-        // three dots: which tip of the three
-        for (int k = 0; k < 3; ++k)
-            dl->AddCircleFilled(ImVec2(sx + padX + 3 * S + k * 4.5f * S, sb.y - 3 * S), 1.3f * S, k == tipIdx ? kKhaki : kFaint, 8);
+        // progress dots: tips already seen are gold
+        for (int k = 0; k < 8; ++k)
+            dl->AddCircleFilled(ImVec2(sx + padX + 3 * S + k * 4.5f * S, sb.y - 3 * S), 1.2f * S, (tipsSeen_ & (1u << k)) || k == tipIdx ? kKhaki : kFaint, 8);
         const ImVec2 xa(sb.x - closeW - 4 * S, sa.y), xb(sb.x, sb.y);
         bool xh = false;
-        if (hit("##tips_close", xa, xb, &xh)) { tipsDismissed = true; audio::ui("ui_select"); }   // [UI SOUND via D's audio::ui]
+        if (hit("##tips_close", xa, xb, &xh)) { tipsSeen_ |= 1u << tipIdx; tipCur_ = -1; audio::ui("ui_select"); }   // [UI SOUND via D's audio::ui]
         hoverSound(ImGui::GetID("##tips_close"), xh);
         const ImVec2 xc((xa.x + xb.x) * 0.5f, cy);
         const float r = 3.5f * S;
         const ImU32 xcol = xh ? kSand : kDim;
         dl->AddLine(ImVec2(xc.x - r, xc.y - r), ImVec2(xc.x + r, xc.y + r), xcol, 1.6f * S);
         dl->AddLine(ImVec2(xc.x - r, xc.y + r), ImVec2(xc.x + r, xc.y - r), xcol, 1.6f * S);
-        if (xh) { tipBegin(); ImGui::TextUnformatted("Hide tips"); ImGui::TextColored(v4(kDim), "They also go away after the first few minutes."); tipEnd(); }
+        if (xh) { tipBegin(); ImGui::TextUnformatted("Got it"); ImGui::TextColored(v4(kDim), "Each tip shows once. Turn tips off in Settings."); tipEnd(); }
     }
     ImGui::End();
 }
@@ -980,8 +1027,8 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
         const float startX = viewX0 + 3 * S - (scroll ? barScroll_ : 0.f);
         for (int k = n; k < hudsz::barCards; ++k) {   // empty slots keep the 7-slot strip
             const ImVec2 ec(startX + k * (cardW + gap) + cardW * 0.5f, cy0 + 26 * S);
-            dl->AddRectFilled(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(0, 0, 0, 46), 4 * S);
-            dl->AddRect(ImVec2(ec.x - 23 * S, ec.y - 23 * S), ImVec2(ec.x + 23 * S, ec.y + 23 * S), IM_COL32(255, 255, 255, 18), 4 * S, 0, S);
+            dl->AddRectFilled(ImVec2(ec.x - 21 * S, ec.y - 21 * S), ImVec2(ec.x + 21 * S, ec.y + 21 * S), IM_COL32(0, 0, 0, 46), 4 * S);
+            dl->AddRect(ImVec2(ec.x - 21 * S, ec.y - 21 * S), ImVec2(ec.x + 21 * S, ec.y + 21 * S), IM_COL32(255, 255, 255, 18), 4 * S, 0, S);
         }
         for (int k = 0; k < n; ++k) {
             const UiAction& A = *cards[(size_t)k];
@@ -1005,7 +1052,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             if (act && !wasActive_.count(A.id)) hs::kick(tid);
             if (act) wasActive_.insert(A.id); else wasActive_.erase(A.id);
             hs::Tok t;
-            t.size = 46; t.on = act; t.off = !en;
+            t.size = 42; t.on = act; t.off = !en;
             t.lift = hs::tween(tid, hov && en ? 1.f : 0.f);
             t.press = hov && ImGui::IsMouseDown(0) ? 1.f : 0.f;
             const float pl = hs::pulse(tid, 0.32f);
@@ -1028,7 +1075,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             if ((hov || tipForced) && (fade > 0.5f)) {
                 ImGui::SetNextWindowPos(ImVec2(std::max(6 * S, x), a.y - 6 * S), ImGuiCond_Always, ImVec2(0.f, 1.f));   // always above the whole dock (tabs included), never over HUD chrome
                 tipBegin();
-                ImGui::PushFont(F, 14.f);
+                ImGui::PushFont(F, hs::fontPx(14.f, S));
                 ImGui::TextColored(v4(kSand), "%s", A.label.c_str());
                 ImGui::PopFont();
                 if (cost >= 0 || !keyLab.empty()) {
@@ -1060,7 +1107,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     layout_.panelX = px;
     layout_.panelMaxW = pw;
     layout_.panelBottom = bottom;
-    if (sel_.squads.empty() || !ctx.squads || !ctx.soldiers) { panelAnim_ = 0.f; return; }
+    if (sel_.squads.empty() || !ctx.squads || !ctx.soldiers) { panelAnim_ = 0.f; drawVehiclePanel(app, ctx, out); return; }   // airdrop markers draw with no selection too
     panelAnim_ = app.window ? approach(panelAnim_, 1.f, 12.f) : 1.f;
     const SoldierPool& P = *ctx.soldiers;
     const BalanceConfig& cfg = *ctx.cfg;
@@ -1233,7 +1280,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 }
                 if (hov) {   // name, state, ammo, stamina
                     tipBegin();
-                    ImGui::PushFont(FB, 14.f);
+                    ImGui::PushFont(FB, hs::fontPx(14.f, S));
                     ImGui::TextColored(v4(dead ? kBad : kSand), "%s", s.type == SquadType::Engineer ? "Engineer" : className(P.cls[i]));
                     ImGui::PopFont();
                     if (dead) ImGui::TextColored(v4(kBad), "KIA");
@@ -1306,7 +1353,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 }
                 if (hov) {
                     tipBegin();
-                    ImGui::PushFont(FB, 14.f);
+                    ImGui::PushFont(FB, hs::fontPx(14.f, S));
                     ImGui::TextColored(v4(kSand), "%s %u", nameOf(s.type), s.number);
                     ImGui::PopFont();
                     ImGui::SameLine();
@@ -1402,7 +1449,30 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
 // ---- vehicle panel (14f Humvee): above the selection when the selected squad rides / boards a vehicle -------------
 // Humvee token with an HP ring, phase + drive mode, 6 crew seats (driver first), Fast / Quiet, Unload. Fixed size.
 void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueue& out) {
-    (void)app;
+    // incoming Humvee drops: a pulsing landing ring + a pin with the countdown at the drop zone (every frame, any selection)
+    if (ctx.vehicles) {
+        ImDrawList* bg = ImGui::GetBackgroundDrawList();
+        for (const GameVehicle& g : ctx.vehicles->all()) {
+            if (g.phase != VehiclePhase::Airdrop) continue;
+            float gx, gy, px, py;
+            if (!worldToScreen(app, g.dropAt, gx, gy) || !worldToScreen(app, g.dropAt + V3{0, 3.f, 0}, px, py)) continue;
+            const float tLeft = std::max(0.f, g.drop.touchdownT - g.dropT);
+            const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 5.f);
+            const float r = 22 * S + 4 * S * pulse;
+            bg->AddEllipse(ImVec2(gx, gy), ImVec2(r, r * 0.5f), withA(kKhaki, 0.55f + 0.35f * pulse), 0.f, 40, 2.f * S);
+            bg->AddLine(ImVec2(px, py + 12 * S), ImVec2(gx, gy), withA(kKhaki, 0.6f), 1.5f * S);
+            hs::Tok t; t.size = 26; t.round = true; t.ring = g.drop.touchdownT > 0.f ? std::clamp(1.f - tLeft / g.drop.touchdownT, 0.f, 1.f) : 1.f; t.ringCol = kKhaki;
+            hs::token(bg, ImVec2(px, py), t, "vehicle", S);
+            char lab[40];
+            if (g.drop.phase < 2) std::snprintf(lab, sizeof(lab), "Humvee in %d s", (int)std::ceil(tLeft));
+            else std::snprintf(lab, sizeof(lab), "Landing");
+            const ImVec2 ls = tsize(12.f, lab);
+            text(bg, px - ls.x * 0.5f, py - 13 * S - 4 * S - ls.y, kSand, 12.f, lab);
+            if (ImGui::IsMouseHoveringRect(ImVec2(px - 14 * S, py - 14 * S), ImVec2(px + 14 * S, py + 14 * S))) {
+                tipBegin(); ImGui::TextColored(v4(kSand), "Humvee airdrop"); ImGui::TextColored(v4(kDim), "Keep the landing zone clear. Board it once it is down."); tipEnd();
+            }
+        }
+    }
     if (!ctx.vehicles || sel_.squads.size() != 1) return;
     const int vid = ctx.vehicles->vehicleOf(sel_.squads[0]);
     if (vid < 0) return;
@@ -1411,7 +1481,7 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     if (!V) return;
     const ImGuiIO& io = ImGui::GetIO();
     const float H = io.DisplaySize.y;
-    const float pw = 380 * S, ph = 74 * S;   // seats (left) and buttons (right) never meet
+    const float pw = 380 * S, ph = 82 * S;   // seats (left) and buttons (right) never meet; armour bar under the seats
     const ImVec2 a(12 * S, H - 10 * S - 92 * S - 14 * S - ph), c(a.x + pw, a.y + ph);
     hudRects_.insert(hudRects_.end(), {a.x, a.y, c.x, c.y});
     if (!beginPane("##hud_vehicle", ImVec2(a.x - 6 * S, a.y - 6 * S), ImVec2(c.x + 6 * S, c.y + 6 * S))) { ImGui::End(); return; }
@@ -1419,14 +1489,19 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     ImFont* FB = hudFontBold() ? hudFontBold() : F;
     panel(dl, a, c, 0.55f, 6.f);
     const float maxHp = std::max(1.f, ctx.vehicles->cfg.hp), hpf = std::clamp(V->hp / maxHp, 0.f, 1.f);
-    hs::Tok vt; vt.size = 40; vt.round = true; vt.ring = hpf;
+    const bool destroyed = V->phase == VehiclePhase::Wreck || V->hp <= 0.f;
+    const ImU32 hpCol = destroyed ? kBad : hpf > 0.6f ? kOk : hpf > 0.3f ? kAmber : kBad;
+    hs::Tok vt; vt.size = 40; vt.round = true; vt.ring = destroyed ? 0.f : hpf; vt.ringCol = hpCol; vt.off = destroyed;   // destroyed: slashed token
     const ImVec2 vc(a.x + 28 * S, a.y + ph * 0.5f);
     hs::token(dl, vc, vt, "vehicle", S);
     if (ImGui::IsMouseHoveringRect(ImVec2(vc.x - 20 * S, vc.y - 20 * S), ImVec2(vc.x + 20 * S, vc.y + 20 * S))) {
-        tipBegin(); ImGui::TextColored(v4(kSand), "Humvee"); ImGui::TextColored(v4(kDim), "Armour %d%%", (int)std::lround(hpf * 100.f)); tipEnd();
+        tipBegin(); ImGui::TextColored(v4(kSand), "Humvee");
+        if (destroyed) ImGui::TextColored(v4(kBad), "Destroyed: the crew must get out and walk");
+        else ImGui::TextColored(v4(kDim), "Armour %d%%%s", (int)std::lround(hpf * 100.f), hpf < 0.5f ? " (damaged)" : "");
+        tipEnd();
     }
-    const char* phase = V->phase == VehiclePhase::Airdrop ? "Landing" : V->phase == VehiclePhase::Wreck ? "Wrecked" : V->driving ? "Driving" : "Parked";
-    const ImU32 pc = V->phase == VehiclePhase::Wreck ? kBad : V->driving ? kOk : kDim;
+    const char* phase = destroyed ? "Destroyed" : V->phase == VehiclePhase::Airdrop ? "Landing" : V->driving ? "Driving" : "Parked";
+    const ImU32 pc = destroyed ? kBad : V->driving ? kOk : kDim;
     const float tx = a.x + 56 * S;
     hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, "Humvee");
     const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, "Humvee").x + 12 * S;
@@ -1466,7 +1541,24 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         }
     }
     char cnt[24]; std::snprintf(cnt, sizeof(cnt), "%d / %d", aboard, cap);
-    text(dl, px + tsize(12.f, phase).x + 12 * S, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
+    const float cx2 = px + tsize(12.f, phase).x + 12 * S;
+    text(dl, cx2, a.y + 9 * S, kDim, 12.f, cnt);   // on the title line, clear of the seat row
+    if (!destroyed && V->phase == VehiclePhase::Ready) {   // drive mode in words: loud and quick, or slow and quiet
+        const bool fastMode = V->mode == DriveMode::Fast;
+        const float mx = cx2 + tsize(12.f, cnt).x + 12 * S;
+        hs::icon(dl, fastMode ? "run" : "walk", ImVec2(mx + 6 * S, a.y + 16 * S), 12 * S, fastMode ? kAmber : kBlue, true);
+        text(dl, mx + 15 * S, a.y + 9 * S, fastMode ? kAmber : kBlue, 12.f, fastMode ? "Fast" : "Quiet");   // short: clear of the button column
+    }
+    {   // armour bar under the seats (red when destroyed)
+        const float bx0 = tx, bx1 = tx + 150 * S, by0 = a.y + 66 * S;   // bar + % text end left of the button column
+        dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx1, by0 + 4 * S), IM_COL32(0, 0, 0, 150), 2 * S);
+        if (!destroyed) dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx0 + (bx1 - bx0) * hpf, by0 + 4 * S), hpCol, 2 * S);
+        char hp[24]; std::snprintf(hp, sizeof(hp), destroyed ? "Destroyed" : "%d%%", (int)std::lround(hpf * 100.f));
+        text(dl, bx1 + 6 * S, by0 - 5 * S, hpCol, 11.f, hp);
+        if (ImGui::IsMouseHoveringRect(ImVec2(bx0, by0 - 4 * S), ImVec2(bx1 + 40 * S, by0 + 8 * S))) {
+            tipBegin(); ImGui::TextColored(v4(kSand), "Armour"); ImGui::TextColored(v4(kDim), "Zombies and ramming wear it down."); tipEnd();
+        }
+    }
     // Fast / Quiet + Unload, right column
     const bool fast = V->mode == DriveMode::Fast;
     const float bx = c.x - 86 * S, by = a.y + 22 * S;
@@ -1483,11 +1575,12 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         if (hov) { tipBegin(); ImGui::TextColored(v4(kSand), "%s", tip); if (off && why) ImGui::TextColored(v4(kBad), "%s", why); tipEnd(); }
         return clicked && !off;
     };
-    const bool ready = V->phase == VehiclePhase::Ready;
-    if (btn("##veh_fast", "run", nullptr, fast, !ready, ImVec2(bx, by), "Fast: quick but loud, the horde hears it", "Not while landing")) {
+    const bool ready = V->phase == VehiclePhase::Ready && !destroyed;
+    const char* notReady = destroyed ? "Destroyed" : "Not while landing";
+    if (btn("##veh_fast", "run", nullptr, fast, !ready, ImVec2(bx, by), "Fast: quick but loud, the horde hears it", notReady)) {
         Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 0; out.push(cm); audio::ui("ui_select");
     }
-    if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", "Not while landing")) {
+    if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", notReady)) {
         Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 1; out.push(cm); audio::ui("ui_select");
     }
     char utip[64];
@@ -1722,7 +1815,7 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
             }
             if (hov) {
                 tipBegin();
-                ImGui::PushFont(F, 14.f);
+                ImGui::PushFont(F, hs::fontPx(14.f, S));
                 ImGui::TextColored(v4(kSand), "%s", e.label.c_str());
                 ImGui::PopFont();
                 if (e.cost >= 0 || !e.hotkeyLabel.empty()) {
