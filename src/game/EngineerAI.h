@@ -125,7 +125,11 @@ public:
     uint64_t coverTicks() const { return coverTicks_; }  // engineer-ticks spent covering a worker
     float repairedHp() const { return repairedHp_; }
     static constexpr float autoLeash = 20.f;      // m from the squad's post: autonomous jobs only within this
-    static constexpr float coverRadius = 25.f;    // m: zombies this close to the job -> 1 works, the others cover
+    static constexpr float coverRadius = 10.f;    // m: zombies this close to the job -> 1 works, the others cover (owner r19 #3: was 25, UNAPPROVED)
+    static constexpr float coverLatch = 3.f;      // s the cover roles stay after the last zombie within coverRadius (no flicker)
+    uint64_t roleFlips() const { return roleFlips_; }       // owner r19 #3 metrics: role changes of engineers
+    uint64_t jobSwitches() const { return jobSwitches_; }   // an engineer's job changed while he had one
+    uint64_t homeMoves() const { return homeMoves_; }       // work spot (home) moved while on the same job
     static constexpr float repairBelow = 0.9f;    // wall piece / structure hp fraction that makes a repair job
 
 private:
@@ -134,7 +138,12 @@ private:
     std::vector<std::string> status_;             // per squad slot
     std::vector<int> worker_;                     // per squad slot: soldier slot of the worker (-1)
     std::vector<uint64_t> autoJob_;               // per squad slot: current autonomous job (kind << 32 | index), ~0 none
-    std::vector<float> resealT_;                  // per squad slot: s until the next autonomous re-seal
+    std::vector<float> resealT_;
+    std::vector<float> threatT_;                  // per squad slot: s left of the cover latch (owner r19 #3)
+    std::vector<V3> threatAt_;                    // per squad slot: last zombie seen within coverRadius
+    std::vector<uint64_t> lastJob_;               // per squad slot: player job it works on (kind << 32 | index): kept while it exists
+    std::vector<uint8_t> prevRole_;
+    uint64_t roleFlips_ = 0, jobSwitches_ = 0, homeMoves_ = 0;                  // per squad slot: s until the next autonomous re-seal
     std::vector<uint32_t> repairing_;             // wall pieces repaired last tick (kept as jobs until full)
     uint64_t repairs_ = 0, reseals_ = 0, coverTicks_ = 0, vehicleRepairs_ = 0;
     std::vector<int> vehicleOrders_, vehicleRepairing_;               // vehicle ids the player ordered repaired (player jobs until full)

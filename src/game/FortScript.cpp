@@ -215,6 +215,9 @@ bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
     if (m == "pieces_built") { out = (double)w.engineers().piecesBuilt(); return true; }
     if (m == "cars_cleared") { out = (double)w.engineers().carsCleared(); return true; }
     // WS D (owner #8 / #12): engineer autonomy and cover
+    if (m == "eng_role_flips") { out = (double)w.engineers().roleFlips(); return true; }       // owner r19 #3
+    if (m == "eng_job_switches") { out = (double)w.engineers().jobSwitches(); return true; }
+    if (m == "eng_home_moves") { out = (double)w.engineers().homeMoves(); return true; }
     if (m == "eng_repairs") { out = (double)w.engineers().repairs(); return true; }
     if (m == "eng_repaired_hp") { out = w.engineers().repairedHp(); return true; }
     if (m == "eng_reseals") { out = (double)w.engineers().reseals(); return true; }

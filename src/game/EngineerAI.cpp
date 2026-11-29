@@ -396,6 +396,7 @@ void EngineerAI::tick(GameContext& ctx) {
         for (const Zone& z : zs) j.inRange |= std::hypot(j.box.cx - z.c.x, j.box.cz - z.c.z) <= (j.autonomous ? autoLeash : z.r) + 1.f;
     if (status_.size() < ctx.squads->squads.size() + 64) { status_.resize(ctx.squads->squads.size() + 64); worker_.resize(status_.size(), -1); resealT_.resize(status_.size(), 0.f); }
     if (role_.size() < P.capacity()) role_.resize(P.capacity(), 0);
+    prevRole_ = role_;
     std::fill(role_.begin(), role_.end(), 0);
     for (size_t zi = 0; zi < zs.size(); ++zi) {
         Squad* sq = ctx.squads->get(zs[zi].squad);
@@ -415,6 +416,10 @@ void EngineerAI::tick(GameContext& ctx) {
         status_[si].clear();
         if (!ordered) {
             auto reach = [&](const Job& j) { return std::hypot(j.box.cx - zs[zi].c.x, j.box.cz - zs[zi].c.z) <= (j.autonomous ? autoLeash : zs[zi].r) + 1.f; };
+            // owner r19 #3 (task commitment): the player job the squad works on is kept while it exists
+            if (lastJob_.size() > si && lastJob_[si] != ~0ull)
+                for (size_t k = 0; k < jobs_.size() && pick < 0; ++k)
+                    if (!jobs_[k].autonomous && !jobs_[k].blocked && ((uint64_t)jobs_[k].kind << 32 | jobs_[k].index) == lastJob_[si] && reach(jobs_[k])) pick = (int)k;
             // player jobs first (queue order) ...
             for (size_t k = 0; k < jobs_.size() && pick < 0; ++k)
                 if (!jobs_[k].autonomous && !jobs_[k].blocked && !taken[k] && reach(jobs_[k])) pick = (int)k;
@@ -455,8 +460,14 @@ void EngineerAI::tick(GameContext& ctx) {
         std::vector<uint32_t> avail;
         for (const SoldierId& m : sq->members)
             if (P.valid(m) && P.alive(m.index) && !busyState(P.state[m.index]) && !(busy && busy(m.index))) avail.push_back(m.index);
+        if (lastJob_.size() <= si) lastJob_.resize(si + 1, ~0ull);
+        lastJob_[si] = pick >= 0 && !jobs_[(size_t)pick].autonomous ? ((uint64_t)jobs_[(size_t)pick].kind << 32 | jobs_[(size_t)pick].index) : ~0ull;
         V3 threat{};
-        const bool threatened = pick >= 0 && nearestZombie(ctx, {jobs_[(size_t)pick].box.cx, 0.f, jobs_[(size_t)pick].box.cz}, coverRadius, threat);
+        // owner r19 #3: cover only for a zombie close to the job (coverRadius), latched coverLatch s (no flicker)
+        if (threatT_.size() <= si) { threatT_.resize(si + 1, 0.f); threatAt_.resize(si + 1); }
+        if (pick >= 0 && nearestZombie(ctx, {jobs_[(size_t)pick].box.cx, 0.f, jobs_[(size_t)pick].box.cz}, coverRadius, threat)) { threatT_[si] = coverLatch; threatAt_[si] = threat; }
+        else { threatT_[si] = std::max(0.f, threatT_[si] - ctx.dt); threat = threatAt_[si]; }
+        const bool threatened = pick >= 0 && threatT_[si] > 0.f;
         int workerIdx = -1;
         if (pick >= 0 && threatened && !avail.empty()) {
             const Obb& jb = jobs_[(size_t)pick].box;
@@ -542,10 +553,13 @@ void EngineerAI::tick(GameContext& ctx) {
                 else if (!ctx.nav->walkable(spot.x, spot.z) && ctx.nav->nearestWalkable(spot, 3.f, o, isl)) spot = o;
                 spot.y = ctx.nav->surface(spot.x, spot.z);
             }
-            if (!a.active || a.job != pick || dist2(a.spot, spot) > 0.3f) {
+            // owner r19 #3: the work spot only moves for a real change (> 1 m), not for a reserved cell flickering
+            if (a.active && a.job != pick) ++jobSwitches_;
+            if (!a.active || a.job != pick || dist2(a.spot, spot) > 1.0f) {
+                if (a.active && a.job == pick) ++homeMoves_;
                 P.home[i] = spot;
                 P.homeYaw[i] = std::atan2(b.cx - spot.x, b.cz - spot.z);
-            }
+            } else spot = a.spot;
             a.active = true;
             a.job = pick;
             a.spot = spot;
@@ -703,6 +717,7 @@ bool EngineerAI::work(GameContext& ctx, uint32_t i) {
 void EngineerAI::postAi(GameContext& ctx) {
     if (!ctx.soldiers) return;
     SoldierPool& P = *ctx.soldiers;
+    for (size_t i = 0; i < role_.size() && i < prevRole_.size(); ++i) roleFlips_ += role_[i] != prevRole_[i] ? 1u : 0u;   // owner r19 #3
     for (uint32_t i = 0; i < worked_.size() && i < P.capacity(); ++i) {
         if (!worked_[i] || P.state[i] != SoldierState::Idle) continue;
         if (worked_[i] == 2) {   // stepping onto the spot
