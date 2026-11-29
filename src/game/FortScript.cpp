@@ -134,7 +134,7 @@ bool fortVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         return true;
     }
     // gate X Z [YAW_DEG] [cheap|reinforced]: the single-gate tool (into a wall / at a wall end / alone)
-    // vgate X Z [YAW_DEG] [cheap|reinforced]: [GATE HOOK] R19 #11 the 6 m vehicle gate tool (same placement rules)
+    // vgate X Z [YAW_DEG] [cheap|reinforced]: [GATE HOOK] R19 #11 the 7 m vehicle gate tool (same placement rules)
     if (L.verb == "gate" || L.verb == "vgate") {
         if (a.size() < 2) { err = L.verb + " X Z [YAW_DEG] [cheap|reinforced]"; return true; }
         Command c;

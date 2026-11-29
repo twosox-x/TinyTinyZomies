@@ -25,9 +25,9 @@
 // no joint sharper than 35 degrees, length >= 2.5 m per leg. The first failing reason is reported.
 // Gates (PROPOSED, GAME_DESIGN 14b OPEN): a gate piece blocks zombies exactly like a wall (stamped into the sim grid)
 // but its cells stay walkable in the soldiers' NavGrid (GameWorld lowers them), and it counts as closed for territory.
-// Vehicle gate (owner R19 #11, UNAPPROVED values): the same gate piece with `wide` set: one kWideGateLen (6 m) piece, the
+// Vehicle gate (owner R19 #11, UNAPPROVED values): the same gate piece with `wide` set: one kWideGateLen (7 m) piece, the
 // approved 4 m gate asset drawn x1.5 (double leaves), opening for friendly soldiers and for a crewed vehicle approaching
-// (Humvee). Placed like the gate: into a straight wall (the 6 m span may cover several collinear pieces: they are merged
+// (Humvee). Placed like the gate: into a straight wall (the 7 m span may cover several collinear pieces: they are merged
 // into one piece that becomes the gate), at a wall end, or alone; rotated with the wheel only.
 #include "game/GameTypes.h"
 
@@ -88,7 +88,7 @@ struct WallPiece {
     uint32_t a = 0, b = 0;        // nodes
     WallType type = WallType::Cheap;
     bool gate = false;
-    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (6 m; with gate or toGate)
+    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (7 m; with gate or toGate)
     bool alive = false;
     float hp = 0, maxHp = 1;
     float age = 0;                // s since built (rise animation)
@@ -139,7 +139,7 @@ struct WallPlan {
     std::vector<WallPlanPiece> pieces;
     WallType type = WallType::Cheap;
     bool gate = false;
-    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (one 6 m gate piece)
+    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (one 7 m gate piece)
     bool valid = false;
     const char* reason = "empty";
     int price = 0;
@@ -178,7 +178,8 @@ public:
     // it stands on its own (end posts). Joints snap to existing nodes within 1 m.
     // wide (R19 #11): a kWideGateLen vehicle gate; over a wall its span may cover several collinear pieces (merged).
     WallPlan planGate(V3 c, float yaw, WallType type, const WallEnv& env, bool wide = false) const;
-    static constexpr float kWideGateLen = 6.f;   // m: vehicle gate (R19 #11)
+    static constexpr float kWideGateLen = 7.f;   // m: vehicle gate (R19 #11; 7 m with slim 0.7 m end posts: ~5 m clear)
+    static constexpr float kWideGatePost = 0.7f; // m: collision post at a node a vehicle gate hangs on
     // Build a valid plan (the caller charged Economy first). Returns the indices of the new pieces (blueprints with
     // build 0 unless `instant`; a gate placed into a wall: the piece to convert).
     std::vector<uint32_t> commit(const WallPlan& plan, bool instant = true);

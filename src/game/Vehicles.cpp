@@ -371,6 +371,22 @@ bool Vehicles::unload(GameContext& ctx, int id, const std::vector<SoldierId>& wh
     return true;
 }
 
+bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out) {   // TEST HOOK (soak)
+    if (!ctx.nav || !ctx.nav->ready()) return false;
+    if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
+    const VNav& g = vnav_;
+    for (int tries = 0; tries < 200; ++tries) {
+        rng = rng * 1664525u + 1013904223u; const float a = (float)(rng >> 8) / 16777216.f * 6.2831853f;
+        rng = rng * 1664525u + 1013904223u; const float r = 12.f + (float)(rng >> 8) / 16777216.f * (radius - 12.f);
+        const float x = from.x + std::sin(a) * r, z = from.z + std::cos(a) * r;
+        const int i = (int)std::floor((x - g.ox) / g.cell), j = (int)std::floor((z - g.oz) / g.cell);
+        if (i < 2 || j < 2 || i >= g.w - 2 || j >= g.h - 2 || !g.free[(size_t)j * g.w + i]) continue;
+        out = {x, ctx.nav->surface(x, z), z};
+        return true;
+    }
+    return false;
+}
+
 bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
     GameVehicle* v = get(id);
     if (!v || v->phase != VehiclePhase::Ready) return false;
@@ -841,11 +857,19 @@ void Vehicles::tick(GameContext& ctx) {
                 vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
                 std::vector<V3> pth;
                 if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
-                else if (v.reverses >= 8) { v.driving = false; notice("Humvee blocked", true, v.sim.pos); }
+                else if (v.reverses >= 8) { v.driving = false; ++stats_.gaveUp; SDL_Log("vehicles: GAVE UP %d at %.1f %.1f goal %.1f %.1f", v.id, v.sim.pos.x, v.sim.pos.z, v.goal.x, v.goal.z); notice("Humvee blocked", true, v.sim.pos); }
                 if (getenv("TTZ_VDBG")) SDL_Log("vehicles: re-plan at %.1f %.1f -> %s (reverses %d)", v.sim.pos.x, v.sim.pos.z, v.driving ? "driving" : "gave up", v.reverses);
             }
         } else { v.blocked = false; v.blockedFor = 0.f; if (v.sim.speed > 1.f) v.blockCar = ~0u; }
         stats_.driven += dist2D(before, v.sim.pos);
+        // soak: a stuck event = driving for 8 s without 0.5 m of progress (logged once per event)
+        if (v.driving) {
+            if (dist2D(v.sim.pos, v.stuckFrom) > 0.5f) { v.stuckFrom = v.sim.pos; v.stuckT = 0.f; }
+            else if ((v.stuckT += dt) >= 8.f && v.stuckT - dt < 8.f) {
+                ++stats_.stuckEvents;
+                SDL_Log("vehicles: STUCK %d at %.1f %.1f yaw %.2f goal %.1f %.1f (reverses %d, squeeze %.1f)", v.id, v.sim.pos.x, v.sim.pos.z, v.sim.yaw, v.goal.x, v.goal.z, v.reverses, v.squeezeT);
+            }
+        } else { v.stuckT = 0.f; v.stuckFrom = v.sim.pos; }
         v.pos = v.sim.pos; v.yaw = v.sim.yaw;
         v.cur.pos = v.pos; v.cur.yaw = v.yaw; v.cur.heave = v.sim.heave; v.cur.pitch = v.sim.pitch; v.cur.roll = v.sim.roll;
         for (int w = 0; w < 4; ++w) { v.cur.wheelY[w] = v.sim.wheels[w].centerY - v.pos.y; v.cur.spin[w] = v.sim.wheels[w].spin; v.cur.steer[w] = v.sim.wheels[w].steer; }

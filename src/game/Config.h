@@ -102,7 +102,7 @@ struct FortConfig {                  // B2 walls, territory, containers (GAME_DE
     std::array<float, 2> wallHealth = {600.f, 1800.f};
     std::array<float, 2> wallHeight = {1.6f, 2.4f};    // collision height above the ground (approved assets)
     float gatePriceMul = 3.f;        // gate piece price = wall piece price x this (PROPOSED gate)
-    float wideGatePriceMul = 5.f;    // [GATE HOOK] R19 #11 vehicle gate (6 m) price = wall piece price x this (UNAPPROVED)
+    float wideGatePriceMul = 5.f;    // [GATE HOOK] R19 #11 vehicle gate (7 m) price = wall piece price x this (UNAPPROVED)
     float damagePerZombie = 1.0f;    // hp / s per zombie pressing on a piece beyond the threshold
     int pressureThreshold = 3;       // zombies a piece shrugs off (a few stragglers never breach)
     float buildTime = 0.6f;          // s: rise animation (collision is immediate; no construction delay yet)
@@ -123,7 +123,7 @@ struct EngineerConfig {
     float radius = 40.f;             // m around an engineer squad (its post / anchor) where construction can be ordered
     float pieceTime = 6.f;           // engineer-seconds per 4 m wall piece (shorter pieces pro rata, min 30 %); 3 men: 2 s
     float gateTime = 9.f;            // engineer-seconds per gate (new, or converting a wall piece into a gate)
-    float wideGateTime = 14.f;       // [GATE HOOK] R19 #11 engineer-seconds per vehicle gate (6 m) (UNAPPROVED)
+    float wideGateTime = 14.f;       // [GATE HOOK] R19 #11 engineer-seconds per vehicle gate (7 m) (UNAPPROVED)
     float carTime = 24.f;            // engineer-seconds to tow / dismantle one parked car
     int carPrice = 50;               // per car cleared (UNAPPROVED)
     float workRange = 3.2f;          // m from his work spot where an engineer works (crouch / collect loop)
