@@ -98,7 +98,8 @@ public:
     bool canDrop(const GameContext& ctx, V3 p, const char** why) const;
     int airdrop(GameContext& ctx, V3 p, float yaw);            // the caller charged it; returns the vehicle id
     bool board(GameContext& ctx, SquadId squad, int vehicle, std::string& msg);
-    bool unload(GameContext& ctx, int vehicle, std::string& msg);
+    bool unload(GameContext& ctx, int vehicle, std::string& msg);                                   // everyone out
+    bool unload(GameContext& ctx, int vehicle, const std::vector<SoldierId>& who, std::string& msg); // only these (empty: all)
     bool drive(GameContext& ctx, int vehicle, V3 goal);
     void setMode(int vehicle, DriveMode m);
     // GameWorld: a Move for squads that are aboard drives their vehicle instead (true: consumed)
