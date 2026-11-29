@@ -886,7 +886,14 @@ level's pieces and obstacles are taken down first).
   the obstacle stamp through `Fortifications::patchNav` the frame after).
 - *Metrics:* `fort_inside` / `fort_inside_max` (soldiers in a piece now / most at any tick), `fort_stuck`, `fort_pushed`,
   `fort_repaths`, `building fortlane` (the kept door's exit reachable on the NavGrid from outside the whole position,
-  8-connected `walkLine` flood). Test: `tests/game/r18_fort_stuck.txt` -> `docs/review/r18/fort_stuck_L*.png`.
+  8-connected `walkLine` flood), `building fortpockets` (walkable cells beside a piece, at its ground level, on another
+  island than the kept door's: pockets the position cut off). Test: `tests/game/r18_fort_stuck.txt` ->
+  `docs/review/r18/fort_stuck_L*.png`.
+- *Pockets:* a soldier on a walkable pocket beside the pieces that is not the door's island walks onto it (fortNav) and
+  resumes his approach / move. Placement-time prevention (local NavGrid flood per piece, refusing a piece that seals a
+  >= 10-cell group off the edge of the area) exists but is OFF (`TTZ_FORT_POCKET_PREVENT=1`): it fixes the tower's L3
+  lane and the mid-rise pocket but strips the B3a house (L3 28 -> 21 pieces, most of the blast wall refused). Open.
+  Measured at L3 without it: house 2 pocket cells, mid-rise 12, tower fortlane 0 (C's r20 changes moved a car; 127 pieces).
 
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 

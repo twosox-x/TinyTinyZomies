@@ -30,6 +30,7 @@ at 60   bfortify free
 at 65   expect building fortpending == 0
 at 65   expect fort_inside == 0
 at 65   expect building fortlane == 1
+at 65   expect building fortpockets >= 0           # info (R18 #13: pockets beside pieces; prevention is experimental)
 at 65   shot docs/review/r18/fort_stuck_L2.png
 at 66   bfortify free
 at 71   expect building defence == 3
@@ -37,6 +38,7 @@ at 71   expect building fortpending == 0
 at 71   expect fort_inside == 0
 at 71   expect building fortlane == 1
 at 71   expect fort_stuck == 0
+at 71   expect building fortpockets >= 0           # info: 2 cells on this house (a >= 4-cell island south of the porch)
 at 71   shot docs/review/r18/fort_stuck_L3.png
 # ---- in and out through the chicane and the gate (R18 #14: a squad enters whole; the house holds one squad)
 at 72   move 1 -239 452                            # squad 1 steps out of the door and leaves through the gate

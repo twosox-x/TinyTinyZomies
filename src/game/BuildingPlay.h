@@ -97,6 +97,7 @@ public:
     uint32_t fortPushed() const { return fortPushed_; }
     uint32_t fortRepaths() const { return fortRepaths_; }
     bool fortLane(const GameContext& ctx, const Building& B) const;
+    int fortPockets(const GameContext& ctx, const Building& B) const;   // walkable cells beside pieces cut off the way in
 
 private:
     void capture(GameContext& ctx, float dt);

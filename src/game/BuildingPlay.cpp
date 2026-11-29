@@ -438,6 +438,110 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     if (std::getenv("TTZ_FORT_DEBUG"))
         std::printf("fort survey: w %.1f d %.1f kept side %d s %.1f | open %d%d%d%d kerb %.1f %.1f %.1f %.1f\n", B.w, B.d, keptK, keptS,
                     sd[0].open, sd[1].open, sd[2].open, sd[3].open, sd[0].kerb, sd[1].kerb, sd[2].kerb, sd[3].kerb);
+    // r18 #13: no piece may seal a walkable pocket off the way in. Local copy of the NavGrid around the lot: `base` = cells
+    // of the kept door's island (+ cells under this building's previous level, which comes down), `blk` = cells the new
+    // pieces touch (stamped like CityVehicles::stampObstacle: every cell a half-cell sample of the box falls in). A piece
+    // is refused (the run moves on / tries shorter) when, with it, a 4-connected group of >= 4 base cells (the NavGrid
+    // keeps such groups, the door's included) is no longer reachable from the edge of the local area.
+    int pocketRejects = 0;
+    struct Local { int i0 = 0, j0 = 0, W = 0, H = 0, si = -1, sj = -1; std::vector<uint8_t> base, blk, under; std::vector<float> h; } lc;
+    // EXPERIMENTAL, off by default (TTZ_FORT_POCKET_PREVENT=1): on the B3a house it refuses most of the lawn / porch
+    // pieces (L3 32 -> 20 pieces, the blast wall gone), see the R18 report; the walk-out in fortNav is the live net.
+    static const bool kPreventPockets = std::getenv("TTZ_FORT_POCKET_PREVENT") != nullptr;
+    if (kPreventPockets && ctx.nav && ctx.nav->ready()) {
+        const NavGrid& N = *ctx.nav;
+        V3 st;
+        if (laneStart(ctx, B, st)) {
+            const uint32_t di = N.island(st.x, st.z);
+            const V3 c = B.centre();
+            const float R = 0.5f * std::hypot(B.w, B.d) + 16.f, cell = N.cell();
+            lc.i0 = std::max(0, (int)std::floor((c.x - R - N.originX()) / cell)); lc.j0 = std::max(0, (int)std::floor((c.z - R - N.originZ()) / cell));
+            const int i1 = std::min(N.width() - 1, (int)std::floor((c.x + R - N.originX()) / cell)), j1 = std::min(N.height() - 1, (int)std::floor((c.z + R - N.originZ()) / cell));
+            lc.W = i1 - lc.i0 + 1; lc.H = j1 - lc.j0 + 1;
+            if (lc.W > 2 && lc.H > 2) {
+                lc.base.assign((size_t)lc.W * lc.H, 0); lc.blk.assign(lc.base.size(), 0);
+                std::vector<uint8_t>& under = lc.under;
+                under.assign(lc.base.size(), 0);
+                lc.h.assign(lc.base.size(), 0.f);
+                auto stampL = [&](const Box& b, std::vector<uint8_t>& g) {
+                    const float step = 0.5f * cell;
+                    const int nu = std::max(1, (int)std::ceil(2.f * b.hx / step)), nv = std::max(1, (int)std::ceil(2.f * b.hz / step));
+                    for (int a = 0; a <= nu; ++a)
+                        for (int q = 0; q <= nv; ++q) {
+                            const float u = -b.hx + 2.f * b.hx * (float)a / (float)nu, v = -b.hz + 2.f * b.hz * (float)q / (float)nv;
+                            const int ci = (int)std::floor((b.cx + u * b.c + v * b.s - N.originX()) / cell) - lc.i0, cj = (int)std::floor((b.cz - u * b.s + v * b.c - N.originZ()) / cell) - lc.j0;
+                            if (ci >= 0 && cj >= 0 && ci < lc.W && cj < lc.H) g[(size_t)cj * lc.W + ci] = 1;
+                        }
+                };
+                for (const Building::FortPiece& q : old) if (q.obstacle != ~0u && q.obstacle != kToStamp) stampL(boxOf(q), under);
+                for (int j = 0; j < lc.H; ++j)
+                    for (int i = 0; i < lc.W; ++i) {
+                        const float x = N.originX() + (lc.i0 + i + 0.5f) * cell, z = N.originZ() + (lc.j0 + j + 0.5f) * cell;
+                        // building footprints are not places (the NavGrid may see a floor there: soldiers enter by the door clip)
+                        lc.base[(size_t)j * lc.W + i] = ((N.walkable(x, z) && N.island(x, z) == di) || under[(size_t)j * lc.W + i]) && !B.contains(x, z) && !inNeighbour(x, z) ? 1 : 0;
+                        lc.h[(size_t)j * lc.W + i] = N.surface(x, z);
+                    }
+                lc.si = (int)std::floor((st.x - N.originX()) / cell) - lc.i0; lc.sj = (int)std::floor((st.z - N.originZ()) / cell) - lc.j0;
+                if (lc.si < 0 || lc.sj < 0 || lc.si >= lc.W || lc.sj >= lc.H) lc.si = -1;
+            }
+        }
+    }
+    // pocket cells (in groups >= kPocketMin) with `extra` also blocked. Smaller nooks (a corner position against the
+    // facade) are left to fortNav's walk-out: refusing every 4-cell nook strips most of a house's position.
+    constexpr int kPocketMin = 10;
+    auto pocketCells = [&](const std::vector<uint8_t>& extra) {
+        const size_t n = lc.base.size();
+        std::vector<uint8_t> seen(n, 0);
+        std::vector<uint32_t> q;
+        auto open = [&](size_t k) { return lc.base[k] && !lc.blk[k] && !extra[k]; };
+        auto push = [&](int i, int j) { const size_t k = (size_t)j * lc.W + i; if (!seen[k] && open(k)) { seen[k] = 1; q.push_back((uint32_t)k); } };
+        // a step between base cells only where the NavGrid has one (|dh| <= 0.5 m; cells under the old level: any)
+        auto step = [&](int i, int j, int a, int b) {
+            const size_t k0 = (size_t)j * lc.W + i, k1 = (size_t)b * lc.W + a;
+            if (lc.under[k0] || lc.under[k1] || std::fabs(lc.h[k0] - lc.h[k1]) <= 0.5f) push(a, b);
+        };
+        for (int i = 0; i < lc.W; ++i) { push(i, 0); push(i, lc.H - 1); }   // from the edge: the door's own group too must stay connected
+        for (int j = 0; j < lc.H; ++j) { push(0, j); push(lc.W - 1, j); }
+        const int d4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (size_t h = 0; h < q.size(); ++h) {
+            const int i = (int)(q[h] % lc.W), j = (int)(q[h] / lc.W);
+            for (auto& d : d4) { const int a = i + d[0], b = j + d[1]; if (a >= 0 && b >= 0 && a < lc.W && b < lc.H) step(i, j, a, b); }
+        }
+        int pockets = 0;   // the rest, grouped
+        for (size_t k0 = 0; k0 < n; ++k0) {
+            if (seen[k0] || !open(k0)) continue;
+            q.assign(1, (uint32_t)k0); seen[k0] = 1;
+            for (size_t h = 0; h < q.size(); ++h) {
+                const int i = (int)(q[h] % lc.W), j = (int)(q[h] / lc.W);
+                for (auto& d : d4) { const int a = i + d[0], b = j + d[1]; if (a >= 0 && b >= 0 && a < lc.W && b < lc.H) step(i, j, a, b); }
+            }
+            if (q.size() >= (size_t)kPocketMin) pockets += (int)q.size();
+        }
+        return pockets;
+    };
+    int pocketsNow = -1;
+    // true: the piece may go (and its cells are marked); false: it would seal a pocket
+    auto pocketOk = [&](const Building::FortPiece& p) {
+        if (lc.si < 0) return true;
+        if (pocketsNow < 0) pocketsNow = pocketCells(std::vector<uint8_t>(lc.base.size(), 0));
+        std::vector<uint8_t> extra(lc.base.size(), 0);
+        const Box b = boxOf(p);
+        {
+            const float cell = ctx.nav->cell(), step = 0.5f * cell;
+            const int nu = std::max(1, (int)std::ceil(2.f * b.hx / step)), nv = std::max(1, (int)std::ceil(2.f * b.hz / step));
+            for (int a = 0; a <= nu; ++a)
+                for (int q = 0; q <= nv; ++q) {
+                    const float u = -b.hx + 2.f * b.hx * (float)a / (float)nu, v = -b.hz + 2.f * b.hz * (float)q / (float)nv;
+                    const int ci = (int)std::floor((b.cx + u * b.c + v * b.s - ctx.nav->originX()) / cell) - lc.i0, cj = (int)std::floor((b.cz - u * b.s + v * b.c - ctx.nav->originZ()) / cell) - lc.j0;
+                    if (ci >= 0 && cj >= 0 && ci < lc.W && cj < lc.H) extra[(size_t)cj * lc.W + ci] = 1;
+                }
+        }
+        const int pk = pocketCells(extra);
+        if (pk > pocketsNow) { ++pocketRejects; return false; }
+        for (size_t k = 0; k < extra.size(); ++k) lc.blk[k] |= extra[k];
+        pocketsNow = pk;
+        return true;
+    };
     // one sandbag segment: back (defender) face centred on `c`, enemy face towards f, n x 0.3 m long
     int lastWhy = -1;
     auto seg = [&](V3 c, float fx, float fz, int n, bool hi, bool dry) {
@@ -463,6 +567,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         for (int q = 0; q < 7; ++q) if (why[q] != before[q]) lastWhy = q;
         if (std::getenv("TTZ_FORT_DEBUG2")) { float pu, pv; B.toLocal(c.x, c.z, pu, pv); std::printf("  seg u %.2f v %.2f n %d f %.2f %.2f -> %d\n", pu, pv, n, fx, fz, ok ? -1 : lastWhy); }
         if (!ok || dry) return ok;
+        if (!pocketOk(p)) { lastWhy = 7; return false; }
         p.obstacle = kToStamp;
         B.fortPieces.push_back(p);
         return true;
@@ -507,7 +612,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             y = std::min(y, bakedTop ? bakedTop(gx, gz) : ground(gx, gz, B.y0));
         }
         p.pos = {x, y, z};
-        if (!clear(p)) return false;
+        if (!clear(p) || !pocketOk(p)) return false;
         p.obstacle = kToStamp;
         B.fortPieces.push_back(p);
         return true;
@@ -648,6 +753,13 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     if (std::getenv("TTZ_FORT_DEBUG"))
         std::printf("fort L%d: %zu pieces; rejected nav %d building %d doorway %d furniture %d piece %d car %d top %d\n", (int)B.defence, B.fortPieces.size(),
                     why[0], why[1], why[2], why[3], why[4], why[5], why[6]);
+    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort L%d: %d pieces refused (would seal a pocket off the way in)\n", (int)B.defence, pocketRejects);
+    if (std::getenv("TTZ_FORT_POCKET") && lc.si >= 0) {   // debug: the local model (# piece cells, . base, o door cell)
+        for (int j = lc.H - 1; j >= 0; --j) {
+            for (int i = 0; i < lc.W; ++i) { const size_t k = (size_t)j * lc.W + i; std::putchar(i == lc.si && j == lc.sj ? 'o' : lc.blk[k] ? '#' : lc.base[k] ? '.' : ' '); }
+            std::putchar('\n');
+        }
+    }
     // r18 #13: never stamped over a soldier. Soldiers standing in the new footprint (+0.25 m) step aside to the nearest
     // free walkable spot first (the old level stays up meanwhile); after kFortWait s it is stamped anyway (fortNav walks
     // anyone still inside out). Soldiers in the building / at a window / passing through to a goal outside wait.
@@ -1052,6 +1164,41 @@ int BuildingPlay::fortStuck(const GameContext& ctx) const {
     int n = 0;
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
         if (P.used[i] && P.alive(i) && !postedIn(P.post[i]) && !ctx.nav->walkable(P.pos[i].x, P.pos[i].z) && inPiece(P.pos[i], 0.8f, nullptr, false)) ++n;
+    return n;
+}
+
+// Walkable NavGrid cells right beside a stamped piece (centre within 0.8 m of its box) at the piece's ground level
+// (+-0.4 m) that are not on the kept door's island: pockets the position cut off (0 expected; tests).
+int BuildingPlay::fortPockets(const GameContext& ctx, const Building& B) const {
+    if (!ctx.nav || !ctx.nav->ready()) return 0;
+    const NavGrid& N = *ctx.nav;
+    V3 s;
+    if (!laneStart(ctx, B, s)) return 0;
+    const uint32_t di = N.island(s.x, s.z);
+    const float cell = N.cell();
+    std::vector<uint32_t> cells;
+    for (const Building::FortPiece& p : B.fortPieces) {
+        if (p.obstacle == ~0u || p.obstacle == kToStamp) continue;
+        const FBox b = fortBox(p);
+        const float r = std::max(b.hx, b.hz) + 1.f;
+        for (float z = b.cz - r; z <= b.cz + r; z += cell)
+            for (float x = b.cx - r; x <= b.cx + r; x += cell) {
+                const int i = (int)std::floor((x - N.originX()) / cell), j = (int)std::floor((z - N.originZ()) / cell);
+                if (i < 0 || j < 0 || i >= N.width() || j >= N.height()) continue;
+                const float cx = N.originX() + (i + 0.5f) * cell, cz = N.originZ() + (j + 0.5f) * cell;
+                if (!inFBox(b, cx, cz, 0.8f) || inFBox(b, cx, cz, 0.f) || !N.walkable(cx, cz) || N.island(cx, cz) == di || B.contains(cx, cz)) continue;
+                bool inB = false;   // building footprints are not places (soldiers enter by the door clip)
+                for (const Building& o : reg_.all()) if (std::fabs(o.centre().x - cx) < 40.f && std::fabs(o.centre().z - cz) < 40.f && o.contains(cx, cz)) { inB = true; break; }
+                if (inB) continue;
+                if (std::fabs(N.surface(cx, cz) - p.pos.y) > 0.4f) continue;
+                cells.push_back((uint32_t)j * (uint32_t)N.width() + (uint32_t)i);
+            }
+    }
+    std::sort(cells.begin(), cells.end());
+    const int n = (int)(std::unique(cells.begin(), cells.end()) - cells.begin());
+    if (n && std::getenv("TTZ_FORT_DEBUG"))
+        for (int k = 0; k < n; ++k) std::printf("fort pocket cell %.2f %.2f island %u\n", N.originX() + (cells[k] % N.width() + 0.5f) * cell, N.originZ() + (cells[k] / N.width() + 0.5f) * cell,
+                                                N.island(N.originX() + (cells[k] % N.width() + 0.5f) * cell, N.originZ() + (cells[k] / N.width() + 0.5f) * cell));
     return n;
 }
 
