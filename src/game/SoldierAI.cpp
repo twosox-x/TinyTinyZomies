@@ -1592,13 +1592,15 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
                 if (!P.valid(m) || !P.alive(m.index) || !onFoot(P, m.index)) continue;
                 const SoldierState st = P.state[m.index];
                 if (st != SoldierState::Idle && st != SoldierState::Engaging) continue;
-                if (towerCrew(P, m.index)) continue;   // pinned on the deck: cannot walk to the crate
+                if (towerCrew(P, m.index) && P.post[m.index] != POST_FIRING) continue;   // still on the ladder
                 const int t = threats_[m.index] * 4 + (st == SoldierState::Engaging ? 1 : 0);
                 if (t < bestT) { bestT = t; best = (int)m.index; }
             }
             if (best < 0) continue;
             const uint32_t r = (uint32_t)best;
-            const SupplyId sp = sup.findNearest(ctx, P.pos[r], ammoOf(P.cls[r]), cfg.soldier[(int)P.cls[r]].resupplySearchRadius);
+            V3 from = P.pos[r];   // tower crew: searched from the ground at the tower (the deck is no nav level)
+            if (towerCrew(P, r) && ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(V3{from.x, 0.f, from.z}, 4.f, o)) from = o; }
+            const SupplyId sp = sup.findNearest(ctx, from, ammoOf(P.cls[r]), cfg.soldier[(int)P.cls[r]].resupplySearchRadius);
             if (!sp.valid()) continue;   // nothing reachable: members fall back to their own (critical) trips
             s.runner = P.idOf(r);
             P.runner[r] = 1;
@@ -1606,18 +1608,22 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
             P.resume[r] = SoldierState::Idle;
             P.setState(r, SoldierState::Idle);
             P.retry[r] = 0.f;
-            tryResupply(ctx, sup, r);
+            if (P.post[r] == POST_NONE) tryResupply(ctx, sup, r);   // owner r18 #10: on a tower deck Structures takes him down the ladder first
             continue;
         }
         const uint32_t r = s.runner.index;
-        if (P.runner[r] == 1 && P.state[r] == SoldierState::Idle && P.retry[r] <= 0.f && P.carry[r] == 0) tryResupply(ctx, sup, r);
-        if (P.runner[r] != 2 || P.deliverTo[r].valid() || P.state[r] != SoldierState::Idle) continue;
+        if (P.runner[r] == 1 && P.state[r] == SoldierState::Idle && P.retry[r] <= 0.f && P.carry[r] == 0 && P.post[r] == POST_NONE) tryResupply(ctx, sup, r);
+        // a tower runner hands out on the deck (back up the ladder first: Structures), fighting or not, in place
+        const bool deck = towerCrew(P, r);
+        if (deck && P.post[r] != POST_FIRING) continue;
+        if (P.runner[r] != 2 || P.deliverTo[r].valid() || (P.state[r] != SoldierState::Idle && !(deck && P.state[r] == SoldierState::Engaging))) continue;
         // handing out: the nearest squad mate missing at least half a magazine
         const int mag = cfg.weapon[(int)P.cls[r]].magazine;
         int best = -1;
         float bd = 1e9f;
         for (const SoldierId& m : s.members) {
             if (m.index == r || !P.valid(m) || !P.alive(m.index) || P.cls[m.index] != P.cls[r]) continue;
+            if (deck && (P.building[m.index] != P.building[r] || P.post[m.index] != POST_FIRING)) continue;   // his tower mates only
             const int need = P.fullLoad(m.index, cfg) - P.mag[m.index] - P.reserve[m.index];
             if (need < mag / 2) continue;
             const float d = dist2D(P.pos[r], P.pos[m.index]);
@@ -1625,6 +1631,7 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
         }
         if (best < 0 || P.carry[r] <= 0) { P.runner[r] = 0; s.runner = {}; continue; }   // done (leftover stays with him)
         P.deliverTo[r] = P.idOf((uint32_t)best);
+        if (deck) { P.target[r].active = false; P.vel[r] = {}; P.setState(r, SoldierState::Collecting); continue; }   // a step away on the deck
         P.setState(r, SoldierState::Moving);
         P.phase[r] |= PH_RETURNING;
         startPath(ctx, r, P.pos[(uint32_t)best]);

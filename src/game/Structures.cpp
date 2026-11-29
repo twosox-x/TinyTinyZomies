@@ -255,7 +255,7 @@ bool Structures::occupy(GameContext& ctx, SquadId squad, int t, std::string& msg
     SoldierPool& P = *ctx.soldiers;
     const StructureConfig& S = ctx.cfg->structures;
     const int cap = std::clamp(S.towerCapacity, 1, 6);
-    if (tower_.size() < P.capacity()) { tower_.resize(P.capacity(), -1); slot_.resize(P.capacity(), -1); phase_.resize(P.capacity(), 0); t_.resize(P.capacity(), 0.f); serial_.resize(P.capacity(), 0u); from_.resize(P.capacity()); }
+    if (tower_.size() < P.capacity()) { tower_.resize(P.capacity(), -1); slot_.resize(P.capacity(), -1); phase_.resize(P.capacity(), 0); t_.resize(P.capacity(), 0.f); serial_.resize(P.capacity(), 0u); from_.resize(P.capacity()); away_.resize(P.capacity(), 0); }
     // snipers first, then the others in squad order
     std::vector<uint32_t> cand;
     for (int pass = 0; pass < 2; ++pass)
@@ -291,7 +291,7 @@ void Structures::release(GameContext& ctx, uint32_t i) {
     if ((size_t)t < list_.size()) {
         Structure& T = list_[(size_t)t];
         for (SoldierId& o : T.occ) if (o == P.idOf(i)) o = {};
-        if (phase_[i] >= 2 && ctx.cfg) {   // down the ladder (instant, PROPOSED), standing at its foot
+        if ((phase_[i] == 2 || phase_[i] == 3) && ctx.cfg) {   // down the ladder (instant, PROPOSED), standing at its foot
             V3 g = ladderFoot(t, ctx.cfg->structures);
             if (ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(g, 3.f, o)) g = o; g.y = ctx.nav->surface(g.x, g.z); }
             P.pos[i] = g; P.vel[i] = {};
@@ -300,7 +300,7 @@ void Structures::release(GameContext& ctx, uint32_t i) {
     }
     if (P.post[i] == POST_FIRING || P.post[i] == POST_ENTERING) P.post[i] = POST_NONE;
     P.building[i] = ~0u;
-    tower_[i] = -1; slot_[i] = -1; phase_[i] = 0;
+    tower_[i] = -1; slot_[i] = -1; phase_[i] = 0; away_[i] = 0;
     ++stats_.released;
 }
 
@@ -392,6 +392,26 @@ void Structures::tick(GameContext& ctx) {
             const Structure& T = list_[(size_t)t];
             if (!T.solid()) { release(ctx, i); continue; }
             const V3 foot = ladderFoot(t, S), post = postPos(t, slot_[i], S);
+            // no zombie within safeDescent of him (the deck is safe: climbing down into the heap at the base is death)
+            auto safeBelow = [&]() {
+                float nearest = 1e9f;
+                const uint32_t id = P.idOf(i).packed();
+                if (ctx.horde)
+                    for (const SoldierContact& c : ctx.horde->contacts())
+                        if (c.packedId == id) {   // nearPos: exact nearest zombies at any height; nearby: coarse count within 8 m
+                            nearest = c.nearby > 0 ? 0.f : 1e9f;
+                            for (uint32_t q = 0; q < c.nNear; ++q) nearest = std::min(nearest, std::hypot(c.nearPos[q].x - P.pos[i].x, c.nearPos[q].z - P.pos[i].z));
+                            return nearest > S.safeDescent;
+                        }
+                return false;
+            };
+            if (phase_[i] == 4) {   // owner r18 #10: the squad's ammo runner, down at the crate; his post is kept for him
+                if (P.state[i] == SoldierState::Idle && P.runner[i] != 1) {   // loaded (2) or done / gave up (0): back up
+                    phase_[i] = 1;
+                    if (d2D(P.pos[i], foot) >= 3.0f) walkTo(ctx, i, foot);
+                }
+                continue;
+            }
             if (phase_[i] == 1) {
                 const float d = d2D(P.pos[i], foot);
                 const SoldierState st = P.state[i];
@@ -421,26 +441,31 @@ void Structures::tick(GameContext& ctx) {
                     P.postOut[i] = {};
                     P.home[i] = post; P.homeYaw[i] = T.yaw;
                     ++stats_.climbed;
+                    if (away_[i]) { away_[i] = 0; ++stats_.runnerReturns; }
                 }
                 continue;
             }
             // posted: pinned on the deck (SoldierAI holds POST_FIRING soldiers; they fire over the parapet)
             P.pos[i] = post; P.vel[i] = {};
             P.home[i] = post;
-            if (P.mag[i] + P.reserve[i] <= 0) {   // out of ammo: climbs down to resupply, but only when no zombie is close
-                float nearest = 1e9f;                // (the deck is safe: climbing down into the heap at the base is death)
-                const uint32_t id = P.idOf(i).packed();
-                bool seen = false;
-                if (ctx.horde)
-                    for (const SoldierContact& c : ctx.horde->contacts())
-                        if (c.packedId == id) {   // nearPos: exact nearest zombies at any height; nearby: coarse count within 8 m
-                            seen = true;
-                            nearest = c.nearby > 0 ? 0.f : 1e9f;
-                            for (uint32_t q = 0; q < c.nNear; ++q) nearest = std::min(nearest, std::hypot(c.nearPos[q].x - P.pos[i].x, c.nearPos[q].z - P.pos[i].z));
-                            break;
-                        }
-                if (seen && nearest > S.safeDescent) release(ctx, i);
+            // owner r18 #10: picked as the squad's ammo runner (SoldierAI::ammoRunners): down the ladder (instant, like
+            // release) to fetch for himself and his tower mates, the post kept; the others hold the deck
+            if (P.runner[i] == 1 && P.carry[i] == 0 && P.state[i] != SoldierState::Collecting && safeBelow()) {
+                V3 g = foot;
+                if (ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(g, 3.f, o)) g = o; g.y = ctx.nav->surface(g.x, g.z); }
+                P.pos[i] = g; P.vel[i] = {}; P.home[i] = g;
+                P.post[i] = POST_NONE;
+                P.target[i].active = false;
+                P.setState(i, SoldierState::Idle);
+                phase_[i] = 4; away_[i] = 1;
+                ++stats_.runnerTrips;
+                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::TowerClimb, P.pos[i], 1.f});   // [SOUND HOOK]
+                continue;
             }
+            // out of ammo: climbs down to resupply, unless a squad mate is already fetching for the deck (r18 #10)
+            const Squad* sq = ctx.squads ? ctx.squads->get(P.squad[i]) : nullptr;
+            const bool fetching = sq && sq->runner.valid() && P.valid(sq->runner) && towerOf(sq->runner.index) == t;
+            if (P.mag[i] + P.reserve[i] <= 0 && !fetching && safeBelow()) release(ctx, i);
         }
     }
     // ---- tower pressure (zombies at the base, latest contacts of the proxies)

@@ -142,6 +142,8 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "rising") { out = (double)w.reanimation().rising(); return true; }
     if (m == "stay_dead") { out = (double)w.reanimation().stayDead(); return true; }
     if (m == "dropped_weapons") { out = (double)w.reanimation().weapons().size(); return true; }
+    if (m == "tower_runs") { out = (double)w.structures().stats().runnerTrips; return true; }       // r18 #10: tower ammo runner down the ladder
+    if (m == "tower_returns") { out = (double)w.structures().stats().runnerReturns; return true; }  // ... and back up to his post
     if (m == "handed_over") { out = (double)w.combat().roundsHandedOver(); return true; }
     if (m == "collected") { out = (double)w.combat().roundsCollected(); return true; }
     if (m == "damage") { out = w.combat().damageTaken(); return true; }

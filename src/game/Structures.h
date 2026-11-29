@@ -112,7 +112,7 @@ public:
     void takeNotices(std::vector<StructureNotice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
     struct Area { V3 pos; int generators = 0; float strength = 0.f, radius = 0.f; };
     const std::vector<Area>& noiseAreas() const { return areas_; }   // last pulse (tests / HUD)
-    struct Stats { uint32_t placed[4] = {0, 0, 0, 0}, built[4] = {0, 0, 0, 0}, towersDestroyed = 0, climbed = 0, released = 0, fell = 0; double fuelBurned = 0, fuelIn = 0; };
+    struct Stats { uint32_t placed[4] = {0, 0, 0, 0}, built[4] = {0, 0, 0, 0}, towersDestroyed = 0, climbed = 0, released = 0, fell = 0, runnerTrips = 0, runnerReturns = 0; double fuelBurned = 0, fuelIn = 0; };
     const Stats& stats() const { return stats_; }
     bool onTower(uint32_t soldier) const { return soldier < phase_.size() && phase_[soldier] == 3; }
     int towerOf(uint32_t soldier) const { return soldier < tower_.size() ? tower_[soldier] : -1; }
@@ -128,12 +128,14 @@ private:
     std::vector<StructureNotice> notices_;
     std::vector<Area> areas_;
     float noiseT_ = 0.f;
-    // per soldier slot: tower (-1), phase (0 none, 1 to the ladder, 2 climbing, 3 posted), post slot, timer, order serial
+    // per soldier slot: tower (-1), phase (0 none, 1 to the ladder, 2 climbing, 3 posted, 4 ammo runner down at the crate:
+    // post kept, owner r18 #10), post slot, timer, order serial, away_ (a runner trip under way: counts his return)
     std::vector<int> tower_, slot_;
     std::vector<uint8_t> phase_;
     std::vector<float> t_;
     std::vector<uint32_t> serial_;
     std::vector<V3> from_;
+    std::vector<uint8_t> away_;
     Stats stats_;
 };
 
