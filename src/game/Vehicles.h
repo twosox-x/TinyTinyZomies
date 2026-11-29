@@ -36,7 +36,7 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float doorTime = 0.5f;             // s a door takes to swing
     float boardStep = 0.6f;            // s between two soldiers climbing in through the same door
     float ramMinSpeed = 2.f;           // m/s: Fast mode rams parked cars above this (Quiet never rams, it stops)
-    float ramDamageBase = 6.f, ramDamagePerV2 = 1.2f;  // Humvee hp lost per ram: base + k v^2 (impact energy)
+    float ramDamageBase = 6.f, ramDamagePerV2 = 0.35f; // Humvee hp lost per ram: base + k v^2 (R19 soak: 10 m/s ~41 hp, was 126)
     float carDamageBase = 10.f, carDamagePerV2 = 0.6f; // parked car health (100) lost per ram: dented at speed, burns on a 2nd hit
     float ramKeepSpeed = 0.7f;         // fraction of speed kept through a ram
     float ramGrace = 1.5f;             // s: plough on through the car just rammed while it is pushed away

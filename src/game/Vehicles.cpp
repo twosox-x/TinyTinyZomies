@@ -382,6 +382,8 @@ bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_
         const int i = (int)std::floor((x - g.ox) / g.cell), j = (int)std::floor((z - g.oz) / g.cell);
         if (i < 2 || j < 2 || i >= g.w - 2 || j >= g.h - 2 || !g.free[(size_t)j * g.w + i]) continue;
         out = {x, ctx.nav->surface(x, z), z};
+        std::vector<V3> pth;
+        if (!planPath(ctx, from, out, pth, false) || pth.empty()) continue;   // cut off: another one
         return true;
     }
     return false;
@@ -816,9 +818,10 @@ void Vehicles::tick(GameContext& ctx) {
             const uint32_t car = carAt(hit.x, hit.z);
             const float dir = (v.reverseT > 0.f || v.sim.speed < 0.f) ? -1.f : 1.f;
             if (car != ~0u && ramCar(car, dir * std::sin(v.sim.yaw), dir * std::cos(v.sim.yaw), 2.5f, 4.f, v.sim.pos)) {
+                const bool again = car == v.lastRamCar && v.sinceRam < 2.f;   // pushing the same car: one scrape per 2 s
                 v.lastRamCar = car; v.sinceRam = 0.f; ++stats_.rams; v.blockedFor = 0.f;
-                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, 0.6f});
-                damage(ctx, v, 2.f, "rammed too many cars");
+                if (ctx.events && !again) ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, 0.6f});
+                if (!again) damage(ctx, v, 1.f, "rammed too many cars");
                 free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw);
             }
         }
