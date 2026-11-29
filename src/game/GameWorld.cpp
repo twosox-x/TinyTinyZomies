@@ -118,6 +118,30 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     };
     combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
     ai_.igniteCar = igniteCar;
+    // r17: engineers repair damaged Humvees (EngineerAI external jobs, owner 3)
+    engineers_.vehicleJobs = [this](const GameContext&, std::vector<EngineerAI::ExternalJob>& out) {
+        const VehicleConfig& C = vehicles_.cfg;
+        for (const GameVehicle& v : vehicles_.all()) {
+            if (v.phase != VehiclePhase::Ready || v.hp <= 0.f || v.hp >= C.hp || v.driving) continue;
+            const bool ordered = engineers_.vehicleOrdered(v.id);
+            if (!ordered && !engineers_.vehicleInRepair(v.id) && v.hp >= 0.9f * C.hp) continue;   // below 90 %, then kept until full
+            EngineerAI::ExternalJob j;
+            j.owner = 3; j.id = (uint32_t)v.id; j.repair = true; j.anim = 3;
+            j.box.cx = v.pos.x; j.box.cz = v.pos.z; j.box.hx = 0.5f * vehicles_.def.width; j.box.hz = 0.5f * vehicles_.def.length; j.box.yaw = v.yaw;
+            j.box.top = vehicles_.def.height;
+            j.progress = std::clamp(v.hp / C.hp, 0.f, 0.999f);
+            j.time = std::max(1.f, C.repairTime);
+            j.urgency = 1.f - j.progress;
+            out.push_back(j);
+        }
+    };
+    engineers_.vehicleWork = [this](GameContext&, const EngineerAI::ExternalJob& j, float add) {
+        GameVehicle* v = vehicles_.get((int)j.id);
+        if (!v || v->phase != VehiclePhase::Ready || v->hp <= 0.f) return 1.f;
+        const float mx = vehicles_.cfg.hp;
+        v->hp = std::min(mx, v->hp + add * mx);
+        return v->hp >= mx ? 1.f : v->hp / mx;
+    };
     flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
@@ -199,6 +223,15 @@ void GameWorld::applyCommands(AppState& app) {
     for (const Command& c : applying_) {
         switch (c.type) {
         case CommandType::Select: ui_.selection().squads = c.squads; break;
+        case CommandType::RepairVehicle: {   // r17: engineers repair the Humvee at pos (player job)
+            const int vid = vehicles_.at(c.pos.x, c.pos.z, 2.f);
+            GameVehicle* v = vid >= 0 ? vehicles_.get(vid) : nullptr;
+            const char* why = nullptr;
+            if (!v || v->phase != VehiclePhase::Ready) ui_.notify("No vehicle there", true, ctx_.time);
+            else if (v->hp >= vehicles_.cfg.hp) ui_.notify("The vehicle is not damaged", false, ctx_.time);
+            else if (!engineers_.orderVehicleRepair(ctx_, v->id, v->pos, &why)) ui_.notify(std::string("Repair: ") + (why ? why : "refused"), true, ctx_.time);
+            break;
+        }
         case CommandType::ShootCar:     // owner r16 #15: right-click a car -> "Shoot to destroy" / "Take fuel"
         case CommandType::TakeFuel: {
             const uint32_t v = app.vehicles.parkedAt(c.pos.x, c.pos.z, 3.f);

@@ -82,6 +82,16 @@ public:
     std::function<void(const GameContext&, std::vector<ExternalJob>&)> externalJobs;
     std::function<float(GameContext&, const ExternalJob&, float add, uint32_t engineer)> externalWork;
     std::function<bool(uint32_t)> busy;
+    // r17 Humvee repair (owner 4): vehicleJobs appends one job per damaged vehicle (owner 3, id = vehicle id, progress =
+    // hp fraction; repair = autonomous unless the player ordered it), vehicleWork adds `add` of the full bar and returns
+    // the new hp fraction. GameWorld wires both to Vehicles.
+    std::function<void(const GameContext&, std::vector<ExternalJob>&)> vehicleJobs;
+    std::function<float(GameContext&, const ExternalJob&, float add)> vehicleWork;
+    bool orderVehicleRepair(const GameContext& ctx, int vehicle, V3 pos, const char** why);   // player order (radius)
+    bool vehicleOrdered(int vehicle) const;
+    bool vehicleInRepair(int vehicle) const;   // started (ordered or autonomous): kept as a job until full
+    void clearVehicleOrder(int vehicle);
+    uint64_t vehicleRepairs() const { return vehicleRepairs_; }   // vehicles repaired to full
     struct Job {
         JobKind kind = JobKind::Piece;
         uint32_t index = 0;                        // piece index / car order index
@@ -126,7 +136,8 @@ private:
     std::vector<uint64_t> autoJob_;               // per squad slot: current autonomous job (kind << 32 | index), ~0 none
     std::vector<float> resealT_;                  // per squad slot: s until the next autonomous re-seal
     std::vector<uint32_t> repairing_;             // wall pieces repaired last tick (kept as jobs until full)
-    uint64_t repairs_ = 0, reseals_ = 0, coverTicks_ = 0;
+    uint64_t repairs_ = 0, reseals_ = 0, coverTicks_ = 0, vehicleRepairs_ = 0;
+    std::vector<int> vehicleOrders_, vehicleRepairing_;               // vehicle ids the player ordered repaired (player jobs until full)
     float repairedHp_ = 0.f;
     std::vector<Job> jobs_;
     std::vector<ExternalJob> ext_;               // 14e: this tick's external jobs (JobKind::External index)

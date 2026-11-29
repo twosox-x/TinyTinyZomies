@@ -343,6 +343,11 @@ void EngineerAI::tick(GameContext& ctx) {
     for (Job& j : jobs_) if (j.kind == JobKind::GateConvert) j.progress = gateProgress_(j.index);
     ext_.clear();   // 14e external jobs (Structures / FuelLogistics), after the walls
     if (externalJobs) externalJobs(ctx, ext_);
+    if (vehicleJobs) {   // r17: damaged Humvees (owner 3); player-ordered ones are player jobs, the rest autonomous repairs
+        const size_t v0 = ext_.size();
+        vehicleJobs(ctx, ext_);
+        for (size_t k = v0; k < ext_.size(); ++k) if (vehicleOrdered((int)ext_[k].id)) ext_[k].repair = false;
+    }
     for (uint32_t k = 0; k < ext_.size(); ++k) {
         Job j;
         j.kind = JobKind::External; j.index = k; j.box = ext_[k].box; j.progress = ext_[k].progress; j.time = std::max(0.5f, ext_[k].time);
@@ -467,7 +472,8 @@ void EngineerAI::tick(GameContext& ctx) {
         if (pick >= 0 && status_[si].empty()) {
             const Job& j = jobs_[(size_t)pick];
             const char* what = j.kind == JobKind::Repair ? (ctx.walls && ctx.walls->pieces()[j.index].gate ? "auto: repairing gate" : "auto: repairing wall")
-                             : j.kind == JobKind::External ? (ext_[j.index].repair ? "auto: repairing structure" : ext_[j.index].owner == 2 ? "siphoning fuel" : "building structure")
+                             : j.kind == JobKind::External ? (ext_[j.index].owner == 3 ? (ext_[j.index].repair ? "auto: repairing vehicle" : "repairing vehicle")
+                                                              : ext_[j.index].repair ? "auto: repairing structure" : ext_[j.index].owner == 2 ? "siphoning fuel" : "building structure")
                              : j.kind == JobKind::Car ? "clearing car" : j.kind == JobKind::GateConvert ? "building gate" : "building wall";
             status_[si] = what;
             if (workerIdx >= 0 && avail.size() > 1) status_[si] += " (covered)";
@@ -566,6 +572,25 @@ bool EngineerAI::keepWorking(const GameContext& ctx, uint32_t i, V3 threat, floa
     return false;
 }
 
+bool EngineerAI::orderVehicleRepair(const GameContext& ctx, int vehicle, V3 pos, const char** why) {
+    if (vehicleOrdered(vehicle)) { if (why) *why = "already being repaired"; return false; }
+    if (!inRange(ctx, pos.x, pos.z)) { if (why) *why = rangeWhy(ctx, pos.x, pos.z); return false; }
+    vehicleOrders_.push_back(vehicle);
+    return true;
+}
+
+bool EngineerAI::vehicleInRepair(int vehicle) const {
+    return std::find(vehicleRepairing_.begin(), vehicleRepairing_.end(), vehicle) != vehicleRepairing_.end();
+}
+
+bool EngineerAI::vehicleOrdered(int vehicle) const {
+    return std::find(vehicleOrders_.begin(), vehicleOrders_.end(), vehicle) != vehicleOrders_.end();
+}
+
+void EngineerAI::clearVehicleOrder(int vehicle) {
+    vehicleOrders_.erase(std::remove(vehicleOrders_.begin(), vehicleOrders_.end(), vehicle), vehicleOrders_.end());
+}
+
 const char* EngineerAI::status(SquadId s) const {
     return s.index < status_.size() ? status_[s.index].c_str() : "";
 }
@@ -610,6 +635,14 @@ bool EngineerAI::work(GameContext& ctx, uint32_t i) {
     ++workingNow_;
     switch (j.kind) {
     case JobKind::External:   // 14e structures / siphoning (the owner module advances it)
+        if (j.index < ext_.size() && ext_[j.index].owner == 3) {   // r17 Humvee
+            j.progress = vehicleWork ? vehicleWork(ctx, ext_[j.index], add) : 1.f;
+            const int vid = (int)ext_[j.index].id;
+            if (j.progress >= 1.f) { ++vehicleRepairs_; clearVehicleOrder(vid); vehicleRepairing_.erase(std::remove(vehicleRepairing_.begin(), vehicleRepairing_.end(), vid), vehicleRepairing_.end()); ext_[j.index].repair = false; }
+            else if (!vehicleInRepair(vid)) vehicleRepairing_.push_back(vid);
+            ext_[j.index].progress = j.progress;
+            break;
+        }
         j.progress = externalWork && j.index < ext_.size() ? externalWork(ctx, ext_[j.index], add, i) : 1.f;
         if (j.index < ext_.size()) { ext_[j.index].progress = j.progress; if (ext_[j.index].repair && j.progress >= 1.f) { ++repairs_; ext_[j.index].repair = false; } }
         break;
