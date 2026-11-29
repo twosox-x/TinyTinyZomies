@@ -115,13 +115,16 @@ bool App::init() {
     loadingFrame(0.68f, "Grinding the lenses");   // [UI LOADING HOOK]
     // [UI GFX HOOK] MSAA from the saved graphics preset (windowed game; headless keeps the 4x default)
     if (s_.window && o.game) s_.renderer.msaaWanted = game::gfxMsaa(game::savedGfxPreset());
+    if (o.msaa > 0) s_.renderer.msaaWanted = o.msaa;   // --msaa (comparisons / headless preset checks)
     if (!s_.renderer.init(s_.gpu, s_.zombieModel, s_.sandbox, s_.params, swapFmt)) return false;
-    if (!s_.chars.init(s_.gpu, s_.params, dataPath("assets/characters/zombie_parts.ttzc"), (uint32_t)s_.params.visibleCharacterCapacity)) return false;
+    if (!s_.chars.init(s_.gpu, s_.params, dataPath("assets/characters/zombie_parts.ttzc"), (uint32_t)s_.params.visibleCharacterCapacity,
+                       s_.renderer.msaaSamples())) return false;
     s_.sim.setExtraReadback(s_.chars.counters(), 48 * 4);
     s_.chars.setOccluders(s_.sandbox.occluders());
     if (s_.cityMode) {
-        if (!s_.cityRenderer.init(s_.gpu, s_.city, s_.renderer.msaaSamples() == 4 ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1)) return false;
+        if (!s_.cityRenderer.init(s_.gpu, s_.city, s_.renderer.sampleCount())) return false;
         s_.renderer.setCity(&s_.cityRenderer);
+        if (o.cityLod1 > 0.f) s_.cityRenderer.settings.lod1Dist = o.cityLod1;   // --city-lod1 (LOD cost checks)
         s_.vehicles.init(s_.city.variants);
         s_.cityRenderer.setVehicles(&s_.vehicles);
         s_.cityHome = s_.sandbox;
@@ -145,6 +148,7 @@ bool App::init() {
         }
     }
     if (o.noDof) s_.renderSettings.tiltShift = false;
+    if (o.dofQuality >= 0) s_.renderSettings.dofQuality = std::min(o.dofQuality, 2);
     {   // perf toggles (attribute explosion cost on the target machine)
         RenderSettings& rs = s_.renderSettings;
         auto off = [&](const char* k) { return ("," + o.perfOff + ",").find(std::string(",") + k + ",") != std::string::npos; };

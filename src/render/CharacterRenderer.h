@@ -39,7 +39,8 @@ struct CharacterStats {         // from the GPU counters (async in the app, exac
 
 class CharacterRenderer {
 public:
-    bool init(GpuContext& gpu, const SimParams& p, const std::string& assetPath, uint32_t visibleCapacity);
+    // msaa: the scene pass's sample count (Renderer::msaaSamples; 0 = 4x when supported, the legacy default)
+    bool init(GpuContext& gpu, const SimParams& p, const std::string& assetPath, uint32_t visibleCapacity, int msaa = 0);
     void shutdown();
 
     // Records passes 1-3 (outside any render pass).
