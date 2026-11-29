@@ -19,7 +19,7 @@ function frameOn(obj, mul) { const b = new THREE.Box3().setFromObject(obj); cons
 const matC = (c, rough) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: rough === undefined ? 1 : rough, flatShading: true });
 function boxMesh(x, y, z, sx, sy, sz, m, parent) { const b = new THREE.Mesh(cubeGeo, m); b.scale.set(sx, sy, sz); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; (parent || scene).add(b); if (!parent) tmpObjs.push(b); return b; }
 // street-level slab (asphalt + kerbs) like the game's city, 12.5 cm voxel steps
-function streetSlab(w, l) { const g = new THREE.Group(); boxMesh(0, -0.01, 0, w, 0.02, l, matC("#4a4a46"), g); boxMesh(w / 2 + 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); boxMesh(-w / 2 - 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); return own(g); }
+function streetSlab(w, l) { const g = new THREE.Group(); boxMesh(0, 0.005, 0, w, 0.02, l, matC("#4a4a46"), g);   // top 1.5 cm above the ground plane (no z-fighting) boxMesh(w / 2 + 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); boxMesh(-w / 2 - 1.5, 0.075, 0, 3, 0.15, l, matC("#9a978d"), g); return own(g); }
 // parked city car stand-in (city sedan dimensions, 12.5 cm voxels), as in the approved Vehicle Lab
 const SEDAN = { L: 4.75, W: 1.85, H: 1.45 };
 function cityCarStandIn(col) {

@@ -27,13 +27,13 @@ R20.scene({ id: "runner", label: "Runner zombies",
   update(dt) {
     this.t += dt; const t = this.t, C = RUNNER_CLIPS, o = R20.opt, R = this.runner, W = this.walker, S = this.soldier;
     const idle = CLIP["rifleman/idle"];
-    if (o.runCompare) {   // both start together at z = -15; the runner covers 30 m while the walker covers 10 m, loop
-      const per = 30 / RUNNER_SPEC.sprint, u = t % per;
-      R.outer.position.set(0.9, 0, -15 + RUNNER_SPEC.sprint * u); R.outer.rotation.y = 0; poseActor(R, C.sprint, t, dt);
-      W.outer.position.set(-0.9, 0, -15 + RUNNER_SPEC.walker * u); W.outer.rotation.y = 0; poseActor(W, C.walker_shamble, t, dt);
+    if (o.runCompare) {   // both start together at z = -12; the runner covers 24 m while the walker covers 8 m, loop
+      const per = 24 / RUNNER_SPEC.sprint, u = t % per;
+      R.outer.position.set(0.9, 0, -12 + RUNNER_SPEC.sprint * u); R.outer.rotation.y = 0; poseActor(R, C.sprint, t, dt);
+      W.outer.position.set(-0.9, 0, -12 + RUNNER_SPEC.walker * u); W.outer.rotation.y = 0; poseActor(W, C.walker_shamble, t, dt);
       S.outer.position.set(3.2, 0, 0); S.outer.rotation.y = -PI / 2; poseActor(S, idle, t, dt);
       const mid = (R.outer.position.z + W.outer.position.z) / 2;
-      controls.target.set(0, 0.8, mid); camera.position.set(13, 9, mid + 6);
+      controls.target.set(0, 0.5, mid - 3); camera.position.set(-20, 16, mid - 3);   // side-on, content right of the panel
       say("compare: runner " + RUNNER_SPEC.sprint + " m/s vs walker " + RUNNER_SPEC.walker + " m/s (" + (RUNNER_SPEC.sprint / RUNNER_SPEC.walker).toFixed(1) + "x)");
     } else {
       const clip = C[o.runClip] || C.sprint;
@@ -44,8 +44,8 @@ R20.scene({ id: "runner", label: "Runner zombies",
       } else if (o.runClip === "death") {   // 2 sprint strides (travelling), then the death clip with its root motion; replays every 3.6 s
         const tt = t % 3.6, lead = 2 * C.sprint.duration;
         R.outer.rotation.y = 0;
-        if (tt < lead) { R.outer.position.set(0, 0, -3.5 + RUNNER_SPEC.sprint * tt); poseActor(R, C.sprint, tt, dt); }
-        else { R.outer.position.set(0, 0, -3.5 + RUNNER_SPEC.sprint * lead); poseActor(R, clip, tt - lead, dt); }
+        if (tt < lead) { R.outer.position.set(0, 0, -6.5 + RUNNER_SPEC.sprint * tt); poseActor(R, C.sprint, tt, dt); }
+        else { R.outer.position.set(0, 0, -6.5 + RUNNER_SPEC.sprint * lead); poseActor(R, clip, tt - lead, dt); }
         S.outer.position.set(1.6, 0, 0); S.outer.rotation.y = -PI / 2; poseActor(S, idle, t, dt);
       } else {   // sprint / idle in place
         R.outer.position.set(0, 0, 0); R.outer.rotation.y = 0; poseActor(R, clip, t, dt);
@@ -78,4 +78,4 @@ R20.scene({ id: "runner", label: "Runner zombies",
           ["Scream", "Should a runner scream when it spots you (alerting nearby walkers), so you hear it before you see it?"],
           ["Speed", "4.8 m/s is faster than a soldier's run (3.8 m/s): runners always catch a fleeing soldier. Keep that, or make them just slower than a running soldier?"]],
 });
-window.__runner = { cam(x, y, z, tx, ty, tz) { R20.spin = false; controls.target.set(tx, ty, tz); camera.position.set(x, y, z); }, set(k, v) { R20.opt[k] = v; R20.cur && R20.cur.onChange && R20.cur.onChange(k, v); } };
+window.__runner = { seek(t) { const S = R20.cur; R20.paused = true; S.t = t; for (const a of [S.runner, S.walker, S.soldier]) { a.prev = null; a.blend = 1; } S.update(0); }, cam(x, y, z, tx, ty, tz) { R20.spin = false; controls.target.set(tx, ty, tz); camera.position.set(x, y, z); }, set(k, v) { R20.opt[k] = v; R20.cur && R20.cur.onChange && R20.cur.onChange(k, v); } };
