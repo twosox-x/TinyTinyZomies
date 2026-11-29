@@ -382,6 +382,66 @@ void installStructureHover(GameWorld& w) {
         return true;
     });
 
+    // owner R19 #6: engineers selected: "Dismantle (refund 50 %)" on the hovered finished structure / wall / gate piece.
+    // Joins the object's own menu (tower) when it has one; refusals (range, already ordered) as the entry's tooltip.
+    w.ui().isDismantleJob = [&w](const Obb& b) {
+        const GameContext& c = w.context();
+        for (const Structures::DismantleOrder& o : w.structures().dismantles()) {
+            if (o.done) continue;
+            V3 p;
+            if (o.wall) { if (!c.walls || o.index >= c.walls->pieces().size()) continue; const Obb q = c.walls->pieceBox(o.index); p = {q.cx, 0, q.cz}; }
+            else { if (o.index >= w.structures().all().size()) continue; p = w.structures().all()[o.index].pos; }
+            if (std::fabs(p.x - b.cx) < 0.6f && std::fabs(p.z - b.cz) < 0.6f) return true;
+        }
+        return false;
+    };
+    w.ui().registerHoverProvider("struct.dismantle", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
+        if (!hasType(u, SquadType::Engineer) || !u.ctx.cfg) return false;
+        const auto& all = w.structures().all();
+        int best = -1; float bd = 3.0f * 3.0f;
+        for (size_t k = 0; k < all.size(); ++k) {
+            if (!all[k].solid()) continue;
+            const float dx = all[k].pos.x - g.x, dz = all[k].pos.z - g.z, d = dx * dx + dz * dz;
+            if (d < bd) { bd = d; best = (int)k; }
+        }
+        int piece = -1;
+        if (best < 0 && u.ctx.walls) {
+            piece = u.ctx.walls->nearestPiece(g.x, g.z, 1.5f);
+            if (piece >= 0 && !u.ctx.walls->pieces()[(size_t)piece].solid()) piece = -1;
+        }
+        if (best < 0 && piece < 0) return false;
+        V3 at; int price = 0; bool ordered = false;
+        if (best >= 0) {
+            const Structure& T = all[(size_t)best];
+            at = T.pos;
+            price = w.structures().price(w.config(), T.kind);
+            const uint64_t key = (T.kind == StructureKind::Tower ? 0x200000000ull : 0x300000000ull) | (uint64_t)best;
+            if (m.key && m.key != key) return false;
+            if (!m.key) { m.title = structureName(T.kind); m.anchor = {T.pos.x, T.pos.y + 2.2f, T.pos.z}; m.key = key; }
+            for (const Structures::DismantleOrder& o : w.structures().dismantles()) ordered |= !o.done && !o.wall && o.index == (uint32_t)best;
+        } else {
+            const WallPiece& P = u.ctx.walls->pieces()[(size_t)piece];
+            const Obb b = u.ctx.walls->pieceBox((uint32_t)piece);
+            at = {b.cx, g.y, b.cz};
+            price = P.price > 0 ? P.price : u.ctx.walls->piecePrice(P.type, P.gate);
+            const uint64_t key = 0x500000000ull | (uint64_t)piece;
+            if (m.key && m.key != key) return false;
+            if (!m.key) { m.title = P.gate ? "Gate" : "Wall"; m.anchor = {b.cx, g.y + b.top + 0.8f, b.cz}; m.key = key; }
+            for (const Structures::DismantleOrder& o : w.structures().dismantles()) ordered |= !o.done && o.wall && o.index == (uint32_t)piece;
+        }
+        const bool inRange = !u.ctx.engineers || u.ctx.engineers->instantBuild || u.ctx.engineers->inRange(u.ctx, at.x, at.z);
+        UiHoverEntry e;
+        char lab[64];
+        std::snprintf(lab, sizeof(lab), "Dismantle \xC2\xB7 refund $%d", (int)std::lround(price * Structures::kDismantleRefund));
+        e.label = lab; e.icon = UiIcon::Dismantle;
+        e.enabled = inRange && !ordered;
+        if (ordered) e.why = "Already being dismantled";
+        else if (!inRange) { const char* r = u.ctx.engineers->rangeWhy(u.ctx, at.x, at.z); e.why = r && *r ? r : "Engineers too far away"; }
+        e.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::Dismantle; c.pos = at; x.out.push(c); };
+        m.entries.push_back(e);
+        return true;
+    });
+
     // v2 HUD: info card at a hovered structure (tower / generator / floodlight / fuel store), shown when no action menu
     // owns the object. Read-only: the title carries the key numbers, nothing is clickable.
     w.ui().registerHoverProvider("struct.info", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {

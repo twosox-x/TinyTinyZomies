@@ -30,6 +30,7 @@ struct AppState;
 }
 
 namespace ttz::game {
+struct Obb;
 struct Squad;
 // owner R18: objects rotate with the mouse wheel only, fine steps (4 deg per notch, proportional for smooth trackpads);
 // Shift + wheel snaps to the next 15 deg. Returns the new yaw (radians, 0..2pi).
@@ -153,6 +154,7 @@ public:
     std::function<bool(AppState&, const GameContext&, float, float)> buildingClick;
     std::function<bool(AppState&, const GameContext&, const SDL_Event&)> buildingKey;
     std::function<void(AppState&, const GameContext&)> buildingDraw;
+    std::function<bool(const Obb&)> isDismantleJob;   // R19 #6 (StructuresGame): an engineer job box is a dismantle order
     const Selection& selectionConst() const { return sel_; }
 private:
     void selectAt(AppState& app, const GameContext& ctx, float x, float y, bool additive, CommandQueue& out);

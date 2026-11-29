@@ -1802,7 +1802,9 @@ std::string GameUI::clickHoverEntry(AppState& app, const GameContext& ctx, Comma
     float sx = 0, sy = 0;
     worldToScreen(app, at, sx, sy);
     UiHoverMenu m;
-    for (auto& h : hover_) h.second(u, at, sx, sy, m);
+    for (auto& h : hover_)   // the object's own menu first (as on hover); a car's menu only when nothing else is there
+        if (h.first.rfind("car.", 0) != 0) h.second(u, at, sx, sy, m);
+    if (!m.key) for (auto& h : hover_) if (h.first.rfind("car.", 0) == 0) h.second(u, at, sx, sy, m);
     if (k >= m.entries.size()) return {};
     const UiHoverEntry& e = m.entries[k];
     const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
@@ -1833,8 +1835,9 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
     } else if (probe) {
         UiHoverMenu m;
         bool any = false;
-        for (auto& h : hover_) any |= h.second(u, g, sx, sy, m);
-        if ((m.key >> 32) == 1) any = false;   // R18 #17: car menus open on click only, never on hover
+        for (auto& h : hover_)   // R18 #17: car menus open on click only: their providers are not asked on hover, so a parked
+            if (h.first.rfind("car.", 0) != 0) any |= h.second(u, g, sx, sy, m);   // car nearby never hides a wall / structure menu
+        if ((m.key >> 32) == 1) any = false;
         if (any && (!m.entries.empty() || (m.key >> 32) == 3)) { hoverMenu_ = m; hoverOpen_ = true; hoverSeen_ = t; }   // v2: info-only structure cards
         else if ((hoverMenu_.key >> 32) == 1) hoverOpen_ = false;   // a just-closed car menu must not linger on the fade timer
     }

@@ -158,6 +158,7 @@ const char* iconName(UiIcon i) {
     case UiIcon::Barricade: return "barricade";    case UiIcon::Garrison: return "garrison";
     case UiIcon::Hospital: return "hospital";      case UiIcon::Vehicle: return "vehicle";
     case UiIcon::Siphon: return "siphon";          case UiIcon::Disassemble: return "disassemble";
+    case UiIcon::Dismantle: return "wrench";   // R19 #6
     case UiIcon::Halt: return "halt";              case UiIcon::Run: return "run";
     case UiIcon::Walk: return "walk";              case UiIcon::Burn: return "burn";
     case UiIcon::Build: return "build";            case UiIcon::Undo: return "undo";
