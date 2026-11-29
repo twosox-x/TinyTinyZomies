@@ -104,11 +104,15 @@ bool roofJumpSpot(const NavGrid& nav, V3 from, V3 goal, uint32_t goalIsl, V3& ed
     std::vector<V3> cells;
     nav.islandCells(from, 90.f, 8000, cells);
     float best = 1e9f;
+    // owner r18 #9: a tall stepped tower has lower roof levels / a podium all round its top: the street is only found
+    // farther out. 12 m first, then up to 40 m (a canopy from 100+ m drifts that far; the clearance test below holds)
+    for (const float dmax : {12.f, 40.f}) {
+    if (best < 1e8f) break;
     for (const V3& c : cells) {
         if (nav.edgeClearance(c.x, c.z) > 0.9f) continue;
         for (int k = 0; k < 16; ++k) {
             const float a = (float)k * 0.3926991f, dx = std::cos(a), dz = std::sin(a);
-            for (float d = 1.f; d <= 12.f; d += 0.75f) {
+            for (float d = 1.f; d <= dmax; d += 0.75f) {
                 const V3 q{c.x + dx * d, 0.f, c.z + dz * d};
                 const float s = nav.surface(q.x, q.z);
                 if (s > c.y + 1.3f) break;                // a wall / roof object in the way (parapets are fine)
@@ -130,6 +134,7 @@ bool roofJumpSpot(const NavGrid& nav, V3 from, V3 goal, uint32_t goalIsl, V3& ed
             }
         }
     }
+    }
     return best < 1e8f;
 }
 } // namespace
@@ -143,6 +148,7 @@ bool SoldierAI::levelTransit(GameContext& ctx, uint32_t i) {
     if (m.t > 0.f) return true;
     P.pos[i] = m.next;              // out of the stair core: hatch on the roof / door on the street
     P.progressPos[i] = m.next;
+    if (P.post[i] == POST_INSIDE) P.post[i] = POST_NONE;
     m.mode = 0;
     ++stairTrips_;
     startPath(ctx, i, m.goal);
@@ -160,7 +166,10 @@ bool SoldierAI::levelMove(GameContext& ctx, uint32_t i, int r) {
         V3 a, b;
         (void)stairRoute(ctx, P.pos[i].y > 2.f ? P.pos[i] : m.next, a, b, floors);
         m.mode = 2;
-        m.t = 2.5f + 2.2f * (float)floors;
+        // owner r18 #9: 2.2 s per storey, at most kStairMaxS for the storeys (a 39-storey tower took 88 s, the soldier
+        // standing visibly at the hatch looked stuck); he is inside the building (not drawn, not a target) meanwhile
+        m.t = 2.5f + std::min(2.2f * (float)floors, kStairMaxS);
+        P.post[i] = POST_INSIDE;
         return true;
     }
     if (m.mode == 3 && r == 1) {    // at the roof edge: parachute down
@@ -217,6 +226,35 @@ bool SoldierAI::orderShootCar(const GameContext& ctx, SquadId squad, uint32_t ve
     o = ShootCar{};
     o.active = true; o.vehicle = vehicle; o.pos = carPos; o.serial = s->order.serial;
     return true;
+}
+
+void SoldierAI::fleeDanger(GameContext& ctx) {
+    danger_.clear();
+    if (dangerZones) dangerZones(danger_);
+    if (danger_.empty() || !ctx.nav || !ctx.nav->ready()) return;
+    SoldierPool& P = *ctx.soldiers;
+    const NavGrid& nav = *ctx.nav;
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i] || !P.alive(i) || P.post[i] != POST_NONE) continue;
+        const SoldierState st = P.state[i];
+        if (st != SoldierState::Idle && st != SoldierState::Engaging && st != SoldierState::Reloading) continue;
+        for (const V3& z : danger_) {
+            const float d = dist2D(P.pos[i], z);
+            if (d >= kDangerRadius || std::fabs(P.pos[i].y - z.y) > 3.f) continue;
+            V3 dir{P.pos[i].x - z.x, 0.f, P.pos[i].z - z.z};
+            const float l = std::max(0.1f, std::sqrt(dir.x * dir.x + dir.z * dir.z));
+            dir = l > 0.15f ? dir * (1.f / l) : V3{1, 0, 0};
+            V3 g = z + dir * kDangerFlee, o;
+            if (!nav.nearestWalkable(g, 4.f, o, nav.island(P.pos[i].x, P.pos[i].z))) break;
+            P.home[i] = o;
+            P.target[i].active = false;
+            P.setState(i, SoldierState::Moving);
+            P.phase[i] |= PH_RETURNING;
+            startPath(ctx, i, o);
+            ++dangerFlees_;
+            break;
+        }
+    }
 }
 
 int SoldierAI::carRoundsFired(SquadId s) const {
@@ -1139,6 +1177,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         return;
     }
     P.wounded[i] = P.health[i] < P.woundedFraction * std::max(1.f, P.maxHealth[i]) ? 1 : 0;
+    if (P.post[i] == POST_INSIDE && i < level_.size() && level_[i].mode == 2) { levelTransit(ctx, i); return; }   // r18 #9: in the stair core
     if (P.post[i] == POST_ENTERING || P.post[i] == POST_INSIDE) { P.vel[i] = {}; return; }   // B3a owns them (clip / hospital)
     const bool outside = ctx.horde && !ctx.horde->simulated(P.pos[i].x, P.pos[i].z);   // B1: no fighting there
 
@@ -1259,7 +1298,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         if (P.state[i] == SoldierState::Forming && dist2D(P.goal[i], P.home[i]) > 0.5f) startPath(ctx, i, P.home[i]);
         // threat stop: a visible zombie within threatRadius (any direction) is fought first, then the order resumes
         // (never abandoned). Within mustFight it always wins; farther ones get at most moveStopMax s per stop.
-        if (!tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
+        // owner r18 #7: an engineer walking (back) to his work spot does not stop for zombies unless in self-defence
+        const bool toWork = workFirstHook && (P.phase[i] & PH_RETURNING) && workFirstHook(ctx, i, close, closeD);
+        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
             lockExact(close, closeVel);
             P.resume[i] = P.state[i];
             P.setState(i, SoldierState::Engaging);
@@ -1331,7 +1372,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         // an order resumes after moveStopMax s only while nothing is within mustFight (a close zombie is always fought)
         const bool capped = fromMove && P.stateTime[i] > tuning.moveStopMax && dl > tuning.mustFight && !(hasClose && closeD <= tuning.mustFight);
         // owner #12: the engineer kept on the job only fights a zombie within workerFight m (EngineerAI covers him)
-        const bool backToWork = workFirstHook && !fromMove && workFirstHook(ctx, i, close, std::min(closeD, L.active ? dl : 1e9f));
+        const bool backToWork = workFirstHook && (!fromMove || (P.phase[i] & PH_RETURNING)) && workFirstHook(ctx, i, close, std::min(closeD, L.active ? dl : 1e9f));
         if (backToWork || (P.stateTime[i] >= tuning.engageMinDwell && (threatGone || capped))) {
             L.active = L.active && !fromMove;
             leave(ctx, sup, i);
@@ -1660,6 +1701,7 @@ void SoldierAI::tick(GameContext& ctx) {
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
         if (P.used[i]) { soldier(ctx, sup, i); getDown(ctx, i); }
     shootCars(ctx);   // owner r16 #15
+    fleeDanger(ctx);  // owner r18 #6
     // Squad status flags (UI markers, GAME_DESIGN 14b).
     for (Squad& s : ctx.squads->squads) {
         uint32_t f = 0;

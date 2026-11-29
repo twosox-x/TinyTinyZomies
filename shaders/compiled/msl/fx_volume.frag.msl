@@ -64,9 +64,9 @@ struct Frame
 
 struct FxVolumes
 {
-    float4 fxA[24];
-    float4 fxB[24];
-    float4 fxC[24];
+    float4 fxA[48];
+    float4 fxB[48];
+    float4 fxC[48];
     uint4 fxCount;
 };
 
@@ -236,10 +236,10 @@ void wreckBox(thread const float3& c, thread const float& len, thread float3& lo
 }
 
 static inline __attribute__((always_inline))
-float3 flameDir(thread const int& i, constant FxVolumes& _1613)
+float3 flameDir(thread const int& i, constant FxVolumes& _1614)
 {
-    float y = _1613.fxC[i].z;
-    float p = _1613.fxC[i].w;
+    float y = _1614.fxC[i].z;
+    float p = _1614.fxC[i].w;
     return float3(sin(y) * cos(p), sin(p), cos(y) * cos(p));
 }
 
@@ -272,10 +272,10 @@ void streamBox(thread const float3& o, thread const float3& d, thread const floa
     float r = 0.75;
     lo = fast::min(o, e) - float3(r);
     hi = (fast::max(o, e) + float3(r, r + 1.89999997615814208984375, r)) + float3(0.49500000476837158203125, 0.0, 0.2249999940395355224609375);
-    float3 _1721 = lo;
-    float2 _1723 = _1721.xz + float2(0.0);
-    lo.x = _1723.x;
-    lo.z = _1723.y;
+    float3 _1722 = lo;
+    float2 _1724 = _1722.xz + float2(0.0);
+    lo.x = _1724.x;
+    lo.z = _1724.y;
     lo.y = fast::max(lo.y, o.y - 1.4500000476837158203125);
 }
 
@@ -288,13 +288,13 @@ void poolBox(thread const float3& c, thread const float& R, thread float3& lo, t
 }
 
 static inline __attribute__((always_inline))
-void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant FxVolumes& _1613)
+void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant FxVolumes& _1614)
 {
-    if (_1613.fxB[i].y < 0.5)
+    if (_1614.fxB[i].y < 0.5)
     {
-        float3 param = _1613.fxA[i].xyz;
-        float param_1 = _1613.fxB[i].x;
-        float param_2 = _1613.fxA[i].w;
+        float3 param = _1614.fxA[i].xyz;
+        float param_1 = _1614.fxB[i].x;
+        float param_2 = _1614.fxA[i].w;
         float3 param_3;
         float3 param_4;
         blastBox(param, param_1, param_2, param_3, param_4);
@@ -303,10 +303,10 @@ void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant F
     }
     else
     {
-        if (_1613.fxB[i].y < 1.5)
+        if (_1614.fxB[i].y < 1.5)
         {
-            float3 param_5 = _1613.fxA[i].xyz;
-            float param_6 = _1613.fxB[i].x;
+            float3 param_5 = _1614.fxA[i].xyz;
+            float param_6 = _1614.fxB[i].x;
             float3 param_7;
             float3 param_8;
             wreckBox(param_5, param_6, param_7, param_8);
@@ -315,12 +315,12 @@ void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant F
         }
         else
         {
-            if (_1613.fxB[i].y < 2.5)
+            if (_1614.fxB[i].y < 2.5)
             {
                 int param_9 = i;
-                float3 param_10 = _1613.fxA[i].xyz;
-                float3 param_11 = flameDir(param_9, _1613);
-                float param_12 = _1613.fxB[i].x;
+                float3 param_10 = _1614.fxA[i].xyz;
+                float3 param_11 = flameDir(param_9, _1614);
+                float param_12 = _1614.fxB[i].x;
                 float3 param_13;
                 float3 param_14;
                 streamBox(param_10, param_11, param_12, param_13, param_14);
@@ -329,8 +329,8 @@ void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant F
             }
             else
             {
-                float3 param_15 = _1613.fxA[i].xyz;
-                float param_16 = _1613.fxB[i].x;
+                float3 param_15 = _1614.fxA[i].xyz;
+                float param_16 = _1614.fxB[i].x;
                 float3 param_17;
                 float3 param_18;
                 poolBox(param_15, param_16, param_17, param_18);
@@ -391,17 +391,17 @@ bool streamRayInterval(thread const float3& o, thread const float3& d, thread co
     }
     else
     {
-        bool _2981 = s0 < (-0.300000011920928955078125);
-        bool _2989;
-        if (!_2981)
+        bool _2982 = s0 < (-0.300000011920928955078125);
+        bool _2990;
+        if (!_2982)
         {
-            _2989 = s0 > (L + 1.2000000476837158203125);
+            _2990 = s0 > (L + 1.2000000476837158203125);
         }
         else
         {
-            _2989 = _2981;
+            _2990 = _2982;
         }
-        if (_2989)
+        if (_2990)
         {
             return false;
         }
@@ -426,44 +426,44 @@ bool streamRayInterval(thread const float3& o, thread const float3& d, thread co
     {
         return false;
     }
-    float _3081;
+    float _3082;
     if (tube)
     {
-        float _3085;
+        float _3086;
         if (smoke)
         {
-            _3085 = fast::min(x, sx);
+            _3086 = fast::min(x, sx);
         }
         else
         {
-            _3085 = x;
+            _3086 = x;
         }
-        _3081 = _3085;
+        _3082 = _3086;
     }
     else
     {
-        _3081 = sx;
+        _3082 = sx;
     }
-    ta = _3081;
-    float _3098;
+    ta = _3082;
+    float _3099;
     if (tube)
     {
-        float _3102;
+        float _3103;
         if (smoke)
         {
-            _3102 = fast::max(y, sy);
+            _3103 = fast::max(y, sy);
         }
         else
         {
-            _3102 = y;
+            _3103 = y;
         }
-        _3098 = _3102;
+        _3099 = _3103;
     }
     else
     {
-        _3098 = sy;
+        _3099 = sy;
     }
-    tb = _3098;
+    tb = _3099;
     return true;
 }
 
@@ -606,58 +606,58 @@ float blastDensity(thread const float3& q, thread const float3& c, thread const 
     float thr = blastThreshold(param, param_1);
     float3 d = q - b.ball;
     d.y /= (1.0 - (0.449999988079071044921875 * b.flt));
-    float3 _2046 = d;
-    float2 _2049 = _2046.xz / float2(1.0 + (0.550000011920928955078125 * b.flt));
-    d.x = _2049.x;
-    d.z = _2049.y;
+    float3 _2047 = d;
+    float2 _2050 = _2047.xz / float2(1.0 + (0.550000011920928955078125 * b.flt));
+    d.x = _2050.x;
+    d.z = _2050.y;
     float fb = 1.0 - (length(d) / fast::max(b.r, 0.001000000047497451305389404296875));
-    bool _2064 = b.flt > 0.0;
-    bool _2070;
-    if (_2064)
+    bool _2065 = b.flt > 0.0;
+    bool _2071;
+    if (_2065)
     {
-        _2070 = d.y < 0.0;
+        _2071 = d.y < 0.0;
     }
     else
     {
-        _2070 = _2064;
+        _2071 = _2065;
     }
-    if (_2070)
+    if (_2071)
     {
         fb -= (((0.3499999940395355224609375 * b.flt) * smoothstep(0.0, 0.60000002384185791015625, (-d.y) / b.r)) * (1.0 - (length(d.xz) / b.r)));
     }
     float hh = fast::clamp((q.y - c.y) / fast::max(b.ball.y - c.y, 0.001000000047497451305389404296875), 0.0, 1.0);
     float3 axis = mix(c, b.ball, float3(hh));
-    bool _2118 = b.stemR > 0.00999999977648258209228515625;
-    bool _2126;
-    if (_2118)
+    bool _2119 = b.stemR > 0.00999999977648258209228515625;
+    bool _2127;
+    if (_2119)
     {
-        _2126 = q.y < b.ball.y;
+        _2127 = q.y < b.ball.y;
     }
     else
     {
-        _2126 = _2118;
+        _2127 = _2119;
     }
-    float _2127;
-    if (_2126)
+    float _2128;
+    if (_2127)
     {
-        _2127 = 0.85000002384185791015625 * (1.0 - (length(q.xz - axis.xz) / (b.stemR * (0.699999988079071044921875 + (0.5 * hh)))));
+        _2128 = 0.85000002384185791015625 * (1.0 - (length(q.xz - axis.xz) / (b.stemR * (0.699999988079071044921875 + (0.5 * hh)))));
     }
     else
     {
-        _2127 = -1.0;
+        _2128 = -1.0;
     }
-    float fs = _2127;
+    float fs = _2128;
     float rr = length(q.xz - c.xz) - b.ringR;
-    float _2161;
+    float _2162;
     if (b.ringK > 0.0)
     {
-        _2161 = (1.0 - (length(float2(rr, ((q.y - c.y) + 0.25) * 1.60000002384185791015625)) / b.ringT)) * b.ringK;
+        _2162 = (1.0 - (length(float2(rr, ((q.y - c.y) + 0.25) * 1.60000002384185791015625)) / b.ringT)) * b.ringK;
     }
     else
     {
-        _2161 = -1.0;
+        _2162 = -1.0;
     }
-    float fr = _2161;
+    float fr = _2162;
     float base = fast::max(fb, fs);
     bool dust = fr > base;
     base = fast::max(base, fr);
@@ -745,17 +745,17 @@ float streamDensity(thread const float3& q, thread const float3& o, thread const
     float param_3 = L;
     float3 e = flameCentre(param, param_1, param_2, param_3);
     float3 sm = q - (e + float3(0.0, 0.300000011920928955078125, 0.0));
-    bool _2456 = sm.y > (-0.0500000007450580596923828125);
-    bool _2462;
-    if (_2456)
+    bool _2457 = sm.y > (-0.0500000007450580596923828125);
+    bool _2463;
+    if (_2457)
     {
-        _2462 = sm.y < 1.7999999523162841796875;
+        _2463 = sm.y < 1.7999999523162841796875;
     }
     else
     {
-        _2462 = _2456;
+        _2463 = _2457;
     }
-    if (_2462)
+    if (_2463)
     {
         float3 ax = (float3(0.550000011920928955078125, 0.0, 0.25) * sm.y) * 0.5;
         float rs = (0.14000000059604644775390625 + (0.07999999821186065673828125 * sm.y)) * kStr;
@@ -765,17 +765,17 @@ float streamDensity(thread const float3& q, thread const float3& o, thread const
             float3 param_4 = (q * 6.0) + float3(seed, ((-t) * 1.7999999523162841796875) * 6.0, seed * 0.699999988079071044921875);
             float n = (vn01(param_4) * 2.0) - 1.0;
             float ds = (((0.1500000059604644775390625 + fs) + (0.89999997615814208984375 * n)) - 0.449999988079071044921875) - (0.3499999940395355224609375 * sm.y);
-            bool _2522 = ds > 0.0;
-            bool _2529;
-            if (_2522)
+            bool _2523 = ds > 0.0;
+            bool _2530;
+            if (_2523)
             {
-                _2529 = s > (L - 0.60000002384185791015625);
+                _2530 = s > (L - 0.60000002384185791015625);
             }
             else
             {
-                _2529 = _2522;
+                _2530 = _2523;
             }
-            if (_2529)
+            if (_2530)
             {
                 mat = float3(0.0, 0.0, 0.25 + (0.20000000298023223876953125 * smoothstep(0.0, 0.300000011920928955078125, sm.y)));
                 return ds;
@@ -806,16 +806,16 @@ float streamDensity(thread const float3& q, thread const float3& o, thread const
     n_1 = (n_1 * 2.0) - 1.0;
     float a = (0.75 * (0.3499999940395355224609375 + (0.64999997615814208984375 * smoothstep(0.3499999940395355224609375, 1.0, k)))) + (0.60000002384185791015625 * smoothstep(0.75, 1.0, k));
     float core = 0.60000002384185791015625 * (1.0 - (smoothstep(0.75, 1.0, k) * 0.800000011920928955078125));
-    float _2640;
+    float _2641;
     if (sr <= core)
     {
-        _2640 = (1.0 - sr) + 0.5;
+        _2641 = (1.0 - sr) + 0.5;
     }
     else
     {
-        _2640 = (1.0 - sr) + (a * n_1);
+        _2641 = (1.0 - sr) + (a * n_1);
     }
-    float dens = _2640;
+    float dens = _2641;
     if (s > L)
     {
         dens -= ((s - L) / 0.25);
@@ -865,33 +865,33 @@ float poolDensity(thread const float3& q, thread const float3& c, thread const f
     if (dens > 0.0)
     {
         float h = fast::clamp(y / fast::max(hMax * 1.2999999523162841796875, 0.0500000007450580596923828125), 0.0, 1.0);
-        float _3305;
+        float _3306;
         if ((bed > 0.5) && (k < 0.5))
         {
             float3 param_4 = float3(q.xz * 9.0, t * 0.800000011920928955078125);
-            _3305 = step(0.550000011920928955078125 + (0.3499999940395355224609375 * k), vnoise(param_4));
+            _3306 = step(0.550000011920928955078125 + (0.3499999940395355224609375 * k), vnoise(param_4));
         }
         else
         {
-            _3305 = 0.0;
+            _3306 = 0.0;
         }
-        float ember = _3305;
+        float ember = _3306;
         mat = float3(fast::min(0.7799999713897705078125, ((0.25 + (0.550000011920928955078125 * h)) + (0.1500000059604644775390625 * dd)) + (0.5 * ember)), 2.0, 0.0);
         return dens;
     }
     float3 sq = q - ((float3(0.550000011920928955078125, 0.0, 0.25) * fast::min(y, 2.0)) * 0.5);
     float sy = y - (0.3499999940395355224609375 + (0.60000002384185791015625 * k));
-    bool _3351 = sy > 0.0;
-    bool _3363;
-    if (_3351)
+    bool _3352 = sy > 0.0;
+    bool _3364;
+    if (_3352)
     {
-        _3363 = length(sq.xz - c.xz) < (R * 0.550000011920928955078125);
+        _3364 = length(sq.xz - c.xz) < (R * 0.550000011920928955078125);
     }
     else
     {
-        _3363 = _3351;
+        _3364 = _3352;
     }
-    if (_3363)
+    if (_3364)
     {
         float3 param_5 = float3(sq.x * 2.2000000476837158203125, (sq.y * 1.60000002384185791015625) - (t * 1.2999999523162841796875), sq.z * 2.2000000476837158203125) + float3(seed);
         float n = vnoise(param_5);
@@ -1175,12 +1175,12 @@ float4 finishA(thread const float3& col, thread const float3& P, constant Frame&
     return float4(_1037, 0.5 + (0.5 * coc));
 }
 
-fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer(0)]], constant FxVolumes& _1613 [[buffer(1)]])
+fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer(0)]], constant FxVolumes& _1614 [[buffer(1)]])
 {
     main0_out out = {};
     int i = in.vIdx;
-    float4 A = _1613.fxA[i];
-    float4 B = _1613.fxB[i];
+    float4 A = _1614.fxA[i];
+    float4 B = _1614.fxB[i];
     bool blast = B.y < 0.5;
     BlastShape bs;
     BlastBounds bb;
@@ -1210,22 +1210,22 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         int param_11 = i;
         float3 param_12;
         float3 param_13;
-        fxBox(param_11, param_12, param_13, _1613);
+        fxBox(param_11, param_12, param_13, _1614);
         lo = param_12;
         hi = param_13;
     }
     int kind = int(B.y + 0.5);
-    float3 _3722;
+    float3 _3723;
     if (kind == 2)
     {
         int param_14 = i;
-        _3722 = flameDir(param_14, _1613);
+        _3723 = flameDir(param_14, _1614);
     }
     else
     {
-        _3722 = float3(0.0);
+        _3723 = float3(0.0);
     }
-    float3 fdir = _3722;
+    float3 fdir = _3723;
     float3 ro = _269.camPos.xyz;
     float3 rd = fast::normalize(in.vWorld - ro);
     float3 inv = (float3(1.0) / (abs(rd) + float3(9.9999999747524270787835121154785e-07))) * sign(rd + float3(9.999999717180685365747194737196e-10));
@@ -1239,108 +1239,108 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
     {
         discard_fragment();
     }
-    bool _3803 = tmin.x >= tmin.y;
-    bool _3811;
-    if (_3803)
+    bool _3804 = tmin.x >= tmin.y;
+    bool _3812;
+    if (_3804)
     {
-        _3811 = tmin.x >= tmin.z;
+        _3812 = tmin.x >= tmin.z;
     }
     else
     {
-        _3811 = _3803;
+        _3812 = _3804;
     }
-    int _3812;
-    if (_3811)
+    int _3813;
+    if (_3812)
     {
-        _3812 = 0;
+        _3813 = 0;
     }
     else
     {
-        _3812 = (tmin.y >= tmin.z) ? 1 : 2;
+        _3813 = (tmin.y >= tmin.z) ? 1 : 2;
     }
-    int axis0 = _3812;
+    int axis0 = _3813;
     if (t0 < 0.0)
     {
         t0 = 0.0;
         float3 a = abs(rd);
-        bool _3834 = a.x >= a.y;
-        bool _3842;
-        if (_3834)
+        bool _3835 = a.x >= a.y;
+        bool _3843;
+        if (_3835)
         {
-            _3842 = a.x >= a.z;
+            _3843 = a.x >= a.z;
         }
         else
         {
-            _3842 = _3834;
+            _3843 = _3835;
         }
-        int _3843;
-        if (_3842)
+        int _3844;
+        if (_3843)
         {
-            _3843 = 0;
+            _3844 = 0;
         }
         else
         {
-            _3843 = (a.y >= a.z) ? 1 : 2;
+            _3844 = (a.y >= a.z) ? 1 : 2;
         }
-        axis0 = _3843;
+        axis0 = _3844;
     }
     float dist = length(((lo + hi) * 0.5) - ro);
-    float mpp = as_type<float>(_1613.fxCount.z);
+    float mpp = as_type<float>(_1614.fxCount.z);
     float v;
     if (mpp > 0.0)
     {
-        float want = (dist * mpp) * _1613.fxC[i].x;
-        float _3881;
+        float want = (dist * mpp) * _1614.fxC[i].x;
+        float _3882;
         if (want <= 0.25)
         {
-            _3881 = 0.25;
+            _3882 = 0.25;
         }
         else
         {
-            _3881 = (want <= 0.5) ? 0.5 : 1.0;
+            _3882 = (want <= 0.5) ? 0.5 : 1.0;
         }
-        v = _3881;
+        v = _3882;
         if (kind == 2)
         {
-            float _3895;
+            float _3896;
             if (want <= 0.0500000007450580596923828125)
             {
-                _3895 = 0.0500000007450580596923828125;
+                _3896 = 0.0500000007450580596923828125;
             }
             else
             {
-                float _3901;
+                float _3902;
                 if (want <= 0.100000001490116119384765625)
                 {
-                    _3901 = 0.100000001490116119384765625;
+                    _3902 = 0.100000001490116119384765625;
                 }
                 else
                 {
-                    _3901 = (want <= 0.25) ? 0.25 : 0.5;
+                    _3902 = (want <= 0.25) ? 0.25 : 0.5;
                 }
-                _3895 = _3901;
+                _3896 = _3902;
             }
-            v = _3895;
+            v = _3896;
         }
         if (kind == 3)
         {
-            float _3916;
+            float _3917;
             if (want <= 0.100000001490116119384765625)
             {
-                _3916 = 0.100000001490116119384765625;
+                _3917 = 0.100000001490116119384765625;
             }
             else
             {
-                _3916 = (want <= 0.25) ? 0.25 : 0.5;
+                _3917 = (want <= 0.25) ? 0.25 : 0.5;
             }
-            v = _3916;
+            v = _3917;
         }
     }
     else
     {
         v = (dist > 110.0) ? 0.5 : 0.25;
     }
-    int maxSteps = int(_1613.fxC[i].y);
+    int maxSteps = int(_1614.fxC[i].y);
     if (kind == 2)
     {
         float3 param_15 = A.xyz;
@@ -1350,10 +1350,10 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         float3 param_19 = rd;
         float param_20;
         float param_21;
-        bool _3954 = streamRayInterval(param_15, param_16, param_17, param_18, param_19, param_20, param_21);
+        bool _3955 = streamRayInterval(param_15, param_16, param_17, param_18, param_19, param_20, param_21);
         float sa = param_20;
         float sb = param_21;
-        if (!_3954)
+        if (!_3955)
         {
             discard_fragment();
         }
@@ -1361,26 +1361,26 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         {
             t0 = sa;
             float3 a_1 = abs(rd);
-            bool _3974 = a_1.x >= a_1.y;
-            bool _3982;
-            if (_3974)
+            bool _3975 = a_1.x >= a_1.y;
+            bool _3983;
+            if (_3975)
             {
-                _3982 = a_1.x >= a_1.z;
+                _3983 = a_1.x >= a_1.z;
             }
             else
             {
-                _3982 = _3974;
+                _3983 = _3975;
             }
-            int _3983;
-            if (_3982)
+            int _3984;
+            if (_3983)
             {
-                _3983 = 0;
+                _3984 = 0;
             }
             else
             {
-                _3983 = (a_1.y >= a_1.z) ? 1 : 2;
+                _3984 = (a_1.y >= a_1.z) ? 1 : 2;
             }
-            axis0 = _3983;
+            axis0 = _3984;
         }
         t1 = fast::min(t1, sb);
         if (t1 <= t0)
@@ -1412,10 +1412,10 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         float param_27 = (0.87000000476837158203125 * v) + 0.00999999977648258209228515625;
         float param_28;
         float param_29;
-        bool _4087 = blastRayInterval(param_22, param_23, param_24, param_25, param_26, param_27, param_28, param_29);
+        bool _4088 = blastRayInterval(param_22, param_23, param_24, param_25, param_26, param_27, param_28, param_29);
         float sa_1 = param_28;
         float sb_1 = param_29;
-        if (!_4087)
+        if (!_4088)
         {
             discard_fragment();
         }
@@ -1429,26 +1429,26 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
             int3 c2 = int3(floor((ro + (rd * sa_1)) / float3(v)));
             float3 tv3 = (((float3(c2) + float3(stp < int3(0))) * v) - ro) * inv;
             tv3 = select(tv3, float3(-1000000015047466219876688855040.0), stp == int3(0));
-            bool _4147 = tv3.x >= tv3.y;
-            bool _4155;
-            if (_4147)
+            bool _4148 = tv3.x >= tv3.y;
+            bool _4156;
+            if (_4148)
             {
-                _4155 = tv3.x >= tv3.z;
+                _4156 = tv3.x >= tv3.z;
             }
             else
             {
-                _4155 = _4147;
+                _4156 = _4148;
             }
-            int _4156;
-            if (_4155)
+            int _4157;
+            if (_4156)
             {
-                _4156 = 0;
+                _4157 = 0;
             }
             else
             {
-                _4156 = (tv3.y >= tv3.z) ? 1 : 2;
+                _4157 = (tv3.y >= tv3.z) ? 1 : 2;
             }
-            int axv = _4156;
+            int axv = _4157;
             if (tv3[axv] > t0)
             {
                 int3 dc = abs(c2 - cell);
@@ -1461,15 +1461,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         }
     }
     bool hit = false;
-    float _4223;
+    float _4224;
     float3 mat;
     float3 param_36;
-    float _4249;
+    float _4250;
     float3 param_43;
-    float _4275;
+    float _4276;
     float3 param_51;
     float3 param_58;
-    int _4334;
+    int _4335;
     for (int k = k0; k < maxSteps; k++)
     {
         float3 q = (float3(cell) + float3(0.5)) * v;
@@ -1481,9 +1481,9 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
             float param_33 = A.w;
             float param_34 = B.z;
             BlastShape param_35 = bs;
-            float _4244 = blastDensity(param_30, param_31, param_32, param_33, param_34, param_35, param_36);
+            float _4245 = blastDensity(param_30, param_31, param_32, param_33, param_34, param_35, param_36);
             mat = param_36;
-            _4223 = _4244;
+            _4224 = _4245;
         }
         else
         {
@@ -1495,9 +1495,9 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
                 float param_40 = A.w;
                 float param_41 = B.w;
                 float param_42 = B.z;
-                float _4270 = wreckDensity(param_37, param_38, param_39, param_40, param_41, param_42, param_43);
+                float _4271 = wreckDensity(param_37, param_38, param_39, param_40, param_41, param_42, param_43);
                 mat = param_43;
-                _4249 = _4270;
+                _4250 = _4271;
             }
             else
             {
@@ -1510,9 +1510,9 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
                     float param_48 = A.w;
                     float param_49 = B.w;
                     float param_50 = B.z;
-                    float _4298 = streamDensity(param_44, param_45, param_46, param_47, param_48, param_49, param_50, param_51);
+                    float _4299 = streamDensity(param_44, param_45, param_46, param_47, param_48, param_49, param_50, param_51);
                     mat = param_51;
-                    _4275 = _4298;
+                    _4276 = _4299;
                 }
                 else
                 {
@@ -1522,15 +1522,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
                     float param_55 = A.w;
                     float param_56 = B.w;
                     float param_57 = B.z;
-                    float _4319 = poolDensity(param_52, param_53, param_54, param_55, param_56, param_57, param_58);
+                    float _4320 = poolDensity(param_52, param_53, param_54, param_55, param_56, param_57, param_58);
                     mat = param_58;
-                    _4275 = _4319;
+                    _4276 = _4320;
                 }
-                _4249 = _4275;
+                _4250 = _4276;
             }
-            _4223 = _4249;
+            _4224 = _4250;
         }
-        float d = _4223;
+        float d = _4224;
         if (d > 0.0)
         {
             hit = true;
@@ -1538,13 +1538,13 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         }
         if (tMax.x < tMax.y)
         {
-            _4334 = (tMax.x < tMax.z) ? 0 : 2;
+            _4335 = (tMax.x < tMax.z) ? 0 : 2;
         }
         else
         {
-            _4334 = (tMax.y < tMax.z) ? 1 : 2;
+            _4335 = (tMax.y < tMax.z) ? 1 : 2;
         }
-        ax = _4334;
+        ax = _4335;
         tEnter = tMax[ax];
         if (tEnter > tEnd)
         {
@@ -1566,16 +1566,16 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
     float3 col;
     if (mat.y > 1.5)
     {
-        float _4421;
+        float _4422;
         if (ax == 1)
         {
-            _4421 = (stp.y < 0) ? 1.0 : 0.62000000476837158203125;
+            _4422 = (stp.y < 0) ? 1.0 : 0.62000000476837158203125;
         }
         else
         {
-            _4421 = (ax == 0) ? 0.86000001430511474609375 : 0.7799999713897705078125;
+            _4422 = (ax == 0) ? 0.86000001430511474609375 : 0.7799999713897705078125;
         }
-        float face = _4421;
+        float face = _4422;
         float param_60 = T;
         col = (((flameRamp(param_60) * (1.0 + (0.3499999940395355224609375 * (1.0 - T)))) * face) * 2.599999904632568359375) * (0.939999997615814208984375 + (0.119999997317790985107421875 * jit));
     }
@@ -1588,41 +1588,41 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _269 [[buffer
         }
         else
         {
-            float3 _4471;
+            float3 _4472;
             if (kind >= 2)
             {
-                _4471 = mix(float3(0.23999999463558197021484375, 0.2199999988079071044921875, 0.20000000298023223876953125), float3(0.1599999964237213134765625, 0.1459999978542327880859375, 0.13500000536441802978515625), float3(mat.z));
+                _4472 = mix(float3(0.23999999463558197021484375, 0.2199999988079071044921875, 0.20000000298023223876953125), float3(0.1599999964237213134765625, 0.1459999978542327880859375, 0.13500000536441802978515625), float3(mat.z));
             }
             else
             {
-                float3 _4487;
+                float3 _4488;
                 if (mat.y > 0.5)
                 {
-                    _4487 = float3(0.119999997317790985107421875, 0.115000002086162567138671875, 0.104999996721744537353515625);
+                    _4488 = float3(0.119999997317790985107421875, 0.115000002086162567138671875, 0.104999996721744537353515625);
                 }
                 else
                 {
-                    _4487 = mix(float3(0.100000001490116119384765625, 0.097999997437000274658203125, 0.09700000286102294921875), float3(0.02199999988079071044921875, 0.0199999995529651641845703125, 0.01899999938905239105224609375), float3(mat.z));
+                    _4488 = mix(float3(0.100000001490116119384765625, 0.097999997437000274658203125, 0.09700000286102294921875), float3(0.02199999988079071044921875, 0.0199999995529651641845703125, 0.01899999938905239105224609375), float3(mat.z));
                 }
-                _4471 = _4487;
+                _4472 = _4488;
             }
-            float3 alb = _4471;
+            float3 alb = _4472;
             alb *= (0.819999992847442626953125 + (0.36000001430511474609375 * jit));
             float3 param_62 = alb * 2.0;
             float3 param_63 = N;
             float3 param_64 = P;
             float param_65 = 1.0;
             col = shade(param_62, param_63, param_64, param_65, _269);
-            float _4523;
+            float _4524;
             if (blast)
             {
-                _4523 = (1.0 - smoothstep(0.4000000059604644775390625, 1.60000002384185791015625 * sqrt(B.x), A.w)) * (1.0 - mat.y);
+                _4524 = (1.0 - smoothstep(0.4000000059604644775390625, 1.60000002384185791015625 * sqrt(B.x), A.w)) * (1.0 - mat.y);
             }
             else
             {
-                _4523 = 0.0;
+                _4524 = 0.0;
             }
-            float glow = _4523;
+            float glow = _4524;
             col += (((float3(1.60000002384185791015625, 0.3499999940395355224609375, 0.0500000007450580596923828125) * glow) * (0.300000011920928955078125 + (0.699999988079071044921875 * fast::max(-N.y, 0.0)))) * (0.5 + jit));
         }
     }

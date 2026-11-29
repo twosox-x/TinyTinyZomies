@@ -109,9 +109,13 @@ int runSupplySelfTest(const BalanceConfig& cfgIn) {
             w.eco.creditKill(k, w.ctx.time);
             w.eco.creditKill(k, w.ctx.time);
         }
-        const double expect = 30 * w.cfg.economy.killReward[0] + 10 * w.cfg.economy.killReward[1];
-        check(w.eco.kills() == 40 && w.eco.duplicatesDropped() == 40 && std::fabs(w.eco.totalByKind(LedgerKind::KillReward) - expect) < 1e-9,
-              "kill rewards == kills x reward per cause, duplicates dropped (explosion kills pay: provisional)",
+        // GAME_DESIGN 2a: the i-th kill of the minute pays reward x bountyFactor(i) (no supply anchor here: remote rate)
+        double expect = 0;
+        for (int i = 0; i < 40; ++i)
+            expect += w.cfg.economy.killReward[i % 4 == 3 ? 1 : 0] * Economy::bountyFactor(w.cfg.economy, (double)i, w.eco.inSupplyZone(0, 0));
+        check(w.eco.kills() == 40 && w.eco.duplicatesDropped() == 40 && std::fabs(w.eco.totalByKind(LedgerKind::KillReward) - expect) < 1e-9 &&
+                  expect < 30 * w.cfg.economy.killReward[0] + 10 * w.cfg.economy.killReward[1],
+              "kill rewards == kills x reward per cause x bounty factor (diminishing returns), duplicates dropped (explosion kills pay: provisional)",
               fmt("kills %.0f, dupes %.0f, rewards %.0f (expected %.0f)", (double)w.eco.kills(), (double)w.eco.duplicatesDropped(), w.eco.totalByKind(LedgerKind::KillReward), expect));
         w.eco.creditAnonymousKills(3, w.ctx.time);
         double sum = 0;

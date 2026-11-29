@@ -4,7 +4,7 @@
 // Must match GasVolumeUniforms in src/game/CorpseGasRender.cpp. Define GAS_SET (1 vertex, 3 fragment) first.
 #ifndef TTZ_GAS_VOLUME_GLSL
 #define TTZ_GAS_VOLUME_GLSL
-#define MAX_GAS_BOXES 32
+#define MAX_GAS_BOXES 64
 layout(std140, set = GAS_SET, binding = 1) uniform GasVolumes {
     vec4 gLo[MAX_GAS_BOXES];   // xyz box min (m), w street level: the lowest ground under the gas (m)
     vec4 gHi[MAX_GAS_BOXES];   // xyz box max (m), w voxel size (m; 0 = pick from gStyle.z)

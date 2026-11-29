@@ -30,12 +30,14 @@ public:
     // flamethrower (from FxKind::Flame events; fades in 0.12 s, out 0.3 s after the last spray) + ground-fire pools
     // (clustered burning gas cells). Bounded: maxStreams + maxPools, nearest to the camera.
     void noteFlames(const std::vector<FxEvent>& fx, double time, float range);
-    void flameVolumes(float camX, float camZ, double time, std::vector<FlameVolume>& out, int maxStreams = 6, int maxPools = 6) const;
+    // R18 owner (fire cut off a short way from the camera): up to maxPools pools; the ground-fire clusters merge into
+    // fewer, larger pools with distance from (camX, camZ) (far LOD: one carpet per burning block, not one per 2.6 m)
+    void flameVolumes(float camX, float camZ, double time, std::vector<FlameVolume>& out, int maxStreams = 8, int maxPools = 24) const;
     void flameLights(double time, std::vector<PointLight>& out) const;   // warm flickering light along each jet + its impact
     float hazeAlpha = 1.f;     // x the gas fog's opacity (UI / screenshots)
     bool voxelFog = true;      // gas as the voxel fog volume; false = the legacy drifting puffs (gas.vert boxes 0..4)
     float gasMaxAlpha = 0.72f; // opacity cap of the gas fog (units stay readable through it)
-    static constexpr int kMaxGasBoxes = 32;   // == MAX_GAS_BOXES (shaders/include/gas_volume.glsl)
+    static constexpr int kMaxGasBoxes = 64;   // == MAX_GAS_BOXES (shaders/include/gas_volume.glsl)
     int gasBoxesDrawn() const { return gasBoxes_; }
 private:
     AppState* app_ = nullptr;

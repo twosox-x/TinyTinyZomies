@@ -10,7 +10,8 @@
 layout(std140, set = 3, binding = 0) uniform Dof {
     vec4 d0;   // x max CoC radius (half-res px), y half-res texel w (uv), z half-res texel h (uv), w highlight gain
     vec4 d1;   // x highlight threshold (display luma), y aperture shape (0 circle .. 1 hexagon), z tile size (half px), w dilate (tiles)
-    vec4 d2;   // x hexagon rotation (rad), yzw unused
+    vec4 d2;   // x hexagon rotation (rad), y prefilter tap offset (half-res texels: 0.25 half / 0.5 quarter-res layers),
+               // z gather rings (3 = 49 taps, 2 = 25 taps; RenderSettings::dofQuality), w unused
 };
 // alpha written by finishA: 0.5 + 0.5 * signed normalised CoC (negative = nearer than the focus distance)
 float decodeCoc(float a) { return (a * 2.0 - 1.0) * d0.x; }

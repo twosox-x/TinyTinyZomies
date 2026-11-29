@@ -1,8 +1,13 @@
 // Military funding (WS-D): funding, ledger, passive income, kill rewards with seq dedupe (GAME_DESIGN 2, 14b).
 #include "game/Economy.h"
 
+#include "game/Buildings.h"
 #include "game/Config.h"
+#include "game/Logistics.h"
+#include "game/Soldiers.h"
+#include "game/Territory.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ttz::game {
@@ -16,6 +21,8 @@ void Economy::reset(const BalanceConfig& cfg) {
     ledger_.clear();
     passiveAcc_ = passiveAccT_ = now_ = 0;
     territoryRate_ = territoryAcc_ = 0;
+    upkeepRate_ = upkeepAcc_ = 0;
+    anchors_.clear(); anchorsT_ = -1e9;
     bucket_.fill(0.0); killBucket_.fill(0.0); killCount_.fill(0);
     bucketSec_ = 0;
     add(0.0, LedgerKind::Start, funding_, "start");
@@ -52,8 +59,43 @@ IncomeBreakdown Economy::incomeBreakdown() const {
     for (size_t b = 0; b < 60; ++b) { k += killBucket_[b]; n += killCount_[b]; }
     r.killsPerMin = k * 60.0 / window;
     r.killsLastMinute = n;
-    r.totalPerMin = r.basePerMin + r.territoryPerMin + r.killsPerMin;
+    r.upkeepPerMin = upkeepRate_;
+    r.totalPerMin = r.basePerMin + r.territoryPerMin + r.killsPerMin - r.upkeepPerMin;
+    r.bountyFactor = cfg_ ? bountyFactor(cfg_->economy, (double)n, true) : 1.0;
     return r;
+}
+
+uint32_t Economy::recentKills() const {
+    uint32_t n = 0;
+    for (uint32_t c : killCount_) n += c;
+    return n;
+}
+
+double Economy::bountyFactor(const EconomyConfig& e, double recentKills, bool inSupplyZone) {
+    const double soft = e.killSoftCap > 0 ? 1.0 / (1.0 + std::max(0.0, recentKills) / e.killSoftCap) : 1.0;
+    return soft * (inSupplyZone ? 1.0 : std::clamp(e.remoteKillFactor, 0.0, 1.0));
+}
+
+bool Economy::inSupplyZone(float x, float z) const {
+    const float r = cfg_ ? cfg_->economy.supplyZoneRadius : 0.f;
+    for (const Anchor& a : anchors_) {
+        const float dx = std::max({a.x0 - x, 0.f, x - a.x1}), dz = std::max({a.z0 - z, 0.f, z - a.z1});
+        if (dx * dx + dz * dz <= r * r) return true;
+    }
+    return false;
+}
+
+void Economy::refreshAnchors(const GameContext& ctx) {
+    anchors_.clear();
+    if (ctx.territory)   // held ground (Controlled; Threatened still counts: the player is defending it)
+        for (const Region& g : ctx.territory->regions())
+            if (g.state == RegionState::Controlled || g.state == RegionState::Threatened) anchors_.push_back({g.x0, g.z0, g.x1, g.z1});
+    if (ctx.registry)    // garrisons (B3a role)
+        for (const Building& b : ctx.registry->all())
+            if (b.role == BuildingRole::Garrison) { const V3 c = b.centre(); anchors_.push_back({c.x, c.z, c.x, c.z}); }
+    if (ctx.logistics)   // landed ammunition containers (crates are consumables, not a base)
+        for (const SupplyPoint& p : ctx.logistics->points())
+            if (p.alive && p.landed && p.kind == SupplyKind::Container) anchors_.push_back({p.pos.x, p.pos.z, p.pos.x, p.pos.z});
 }
 
 bool Economy::spend(double price, const char* what, double time) {
@@ -74,7 +116,7 @@ bool Economy::creditKill(const KillEvent& k, double time) {
     ++kills_;
     const size_t c = (size_t)k.cause < 3 ? (size_t)k.cause : 2;
     ++killsByCause_[c];
-    const double r = cfg_ ? cfg_->economy.killReward[c] : 0.0;
+    const double r = cfg_ ? cfg_->economy.killReward[c] * bountyFactor(cfg_->economy, (double)recentKills(), inSupplyZone(k.pos.x, k.pos.z)) : 0.0;
     if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, c == 0 ? "kill" : c == 1 ? "kill (explosion)" : "kill (other)"); addIncome(time, r, true, 1); }
     return true;
 }
@@ -83,7 +125,8 @@ void Economy::creditAnonymousKills(uint64_t n, double time) {
     if (!n) return;
     kills_ += n;
     killsByCause_[2] += n;
-    const double r = (cfg_ ? cfg_->economy.killReward[0] : 0.0) * (double)n;
+    // position unknown: paid at the remote rate (not proven near supply), with the diminishing-returns factor
+    const double r = (cfg_ ? cfg_->economy.killReward[0] * bountyFactor(cfg_->economy, (double)recentKills() + 0.5 * (double)n, false) : 0.0) * (double)n;
     if (r != 0.0) { funding_ += r; add(time, LedgerKind::KillReward, r, "kills (ring overflow)"); addIncome(time, r, true, (uint32_t)n); }
 }
 
@@ -94,29 +137,36 @@ double Economy::passivePerMinute() const {
 
 void Economy::tick(GameContext& ctx) {
     now_ = ctx.time + ctx.dt;
+    if (ctx.time - anchorsT_ >= 1.0) { refreshAnchors(ctx); anchorsT_ = ctx.time; }
+    // GAME_DESIGN 2a upkeep: every deployed squad costs upkeepPerMin, pro rata of its members alive
+    upkeepRate_ = 0;
+    if (cfg_ && ctx.squads && ctx.soldiers)
+        for (const Squad& q : ctx.squads->squads) {
+            const SquadDef& d = cfg_->squad[(size_t)q.type];
+            if (d.upkeepPerMin <= 0 || q.members.empty()) continue;
+            upkeepRate_ += d.upkeepPerMin * (double)ctx.squads->aliveMembers(q, *ctx.soldiers) / (double)std::max<size_t>(q.members.size(), (size_t)std::max(d.size, 1));
+        }
     const double base = (cfg_ ? cfg_->economy.baseIncomePerMin : 0.0) / 60.0 * ctx.dt, terr = territoryRate_ / 60.0 * ctx.dt;
-    const double amount = base + terr;
+    // upkeep never takes funding below zero (the loss rule is "everyone dead and broke", not debt)
+    const double upkeep = std::clamp(upkeepRate_ / 60.0 * ctx.dt, 0.0, std::max(0.0, funding_ + base + terr));
+    const double amount = base + terr - upkeep;
     funding_ += amount;
     passiveAcc_ += base;
     territoryAcc_ += terr;
+    upkeepAcc_ += upkeep;
     passiveAccT_ += ctx.dt;
     addIncome(ctx.time, amount);
-    if (passiveAccT_ >= 1.0 - 1e-9) {   // one ledger entry per second of passive income
+    if (passiveAccT_ >= 1.0 - 1e-9) {   // one ledger entry per second of passive income / upkeep
         add(ctx.time, LedgerKind::PassiveIncome, passiveAcc_, "base income");
         if (territoryAcc_ > 0) add(ctx.time, LedgerKind::TerritoryIncome, territoryAcc_, "territory income");
-        passiveAcc_ = 0; passiveAccT_ = 0; territoryAcc_ = 0;
+        if (upkeepAcc_ > 0) add(ctx.time, LedgerKind::Upkeep, -upkeepAcc_, "squad upkeep");
+        passiveAcc_ = 0; passiveAccT_ = 0; territoryAcc_ = 0; upkeepAcc_ = 0;
     }
 }
 
 double Economy::incomePerMinute() const {
-    // passive rate (exact) + kill rewards over the last 60 s (or the time elapsed, whichever is shorter)
-    double kill = 0;
-    const double window = std::min(60.0, std::max(1.0, now_));
-    double sum = 0;
-    for (double b : bucket_) sum += b;
-    const double passiveInWindow = passivePerMinute() / 60.0 * window;
-    kill = std::max(0.0, sum - passiveInWindow);
-    return passivePerMinute() + kill * 60.0 / window;
+    // passive rate (exact) + kill rewards over the last 60 s (or the time elapsed) - upkeep: the breakdown's total
+    return incomeBreakdown().totalPerMin;
 }
 
 } // namespace ttz::game

@@ -83,9 +83,9 @@ struct BlastBounds
 
 struct FxVolumes
 {
-    float4 fxA[24];
-    float4 fxB[24];
-    float4 fxC[24];
+    float4 fxA[48];
+    float4 fxB[48];
+    float4 fxC[48];
     uint4 fxCount;
 };
 
@@ -117,8 +117,8 @@ struct Frame
     float4 cloudW;
 };
 
-constant spvUnsafeArray<int3, 24> _1012 = spvUnsafeArray<int3, 24>({ int3(1, 0, 0), int3(1, 1, 0), int3(1), int3(1, 0, 1), int3(0, 0, 1), int3(0, 1, 1), int3(0, 1, 0), int3(0), int3(0, 1, 0), int3(0, 1, 1), int3(1), int3(1, 1, 0), int3(0, 0, 1), int3(0), int3(1, 0, 0), int3(1, 0, 1), int3(1, 0, 1), int3(1), int3(0, 1, 1), int3(0, 0, 1), int3(0), int3(0, 1, 0), int3(1, 1, 0), int3(1, 0, 0) });
-constant spvUnsafeArray<int, 6> _1019 = spvUnsafeArray<int, 6>({ 0, 2, 1, 0, 3, 2 });
+constant spvUnsafeArray<int3, 24> _1013 = spvUnsafeArray<int3, 24>({ int3(1, 0, 0), int3(1, 1, 0), int3(1), int3(1, 0, 1), int3(0, 0, 1), int3(0, 1, 1), int3(0, 1, 0), int3(0), int3(0, 1, 0), int3(0, 1, 1), int3(1), int3(1, 1, 0), int3(0, 0, 1), int3(0), int3(1, 0, 0), int3(1, 0, 1), int3(1, 0, 1), int3(1), int3(0, 1, 1), int3(0, 0, 1), int3(0), int3(0, 1, 0), int3(1, 1, 0), int3(1, 0, 0) });
+constant spvUnsafeArray<int, 6> _1020 = spvUnsafeArray<int, 6>({ 0, 2, 1, 0, 3, 2 });
 
 struct main0_out
 {
@@ -386,7 +386,7 @@ void fxBox(thread const int& i, thread float3& lo, thread float3& hi, constant F
     }
 }
 
-vertex main0_out main0(constant Frame& _947 [[buffer(0)]], constant FxVolumes& _694 [[buffer(1)]], uint gl_InstanceIndex [[instance_id]], uint gl_VertexIndex [[vertex_id]])
+vertex main0_out main0(constant Frame& _948 [[buffer(0)]], constant FxVolumes& _694 [[buffer(1)]], uint gl_InstanceIndex [[instance_id]], uint gl_VertexIndex [[vertex_id]])
 {
     main0_out out = {};
     int i = int(gl_InstanceIndex);
@@ -397,38 +397,38 @@ vertex main0_out main0(constant Frame& _947 [[buffer(0)]], constant FxVolumes& _
     float3 lo = param_1;
     float3 hi = param_2;
     float3 m = float3(2.0);
-    bool _956 = all(_947.camPos.xyz > (lo - m));
-    bool _967;
-    if (_956)
+    bool _957 = all(_948.camPos.xyz > (lo - m));
+    bool _968;
+    if (_957)
     {
-        _967 = all(_947.camPos.xyz < (hi + m));
+        _968 = all(_948.camPos.xyz < (hi + m));
     }
     else
     {
-        _967 = _956;
+        _968 = _957;
     }
-    bool inside = _967;
-    bool _973 = inside != (_694.fxCount.y == 0u);
-    bool _984;
-    if (!_973)
+    bool inside = _968;
+    bool _974 = inside != (_694.fxCount.y == 0u);
+    bool _985;
+    if (!_974)
     {
-        _984 = any((hi - lo) <= float3(0.001000000047497451305389404296875));
+        _985 = any((hi - lo) <= float3(0.001000000047497451305389404296875));
     }
     else
     {
-        _984 = _973;
+        _985 = _974;
     }
-    if (_984)
+    if (_985)
     {
         out.gl_Position = float4(0.0, 0.0, 2.0, 1.0);
         out.vWorld = float3(0.0);
         out.vIdx = i;
         return out;
     }
-    float3 c = float3(_1012[((int(gl_VertexIndex) / 6) * 4) + _1019[spvSMod(int(gl_VertexIndex), 6)]]);
+    float3 c = float3(_1013[((int(gl_VertexIndex) / 6) * 4) + _1020[spvSMod(int(gl_VertexIndex), 6)]]);
     out.vWorld = mix(lo, hi, c);
     out.vIdx = i;
-    out.gl_Position = _947.viewProj * float4(out.vWorld, 1.0);
+    out.gl_Position = _948.viewProj * float4(out.vWorld, 1.0);
     return out;
 }
 

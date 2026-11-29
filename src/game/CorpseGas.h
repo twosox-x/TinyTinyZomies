@@ -77,6 +77,8 @@ public:
                    // R18 #15 decay: per update (all stored corpses / gibs in use / decaying) and session totals
                    uint32_t alive = 0, decaying = 0, gibs = 0, gibsDecaying = 0, decayed = 0, gibsDecayed = 0, freed = 0, maxJump = 0, nan = 0, dropped = 0; };
     const Stats& stats() const { return stats_; }
+    static constexpr float kSoldierFireDps = 8.f;   // owner r18 #6: hp / s for a soldier in a burning cell (UNAPPROVED)
+    double fireDamage() const { return fireDamage_; }
     uint64_t readbacks() const { return readbacks_; }
     // R18 #15 decay clock: game days per simulation second (GameWorld: time-of-day speed x hours per second / 24)
     void setClockRate(double daysPerSecond) { clockRate_ = daysPerSecond; }
@@ -88,6 +90,7 @@ public:
     void tick(GameContext& ctx);
     void groundFire(GameContext& ctx);               // zombies in ground fire: hit rays (called by tick)
     float soldierGas(uint32_t i) const { return i < exposure_.size() ? exposure_[i] : 0.f; }
+    double fireDamage_ = 0;
     double gasDamage() const { return gasDamage_; }
     uint64_t groundFireRays() const { return groundFireRays_; }   // ground-fire damage rays queued (session)
     // NavGrid gas cost layer (cells above rot.navAvoidLevel cost extra): rebuilt per readback.

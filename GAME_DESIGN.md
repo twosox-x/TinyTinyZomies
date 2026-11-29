@@ -24,6 +24,31 @@ Phase 7 runs in two stages. **Stage A** (military assets and animations) must be
 - Ammunition, reinforcements and construction cost money.
 - All prices, rates, bonuses and stats are configurable. No final values are approved.
 
+## 2a. Holding ground over farming (PROPOSED 2026-11-29, owner R18 play test; every value UNAPPROVED)
+Owner R18: one MG squad deep in the city never ran out of ammo and earned +10k / min from kills alone. Causes found:
+soldiers and their ammo runner looked for supplies within 250 m (most of the 384 m simulated window), so one container
+fed a squad anywhere; kill bounties were linear in the kill rate, and siren crowds / waking buildings deliver kills
+faster than anything else pays. The rules below make territory and supply lines the economy, and kills a bonus.
+- **Supply zone.** Ground within `economy.supplyZoneRadius` (100 m) of controlled territory, a garrison or a landed
+  ammunition container. Crates do not count (consumables, not a base).
+- **Kill bounty.** A kill pays `killReward` x 1 / (1 + kills of the last 60 s / `killSoftCap`) (40): the first kills of
+  a minute pay in full, a mass kill much less. At a steady R kills / min a kill pays 1 / (1 + R / 40), so kill income
+  is R x 3 / (1 + R / 40) $ / min, approaching 3 x 40 = 120 $ / min (190 kills / min ~ 99, 1000 kills / min ~ 115)
+  instead of growing without bound (old: 570 and 3000). Outside the supply zone a kill pays `remoteKillFactor` (25 %)
+  of that (at most ~30 $ / min). Holding even a small walled block (0.16 ha: 640 $ / min) out-earns any kill rate.
+- **Real ammunition.** Soldiers and ammo runners fetch only from supplies within `resupplySearchRadius` (80 m). A squad
+  far from its containers, crates and garrisons runs dry and must be ordered back or supplied (airdrop, container).
+- **Upkeep.** Every deployed squad costs `squads.*.upkeepPerMin` (rifle 30, MG 45, sniper 15, flamethrower 35,
+  engineer 25 $ / min), pro rata of its members alive; it never takes funding below 0. This amends the "no salaries or
+  upkeep" rule of section 2 and needs the owner's approval (set the values to 0 to switch it off).
+- **Deployment pressure.** Every group of soldiers draws zombies: with n soldiers within `progression.pressureRadius`
+  (60 m) of a squad, the group draws `pressureMaxPerMin` x (1 - exp(-n x `pressurePerSoldier` / `pressureMaxPerMin`))
+  zombies / min (3 soldiers ~23, 9 ~61, 15 ~90, 30 ~140, cap 200), spawned on a ring `pressureSpawnDistance` (75 m) out
+  every `pressureInterval` s, plus a pull of 40 + 5 x n m (cap 120 m). Bigger deployments are found faster.
+- Unchanged (owner-fixed): 1500 / 600 zombies per infested building, about half of the buildings infested, 30 % siren
+  cars with crowds of about 1000.
+- HUD income tooltip: base + territory + kills - upkeep = income (Economy::incomeBreakdown).
+
 ## 3. Infantry (APPROVED)
 
 | Squad | Composition | Role |

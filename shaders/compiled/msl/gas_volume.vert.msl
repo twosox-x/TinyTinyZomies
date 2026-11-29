@@ -54,8 +54,8 @@ inline Tx spvSMod(Tx x, Ty y)
 
 struct GasVolumes
 {
-    float4 gLo[32];
-    float4 gHi[32];
+    float4 gLo[64];
+    float4 gHi[64];
     float4 gOrigin;
     uint4 gDim;
     float4 gStyle;

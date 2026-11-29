@@ -38,6 +38,7 @@ struct SquadDef {
     int size = 5;                     // GAME_DESIGN 3 (APPROVED composition): rifle 5, MG 3, sniper 1
     int price = 1000;
     float formationSpacing = 2.0f;    // m
+    double upkeepPerMin = 0;          // $ / min while deployed, pro rata of the members alive (GAME_DESIGN 2a, UNAPPROVED)
 };
 
 struct EconomyConfig {
@@ -46,6 +47,13 @@ struct EconomyConfig {
     double territoryIncomePerKm2PerMin = 0;    // B2
     std::array<double, 3> killReward = {5, 0, 0};   // per KillCause (Soldier, Explosion, Other)
     int containerPrice = 1500, airdropPrice = 400;
+    // GAME_DESIGN 2a "pay for holding ground, not for farming" (every value UNAPPROVED):
+    // bounty x 1 / (1 + kills of the last 60 s / killSoftCap) (diminishing returns, smooth: at a steady kill rate the
+    // kill income approaches killReward x killSoftCap per minute) x 1 inside the supply zone (within supplyZoneRadius m of controlled territory, a garrison
+    // or a landed container), x remoteKillFactor outside it.
+    double killSoftCap = 40;          // kills per minute at which a bounty is worth half
+    double remoteKillFactor = 0.25;   // bounty share paid for kills far from supply
+    float supplyZoneRadius = 100.f;   // m
 };
 
 struct LogisticsConfig {
@@ -290,6 +298,19 @@ struct ProgressionConfig {
     float sirenRange = 260.f;         // m from the camera / play area a siren car must be to get its crowd
     float sirenInterval = 20.f;       // s between two crowd spawns (spread out, not all at once)
     float sirenAwareness = 45.f;      // m: the siren's persistent attractor reach
+    // GAME_DESIGN 2a deployment pressure (UNAPPROVED): every deployed group draws extra zombies. n = soldiers alive within
+    // pressureRadius of a squad; spawn rate = pressureMaxPerMin x (1 - exp(-n x pressurePerSoldier / pressureMaxPerMin))
+    // (linear for a few soldiers, smoothly capped), spread over the squads of the group, spawned in batches every
+    // pressureInterval s on a ring pressureSpawnDistance m out; plus a pull of reach pressureAttractBase +
+    // pressureAttractPerSoldier x n (capped at pressureAttractMax m). Director only (off in exact-count tests).
+    bool pressureEnabled = true;
+    float pressureRadius = 60.f;
+    float pressurePerSoldier = 8.f;   // zombies / min per soldier (low counts)
+    float pressureMaxPerMin = 200.f;  // cap per group
+    float pressureInterval = 10.f;
+    float pressureSpawnDistance = 75.f;
+    float pressureAttractBase = 40.f, pressureAttractPerSoldier = 5.f, pressureAttractMax = 120.f;
+    int pressureMaxLive = 6000;       // live agents above which pressure spawns pause (besides the GPU budget)
 };
 
 struct BalanceConfig {

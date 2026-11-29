@@ -177,7 +177,7 @@ void CharacterRenderer::buildClasses() {
         }
 }
 
-bool CharacterRenderer::init(GpuContext& gpu, const SimParams& p, const std::string& assetPath, uint32_t visibleCapacity) {
+bool CharacterRenderer::init(GpuContext& gpu, const SimParams& p, const std::string& assetPath, uint32_t visibleCapacity, int msaa) {
     gpu_ = &gpu;
     scale_ = p.standHeight / 18.0f;    // the approved template is 18 voxels tall
     capacity_ = visibleCapacity;
@@ -244,8 +244,10 @@ bool CharacterRenderer::init(GpuContext& gpu, const SimParams& p, const std::str
     ci.target_info.num_color_targets = 1;
     ci.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     ci.target_info.has_depth_stencil_target = true;
+    // must match the scene pass (graphics presets: Low 1x / Medium 2x MSAA; a mismatch is invalid on every backend)
     ci.multisample_state.sample_count =
-        SDL_GPUTextureSupportsSampleCount(gpu.device(), SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_SAMPLECOUNT_4) ? SDL_GPU_SAMPLECOUNT_4
+        msaa == 1 ? SDL_GPU_SAMPLECOUNT_1 : msaa == 2 ? SDL_GPU_SAMPLECOUNT_2 : msaa == 8 ? SDL_GPU_SAMPLECOUNT_8
+        : SDL_GPUTextureSupportsSampleCount(gpu.device(), SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, SDL_GPU_SAMPLECOUNT_4) ? SDL_GPU_SAMPLECOUNT_4
                                                                                                                  : SDL_GPU_SAMPLECOUNT_1;
     pDraw_ = SDL_CreateGPUGraphicsPipeline(gpu.device(), &ci);
     pShadow_ = makeShadowPipeline(gpu, ci);

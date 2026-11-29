@@ -555,7 +555,10 @@ void EngineerAI::tick(GameContext& ctx) {
 }
 
 bool EngineerAI::keepWorking(const GameContext& ctx, uint32_t i, V3 threat, float dist) const {
-    if (!workFirst(i)) return false;
+    // owner r18 #7 (engineers fixated on shooting): every engineer with a job (not the cover role) keeps at it and only
+    // fights in self-defence: a zombie within workerFight m (not behind a solid wall piece) or one attacking him
+    if (covering(i) || i >= assign_.size() || !assign_[i].active || !ctx.soldiers) return false;
+    if (ctx.soldiers->contactAge[i] < 1.f) return false;
     if (dist > workerFight) return true;
     if (!ctx.walls || !ctx.soldiers) return false;
     const V3 p = ctx.soldiers->pos[i];

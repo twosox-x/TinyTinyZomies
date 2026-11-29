@@ -49,7 +49,12 @@ float gasAt(vec2 xz) {   // bilinear between gas cell centres
     ivec2 i = ivec2(floor(g));
     vec2 f = g - vec2(i);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(gasCell(i), gasCell(i + ivec2(1, 0)), f.x), mix(gasCell(i + ivec2(0, 1)), gasCell(i + ivec2(1, 1)), f.x), f.y);
+    // the field covers the simulation window only: thin out over its last 24 m instead of ending at a straight edge
+    vec2 ext = vec2(gDim.xy) * gOrigin.z;
+    vec2 rel = xz - gOrigin.xy;
+    float border = min(min(rel.x, rel.y), min(ext.x - rel.x, ext.y - rel.y));
+    return mix(mix(gasCell(i), gasCell(i + ivec2(1, 0)), f.x), mix(gasCell(i + ivec2(0, 1)), gasCell(i + ivec2(1, 1)), f.x), f.y)
+           * smoothstep(0.0, 24.0, border);
 }
 const vec2 GAS_WIND = vec2(0.22, 0.10);   // slow drift of the churn (m/s)
 

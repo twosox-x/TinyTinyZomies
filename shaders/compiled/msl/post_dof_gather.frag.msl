@@ -51,10 +51,11 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _19 [[buffer(0)
         out.outFg = float4(c0.xyz, 0.0);
         return out;
     }
+    int RINGS = int(_19.d2.z + 0.5);
     float2 texel = float2(_19.d0.y, _19.d0.z);
-    float spacing = R / 3.0;
+    float spacing = R / float(RINGS);
     float m = (spacing * 0.5) + 0.5;
-    float N = 49.0;
+    float N = 1.0 + (4.0 * float(RINGS * (RINGS + 1)));
     float areaK = (R * R) / N;
     float4 bg = float4(c0.xyz, 1.0);
     float4 fg = float4(0.0);
@@ -66,30 +67,30 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _19 [[buffer(0)
         fg += (float4(c0.xyz, 1.0) * a);
         fgA += a;
     }
-    float _227;
-    for (int k = 1; k <= 3; k++)
+    float _240;
+    for (int k = 1; k <= RINGS; k++)
     {
         float rho = spacing * float(k);
         int n = 8 * k;
-        float _185 = 6.283185482025146484375 / float(n);
-        float _190 = float(k) * 0.37000000476837158203125;
-        float2 dir = float2(cos(_190), sin(_190));
-        float2x2 rot = float2x2(float2(cos(_185), sin(_185)), float2(-sin(_185), cos(_185)));
-        float _step = _185;
-        float ang = _190;
+        float _198 = 6.283185482025146484375 / float(n);
+        float _203 = float(k) * 0.37000000476837158203125;
+        float2 dir = float2(cos(_203), sin(_203));
+        float2x2 rot = float2x2(float2(cos(_198), sin(_198)), float2(-sin(_198), cos(_198)));
+        float _step = _198;
+        float ang = _203;
         int i = 0;
         for (; i < n; i++, ang += _step, dir = rot * dir)
         {
             if (_19.d1.y > 0.0)
             {
                 float param = ang;
-                _227 = apertureScale(param, _19);
+                _240 = apertureScale(param, _19);
             }
             else
             {
-                _227 = 1.0;
+                _240 = 1.0;
             }
-            float2 o = dir * (rho * _227);
+            float2 o = dir * (rho * _240);
             float4 s = pre.sample(preSmplr, (in.vUv + (o * texel)));
             float cs = s.w;
             float wb = fast::clamp(((fast::max(fast::min(coc0, cs), 0.0) - rho) + m) / m, 0.0, 1.0);
@@ -102,16 +103,16 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _19 [[buffer(0)
         }
     }
     out.outBg = float4(bg.xyz / float3(bg.w), coc0);
-    float3 _333;
+    float3 _346;
     if (fg.w > 9.9999997473787516355514526367188e-06)
     {
-        _333 = fg.xyz / float3(fg.w);
+        _346 = fg.xyz / float3(fg.w);
     }
     else
     {
-        _333 = c0.xyz;
+        _346 = c0.xyz;
     }
-    out.outFg = float4(_333, fast::clamp(fgA, 0.0, 1.0));
+    out.outFg = float4(_346, fast::clamp(fgA, 0.0, 1.0));
     return out;
 }
 

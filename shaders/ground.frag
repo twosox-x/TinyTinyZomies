@@ -112,6 +112,14 @@ void main() {
         float ring = smoothstep(0.25, 0.0, abs(r - 4.0)) * (0.6 + 0.4 * sin(camPos.w * 4.0));
         overlay = mix(overlay, vec3(0.2, 1.0, 0.4), ring); overlayA = max(overlayA, ring);
     }
+    // baked city: the city shader draws the street (and its blood / scorch / lighting); this plane only carries the
+    // debug overlays and goal rings (no blast light either, see below), so stop before the street shading (it used to
+    // shade every ground pixel on screen and then discard it: a full-screen lit pass for nothing)
+    if ((gridDim.w & GRID_CITY) != 0u) {
+        if (overlayA < 0.02) discard;
+        outColor = finishA(overlay * overlayA, vWorld);
+        return;
+    }
     // persistent scorch marks and blood (written by the gore simulation)
     float scorch = decalBilinear(xz, 2u) / 255.0;
     float sn = hash12(floor(xz * 6.0));
