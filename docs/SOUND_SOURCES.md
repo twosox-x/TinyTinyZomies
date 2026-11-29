@@ -189,6 +189,7 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | `alert_casualty` | UI | 1 | Low bong with weight. |
 | `ui_upgrade_done` | UI | 2 | Ratchet zip + latch + coin ping. |
 | `sting_daynight` | UI | 2 | Short percussive jingle (Kenney jingles), dry, with body. |
+| `sting_gameover` | UI | 1 | Descending steel-drum jingle (Kenney jingles STEEL07) slowed x0.9 (heavier), low body, short room. |
 | `veh_engine` | Vehicles | 1 | Car engine loop x1.2 with a low layer; pitched by speed in game (idle .. fast). |
 | `veh_engine_start` | Vehicles | 1 | Car engine start-up x1.25 into the engine loop. |
 | `veh_engine_stop` | Vehicles | 1 | Car engine turning off x1.25. |

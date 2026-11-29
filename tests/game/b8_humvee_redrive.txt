@@ -1,0 +1,15 @@
+# 14f Humvee: repeated drive orders from a tight parking spot (B's soak: "No route for the Humvee" on the 2nd drive;
+# planPath now treats the Humvee's own parked stamp as free and rebuilds a stale grid once). City seed1. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_redrive.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 25   board 1 -11 125
+at 45   expect squad_aboard 1 == 5
+at 46   move 1 -11 160
+at 75   expect vehicle 1 dist -11 160 < 9
+at 76   move 1 -11 135                              # drive back (2nd order)
+at 100  expect vehicle 1 dist -11 135 < 9
+at 101  move 1 -11 160                              # and again (3rd)
+at 128  expect vehicle 1 dist -11 160 < 9
+at 128  expect vehicles_arrived >= 3
+at 130  end

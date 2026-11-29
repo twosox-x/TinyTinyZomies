@@ -870,6 +870,13 @@ def _(v):
 def _(v): return ui_mix([(D.autotrim(L("85-short-music", ["jingles_HIT00", "jingles_HIT05"][v])), 0, 0), (body(-8, 7, 0.15), 0, 0)], 0.8)
 
 
+@recipe("sting_gameover", "UI", "Game over sting", "Descending steel-drum jingle (Kenney jingles STEEL07) slowed x0.9 (heavier), low body, short room.", 1, -15)
+def _(v):
+    x = D.autotrim(L("85-short-music", "jingles_STEEL07"))
+    x = D.tape(x, 0.9)
+    return D.room(ui_mix([(x, 0, 0), (body(-6, 7, 0.25), 0, 0)], 1.6), 0.12, 0.2)
+
+
 # VEHICLES (GAME_DESIGN 14f Humvee) -----------------------------------------------------------
 CAR = "car-sound-effects-pack"   # ggbotnet, CC0
 

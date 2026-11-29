@@ -430,6 +430,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_clear_orders") { out = st.clearOrders; return true; }  // 2c: driver out to clear a car
     if (m == "vehicles_cars_cleared") { out = st.carsCleared; return true; }
     if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
+    if (m == "vehicles_reverses") { out = st.reverses; return true; }          // backing out of a tight spot
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
     if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
     if (m == "squad_aboard") {

@@ -47,10 +47,13 @@ float Vehicles::groundAt(const GameContext& ctx, const GameVehicle& v, float x, 
     return (std::fabs(s - v.pos.y) < 0.45f) ? s : v.pos.y;
 }
 
-bool Vehicles::footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedPt) const {
-    if (!ctx.nav || !ctx.nav->ready()) return true;
+int Vehicles::footprintHits(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedPt, bool firstOnly) const {
+    if (!ctx.nav || !ctx.nav->ready()) return 0;
+    int hits = 0;
     const float c = std::cos(yaw), s = std::sin(yaw), hw = 0.5f * def.width - 0.15f, hl = 0.5f * def.length - 0.1f;
-    const bool own = v.obstacle != ~0u || v.stampGhost > 0.f;
+    // our own parked stamp: ignored while it is (or may still be) in the grid; the NavGrid patch can lag the removal by
+    // more than the ghost time, so also as long as the vehicle is still next to it (B's soak: stuck on its own old stamp)
+    const bool own = v.obstacle != ~0u || v.stampGhost > 0.f || ((v.stampYaw != 0.f || v.stampPos.x != 0.f || v.stampPos.z != 0.f) && dist2D(p, v.stampPos) < 6.f);
     const float sc = std::cos(v.stampYaw), ss = std::sin(v.stampYaw);
     for (float fx : {-hw, 0.f, hw}) for (float fz : {hl, hl * 0.4f, -hl * 0.4f, -hl}) {
         const float x = p.x + fx * c + fz * s, z = p.z - fx * s + fz * c;
@@ -69,11 +72,12 @@ bool Vehicles::footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p,
                 if (!ctx.nav->onRoof(x, z) && d > 0.6f && d < 2.6f) continue;   // (parked cars are in the obstacle mask too)
             }
             (void)obst;
-            if (blockedPt) *blockedPt = {x, p.y, z};
-            return false;
+            if (blockedPt && hits == 0) *blockedPt = {x, p.y, z};
+            ++hits;
+            if (firstOnly) return hits;
         }
     }
-    return true;
+    return hits;
 }
 
 bool Vehicles::canDrop(const GameContext& ctx, V3 p, const char** why) const {
@@ -149,19 +153,26 @@ void Vehicles::buildVNav(const GameContext& ctx) {
     g.builtAt = ctx.time;
 }
 
-bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast) {
+bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast, const GameVehicle* self) {
     out.clear();
     if (!ctx.nav || !ctx.nav->ready()) { out = {to}; return true; }
     if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
     VNav& g = vnav_;
-    auto open_ = [&](size_t c) { return g.free[c] || (fast && g.car[c]); };
+    auto mine = [&](size_t c) {   // under the planning vehicle's own footprint (+ clearance): free for it
+        if (!self) return false;
+        const float x = g.ox + ((float)(c % (size_t)g.w) + 0.5f) * g.cell - self->pos.x, z = g.oz + ((float)(c / (size_t)g.w) + 0.5f) * g.cell - self->pos.z;
+        const float cs = std::cos(self->yaw), sn = std::sin(self->yaw);
+        const float lx = x * cs - z * sn, lz = x * sn + z * cs;   // vehicle local (X right, Z forward)
+        return std::fabs(lx) <= 0.5f * def.width + 1.6f && std::fabs(lz) <= 0.5f * def.length + 1.6f;
+    };
+    auto open_ = [&](size_t c) { return g.free[c] || (fast && g.car[c]) || mine(c); };
     auto idx = [&](float x, float z, int& i, int& j) { i = (int)std::floor((x - g.ox) / g.cell); j = (int)std::floor((z - g.oz) / g.cell); return i >= 0 && j >= 0 && i < g.w && j < g.h; };
     auto snap = [&](V3 p, int& si, int& sj) {   // nearest free cell (spiral, 6 m)
         int i, j; if (!idx(p.x, p.z, i, j)) return false;
-        for (int r = 0; r <= 6; ++r) for (int dj = -r; dj <= r; ++dj) for (int di = -r; di <= r; ++di) {
+        for (int r = 0; r <= 10; ++r) for (int dj = -r; dj <= r; ++dj) for (int di = -r; di <= r; ++di) {
             if (std::max(std::abs(di), std::abs(dj)) != r) continue;
             const int a = i + di, b = j + dj;
-            if (a >= 0 && b >= 0 && a < g.w && b < g.h && g.free[(size_t)b * g.w + a]) { si = a; sj = b; return true; }   // ends on free street
+            if (a >= 0 && b >= 0 && a < g.w && b < g.h && (g.free[(size_t)b * g.w + a] || mine((size_t)b * g.w + a))) { si = a; sj = b; return true; }   // ends on free street
         }
         return false;
     };
@@ -362,9 +373,15 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
     if (!v || v->phase != VehiclePhase::Ready) return false;
     if (v->crew.empty()) { notice("The Humvee needs a driver", true, v->pos); return false; }
     std::vector<V3> path;
-    if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast) || path.empty()) { notice("No route for the Humvee", true, goal); return false; }
+    if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast, v) || path.empty()) {
+        vnav_.builtAt = -1e9;   // a stale grid (window moved / cars moved): rebuild once and retry
+        if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast, v) || path.empty()) {
+            SDL_Log("vehicles: no route from %.1f %.1f to %.1f %.1f", v->pos.x, v->pos.z, goal.x, goal.z);
+            notice("No route for the Humvee", true, goal); return false;
+        }
+    }
     v->path = path;
-    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false;
+    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false; v->reverses = 0; v->reverseT = 0.f;
     for (size_t d = 0; d < 4; ++d) if (v->doorOpen[d]) { v->doorOpen[d] = false; v->doorSince[d] = 0.f; }
     ++stats_.drives;
     return true;
@@ -696,12 +713,24 @@ void Vehicles::tick(GameContext& ctx) {
             in.throttle = v.sim.speed < target - 0.3f ? 1.f : 0.f;
             in.brake = v.sim.speed > target + 0.5f ? std::clamp((v.sim.speed - target) / 3.f, 0.2f, 1.f) : 0.f;
             if (toGoal < cfg.arriveRadius && v.pathI + 1 >= v.path.size()) { v.driving = false; v.path.clear(); ++stats_.arrived; in = {}; in.brake = 1.f; }
+            if (v.reverseT > 0.f) {   // backing out: opposite lock swings the nose towards the route
+                v.reverseT -= dt;
+                in = {}; in.reverse = 1.f; in.steer = -std::clamp(err / VehicleSim::kMaxSteer, -1.f, 1.f);
+                if (v.reverseT <= 0.f) {
+                    std::vector<V3> pth;
+                    if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
+                }
+            }
         } else if (!v.driving) in.brake = 1.f;
         const V3 before = v.sim.pos;
         const float yawBefore = v.sim.yaw;
         v.sim.step(dt, in, v.mode, ground);
         V3 hit;
         bool free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw, &hit);
+        if (!free && (v.driving || v.reverseT > 0.f)) {   // a step that strictly reduces an existing overlap is allowed (turning / backing away)
+            const int now = footprintHits(ctx, v, v.sim.pos, v.sim.yaw), was = footprintHits(ctx, v, before, yawBefore);
+            if (was > 0 && now <= was) free = true;   // already overlapping (nav grid changed under it): may move out, never deeper
+        }
         if (!free && v.mode == DriveMode::Fast && v.sim.speed > cfg.ramMinSpeed && carAt && ramCar) {
             // owner 14f: Fast mode rams through parked cars (pushed, damaged, maybe set burning); every ram costs the
             // Humvee hp by impact energy and some speed
@@ -727,15 +756,21 @@ void Vehicles::tick(GameContext& ctx) {
             v.sim.pos.x = before.x; v.sim.pos.z = before.z; v.sim.yaw = yawBefore; v.sim.setSpeed(0.f);
             v.blockedFor += dt;
             if (!v.blocked) { v.blocked = true; ++stats_.blocked; }
-            if (v.driving && !v.path.empty() && dist2D(v.sim.pos, v.path.back()) < 8.f) {   // close enough: park here
+            if (v.reverseT > 0.f) { v.reverseT = 0.f; v.blockedFor = 0.f; }   // blocked behind too: stop backing, re-plan below
+            else if (v.driving && !v.path.empty() && dist2D(v.sim.pos, v.path.back()) < 8.f) {   // close enough: park here
                 v.driving = false; v.path.clear(); ++stats_.arrived; v.blocked = false; v.blockedFor = 0.f;
+                // B's soak: never park nose-against the obstacle (no forward step would be free): back off 0.4 m
+                const V3 back{v.sim.pos.x - std::sin(v.sim.yaw) * 0.4f, v.sim.pos.y, v.sim.pos.z - std::cos(v.sim.yaw) * 0.4f};
+                if (footprintFree(ctx, v, back, v.sim.yaw)) { v.sim.pos.x = back.x; v.sim.pos.z = back.z; }
+            } else if (v.driving && !v.straight && v.reverses < 3 && v.blockedFor > 0.4f) {   // nose in: back out first
+                v.reverseT = 1.6f; ++v.reverses; v.blockedFor = 0.f; ++stats_.reverses;
             }
             if (v.blockedFor > 2.5f && v.driving && v.straight) { v.driving = false; v.path.clear(); }   // TEST HOOK: just stops
             if (v.blockedFor > 2.5f && v.driving) {   // re-plan once, then give up
                 v.blockedFor = 0.f;
                 vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
                 std::vector<V3> pth;
-                if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
+                if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
                 notice("Humvee blocked", true, v.sim.pos);
             }
         } else { v.blocked = false; v.blockedFor = 0.f; if (v.sim.speed > 1.f) v.blockCar = ~0u; }
@@ -744,7 +779,7 @@ void Vehicles::tick(GameContext& ctx) {
         v.cur.pos = v.pos; v.cur.yaw = v.yaw; v.cur.heave = v.sim.heave; v.cur.pitch = v.sim.pitch; v.cur.roll = v.sim.roll;
         for (int w = 0; w < 4; ++w) { v.cur.wheelY[w] = v.sim.wheels[w].centerY - v.pos.y; v.cur.spin[w] = v.sim.wheels[w].spin; v.cur.steer[w] = v.sim.wheels[w].steer; }
         // engine noise for the horde (owner: Fast is loud, Quiet low)
-        const bool moving = v.sim.speed > 0.5f;
+        const bool moving = std::fabs(v.sim.speed) > 0.5f;
         v.noiseT -= dt;
         if (moving && v.noiseT <= 0.f) {
             v.noiseT = cfg.noiseInterval;

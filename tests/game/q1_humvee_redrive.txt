@@ -1,0 +1,20 @@
+# Soak QA repro (KNOWN BUG, reported; Humvee code not changed here): after its first drive the Humvee parks pressed
+# against a 1.05 m step (front-left corner at about -15.0 158.9, "vehicles: footprint blocked ... dy 1.05"), and any
+# later drive order fails: every forward step overlaps the same cell (Vehicles::footprintFree), the vehicle cannot
+# reverse, "Humvee blocked" repeats and it never moves again. No zombies involved. Expected today: 3 failures (lines
+# with t >= 79). Run:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/q1_humvee_redrive.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 25   board 1 -11 125
+at 46   move 1 -11 160
+at 75   expect vehicle 1 dist -11 160 < 9
+at 76   expect vehicle 1 x > -100
+at 76   log
+at 77   move 1 -11 135
+at 79   expect vehicle 1 speed > 1
+at 100  expect vehicle 1 dist -11 135 < 9
+at 101  move 1 -11 160
+at 103  expect vehicle 1 speed > 1
+at 125  expect vehicle 1 dist -11 160 < 9
+at 126  end
