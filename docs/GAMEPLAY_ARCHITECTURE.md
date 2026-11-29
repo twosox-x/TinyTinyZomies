@@ -886,7 +886,19 @@ level's pieces and obstacles are taken down first).
   the obstacle stamp through `Fortifications::patchNav` the frame after).
 - *Metrics:* `fort_inside` / `fort_inside_max` (soldiers in a piece now / most at any tick), `fort_stuck`, `fort_pushed`,
   `fort_repaths`, `building fortlane` (the kept door's exit reachable on the NavGrid from outside the whole position,
-  8-connected `walkLine` flood). Test: `tests/game/r18_fort_stuck.txt` -> `docs/review/r18/fort_stuck_L*.png`.
+  8-connected `walkLine` flood), `building fortpockets` (walkable cells beside a piece, at its ground level, on another
+  island than the kept door's: pockets the position cut off). Test: `tests/game/r18_fort_stuck.txt` ->
+  `docs/review/r18/fort_stuck_L*.png`.
+- *The way in (always on):* every piece is checked against a local copy of the NavGrid around the lot (cells of the kept
+  door's island, the cells under the previous level, steps <= 0.5 m, building footprints excluded; a piece blocks every
+  cell it touches, like the obstacle stamp). A piece that would cut the door cell off the edge of the area, or seal off
+  a soldier's cell / home / move goal (soldiers not inside a building; a cell the piece itself covers is left to the
+  deferral / walk-out), is dropped and the run tries a shorter segment / moves on, which opens the chicane or gate there.
+  Fixes the tower's L3 (127 pieces since 2080eea: door sealed, `fortlane` 0 -> 1).
+- *Pockets:* a soldier on a walkable pocket beside the pieces that is not the door's island walks onto it (fortNav) and
+  resumes his approach / move. General pocket prevention (refuse a piece sealing any >= 10-cell group) is OFF
+  (`TTZ_FORT_POCKET_PREVENT=1`): it strips the B3a house (L3 28 -> 21 pieces, most of the blast wall). Measured at L3
+  without it: house 2 pocket cells, mid-rise 12 (`building fortpockets`, info).
 
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 

@@ -1151,6 +1151,7 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         else if (f == "fortpieces") out = (double)B->fortPieces.size();
         else if (f == "fortpending") out = B->fortLevel < B->defence ? 1 : 0;
         else if (f == "fortlane") out = bp.fortLane(ctx, *B) ? 1 : 0;   // kept door reachable from outside the position (NavGrid)
+        else if (f == "fortpockets") out = bp.fortPockets(ctx, *B);   // r18 #13: walkable cells beside pieces cut off the way in
         else if (f == "doors" || f == "windows") { for (const Opening& o : B->openings) out += o.type == (f == "doors" ? OpeningType::Door : OpeningType::Window) ? 1 : 0; }
         else if (f == "roofpos") { for (const FiringPosition& p : B->firing) out += p.kind == FiringKind::RoofEdge ? 1 : 0; }
         else { err = "unknown building field " + f; return false; }
