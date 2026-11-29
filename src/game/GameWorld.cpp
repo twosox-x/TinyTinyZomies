@@ -322,6 +322,7 @@ void GameWorld::applyCommands(AppState& app) {
             break;
         }
         case CommandType::BuildStructure:
+        case CommandType::AimStructure:
         case CommandType::OccupyTower:
         case CommandType::SiphonCar:
             if (!structureCommand(*this, app, c)) ++refused_;   // 14e (StructuresGame.cpp)

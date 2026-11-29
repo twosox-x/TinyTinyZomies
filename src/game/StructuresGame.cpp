@@ -8,6 +8,8 @@
 #include "lab/MilitaryAssets.h"
 #include "lab/MilitaryRenderer.h"
 
+#include "imgui.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -37,7 +39,83 @@ bool hasType(const UiCtx& u, SquadType t) {
         if (const Squad* s = u.ctx.squads ? u.ctx.squads->get(id) : nullptr) if (s->type == t) return true;
     return false;
 }
+float g_lightYaw = 0.f;   // R18 #19: placement yaw of the floodlight tool (kept between placements)
 bool hasShooters(const UiCtx& u) { return hasType(u, SquadType::Sniper) || hasType(u, SquadType::Rifle) || hasType(u, SquadType::MachineGun); }
+// owner R18 #19: the floodlight's light on the ground, drawn in the world (HUD background list): a wedge from the mast
+// along the facing out to where the beam fades (reach + half a radius), in radial bands that fade with the falloff,
+// plus a facing arrow at the mast. ok = false: red (can't build here).
+void drawLightCone(const AppState& app, const StructureConfig& S, V3 mast, float yaw, bool ok, bool live) {
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const float half = S.lightCone * 3.14159265f / 180.f, len = S.lightReach + 0.5f * S.lightRadius, y = mast.y + 0.08f;
+    const ImU32 base = ok ? IM_COL32(255, 222, 140, 255) : IM_COL32(226, 86, 64, 255);
+    auto col = [&](float a) { return (base & 0x00FFFFFFu) | ((ImU32)(std::clamp(a, 0.f, 1.f) * 255.f) << 24); };
+    auto pt = [&](float r, float ang, ImVec2& o) {
+        const float a = yaw + ang;
+        float sx, sy;
+        if (!GameUI::worldToScreen(app, {mast.x + std::sin(a) * r, y, mast.z + std::cos(a) * r}, sx, sy)) return false;
+        o = ImVec2(sx, sy);
+        return true;
+    };
+    constexpr int kSeg = 10, kBand = 5;
+    for (int b = 0; b < kBand; ++b) {   // falloff: bright near the beam centre (~0.7 x reach), fading to the far edge
+        const float r0 = len * (0.12f + 0.88f * (float)b / kBand), r1 = len * (0.12f + 0.88f * (float)(b + 1) / kBand);
+        const float rm = 0.5f * (r0 + r1), centre = 0.7f * S.lightReach, fall = 1.f - std::min(1.f, std::fabs(rm - centre) / (0.7f * len));
+        const float a = (live ? 0.10f : 0.07f) + 0.16f * fall * fall;
+        for (int k = 0; k < kSeg; ++k) {
+            const float a0 = -half + 2.f * half * (float)k / kSeg, a1 = -half + 2.f * half * (float)(k + 1) / kSeg;
+            ImVec2 q[4];
+            if (pt(r0, a0, q[0]) && pt(r0, a1, q[1]) && pt(r1, a1, q[2]) && pt(r1, a0, q[3])) dl->AddQuadFilled(q[0], q[1], q[2], q[3], col(a));
+        }
+    }
+    ImVec2 o, e0, e1, f;   // outline: the two edges + the far arc
+    if (pt(0.6f, 0.f, o)) {
+        if (pt(len, -half, e0)) dl->AddLine(o, e0, col(0.75f), 1.5f);
+        if (pt(len, half, e1)) dl->AddLine(o, e1, col(0.75f), 1.5f);
+    }
+    for (int k = 0; k < kSeg; ++k) {
+        ImVec2 p0, p1;
+        if (pt(len, -half + 2.f * half * (float)k / kSeg, p0) && pt(len, -half + 2.f * half * (float)(k + 1) / kSeg, p1)) dl->AddLine(p0, p1, col(0.55f), 1.5f);
+    }
+    if (pt(0.f, 0.f, o) && pt(2.6f, 0.f, f)) {   // facing arrow
+        dl->AddLine(o, f, col(1.f), 3.f);
+        dl->AddCircleFilled(o, 4.f, col(1.f), 10);
+    }
+}
+int nearestLight(const Structures& st, V3 p, float r) {
+    int best = -1; float bd = r * r;
+    for (size_t k = 0; k < st.all().size(); ++k) {
+        const Structure& s = st.all()[k];
+        if (s.kind != StructureKind::Light || !s.alive) continue;
+        const float dx = s.pos.x - p.x, dz = s.pos.z - p.z, d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; best = (int)k; }
+    }
+    return best;
+}
+// owner R18 #19: aim a placed floodlight. Q / E / wheel turn it live (15 deg, T 90: an AimStructure command per step, the
+// light moves at once), LMB on the ground points it there and ends; the wedge shows where the light falls.
+void beginAim(GameWorld& w, const UiCtx& u, V3 at, float yaw0) {
+    u.ui.beginTargeting("Aim floodlight", "LMB: point it there  |  Q / E / wheel: rotate 15°, T: 90°  |  RMB / Esc: done",
+                        [at](const UiCtx& v, V3 p) {
+        const float dx = p.x - at.x, dz = p.z - at.z;
+        if (dx * dx + dz * dz < 0.25f) return;
+        Command c; c.type = CommandType::AimStructure; c.pos = at; c.facing = std::atan2(dx, dz); v.out.push(c);
+    });
+    u.ui.setTargetRotation(yaw0,
+        [&w, at](const AppState& app, V3 q, float) {
+            const int l = nearestLight(w.structures(), at, 1.5f);
+            if (l < 0) return;
+            const Structure& s = w.structures().all()[(size_t)l];
+            drawLightCone(app, w.config().structures, s.pos, s.yaw, true, true);
+            ImVec2 a, b;   // where a click would point it
+            float ax, ay, bx, by;
+            if (GameUI::worldToScreen(app, s.pos + V3{0, 0.1f, 0}, ax, ay) && GameUI::worldToScreen(app, q + V3{0, 0.1f, 0}, bx, by)) {
+                a = ImVec2(ax, ay); b = ImVec2(bx, by);
+                ImGui::GetBackgroundDrawList()->AddLine(a, b, IM_COL32(255, 222, 140, 110), 1.f);
+                ImGui::GetBackgroundDrawList()->AddCircle(b, 5.f, IM_COL32(255, 222, 140, 200), 12, 1.5f);
+            }
+        },
+        [at](const UiCtx& v, float yaw) { Command c; c.type = CommandType::AimStructure; c.pos = at; c.facing = yaw; v.out.push(c); });
+}
 // owner R16 #4: who holds a tower, for the hover card title: " · Sniper 1 · 2/2 · Ammo ok" (one ammo word per member
 // when someone runs low: " · Rifle squad 2 · 2/2 · Low ammo, ok"). Empty when nobody is on the deck.
 std::string towerCrew(const GameContext& ctx, const Structure& T, int occupants, int capacity) {
@@ -188,10 +266,21 @@ void installStructures(GameWorld& w, AppState& app) {
             return false;
         };
         a.tooltip = [tip](const UiCtx&) { return tip; };
-        a.onSelect = [k, label](const UiCtx& u) {
-            u.ui.beginTargeting(label, "LMB: place  |  RMB / Esc: cancel", [k](const UiCtx& v, V3 p) {
-                Command cmd; cmd.type = CommandType::BuildStructure; cmd.structure = (uint8_t)k; cmd.pos = p; cmd.facing = 0.f; v.out.push(cmd);
+        a.onSelect = [&w, k, label](const UiCtx& u) {
+            const bool light = k == StructureKind::Light;
+            u.ui.beginTargeting(label, light ? "LMB: place  |  Q / E / wheel: rotate 15°, T: 90°  |  RMB / Esc: cancel" : "LMB: place  |  RMB / Esc: cancel",
+                                [k](const UiCtx& v, V3 p) {
+                Command cmd; cmd.type = CommandType::BuildStructure; cmd.structure = (uint8_t)k; cmd.pos = p; cmd.facing = v.ui.targetYaw(); v.out.push(cmd);
             });
+            if (light)   // owner R18 #19: rotate while placing, the light's ground wedge under the cursor
+                u.ui.setTargetRotation(g_lightYaw, [&w](const AppState& app, V3 q, float yaw) {
+                    g_lightYaw = yaw;   // the next floodlight starts where the last one pointed
+                    const char* why = nullptr;
+                    const bool ok = w.structures().canPlace(w.context(), StructureKind::Light, q, yaw, &why);
+                    drawLightCone(app, w.config().structures, q, yaw, ok, false);
+                    float sx, sy;
+                    if (!ok && why && GameUI::worldToScreen(app, q, sx, sy)) w.ui().worldLabel(sx + 14, sy - 24, why, IM_COL32(226, 86, 64, 255), GameUI::kLabelCursor);
+                });
         };
         ui.registerAction(std::move(a));
     }
@@ -313,6 +402,15 @@ void installStructureHover(GameWorld& w) {
         }
         m.anchor = {T.pos.x, T.pos.y + (T.kind == StructureKind::Tower ? sc.deckHeight + 1.5f : 2.2f), T.pos.z};
         m.key = 0x300000000ull | (uint64_t)best;
+        if (T.kind == StructureKind::Light) {   // owner R18 #19: turn a placed floodlight (click it, or the entry)
+            UiHoverEntry e;
+            e.label = "Aim floodlight"; e.icon = UiIcon::Light; e.hotkeyLabel = "Q/E";
+            const V3 at = T.pos;
+            const float yaw0 = T.yaw;
+            e.onClick = [&w, at, yaw0](const UiCtx& v) { beginAim(w, v, at, yaw0); };
+            m.primary = (int)m.entries.size();
+            m.entries.push_back(e);
+        }
         return true;
     });
     w.ui().registerHoverProvider("car.clear", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
@@ -360,6 +458,10 @@ bool structureCommand(GameWorld& w, AppState& app, const Command& c) {
         st.place(ctx, k, p, c.facing);
         ui.notify(std::string(structureName(k)) + ": engineers on the way", false, ctx.time);
         return true;
+    }
+    case CommandType::AimStructure: {   // owner R18 #19
+        const int l = nearestLight(st, c.pos, 1.5f);
+        return l >= 0 && st.setYaw(l, c.facing);
     }
     case CommandType::OccupyTower: {
         const int t = st.nearest(StructureKind::Tower, c.pos.x, c.pos.z, cfg.structures.towerHalf + 3.f);
@@ -435,13 +537,16 @@ void GameWorld::structureLights(const AppState& app, std::vector<PointLight>& ou
     for (const Structure& s : structures_.all()) {
         if (s.kind != StructureKind::Light || !s.lit) continue;
         Obb b = Structures::footprint(s.kind, s.pos, s.yaw, S);
-        float x, z;
-        b.at(0.f, S.lightReach * 0.5f, x, z);   // the beam: a point light out in front of the heads, below them
-        PointLight p{x, s.pos.y + S.lightHeight * 0.75f, z, S.lightRadius, 1.0f, 0.93f, 0.78f, S.lightIntensity};
-        lit.push_back({std::hypot(x - cam.x, z - cam.z), p});
+        // the beam (owner R18 #20): two soft lights along the facing, low (the pool lands in front, not around the mast)
+        for (int k = 0; k < 2; ++k) {
+            float x, z;
+            b.at(0.f, S.lightReach * (k == 0 ? 0.45f : 0.95f), x, z);
+            PointLight p{x, s.pos.y + S.lightHeight * 0.6f, z, S.lightRadius, 1.0f, 0.94f, 0.82f, S.lightIntensity * (k == 0 ? 1.f : 0.75f)};
+            lit.push_back({std::hypot(x - cam.x, z - cam.z), p});
+        }
     }
     std::sort(lit.begin(), lit.end(), [](const L& a, const L& b) { return a.d < b.d; });
-    for (size_t k = 0; k < lit.size() && k < 8; ++k) out.push_back(lit[k].p);
+    for (size_t k = 0; k < lit.size() && k < 10; ++k) out.push_back(lit[k].p);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -562,7 +667,8 @@ bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::
         else if (f == "lit") out = s.lit ? 1 : 0;
         else if (f == "fuel") out = s.fuel;
         else if (f == "obstacle") out = s.obstacle != ~0u ? 1 : 0;   // stamped in the zombies' obstacle grid (CityVehicles)
-        else err = "field hp|alive|built|build|occupants|attackers|tank|running|powered|lit|fuel|obstacle";
+        else if (f == "yaw") out = (float)((std::lround(s.yaw * 180.f / 3.14159265f) % 360 + 360) % 360);   // degrees (R18 #19)
+        else err = "field hp|alive|built|build|occupants|attackers|tank|running|powered|lit|fuel|obstacle|yaw";
         return true;
     }
     if (m == "lights_lit") { out = 0; for (const Structure& s : st.all()) out += s.kind == StructureKind::Light && s.lit ? 1 : 0; return true; }
