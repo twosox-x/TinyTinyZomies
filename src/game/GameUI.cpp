@@ -152,6 +152,16 @@ bool GameUI::pickGround(const AppState& app, const GameContext& ctx, float sx, f
     return true;
 }
 
+bool GameUI::projectAny(const AppState& app, V3 p, float& sx, float& sy) {   // true: in front of the camera
+    float w, h;
+    viewSize(app, w, h);
+    const M4 vp = mul(app.camera.proj(w / std::max(1.f, h)), app.camera.view());
+    float c[4];
+    for (int i = 0; i < 4; ++i) c[i] = vp(i, 0) * p.x + vp(i, 1) * p.y + vp(i, 2) * p.z + vp(i, 3);
+    const float ww = std::fabs(c[3]) < 1e-4f ? 1e-4f : std::fabs(c[3]), flip = c[3] < 0 ? -1.f : 1.f;   // behind: mirror
+    sx = (flip * c[0] / ww * 0.5f + 0.5f) * w; sy = (0.5f - flip * c[1] / ww * 0.5f) * h;
+    return c[3] > 0.05f;
+}
 bool GameUI::worldToScreen(const AppState& app, V3 p, float& sx, float& sy) {
     ImVec2 v;
     if (!project(app, p, v)) return false;
@@ -504,6 +514,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     r20Ctx_ = &ctx;
     drawAbilityBanner(app, ctx);   // R20: bomber inbound / cooldown
     drawRunnerAlerts(app, ctx);    // R20: runners closing in
+    drawGiants(app, ctx);          // giants: bars, approach alert + arrow, boss bar
     drawBuildBar(app, ctx, out);         // before the selection panel: it places itself against the bar
     drawSelection(app, ctx, out);
     drawNotices(app, ctx);
