@@ -1,0 +1,17 @@
+# Owner round 19 #3: "engineers glitch between tasks and get triggered by zombies". Tasks first unless a zombie is up
+# close; cover roles only for zombies within 10 m of the job (latched 3 s: no flicker); a squad keeps its job; the work
+# spot does not jitter. Engineers build a 16 m wall run while a few zombies loiter ~20 m away. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_engineer_focus.txt
+at 0.1  camera -14 122 0.6 0.95 45
+at 0.5  buy engineer -14 129
+at 12   wall cheap -22 125 -6 125
+at 12.5 expect jobs == 4
+at 13   spawn 6 -14 104 4                      # loitering ~21 m south of the wall (no noise)
+at 13   spawn 4 -30 120 3                      # and ~10 m west of its end
+at 45   jobs
+at 45   expect walls_built == 4                # the job got done
+at 45   expect eng_role_flips <= 12            # (counts every engineer role change: a few for a real threat, not flicker)
+at 45   expect eng_job_switches <= 6           # one per finished piece per engineer at most
+at 45   expect eng_home_moves <= 6
+at 45   expect squad 1 alive == 3
+at 46   end
