@@ -156,6 +156,10 @@ private:
     void drawMarkers(AppState& app, const GameContext& ctx);
     void drawSupplyZone(AppState& app, const GameContext& ctx);   // GAME_DESIGN 2a: zone edge (squad selected / income tip)
     int supplyTipFrame_ = -10;
+    // R19 #13: controlled-zone outline, cached per territory version (FortUI.cpp drawTerritory)
+    struct ZoneShape { float y = 0; std::vector<std::vector<float>> loops; std::vector<int> fill; };   // xz pairs; fill: triangles (indices into loops[0])
+    std::vector<ZoneShape> zones_;   // per region slot
+    uint64_t zonesVersion_ = ~0ull;
     void drawPreview(AppState& app, const GameContext& ctx);
     void drawNotices(AppState& app, const GameContext& ctx);
     // HUD 2 (HudBar.cpp): command bar, selection panel, top bar, feed, hover menus, placement banner
