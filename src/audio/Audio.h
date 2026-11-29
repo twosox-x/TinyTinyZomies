@@ -34,6 +34,7 @@ enum class Ev : uint16_t {
     AlertAttack, AlertBreach, AlertAmmo, AlertCasualty, DayNight,
     ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
     VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver,
+    ShotTurretMG, RunnerShriek, RunnerFootfall, BomberFlyover, BombWhistle, BombBlast, IncendiaryBlast, FirePool,   // R20
     Count
 };
 const char* evName(Ev e);
@@ -58,6 +59,9 @@ struct Stats {
 bool init(const std::string& sfxDir, bool enabled, bool headless = false);   // sfxDir = assets/audio/sfx
 void shutdown();
 void emit(Ev e, V3 pos, float intensity = 1.f);
+// R20: BomberFlyover moves with `vel` (m/s, the voice travels + doppler); FirePool burns `seconds` (0 = 15 s). Other
+// events ignore both.
+void emit(Ev e, V3 pos, float intensity, V3 vel, float seconds);
 void ui(const char* name);
 void uiAction(const std::string& actionId, bool ok);   // HUD card / selection action clicked (ok=false: refused)
 void setHorde(uint32_t live);            // whole simulated population (music input only)
