@@ -98,5 +98,10 @@
               "combat": { "aggro": [45, 60, 80], "noiseMul": 1.0, "attackCooldown": 0.4, "sacBonusFrac": 0.08, "sacHitScale": 1.4, "sacZombieLethality": 1.6,
                           "pulseMul": 1.3, "pulseUnitDmg": 25, "knockSpeed": 7, "knockTime": 0.35, "reward": [600, 2000, 6000] },
               "spawn": { "minDay": [3, 6, 10], "nightChance": [0.6, 0.4, 0.3], "perDay": [0.08, 0.06, 0.05], "cap": [2, 1, 1], "perNight": [1, 1, 1],
-                         "delayMax": 40, "minSoldierDist": 70 } }
+                         "delayMax": 40, "minSoldierDist": 70 } },
+  "abilities": { "note": "UNAPPROVED / PROPOSED (R20 abilities, docs/R20_APPROVED.md 3). Bombardment (bomb) and Flame bombardment (flame): price $, cooldown s. Flight: speed m/s over the strip, glide from approach m out; bombs per run on a stripLength m aim line (alternating bays, +-2.4 m beside it), horizontal drag 1/s of a falling bomb. Corridor half width m (span 40 + 2), belly clearance m over the tallest roof over the strip +- 30 m along the run, ceiling m (refused above; OWNER value, see ceilingDecision); a blocked heading auto-turns up to autoTurnMaxDeg in autoTurnStepDeg steps. Effects: engine blast scale per HE / incendiary bomb; parked cars within carRadius m of an HE impact burn; incendiary fire pool radius m, burning poolTime s (no spread).",
+                 "price": { "bomb": 600, "flame": 750 }, "cooldown": { "bomb": 120, "flame": 150 },
+                 "speed": 32, "approach": 150, "drag": 0.8, "bombs": 10, "stripLength": 36, "stripWidth": 9, "corridorHalf": 21,
+                 "clearance": 3.5, "ceiling": 160, "ceilingDecision": "OWNER 2026-11-29 (option 3): ceiling 160 m, not UNAPPROVED; the altitude rule stays tallest in the strip window + 3.5 m", "autoTurnMaxDeg": 90, "autoTurnStepDeg": 5, "heScale": 1.6, "fireScale": 0.8,
+                 "carRadius": 6, "poolRadius": 3.4, "poolTime": 15 }
 }

@@ -12,7 +12,7 @@ at 0.5  buy engineer -9 113
 at 6    wall cheap -12.5 104 -12.5 123                       # the closing side (blueprints)
 at 6.4  expect jobs >= 5
 at 20   jobs
-at 20   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/walls2/eng_cars_mid.png
+at 20   shot docs/review/shots/walls2_eng_cars_mid.png
 at 75   jobs
 at 75   log
 at 75   expect jobs == 0
@@ -20,14 +20,14 @@ at 75   expect regions == 1
 at 75   expect squad_outside 1 -25.5 104 -12.5 123 == 3    # all three ended outside the perimeter
 at 75   expect squad_island 1 -9 113 == 3                  # ... on the street (reachable)
 at 75   expect squad_onobstacle 1 == 0
-at 75   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/walls2/eng_cars_done.png
+at 75   shot docs/review/shots/walls2_eng_cars_done.png
 # a soldier on a car roof (west row: x -38 .. -26, z 127 .. 131) gets down by himself, in walking steps
 at 76   placesoldier 1 -30 129.5 0
 at 76.1 expect squad_onobstacle 1 == 1
 at 76.1 camera -28 128 0.9 0.95 25
-at 76.2 shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/walls2/car_roof_before.png
+at 76.2 shot docs/review/shots/walls2_car_roof_before.png
 at 79   expect squad_onobstacle 1 == 0                   # off the roof within three seconds
 at 79   expect squad_near 1 -30 129.5 5 >= 1             # ... right beside the car (stepped down, no teleport)
 at 79   expect squad_island 1 -9 113 == 3                # on the street, reachable
-at 79.1 shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/walls2/car_roof_after.png
+at 79.1 shot docs/review/shots/walls2_car_roof_after.png
 at 80   end

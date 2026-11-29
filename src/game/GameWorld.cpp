@@ -177,6 +177,8 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     ai_.workFirstHook = [this](const GameContext& c, uint32_t i, V3 t, float d) { return engineers_.keepWorking(c, i, t, d); };
     installStructures(*this, app);                             // 14e: tower / generator / light / fuel jobs, car fuel, UI
     installVehicles(*this, app);                               // [VEHICLES HOOK] 14f
+    abilities_.init(*this);                                    // R20 abilities + the HUD hooks (UiR20.h)
+    installAbilityHooks(*this);
     // R20 HUD (src/game/UiR20.h): runners closing on a squad (B: game/Runners.h runnersClosing, harvested runner list)
     ui_.giants.list = [this](const GameContext&, std::vector<UiGiant>& out) {   // giants (B) -> HUD (E)
         std::vector<GiantHudRow> rows;
@@ -200,7 +202,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     if (!render_.init(app)) SDL_Log("game: soldier renderer unavailable");
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
     render_.insidePose = [this](uint32_t i, float al, V3& pos, float& yaw) { return vehicleInsidePose(*this, i, al, pos, yaw); };   // [VEHICLES HOOK] R20 gunner
-    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt);
+    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); drawAbilities(mil, *this, fdt);
         drawGiants(mil, giants_.fx(), tickAlpha()); drawGiantsDebug(mil, *this, fdt); };   // [GIANT ASSETS] giants (GiantsGame.cpp); G1 debug boxes (off by default)
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
@@ -317,7 +319,7 @@ void GameWorld::applyCommands(AppState& app) {
                 squadStarts_[id.index].ammo = ammo;
                 char t[96];
                 std::snprintf(t, sizeof(t), "%s %u inbound%s", c.squadType == SquadType::Rifle ? "Rifle squad" : c.squadType == SquadType::MachineGun ? "MG squad"
-                              : c.squadType == SquadType::Flamethrower ? "Flamethrower squad" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
+                              : c.squadType == SquadType::Flamethrower ? "Flamethrowers" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
                               s->number, plan.rooftop ? " (rooftop drop)" : "");
                 ui_.notify(t, false, ctx_.time);
             }
@@ -377,6 +379,13 @@ void GameWorld::applyCommands(AppState& app) {
         case CommandType::VehicleClearCar:
             if (!vehicleCommand(*this, app, c)) ++refused_;
             break;
+        case CommandType::CallAbility: {   // R20: plan (validated) -> charge once -> bomber run; refused orders cost nothing
+            std::string why;
+            const AbilityKind k = c.count == 1 ? AbilityKind::FlameBombard : AbilityKind::Bombard;
+            if (!abilities_.order(k, c.pos, c.facing, &why)) { ++refused_; ui_.notify((k == AbilityKind::Bombard ? "Bombardment: " : "Flame bombardment: ") + why, true, ctx_.time); break; }
+            ui_.notifyAt(k == AbilityKind::Bombard ? "Bomber inbound" : "Bomber inbound (incendiary)", false, ctx_.time, c.pos);
+            break;
+        }
         case CommandType::Spawn:
             app.sim.requestSpawn({c.pos.x - c.facing, c.pos.z - c.facing, c.pos.x + c.facing, c.pos.z + c.facing}, (uint32_t)c.count);
             break;
@@ -398,6 +407,7 @@ void GameWorld::tick(AppState& app) {
     applyCommands(app);                                        // a
     horde_.takeKills(events_.kills);                           // b
     for (const KillEvent& k : events_.kills) economy_.creditKill(k, ctx_.time);
+    abilities_.noteKills(events_.kills);                       // R20: kills in a bombed strip
     if (horde_.killsOverflowed() > overflowSeen_) {            // ring overflow: paid anonymously, never lost
         economy_.creditAnonymousKills(horde_.killsOverflowed() - overflowSeen_, ctx_.time);
         overflowSeen_ = horde_.killsOverflowed();
@@ -455,6 +465,7 @@ void GameWorld::tick(AppState& app) {
     }
     giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
     buildings_.preCombat(ctx_);
+    abilities_.tick();                                         // R20 bomber runs, falling bombs, impacts (blasts reach Combat now)
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
     giantsAfterCombat(ctx_, giants_);                         // [GIANTS HOOK] G3: this tick's rounds vs giants, noise they hear
     runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)

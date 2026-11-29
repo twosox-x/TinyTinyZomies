@@ -1,0 +1,15 @@
+# R20 abilities (session C): friendly fire. A rifle squad stands beside the aim line at (10, 145) (heading 105 deg); the
+# HE stick's Combat blasts hurt soldiers like zombies (falloff), so the squad takes damage.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_friendly.txt
+at 0.1  camera 10 145 0.8 0.95 70
+at 0.2  buy rifle 11 149
+at 24   expect landed == 5
+at 24   expect blast_damage == 0
+at 24.5 ability bomb 10 145 105
+at 40   log
+at 40   expect bombs_landed == 10
+at 40   expect blasts_taken >= 1
+at 40   expect blast_damage > 30
+at 40   expect squad 1 alive < 5
+at 40   expect ledger_balanced
+at 41   end

@@ -36,7 +36,9 @@ at 50   expect eco_in_zone 150 300 == 0
 at 50   shot b2_controlled.png
 at 51   spawn 90 2 128.5 1.5                           # a crowd east of the tip, drawn by the squad inside
 at 64   territory
-at 64   expect wall -2.25 128 pressure > 3             # zombies pressing on the tip (GPU wall count)
+at 64   expect wall -2.25 128 pressure + wall -2.25 125 pressure + wall -2.25 131 pressure > 3   # zombies pressing on the tip
+                                                       # (GPU wall count; summed over the 3 tip pieces: the crowd slides along the tip,
+                                                       # sweep 0efa725 measured tip 6-8 at t 54-60, then 2 + 12 + 0 at t 64)
 at 64   expect walls_destroyed + 600 - wall -2.25 128 hp > 0   # pressure damages walls (or already breached one)
 at 64   shot b2_pressure.png
 at 65   destroywall -12 125                            # TEST HOOK: breach a south piece (x -14 .. -10)

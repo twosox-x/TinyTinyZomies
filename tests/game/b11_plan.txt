@@ -1,0 +1,79 @@
+# R20 abilities (session C): flight planning on the city height grid (docs/R20_APPROVED.md 3, A's / the owner's decisions).
+# Corridor 42 m wide; belly = tallest structure over the strip +- 30 m along the run + 3.5 m; ceiling 160 m (OWNER
+# 2026-11-29); a blocked heading auto-turns to the nearest clear one within +-90 deg, else the run is refused ("No clear
+# run on this heading") with the blocker. Towers outside the window: the glide-in / climb-out climb over them, the level
+# run over the strip flies higher when their slope reaches it (ability_clearance: lowest belly clearance, whole path).
+# Low over the open ground at (10, 145) heading 105; high (over the 150 m towers) on the downtown avenue at (-12, 118).
+# The glide-in / climb-out steepen up to ~70 deg over towers beyond the window; ability_clearance >= 3.5 on the whole path.
+# Refused: a target outside the simulated area (the only impossible case left with the 160 m ceiling here).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_plan.txt
+at 0.1  camera 10 145 0.8 0.95 60
+at 1    abilityplan 10 145 105
+at 1    abilityplan 22 125 -90
+at 1    abilityplan 40 130 -100
+at 1    abilityplan 40 130 0
+at 1    abilityplan 15 125 90
+at 1    abilityplan -19 112 90
+at 1    abilityplan -12 118 0
+at 1    abilityplan -12 118 50
+at 1    abilityplan 900 900 0
+# a clear street: flown as asked, low (tallest + 3.5 m), under the ceiling
+at 1    expect ability_plan 10 145 105 ok == 1
+at 1    expect ability_plan 10 145 105 auto == 0
+at 1    expect ability_plan 10 145 105 heading == 105
+at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop >= 3.499
+at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop <= 3.501
+at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 ground <= 10
+# towers 55 .. 75 m past the strip: the run stays low (window rule), the climb-out steepens over them (clearance below)
+at 1    expect ability_plan 22 125 -90 ok == 1
+at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 maxtop <= 3.501
+at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 ground <= 10
+# a taller roof in the window: the altitude follows it
+at 1    expect ability_plan 40 130 -100 ok == 1
+at 1    expect ability_plan 40 130 -100 auto == 0
+at 1    expect ability_plan 40 130 -100 maxtop > 10
+at 1    expect ability_plan 40 130 -100 altitude - ability_plan 40 130 -100 maxtop >= 3.499
+# heading 0 at (40, 130) crosses the towers north / south: flown as asked (no auto-turn needed under 160 m), high
+at 1    expect ability_plan 40 130 0 ok == 1
+at 1    expect ability_plan 40 130 0 auto == 0
+at 1    expect ability_plan 40 130 0 altitude - ability_plan 40 130 0 maxtop >= 3.499
+# over the high-rises: flown high (tallest + 3.5 m), under the 160 m ceiling
+at 1    expect ability_plan 15 125 90 ok == 1
+at 1    expect ability_plan 15 125 90 altitude - ability_plan 15 125 90 maxtop >= 3.499
+at 1    expect ability_plan -19 112 90 ok == 1
+at 1    expect ability_plan -19 112 90 maxtop > 140
+# the downtown avenue near the start camera (A / the owner): a run along it plans ok, high over the towers
+at 1    expect ability_plan -12 118 0 ok == 1
+at 1    expect ability_plan -12 118 0 auto == 0
+at 1    expect ability_plan -12 118 0 altitude - ability_plan -12 118 0 maxtop >= 3.499
+at 1    expect ability_plan -12 118 0 altitude - ability_plan -12 118 0 ground <= 160
+# impossible: a target outside the simulated area is refused cleanly (reason "Target outside the simulated area")
+at 1    expect ability_plan 900 900 0 ok == 0
+at 1    expect ability_plan 900 900 0 blocker == 0
+# ordering a refused run costs nothing; a clear one is charged once and starts the cooldown
+at 1    expect ability_ready bomb == 1
+at 1    expect ability_price bomb == 600
+at 1    expect ability_price flame == 750
+at 1.5  ability bomb 900 900 0
+at 2    expect ability_refused == 1
+at 2    expect ability_runs == 0
+at 2    expect spent == 0
+at 2.5  ability bomb 10 145 105
+at 3    expect ability_runs == 1
+at 3    expect spent == 600
+at 3    expect ability_ready bomb == 0
+at 3    expect ability_cooldown bomb > 118
+at 3    expect ability_ready flame == 1
+at 3    expect ability_active == 1
+at 3    expect ability_clearance >= 3.499
+# a run whose climb-out crosses the 36 .. 79 m towers west of the square: the profile climbs over them
+at 3.5  ability flame 40 130 -100
+at 4    expect ability_runs == 2
+at 4    expect ability_clearance >= 3.499
+at 4    abilityready bomb
+at 4.2  ability bomb 22 125 -90
+at 4.6  expect ability_runs == 3
+at 4.6  expect ability_altitude < 10
+at 4.6  expect ability_clearance >= 3.499
+at 4.6  expect ledger_balanced
+at 5    end

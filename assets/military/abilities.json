@@ -1,0 +1,1369 @@
+{
+ "format": "TTZM",
+ "version": 1,
+ "source": "tools/military_lab/military_lab_v1.html",
+ "labVersion": 1,
+ "note": "positions in metres, model space, rest pose; Y up, front +Z, left +X. See docs/MILITARY_ASSETS.md",
+ "palette": [
+  {
+   "name": "olive",
+   "rgb": "#5b5f3a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "oliveDark",
+   "rgb": "#3f4229",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "oliveLight",
+   "rgb": "#767a4d",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyote",
+   "rgb": "#8a7352",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyoteDark",
+   "rgb": "#675539",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "coyoteLight",
+   "rgb": "#a48b66",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "rangerGreen",
+   "rgb": "#4c5440",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "rangerDark",
+   "rgb": "#363c2e",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcTan",
+   "rgb": "#a08c68",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcGreen",
+   "rgb": "#6b6f4a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcBrown",
+   "rgb": "#6e5a40",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "mcLight",
+   "rgb": "#bba886",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "webbing",
+   "rgb": "#55513a",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "tan",
+   "rgb": "#b59f78",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "khaki",
+   "rgb": "#9c8a62",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "black",
+   "rgb": "#1f2021",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "blackSoft",
+   "rgb": "#2d2e2c",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "bootBrown",
+   "rgb": "#5a4630",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "gunBlack",
+   "rgb": "#1a1b1d",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gunMetal",
+   "rgb": "#3b3d40",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "metal",
+   "rgb": "#7d8186",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "brass",
+   "rgb": "#b8913a",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "lens",
+   "rgb": "#2c4a5e",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "lensGlint",
+   "rgb": "#6fa0bd",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "suppressor",
+   "rgb": "#4a4b47",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "fde",
+   "rgb": "#a58f6b",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "eyeDark",
+   "rgb": "#17140f",
+   "flags": 0,
+   "noise": 0
+  },
+  {
+   "name": "lip",
+   "rgb": "#6e4a3a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "scarfTan",
+   "rgb": "#b8a887",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "scarfOlive",
+   "rgb": "#6d6b4c",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "scarfBlack",
+   "rgb": "#2b2b2b",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieA",
+   "rgb": "#6f6a45",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieB",
+   "rgb": "#8c7c55",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "ghillieC",
+   "rgb": "#4d5233",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "stencil",
+   "rgb": "#d9cf9e",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "stencilYellow",
+   "rgb": "#c9a930",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "skin0",
+   "rgb": "#e0b294",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin1",
+   "rgb": "#c99a76",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin2",
+   "rgb": "#a5764f",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin3",
+   "rgb": "#7f5538",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin4",
+   "rgb": "#5e3d29",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skin5",
+   "rgb": "#d6a47c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark0",
+   "rgb": "#af8b73",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark1",
+   "rgb": "#9d785c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark2",
+   "rgb": "#815c3e",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark3",
+   "rgb": "#63422c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark4",
+   "rgb": "#493020",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "skinDark5",
+   "rgb": "#a78061",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair0",
+   "rgb": "#2b241e",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair1",
+   "rgb": "#5a4630",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair2",
+   "rgb": "#1e1e22",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "hair3",
+   "rgb": "#8c7a5c",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "sand",
+   "rgb": "#b9a57a",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "sandDark",
+   "rgb": "#9c8961",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "hescoWire",
+   "rgb": "#6e6c62",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "hescoFabric",
+   "rgb": "#c2b48c",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "sandbag",
+   "rgb": "#a99a70",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "sandbagDark",
+   "rgb": "#8a7c56",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "sandbagOlive",
+   "rgb": "#7b7650",
+   "flags": 0,
+   "noise": 0.09
+  },
+  {
+   "name": "wood",
+   "rgb": "#8a6a44",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "woodDark",
+   "rgb": "#6a4f31",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "woodLight",
+   "rgb": "#a88a5e",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "rope",
+   "rgb": "#b9a77f",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "steel",
+   "rgb": "#5d6166",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "steelDark",
+   "rgb": "#43474b",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "rust",
+   "rgb": "#6e4a33",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "containerOlive",
+   "rgb": "#55593a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "containerDark",
+   "rgb": "#3d402b",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyOlive",
+   "rgb": "#6a6d48",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyDark",
+   "rgb": "#53563a",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyTan",
+   "rgb": "#a6956d",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canopyWhite",
+   "rgb": "#d2d0c2",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "line",
+   "rgb": "#cfc8ae",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "strap",
+   "rgb": "#4b4a36",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "canvas",
+   "rgb": "#857a58",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "canvasLight",
+   "rgb": "#a79b77",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "white",
+   "rgb": "#e6e4da",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "medGreen",
+   "rgb": "#2f8a4a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "flagOlive",
+   "rgb": "#5d6440",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "flagWhite",
+   "rgb": "#e2e0d6",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "pole",
+   "rgb": "#6a6c6e",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "concrete",
+   "rgb": "#9a978d",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "radioGreen",
+   "rgb": "#3f4630",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "cotGreen",
+   "rgb": "#5f6646",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "mattress",
+   "rgb": "#7a7d62",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "blanket",
+   "rgb": "#6b5a40",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "hiVis",
+   "rgb": "#e8701e",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "hiVisDark",
+   "rgb": "#b9561a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "reflect",
+   "rgb": "#d9dbd2",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "leather",
+   "rgb": "#7a5636",
+   "flags": 0,
+   "noise": 0.06
+  },
+  {
+   "name": "toolSteel",
+   "rgb": "#71757a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "toolHead",
+   "rgb": "#35383b",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "handle",
+   "rgb": "#9a7a4e",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "hoodSilver",
+   "rgb": "#b4b6ae",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "hoodSilverDark",
+   "rgb": "#8c8e87",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "visorGold",
+   "rgb": "#b8902e",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "nomex",
+   "rgb": "#6e6a52",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "nomexDark",
+   "rgb": "#55523f",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "rubber",
+   "rgb": "#242424",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "tankOlive",
+   "rgb": "#4f5536",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "hazardRed",
+   "rgb": "#9a2a20",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "hazardYellow",
+   "rgb": "#c9a62a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "pilotFlame",
+   "rgb": "#ffb040",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "copper",
+   "rgb": "#a8643a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gasRed",
+   "rgb": "#8e2a22",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "gasBlack",
+   "rgb": "#2a2c2e",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "lampWarm",
+   "rgb": "#fff0c4",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "lampGlassOff",
+   "rgb": "#4f5654",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "corrugated",
+   "rgb": "#7a7f80",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "corrugatedDark",
+   "rgb": "#5d6264",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "timber",
+   "rgb": "#7b5d3b",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "timberDark",
+   "rgb": "#5a432a",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "drumOlive",
+   "rgb": "#56603a",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "drumBand",
+   "rgb": "#c3a43a",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "tyre",
+   "rgb": "#232423",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "tyreSide",
+   "rgb": "#2d2e2c",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "vehTan",
+   "rgb": "#b39a6e",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "vehTanDark",
+   "rgb": "#8a7553",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "vehGlass",
+   "rgb": "#3a5560",
+   "flags": 4,
+   "noise": 0.02
+  },
+  {
+   "name": "vehGlassCrack",
+   "rgb": "#a7b9bd",
+   "flags": 4,
+   "noise": 0.03
+  },
+  {
+   "name": "headlight",
+   "rgb": "#fff1c8",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "taillight",
+   "rgb": "#b3291d",
+   "flags": 1,
+   "noise": 0.02
+  },
+  {
+   "name": "seatCanvas",
+   "rgb": "#6f6a4a",
+   "flags": 0,
+   "noise": 0.07
+  },
+  {
+   "name": "interiorDark",
+   "rgb": "#30332a",
+   "flags": 0,
+   "noise": 0.05
+  },
+  {
+   "name": "dashBlack",
+   "rgb": "#232527",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "scuff",
+   "rgb": "#80806a",
+   "flags": 2,
+   "noise": 0.06
+  },
+  {
+   "name": "scorch",
+   "rgb": "#262421",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "mud",
+   "rgb": "#6a5a42",
+   "flags": 0,
+   "noise": 0.1
+  },
+  {
+   "name": "burnt",
+   "rgb": "#2e2a26",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "burntLight",
+   "rgb": "#4c443b",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "wreckRust",
+   "rgb": "#76472b",
+   "flags": 2,
+   "noise": 0.1
+  },
+  {
+   "name": "ash",
+   "rgb": "#6a655c",
+   "flags": 0,
+   "noise": 0.08
+  },
+  {
+   "name": "b2Skin",
+   "rgb": "#3b4048",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Skin2",
+   "rgb": "#383d45",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Dark",
+   "rgb": "#2f343b",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Edge",
+   "rgb": "#474d56",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Line",
+   "rgb": "#2b3036",
+   "flags": 2,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Belly",
+   "rgb": "#353a41",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2GearLine",
+   "rgb": "#24282e",
+   "flags": 2,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Frame",
+   "rgb": "#262a30",
+   "flags": 2,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Glass",
+   "rgb": "#2c5672",
+   "flags": 4,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Intake",
+   "rgb": "#0b0c0e",
+   "flags": 0,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Duct",
+   "rgb": "#16181b",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Fan",
+   "rgb": "#4a4f55",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "b2Lip",
+   "rgb": "#59606a",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Nozzle",
+   "rgb": "#121314",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Deck",
+   "rgb": "#9a958a",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "b2Deck2",
+   "rgb": "#8a8579",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "b2Vent",
+   "rgb": "#1a1c1f",
+   "flags": 2,
+   "noise": 0.01
+  },
+  {
+   "name": "b2Probe",
+   "rgb": "#8e939a",
+   "flags": 2,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Interior",
+   "rgb": "#2a2d31",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "b2Floor",
+   "rgb": "#1f2124",
+   "flags": 0,
+   "noise": 0.03
+  },
+  {
+   "name": "b2Seat",
+   "rgb": "#4a4a42",
+   "flags": 0,
+   "noise": 0.04
+  },
+  {
+   "name": "b2Console",
+   "rgb": "#16181b",
+   "flags": 0,
+   "noise": 0.02
+  },
+  {
+   "name": "b2Screen",
+   "rgb": "#7fd0ff",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "b2Bay",
+   "rgb": "#5d636a",
+   "flags": 2,
+   "noise": 0.03
+  },
+  {
+   "name": "b2NavRed",
+   "rgb": "#ff3b2a",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "b2NavGreen",
+   "rgb": "#45ff7a",
+   "flags": 1,
+   "noise": 0
+  },
+  {
+   "name": "bombOlive",
+   "rgb": "#59603d",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "bombFin",
+   "rgb": "#64676b",
+   "flags": 2,
+   "noise": 0.04
+  },
+  {
+   "name": "bombGrey",
+   "rgb": "#4d5054",
+   "flags": 2,
+   "noise": 0.05
+  },
+  {
+   "name": "bombRed",
+   "rgb": "#a3301e",
+   "flags": 0,
+   "noise": 0.03
+  }
+ ],
+ "vertexCount": 507684,
+ "models": [
+  {
+   "name": "bomber",
+   "label": "Stealth bomber (B-2 style, near real size)",
+   "class": "aircraft",
+   "bounds": {
+    "min": [
+     -20,
+     -1,
+     -9.7
+    ],
+    "max": [
+     20,
+     2.3,
+     8
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 0,
+     "count": 386262,
+     "rigid": true,
+     "voxels": 105156
+    },
+    {
+     "name": "glass",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.1,
+     "first": 386262,
+     "count": 1296,
+     "rigid": true,
+     "voxels": 120,
+     "note": "windscreen panes (glass material in the renderer)"
+    },
+    {
+     "name": "doorLo",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      2.7,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.1,
+     "first": 387558,
+     "count": 84,
+     "rigid": true,
+     "voxels": 550,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorLi",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.5,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.1,
+     "first": 387642,
+     "count": 84,
+     "rigid": true,
+     "voxels": 550,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorRo",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -2.7,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.1,
+     "first": 387726,
+     "count": 84,
+     "rigid": true,
+     "voxels": 550,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorRi",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.5,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.1,
+     "first": 387810,
+     "count": 84,
+     "rigid": true,
+     "voxels": 550,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    }
+   ],
+   "sockets": [],
+   "triangles": 129298,
+   "footprint": [
+    40,
+    17.7
+   ],
+   "height": 3.3,
+   "anchor": "air"
+  },
+  {
+   "name": "bomber_lod1",
+   "label": "Stealth bomber (B-2 style, near real size) (LOD 1, 20 cm)",
+   "class": "aircraft",
+   "bounds": {
+    "min": [
+     -20,
+     -1,
+     -9.8
+    ],
+    "max": [
+     20,
+     2.4,
+     8
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.2,
+     "first": 387894,
+     "count": 106686,
+     "rigid": true,
+     "voxels": 24539
+    },
+    {
+     "name": "doorLo",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      2.7,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.2,
+     "first": 494580,
+     "count": 108,
+     "rigid": true,
+     "voxels": 150,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorLi",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      0.5,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.2,
+     "first": 494688,
+     "count": 84,
+     "rigid": true,
+     "voxels": 150,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorRo",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -2.7,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.2,
+     "first": 494772,
+     "count": 84,
+     "rigid": true,
+     "voxels": 150,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    },
+    {
+     "name": "doorRi",
+     "parent": 0,
+     "slot": null,
+     "pivot": [
+      -0.5,
+      -0.8,
+      -3.5
+     ],
+     "unit": 0.2,
+     "first": 494856,
+     "count": 108,
+     "rigid": true,
+     "voxels": 150,
+     "note": "hinge on the long edge; open = rotate Z by openAngle"
+    }
+   ],
+   "sockets": [],
+   "triangles": 35690,
+   "footprint": [
+    40,
+    17.8
+   ],
+   "height": 3.4,
+   "anchor": "air"
+  },
+  {
+   "name": "bomb_he",
+   "label": "HE bomb (yellow nose band, cross fins)",
+   "class": "bomb",
+   "bounds": {
+    "min": [
+     -0.4,
+     -0.4,
+     -1.35
+    ],
+    "max": [
+     0.4,
+     0.4,
+     1.2
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 494964,
+     "count": 6330,
+     "rigid": true,
+     "voxels": 2317
+    }
+   ],
+   "sockets": [],
+   "triangles": 2110,
+   "footprint": [
+    0.8,
+    2.55
+   ],
+   "height": 0.8,
+   "anchor": "air"
+  },
+  {
+   "name": "bomb_incendiary",
+   "label": "Incendiary bomb (red bands, box fin)",
+   "class": "bomb",
+   "bounds": {
+    "min": [
+     -0.35,
+     -0.35,
+     -1.15
+    ],
+    "max": [
+     0.35,
+     0.35,
+     1
+    ]
+   },
+   "parts": [
+    {
+     "name": "body",
+     "parent": -1,
+     "slot": null,
+     "pivot": [
+      0,
+      0,
+      0
+     ],
+     "unit": 0.05,
+     "first": 501294,
+     "count": 6390,
+     "rigid": true,
+     "voxels": 2237
+    }
+   ],
+   "sockets": [],
+   "triangles": 2130,
+   "footprint": [
+    0.7,
+    2.15
+   ],
+   "height": 0.7,
+   "anchor": "air"
+  }
+ ],
+ "abilitySource": "tools/r20_lab/bomber_model.js",
+ "abilities": {
+  "bomber": {
+   "label": "Stealth bomber (B-2 style, near real size)",
+   "unitM": 0.1,
+   "dims": {
+    "span": 40,
+    "length": 17.75,
+    "voxels": 105276,
+    "belly": -0.8
+   },
+   "doors": [
+    {
+     "part": "doorLo",
+     "axis": "z",
+     "openAngle": 1.75
+    },
+    {
+     "part": "doorLi",
+     "axis": "z",
+     "openAngle": -1.75
+    },
+    {
+     "part": "doorRo",
+     "axis": "z",
+     "openAngle": -1.75
+    },
+    {
+     "part": "doorRi",
+     "axis": "z",
+     "openAngle": 1.75
+    }
+   ],
+   "drops": [
+    {
+     "name": "drop0",
+     "pos": [
+      1.6,
+      -1.1,
+      -1
+     ]
+    },
+    {
+     "name": "drop1",
+     "pos": [
+      -1.6,
+      -1.1,
+      -1
+     ]
+    }
+   ],
+   "seats": [
+    [
+     0.62,
+     0.8,
+     3.35
+    ],
+    [
+     -0.62,
+     0.8,
+     3.35
+    ]
+   ],
+   "lods": [
+    "bomber",
+    "bomber_lod1"
+   ],
+   "bombs": {
+    "he": "bomb_he",
+    "incendiary": "bomb_incendiary"
+   }
+  }
+ }
+}

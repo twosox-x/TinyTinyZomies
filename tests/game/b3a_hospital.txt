@@ -21,7 +21,7 @@ at 60   sethealth 1 20 1                   # TEST HOOK: two soldiers wounded
 at 60   sethealth 1 25 2
 at 61   expect squad 1 wounded == 2
 at 76   camera 26 108 0.6 0.95 70
-at 78   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/hospital.png
+at 78   shot docs/review/shots/b3a_hospital.png
 at 82   log
 at 82   expect bstat admitted == 2             # wounded walk (slow): ~15 s to the door, 2.2 s entering
 at 82   expect building patients == 2
@@ -39,7 +39,7 @@ at 110  bbarricade windows planks
 at 111  expect building barricades >= 5
 at 111  expect bstat barricades >= 5
 at 111  expect spent >= 1250 + 80 + 4 * 30
-at 112  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/barricades.png
+at 112  shot docs/review/shots/b3a_barricades.png
 at 113  bdamage 500                         # TEST HOOK: breach damage (B3b zombies at the door)
 at 113.5 expect building barricades >= 5    # plate 1200 hp: still holds
 at 114  bdamage 800

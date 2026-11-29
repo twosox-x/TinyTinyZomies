@@ -24,6 +24,8 @@ bool verticalMetric(GameWorld& w, const std::string& m, const std::vector<std::s
 bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
+bool abilityVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // R20 abilities (Abilities.cpp)
+bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
 bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // [GIANT ASSETS]
@@ -316,6 +318,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
+    if (abilityMetric(w, m, a, k, out, err)) return err.empty();     // R20 abilities (Abilities.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
@@ -535,6 +538,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
+                else if (a[1] == "howto") ui.openMenu(3);   // the How to play page
+                else if (a[1] == "newgame") { ui.openMainMenu(); ui.openMenuConfirm(2); }   // the main menu with the New game confirm open
                 else ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
             } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
@@ -823,6 +828,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!verr2.empty()) bad(verr2.c_str());
         } else if (std::string gerr; giantVerb(world, L, gerr)) {   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
             if (!gerr.empty()) bad(gerr.c_str());
+        } else if (std::string aerr; abilityVerb(world, L, aerr)) {   // R20 abilities (Abilities.cpp)
+            if (!aerr.empty()) bad(aerr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)

@@ -167,6 +167,18 @@ bool outOfSupply(const GameContext& ctx, const Squad& s) {
     V3 c;
     return !s.deploying && ctx.economy && ctx.soldiers && squadCentre(s, *ctx.soldiers, c) && !ctx.economy->inSupplyZone(c.x, c.z);
 }
+} // namespace
+double GameUI::landedFor(const GameContext& ctx, const Squad& s) const {
+    const uint32_t k = s.id.packed();
+    auto it = std::find_if(landedAt_.begin(), landedAt_.end(), [&](const std::pair<uint32_t, double>& e) { return e.first == k; });
+    if (s.deploying) { if (it != landedAt_.end()) landedAt_.erase(it); return 0.0; }
+    if (it == landedAt_.end()) { landedAt_.push_back({k, ctx.time}); return 0.0; }
+    return ctx.time - it->second;
+}
+bool GameUI::supplyWarn(const GameContext& ctx, const Squad& s) const {
+    return outOfSupply(ctx, s) && gunCrewState(ctx, s) != 1 && landedFor(ctx, s) >= 90.0;
+}
+namespace {
 // no ammo source within the soldiers' resupply reach (balance soldiers.*.resupplySearchRadius, 80 m)
 bool noSupplyInReach(const GameContext& ctx, const Squad& s) {
     V3 c;
@@ -354,7 +366,7 @@ bool GameUI::actionHotkey(AppState& app, const GameContext& ctx, const SDL_Event
     if (key == SDLK_TAB) {
         const int nCat = (int)UiCategory::Count;
         const bool back = ((e.key.mod | SDL_GetModState()) & SDL_KMOD_SHIFT) != 0;
-        tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat);
+        for (int k = 0; k < nCat; ++k) { tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat); if (tabShown(tab_)) break; }   // skip hidden tabs
         audio::ui("ui_tab");   // [SOUND HOOK]
         tabAnim_ = 0.f; barScroll_ = barScrollGoal_ = 0.f;
         return true;
@@ -422,8 +434,8 @@ void GameUI::registerBuiltinActions() {
                     const size_t k = (size_t)d.cls;
                     const WeaponStats& w = c.weapon[k];
                     char b[240];
-                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
-                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
+                    std::snprintf(b, sizeof(b), "\n\n%d %s  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
+                                  d.size, d.size == 1 ? "soldier" : "soldiers", c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
                     if (d.upkeepPerMin > 0) {   // upkeep is off (0) in the current balance: no line then
                         const size_t n = std::strlen(b);
                         std::snprintf(b + n, sizeof(b) - n, "\nUpkeep %s/min while deployed", money((int)std::lround(d.upkeepPerMin)).c_str());
@@ -798,7 +810,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     // (HudMenus.cpp), so each shows once per player. The x hides the current tip; "Tips" in Settings turns them off.
     // Windowed only (headless captures unchanged) unless a script forces them ('ui tips on').
     if ((!app.window && !tipsForce_) || tipsOff_ || tool_ != Tool::Select) return;   // the placement banner owns this spot
-    static const char* const kTips[8] = {
+    static const char* const kTips[9] = {
         "*Deploy a squad:* pick it in the bar below (*1\xE2\x80\x93" "7*), then click a street or a flat roof.",
         "*Select a squad:* click its marker, or press *Ctrl+1*.",
         "*Move:* right-click the ground. *P* switches the pace (auto, run, walk).",
@@ -807,13 +819,15 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         "*Humvee:* hover it with a squad selected and click *Board*. Right-click the ground to drive.",
         "*Unload:* click seats in the vehicle panel to choose who gets out, then *Unload*.",
         "*Garrison:* click a building, then send the selected squad in (*G*). Upgrade its doors and windows.",
+        "*Out of supply:* your squad carries limited ammo. Drop an *ammo container* or build *territory* to keep it supplied.",
     };
     const SoldierPool* SP = ctx.soldiers;
-    int nSquads = 0, nMoved = 0; bool lowAmmo = false;
+    int nSquads = 0, nMoved = 0; bool lowAmmo = false, unsupplied = false;
     if (ctx.squads && SP) for (const Squad& q : ctx.squads->squads) {
         if (ctx.squads->aliveMembers(q, *SP) <= 0) continue;
         ++nSquads; nMoved += q.order.serial > 0 ? 1 : 0;
         if (!q.deploying && ctx.cfg && squadAmmo(q, *SP, *ctx.cfg).state >= 2) lowAmmo = true;
+        if (supplyWarn(ctx, q)) unsupplied = true;
     }
     const bool anySel = !sel_.squads.empty();
     bool selAboard = false, humvee = false;
@@ -832,6 +846,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         case 5: return humvee && anySel && !selAboard;
         case 6: return selAboard;
         case 7: return ctx.time > 120.0 && anySel && !selAboard;
+        case 8: return unsupplied;
         default: return false;
         }
     };
@@ -851,7 +866,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         if ((done(tipCur_) && shown > 3.0) || shown > 18.0 || shown < -1.0) { tipsSeen_ |= 1u << tipCur_; tipCur_ = -1; }   // < -1: new game
     }
     if (tipCur_ < 0)
-        for (int k = 0; k < 8; ++k) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }
+        for (int k : {0, 1, 2, 8, 3, 4, 5, 6, 7}) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }   // out of supply right after the opening tips
     if (tipCur_ < 0) return;
     const int tipIdx = tipCur_;
     const float tipA = app.window ? std::clamp((float)(nowT - tipShownAt_) / 0.35f, 0.f, 1.f) : 1.f;   // fade in (headless captures: at rest)
@@ -997,7 +1012,9 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
     int counts[8] = {};
     for (const UiAction& a : actions_) counts[(int)a.category]++;
     float tabW[8] = {}, tabsW = 0;
+    if (!tabShown(tab_)) tab_ = UiCategory::Units;
     for (int c = 0; c < nCat && c < 8; ++c) {
+        if (!tabShown((UiCategory)c)) continue;   // hidden: no width, not drawn
         tabW[c] = 16 * S + 16 * S + ((UiCategory)c == tab_ ? 5 * S + tsize(12.f, kTabNm[c]).x : 0.f);
         tabsW += tabW[c] + (c ? 2 * S : 0.f);
     }
@@ -1033,6 +1050,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
         float tx = a.x + (barW - tabsW) * 0.5f;
         for (int k = 0; k < nCat && k < 8; ++k) {
             const UiCategory cat = (UiCategory)k;
+            if (!tabShown(cat)) continue;
             const ImVec2 ta(tx, a.y), tb(tx + tabW[k], a.y + tabH);
             char id[16]; std::snprintf(id, sizeof(id), "##tab%d", k);
             bool hov = false;
@@ -1206,10 +1224,6 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
         return t == SquadType::Rifle ? UiIcon::Rifle : t == SquadType::MachineGun ? UiIcon::MachineGun : t == SquadType::Sniper ? UiIcon::Sniper
              : t == SquadType::Flamethrower ? UiIcon::Flamethrower : UiIcon::Engineer;
     };
-    auto nameOf = [](SquadType t) {
-        return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Sniper ? "Sniper"
-             : t == SquadType::Flamethrower ? "Flamers" : "Engineers";
-    };
     auto glyphOf = [](const Squad& s) {   // state glyph (preview TTZ.STATE)
         const uint32_t f = s.flags;
         return s.deploying ? "airdrop" : (f & SQ_UNDER_ATTACK) ? "alert" : (f & SQ_ENGAGED) ? "target" : (f & SQ_RESUPPLYING) ? "ammo"
@@ -1274,7 +1288,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
             // GAME_DESIGN 2a: out of the supply zone -> "Out of supply" (the token's red badge says no ammo in reach); inside
             // the zone, low ammo with nothing in reach says so instead of "Low ammo"
-            const bool far = outOfSupply(ctx, s) && gunCrewState(ctx, s) != 1, dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
+            const bool far = supplyWarn(ctx, s), dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
             const bool sayNoAmmo = dryNoSupply && !far;
             const char* ammoWord = sa.state == 3 && !sayNoAmmo ? "Out of ammo" : sa.state == 2 && !sayNoAmmo ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
             if (ammoWord) {
@@ -2174,7 +2188,7 @@ void GameUI::drawFollowChip(AppState& app) {
 // R20 HUD (docs/R20_APPROVED.md): Abilities tab + targeting + banners, gun Humvee panel, runner alerts. Gameplay data
 // comes from the hooks in UiR20.h (C abilities, D gun Humvee, B runners); r20Stub fills them with preview data.
 // =====================================================================================================================
-static const char* kRunHint = "LMB: mark the target \xC2\xB7 wheel: turn the run \xC2\xB7 Esc: cancel";   // approved wording
+static const char* kRunHint = "LMB: mark the target  |  wheel: turn the run (Shift: 15°)  |  Esc: cancel";   // approved wording
 static std::string mmss(float s) { const int t = std::max(0, (int)std::ceil(s)); char b[16]; std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
 
 bool GameUI::abilityList(const GameContext& ctx, std::vector<UiAbility>& out) {
@@ -2344,7 +2358,7 @@ void GameUI::drawAbilityBanner(AppState& app, const GameContext& ctx) {
     const bool fire = ab ? ab->fire : st.id == "bomb.fire";
     const std::string name = ab ? ab->label : (fire ? "Flame bombardment" : "Bombardment");
     char t[96];
-    if (st.active && st.impactIn > 0.f) std::snprintf(t, sizeof(t), "Bomber inbound \xC2\xB7 impact in %.1f s", st.impactIn);
+    if (st.active && st.impactIn > 0.f) std::snprintf(t, sizeof(t), "%s inbound \xC2\xB7 impact in %.1f s", fire ? "Flame bomber" : "Bomber", st.impactIn);
     else if (ab && ab->remaining > 0.f && ab->cooldown - ab->remaining < 12.f) std::snprintf(t, sizeof(t), "%s \xC2\xB7 cooldown %s", name.c_str(), mmss(ab->remaining).c_str());
     else return;
     if (followKind_) return;   // the follow chip owns the slot
