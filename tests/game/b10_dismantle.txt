@@ -1,0 +1,41 @@
+# Owner R19 #6: engineers dismantle what they built. A 2-piece cheap wall (x -22 .. -14, z 125) and a defense tower
+# (-9, 130), built by engineers; a sniper mans the tower. Dismantle orders (script verb = CommandType::Dismantle): the
+# engineers work each one (kDismantleTime 0.4 x the build time, UNAPPROVED), then it is removed (obstacle unstamped:
+# zombies pass), the sniper is released first, 50 % of the price is refunded (kDismantleRefund, UNAPPROVED), and the
+# gap is NOT remembered as a breach (engineers never re-seal it). Road x -22 .. -6, z 122 .. 135 (default window):
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_dismantle.txt
+at 0.1  camera -14 127 0.5 0.95 55
+at 0.5  buy engineer -14 129
+at 0.6  buy sniper -6 134
+at 1.0  wall cheap -22 125 -14 125                     # two 4 m pieces (40 each)
+at 1.2  structure tower -9 130 0
+at 1.5  expect walls == 2
+at 1.5  expect structures_placed tower == 1
+at 1.6  dismantle -18 125                              # a blueprint: nothing built there yet -> refused
+at 1.8  expect dismantle_orders == 0
+at 60   expect walls_built == 2
+at 60   expect structures_alive tower == 1
+at 60   expect open_cells -21.5 125 -14.5 125 == 0     # the wall closes its axis for zombies
+at 61   occupy 2 -9 130
+at 80   expect on_tower == 1
+at 81   expect refunded == 0
+at 81   dismantle -20 125
+at 81   dismantle -16 125
+at 81   dismantle -9 130
+at 81   dismantle -9 130                               # twice: refused (already ordered)
+at 81.5 expect dismantle_orders == 3
+at 81.5 expect jobs >= 3
+at 82   squadinfo 1
+at 115  expect dismantled == 3
+at 115  expect dismantle_refunds == 140                # (40 + 40 + 200) x 0.5
+at 115  expect refunded == 140                         # Economy ledger (LedgerKind::Refund)
+at 115  expect walls == 0
+at 115  expect structures_alive tower == 0
+at 115  expect on_tower == 0                           # the sniper was released first ...
+at 115  expect squad 2 alive == 1                      # ... down the ladder, unhurt
+at 115  expect breaches == 0                           # no breach memory: never re-sealed
+at 116  expect open_cells -21.5 125 -14.5 125 >= 8     # zombies pass the gap again
+at 150  expect walls == 0                              # still nothing re-placed by the engineers
+at 150  expect eng_reseals == 0
+at 150  log
+at 151  end

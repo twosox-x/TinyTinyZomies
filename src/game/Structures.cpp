@@ -2,6 +2,7 @@
 #include "game/Structures.h"
 
 #include "game/Config.h"
+#include "game/Economy.h"
 #include "game/NavGrid.h"
 #include "game/SoldierAnim.h"
 #include "game/Soldiers.h"
@@ -163,6 +164,93 @@ void Structures::jobs(const GameContext& ctx, std::vector<EngineerAI::ExternalJo
         j.urgency = (1.f - j.progress) + (s.attackers > 0 ? 1.5f : 0.f);
         out.push_back(j);
     }
+    // owner R19 #6: dismantle orders (owner 4, id = order index)
+    for (uint32_t k = 0; k < dismantle_.size(); ++k) {
+        const DismantleOrder& o = dismantle_[k];
+        if (o.done || !dismantleValid(ctx, o)) continue;
+        EngineerAI::ExternalJob j;
+        j.owner = 4; j.id = k; j.anim = 3; j.progress = o.progress;
+        if (o.wall) {
+            const WallPiece& p = ctx.walls->pieces()[o.index];
+            j.box = ctx.walls->pieceBox(o.index);
+            j.time = (p.gate ? ctx.cfg->engineer.gateTime : ctx.cfg->engineer.pieceTime) * kDismantleTime;
+        } else {
+            const Structure& s = list_[o.index];
+            j.box = footprint(s.kind, s.pos, s.yaw, S);
+            j.time = (s.kind == StructureKind::Tower ? S.towerTime : s.kind == StructureKind::Generator ? S.generatorTime : s.kind == StructureKind::Light ? S.lightTime : S.fuelStoreTime) * kDismantleTime;
+        }
+        out.push_back(j);
+    }
+}
+
+bool Structures::dismantleValid(const GameContext& ctx, const DismantleOrder& o) const {
+    if (o.wall) return ctx.walls && o.index < ctx.walls->pieces().size() && ctx.walls->pieces()[o.index].solid();
+    return o.index < list_.size() && list_[o.index].solid();
+}
+
+bool Structures::orderDismantle(GameContext& ctx, V3 pos, std::string& msg) {
+    if (!ctx.cfg) return false;
+    DismantleOrder o;
+    bool found = false;
+    for (uint32_t i = 0; i < list_.size() && !found; ++i)   // a structure whose footprint (+1 m) holds pos
+        if (list_[i].solid() && footprint(list_[i].kind, list_[i].pos, list_[i].yaw, ctx.cfg->structures).contains(pos.x, pos.z, -1.f)) {
+            o.wall = false; o.index = i; found = true;
+        }
+    if (!found && ctx.walls) {
+        const int p = ctx.walls->nearestPiece(pos.x, pos.z, 2.f);
+        if (p >= 0 && ctx.walls->pieces()[(size_t)p].solid()) { o.wall = true; o.index = (uint32_t)p; found = true; }
+    }
+    if (!found) { msg = "Nothing built there to dismantle"; return false; }
+    for (const DismantleOrder& d : dismantle_)
+        if (!d.done && d.wall == o.wall && d.index == o.index) { msg = "Already being dismantled"; return false; }
+    if (ctx.engineers && !ctx.engineers->instantBuild && !ctx.engineers->inRange(ctx, pos.x, pos.z)) {
+        const char* why = ctx.engineers->rangeWhy(ctx, pos.x, pos.z);
+        msg = why && *why ? why : "outside engineer range";
+        return false;
+    }
+    dismantle_.push_back(o);
+    msg = o.wall ? (ctx.walls->pieces()[o.index].gate ? "Engineers: dismantling the gate" : "Engineers: dismantling the wall")
+                 : std::string("Engineers: dismantling the ") + structureName(list_[o.index].kind);
+    return true;
+}
+
+float Structures::dismantleWork(GameContext& ctx, uint32_t k, float add) {
+    if (k >= dismantle_.size()) return 1.f;
+    DismantleOrder& o = dismantle_[k];
+    if (o.done || !dismantleValid(ctx, o)) { o.done = true; return 1.f; }
+    o.progress = std::min(1.f, o.progress + add);
+    if (o.progress < 1.f) return o.progress;
+    o.done = true;
+    int price = 0;
+    V3 at{};
+    std::string what;
+    if (o.wall) {
+        const WallPiece& p = ctx.walls->pieces()[o.index];
+        price = p.price > 0 ? p.price : ctx.walls->piecePrice(p.type, p.gate);
+        const Obb b = ctx.walls->pieceBox(o.index);
+        at = {b.cx, 0.f, b.cz};
+        what = p.gate ? "Gate" : "Wall";
+        ctx.walls->dismantle(o.index);
+    } else {
+        Structure& s = list_[o.index];
+        if (ctx.soldiers)   // occupants first: down the ladder
+            for (uint32_t i = 0; i < tower_.size() && i < ctx.soldiers->capacity(); ++i)
+                if (tower_[i] == (int)o.index) release(ctx, i);
+        if (s.obstacle != ~0u && removeObstacle) removeObstacle(s.obstacle);
+        s.obstacle = ~0u;
+        s.alive = false;
+        price = this->price(*ctx.cfg, s.kind);
+        at = s.pos;
+        what = structureName(s.kind);
+    }
+    const double refund = std::floor(price * kDismantleRefund);
+    if (ctx.economy && refund > 0) ctx.economy->refund(refund, "dismantle", ctx.time);
+    dismantleRefunds_ += refund;
+    ++dismantled_;
+    char t[96];
+    std::snprintf(t, sizeof(t), "%s dismantled (+%.0f)", what.c_str(), refund);
+    notice(t, false, at);
+    return 1.f;
 }
 
 float Structures::maxHealth(const GameContext& ctx, StructureKind k) {
@@ -170,6 +258,7 @@ float Structures::maxHealth(const GameContext& ctx, StructureKind k) {
 }
 
 float Structures::work(GameContext& ctx, const EngineerAI::ExternalJob& j, float add) {
+    if (j.owner == 4) return dismantleWork(ctx, j.id, add);   // owner R19 #6
     if (j.id >= list_.size()) return 1.f;
     Structure& s = list_[j.id];
     if (!s.alive) return 1.f;
@@ -381,6 +470,8 @@ void Structures::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& ca
 // ---------------------------------------------------------------------------------------------------------------------
 void Structures::tick(GameContext& ctx) {
     if (!ctx.cfg) return;
+    // owner R19 #6: drop finished / stale dismantle orders (EngineerAI rebuilds its job list from them every tick)
+    dismantle_.erase(std::remove_if(dismantle_.begin(), dismantle_.end(), [&](const DismantleOrder& o) { return o.done || !dismantleValid(ctx, o); }), dismantle_.end());
     const StructureConfig& S = ctx.cfg->structures;
     const float dt = ctx.dt;
     // ---- tower occupants: walk to the ladder, climb, hold the post

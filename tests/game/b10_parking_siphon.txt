@@ -1,0 +1,26 @@
+# Owner R19 #7: fuel from cars in parking lots. Lot / driveway cars are baked into the tile building mesh (not street
+# vehicle instances), so CityVehicles never knew them and siphon / "Take fuel" found "no car there". LotCars recovers
+# them from the tile meshes (vehicle-palette quads -> car boxes). Parking lot around (-145, 455) (cars at x -153 .. -137,
+# z 437 .. 473). Engineers siphon one lot car (job, jerrycans carried to the store); a rifle squad takes one jerrycan
+# from another. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_parking_siphon.txt
+at 0.1  camera -145 460 0.6 0.8 50           # the window follows the camera
+at 3    expect lot_car_at -140.8 454.7 == 1   # a parking-lot car (LotCars), not a street vehicle
+at 3    expect vehicle_at -140.8 454.7 == 0
+at 3    buy engineer -151 460
+at 3.2  buy rifle -145 466
+at 4    cheat build 1
+at 4    structure fuel -146 450.5              # the base fuel store (40 l)
+at 4.1  cheat build 0
+at 4.5  expect fuel_stock == 40
+at 30   expect landed == 8
+at 30   siphon -140.8 454.7
+at 30.5 expect jobs >= 1
+at 30.5 takefuel 2 -139.6 459.8                # rifle squad: one jerrycan from another lot car
+at 100  expect lot_drained -140.8 454.7 == 1
+at 100  expect cars_siphoned == 1
+at 130  log
+at 130  expect fuel_delivered >= 40            # 30 l siphoned + one jerrycan taken by the riflemen
+at 130  expect fuel_stock >= 80
+at 130  expect fuel_in_transit == 0
+at 131  end

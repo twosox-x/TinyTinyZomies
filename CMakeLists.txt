@@ -105,6 +105,7 @@ set(TTZ_GAME_CORE
   src/game/FlameAI.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
+  src/game/LotCars.cpp
   src/lab/MilitaryAssets.cpp)
 add_executable(ttz
   src/main.cpp
@@ -154,6 +155,7 @@ add_executable(ttz
   src/game/VehiclesGame.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
+  src/game/LotCars.cpp
   src/game/FortScript.cpp
   src/game/ProgressionScript.cpp
   src/game/BuildingGame.cpp
