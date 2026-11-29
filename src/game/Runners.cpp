@@ -33,6 +33,10 @@ void RunnerSystem::tick(GameContext& ctx) {
             maxPerAcq_ = std::max<uint64_t>(maxPerAcq_, s.shrieksThisAcq);
         }
         s.aware = aware;
+        // bites: the attack clip (lunge + rake, bite at 0.5 s) starts -> one RunnerBite per attack
+        const bool attacking = runnerClipOf(r) == kRunnerClipAttack;
+        if (attacking && !s.attacking) { ++bites_; if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerBite, r.pos, 1.f}); }   // [SOUND HOOK] R20 bite (D)
+        s.attacking = attacking;
         // footfalls: foot contacts of runner/sprint (clip events t = 0 (L) and 0.27 s (R)) crossed since the last frame
         if (runnerClipOf(r) == kRunnerClipSprint) {
             const float t = runnerSprintTime(r);

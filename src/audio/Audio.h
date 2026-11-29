@@ -34,7 +34,7 @@ enum class Ev : uint16_t {
     AlertAttack, AlertBreach, AlertAmmo, AlertCasualty, DayNight,
     ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
     VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver,
-    ShotTurretMG, RunnerShriek, RunnerFootfall, BomberFlyover, BombWhistle, BombBlast, IncendiaryBlast, FirePool,   // R20
+    ShotTurretMG, RunnerShriek, RunnerFootfall, BomberFlyover, BombWhistle, BombBlast, IncendiaryBlast, FirePool, RunnerBite,   // R20
     Count
 };
 const char* evName(Ev e);

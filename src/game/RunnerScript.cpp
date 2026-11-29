@@ -246,6 +246,7 @@ bool runnerMetric(GameWorld& w, const std::string& m, const std::vector<std::str
     if (m == "acquisitions") { out = (double)w.runners().acquisitions(); return true; }
     if (m == "shriek_max_per_acq") { out = (double)w.runners().maxShrieksPerAcquisition(); return true; }
     if (m == "footfalls") { out = (double)w.runners().footfalls(); return true; }
+    if (m == "runner_bites") { out = (double)w.runners().bites(); return true; }   // [SOUND HOOK] R20 (D): RunnerBite cues
     if (m == "shrieks_suppressed") { out = (double)w.runners().suppressed(); return true; }
     if (m == "closing" || m == "closing_count" || m == "closing_dist") {
         RunnerAlert al;

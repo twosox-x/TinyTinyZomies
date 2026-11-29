@@ -47,6 +47,7 @@ Ev cueEv(game::AudioCueKind k) {
         case K::RunnerFootfall: return Ev::RunnerFootfall;   case K::BomberFlyover: return Ev::BomberFlyover;
         case K::BombWhistle: return Ev::BombWhistle;         case K::BombBlast: return Ev::BombBlast;
         case K::IncendiaryBlast: return Ev::IncendiaryBlast; case K::FirePool: return Ev::FirePool;
+        case K::RunnerBite: return Ev::RunnerBite;
     }
     return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }

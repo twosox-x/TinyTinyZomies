@@ -52,6 +52,7 @@ at 47   rlog
 at 47   expect footfalls >= 20                    # RunnerFootfall: ~3.7 per s while sprinting
 at 54   rlog
 at 54   expect rbites >= 2
+at 54   expect runner_bites >= 1                   # [SOUND HOOK] R20 (D): RunnerBite cue per attack
 at 54   expect rbite_delay >= 0.35                 # the bite lands at 0.5 s of the attack
 at 54   expect rbite_delay <= 0.7
 at 54   expect rbite_damage >= 24                 # 12 hp per bite (balance.json runner.biteDamage)

@@ -116,6 +116,7 @@ const Map kMap[(size_t)Ev::Count] = {
     {"bomb_blast", Bus::Sfx, Cls::Big, -2, 0.06f, 5, 5},               // BombBlast (+ debris rain once per stick)
     {"incendiary_whoosh", Bus::Sfx, Cls::Big, -2, 0.06f, 4, 5},        // IncendiaryBlast
     {"fire_pool", Bus::Sfx, Cls::Weapon, -3, 0.f, 0, 0},               // FirePool: managed loops (nearest 3), level x intensity
+    {"zattack_flesh", Bus::Sfx, Cls::Individual, -1, 0.15f, 3, 1},    // RunnerBite: a runner's lunge + bite (own rate limit; R20)
 };
 
 const char* kEvNames[(size_t)Ev::Count] = {
@@ -128,7 +129,7 @@ const char* kEvNames[(size_t)Ev::Count] = {
     "AlertAttack", "AlertBreach", "AlertAmmo", "AlertCasualty", "DayNight",
     "ZombieAttackWood", "ZombieAttackMetal", "ZombieAttackSandbag", "TowerClimb",
     "VehicleStart", "VehicleStop", "VehicleDoorOpen", "VehicleDoorClose", "VehicleRam", "VehicleRunOver",
-    "ShotTurretMG", "RunnerShriek", "RunnerFootfall", "BomberFlyover", "BombWhistle", "BombBlast", "IncendiaryBlast", "FirePool"};
+    "ShotTurretMG", "RunnerShriek", "RunnerFootfall", "BomberFlyover", "BombWhistle", "BombBlast", "IncendiaryBlast", "FirePool", "RunnerBite"};
 static_assert(sizeof(kMap) / sizeof(kMap[0]) == (size_t)Ev::Count && sizeof(kEvNames) / sizeof(kEvNames[0]) == (size_t)Ev::Count,
               "kMap / kEvNames must have one row per Ev");
 

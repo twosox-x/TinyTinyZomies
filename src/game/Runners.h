@@ -38,13 +38,14 @@ public:
     uint64_t acquisitions() const { return acquisitions_; }
     uint64_t suppressed() const { return suppressed_; }   // always 0 (no game-side throttle since D's audio API)
     uint64_t footfalls() const { return footfalls_; }
+    uint64_t bites() const { return bites_; }   // R20 (D): RunnerBite cues fired (attack clip starts)
     uint64_t maxShrieksPerAcquisition() const { return maxPerAcq_; }
     double firstShriek() const { return firstShriek_; }
 private:
-    struct Seen { bool aware = false; double lastSeen = 0; uint32_t shrieksThisAcq = 0; float sprintT = -1.f; };
+    struct Seen { bool aware = false; double lastSeen = 0; uint32_t shrieksThisAcq = 0; float sprintT = -1.f; bool attacking = false; };
     std::unordered_map<uint64_t, Seen> seen_;
     uint64_t frame_ = 0;
-    uint64_t shrieks_ = 0, acquisitions_ = 0, suppressed_ = 0, maxPerAcq_ = 0, footfalls_ = 0;
+    uint64_t shrieks_ = 0, acquisitions_ = 0, suppressed_ = 0, maxPerAcq_ = 0, footfalls_ = 0, bites_ = 0;
     double firstShriek_ = -1.0;
 };
 
