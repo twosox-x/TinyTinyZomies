@@ -158,6 +158,7 @@ private:
     void spawnFx(int model, V3 p, V3 v, const float q[4], float life, int kind, float glow = 0.f);
     void addGlow(int model, V3 p, const float q[4], float sxz, float sy);
     void buildMarkers();
+    void buildFortBags();   // runtime sandbag wall segments (props fort_bags_{lo,hi}_{1..4}_{0..2}), after the markers
 
     MilitaryLibrary lib_;
     MilRenderStats st_;

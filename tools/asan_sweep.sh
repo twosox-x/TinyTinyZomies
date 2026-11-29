@@ -23,7 +23,7 @@ export -f run_one; export TTZ TIMEOUT LOGDIR
 printf '%s\n' "${scripts[@]}" | xargs -P "$JOBS" -I{} bash -c 'run_one {}'
 echo "== summary"
 for f in "${scripts[@]}"; do n=$(basename "$f" .txt); L="$LOGDIR/$n.log"
-  res=$(grep -m1 -oE 'game script: [0-9]+ passed, [0-9]+ failed' "$L" || echo "NO RESULT")
+  res=$(grep -m1 -oE 'game script: [0-9]+ passed, [0-9]+ failed' "$L" || echo "no end line: $(grep -c '\[PASS\]' "$L") passed, $(grep -c '\[FAIL\]' "$L") failed")
   asan=$(grep -c 'ERROR: AddressSanitizer' "$L"); lsan=$(grep -c 'ERROR: LeakSanitizer' "$L"); ub=$(grep -c 'runtime error:' "$L")
   printf '%-28s %-36s asan=%s lsan=%s ubsan=%s %s\n' "$n" "$res" "$asan" "$lsan" "$ub" "$(tail -1 "$L")"
 done

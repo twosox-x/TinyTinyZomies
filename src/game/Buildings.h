@@ -146,7 +146,7 @@ struct Building {
     uint8_t defence = 0;             // fortification level 0..3 (BuildingPlay::fortify)
     // entrance sandbag Us (L2+) and the L3 slit-wall perimeter as placed by BuildingPlay::placeFortPieces (clearance
     // checked, re-placed when blocked; obstacle = CityVehicles obstacle id, ~0u none). The renderer only reads them.
-    struct FortPiece { uint8_t kind = 0; V3 pos; float yaw = 0, scale = 1, sy = 1, hx = 0, hz = 0, top = 0; uint32_t obstacle = ~0u; };   // kind 0 U, 1 slit wall (scale: xz, sy: height), 2 work light
+    struct FortPiece { uint8_t kind = 0, n = 0, var = 0; V3 pos; float yaw = 0, scale = 1, sy = 1, hx = 0, hz = 0, top = 0; uint32_t obstacle = ~0u; };   // kind 0 U, 1 slit wall (scale: xz, sy: height), 2 work light, 3 crate, 4 / 5 reinforced wall / post, 6 container, 7 / 8 sandbag segment 1.2 / 1.5 m (n x 0.3 m long, var: bag pattern)
     std::vector<FortPiece> fortPieces;
     uint8_t fortLevel = 0;           // defence level the pieces were placed for
     BarricadeType coverType = BarricadeType::None;   // covers on the closed lower windows (None: open glass)

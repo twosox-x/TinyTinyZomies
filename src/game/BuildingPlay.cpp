@@ -211,24 +211,27 @@ int BuildingPlay::fortifyPrice(const BuildingConfig& bc, const Building& B) {
     return p;
 }
 
-// Entrance sandbag Us (L2+: beside each door, the doorway clear) and the L3 slit-wall perimeter (3 m out along every
-// facade with an entrance, a gap on each door axis). Each piece is kept at the first candidate whose footprint is
-// clear: walkable NavGrid cells at its base height, outside other buildings, no parked vehicle within 0.3 m, not over
-// an accepted piece or a doorway. Candidates: as designed, closer to the facade (lot side), further out, shifted
-// along the facade, rotated 90 deg, then a 0.6-scale (shorter) piece. Accepted pieces are stamped as obstacles.
+// Fortification pieces for the building's defence level (owner round 17 doctrine, see the layout comment below). The
+// whole position is re-planned at every level (the previous level's pieces and obstacles are taken down first). Each
+// piece is kept only where its footprint is clear: flat baked ground at its base height, outside every building, no
+// parked vehicle / street furniture / other piece within 0.15-0.3 m, not in the kept entrance's corridor. Accepted
+// pieces are stamped as obstacles.
 void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     if (B.fortLevel >= B.defence) return;
     if (resident) {   // the baked height grid must be streamed around the lot (+8 m), else defer (pending; tick retries)
         float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
         for (int k = 0; k < 4; ++k) {
-            const V3 p = B.toWorld((k & 1) ? B.w + 8.f : -8.f, (k & 2) ? B.d + 8.f : -8.f, B.y0);
+            const V3 p = B.toWorld((k & 1) ? B.w + 16.f : -16.f, (k & 2) ? B.d + 16.f : -16.f, B.y0);   // outer line + passages
             x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z);
         }
         if (!resident(x0, z0, x1, z1)) return;
     }
+    for (const Building::FortPiece& p : B.fortPieces)   // re-planned as a whole: take the previous level down
+        if (removeObstacle && p.obstacle != ~0u) removeObstacle(p.obstacle);
+    B.fortPieces.clear();
     struct Box { float cx, cz, hx, hz, c, s; };
     auto boxOf = [](const Building::FortPiece& p) {
-        const float c = std::cos(p.yaw), s = std::sin(p.yaw), oz = p.kind == 1 ? 0.25f * p.scale : p.kind == 4 ? 0.05f * p.scale : p.kind == 6 ? 0.025f : 0.f;   // slit: back face at z = 0; reinforced wall: z -0.6..0.7; container
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw), oz = p.kind == 1 ? 0.25f * p.scale : p.kind == 4 ? 0.05f * p.scale : p.kind == 6 ? 0.025f : p.kind >= 7 ? 0.31f : 0.f;   // 7 / 8 sandbag segment: back face at z = 0   // slit: back face at z = 0; reinforced wall: z -0.6..0.7; container
         const float ox = p.kind == 6 ? -0.425f : 0.f;   // container_supply: x -4..3.15
         return Box{p.pos.x + s * oz + c * ox, p.pos.z + c * oz - s * ox, p.hx, p.hz, c, s};
     };
@@ -265,8 +268,9 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 } else if (ctx.nav && ctx.nav->ready() && (!ctx.nav->walkable(x, z) || std::fabs(ctx.nav->surface(x, z) - p.pos.y) > 0.35f)) { ++why[0]; return false; }
                 if (B.contains(x, z)) { ++why[1]; return false; }
                 for (const Building* o : nearB) if (o->contains(x, z)) { ++why[1]; return false; }
-                for (const Opening& o : B.openings) {   // doorway corridor: 1.5 m out, door width + 0.3 m
-                    if (o.type != OpeningType::Door || noDoorway) continue;
+                for (size_t oi = 0; oi < B.openings.size(); ++oi) {   // the kept entrance's corridor: 1.8 m out, door width + 0.3 m
+                    const Opening& o = B.openings[oi];
+                    if (o.type != OpeningType::Door || noDoorway || (int)oi != keptDoor(B)) continue;
                     const float dx = x - o.pos.x, dz = z - o.pos.z, out = dx * o.nx + dz * o.nz;
                     if (out > -0.5f && out < 1.8f && std::fabs(dx * o.nz - dz * o.nx) < 0.5f * o.width + 0.3f) { ++why[2]; return false; }
                 }
@@ -281,13 +285,14 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         };
         for (const auto& pb : props)   // street furniture (lamps, signal poles, bins, boxes) from the baked prop list
             if (!sepBox(Box{pb[0], pb[1], pb[2], pb[3], std::cos(pb[4]), std::sin(pb[4])})) { ++why[3]; return false; }
-        for (const Building::FortPiece& q : B.fortPieces) {   // >= 0.15 m from every placed piece (separating axes)
-            const Box o = boxOf(q);
+        for (const Building::FortPiece& q : B.fortPieces) {   // >= 0.15 m from every placed piece (separating axes); sandbag
+            const Box o = boxOf(q);                              // segments of one wall may touch (>= 5 mm, no overlap)
+            const float gapMin = p.kind >= 7 && q.kind >= 7 ? 0.005f : 0.15f;
             const float ax[4][2] = {{b.c, -b.s}, {b.s, b.c}, {o.c, -o.s}, {o.s, o.c}};
             bool sep = false;
             for (const auto& a : ax) {
                 auto rad = [&](const Box& k) { return k.hx * std::fabs(a[0] * k.c - a[1] * k.s) + k.hz * std::fabs(a[0] * k.s + a[1] * k.c); };
-                if (std::fabs((o.cx - b.cx) * a[0] + (o.cz - b.cz) * a[1]) > rad(b) + rad(o) + 0.15f) { sep = true; break; }
+                if (std::fabs((o.cx - b.cx) * a[0] + (o.cz - b.cz) * a[1]) > rad(b) + rad(o) + gapMin) { sep = true; break; }
             }
             if (!sep) { ++why[4]; return false; }
         }
@@ -305,35 +310,41 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         }
         return true;
     };
-    // ---- owner round 16: continuous sandbag walls (approved fort_slit_wall, 2 m x 0.5 m x 1.2 m) tiled end to end
-    // along the facades, kWallOff m out from the footprint edge, a gap at every door (door width + 2 x 0.7 m). Pieces
-    // 2.02 m apart (2 cm joints: no coplanar overlap); the remainder of a run is one shortened piece (xz scale >= 0.4,
-    // height kept). A blocked piece (car, street furniture, building, unwalkable) is trimmed: two half pieces in its
-    // slot, each kept only where clear. L1: one piece each side of every door gap; L2: the whole run on every facade
-    // with an entrance; L3: every facade (blocked stretches drop out) + a blast baffle in front of each door gap + a
-    // small warm work light (kind 2) on the wall beside the main door.
-    const float ax[4][2] = {{-B.e2x, -B.e2z}, {B.e1x, B.e1z}, {B.e2x, B.e2z}, {-B.e1x, -B.e1z}};
+    // ---- owner round 17: the position laid out the way a squad digs in, re-planned as a whole for each level.
+    // Hand-laid sandbag walls (runtime voxel segments fort_bags_*, 0.3 m steps, 0.6 m deep at the base, battered enemy
+    // face; kind 7 chest high 1.2 m, kind 8 1.5 m with a firing slit), never stretched: a run ends flush against a car,
+    // pole, tree or neighbour (the remainder < 0.3 m is left open).
+    //   L1  one kept entrance: a 1.5 m blast wall 2.5 m in front of the door, closed back to the facade on one end (the
+    //       way in is round the open end, along the facade); every other door sandbagged with crates piled in its mouth;
+    //       corner fighting positions (1.5 m, firing slits) wrapped round both corners of the entrance frontage, each
+    //       seeing down two streets (overlapping arcs with the window posts above).
+    //   L2  the inner line: a chest-high wall 0.8 m out along every street frontage, corner position to corner position,
+    //       open only behind the blast wall (the entrance becomes a chicane), corner positions on every street corner,
+    //       side passages to the neighbours walled up to the neighbour's wall, ammo crates in the corner positions.
+    //   L3  the outer line at the kerb (on the road edge where the pavement is too narrow), parked cars in it left where
+    //       they stand as part of the barrier, wrapped round street corners, one gate offset from the blast wall's open
+    //       end (zig-zag approach); a work light on the blast wall. Fallback: outer line -> inner line -> sealed building.
+    const float ax[4][2] = {{-B.e2x, -B.e2z}, {B.e1x, B.e1z}, {B.e2x, B.e2z}, {-B.e1x, -B.e1z}};   // outward normals
+    const float tg[4][2] = {{B.e1x, B.e1z}, {B.e2x, B.e2z}, {-B.e1x, -B.e1z}, {-B.e2x, -B.e2z}};   // along each side (+s)
     auto sideOfN = [&](float nx, float nz) {
         int best = 0; float bd = -2.f;
         for (int k = 0; k < 4; ++k) { const float dd = nx * ax[k][0] + nz * ax[k][1]; if (dd > bd) { bd = dd; best = k; } }
         return best;
     };
-    float kWallOff = 1.0f;   // the current line's offset from the footprint edge (localAt)
-    // local (u, v) for side k at position s along it, kWallOff out
-    auto localAt = [&](int k, float s, float& u, float& v) {
-        if (k == 0) { u = s; v = -kWallOff; } else if (k == 2) { u = B.w - s; v = B.d + kWallOff; }
-        else if (k == 1) { u = B.w + kWallOff; v = s; } else { u = -kWallOff; v = B.d - s; }
+    auto sideLen = [&](int k) { return (k & 1) ? B.d : B.w; };
+    // world point of side k at s along it, `off` m out of the facade
+    auto at = [&](int k, float s, float off) {
+        float u, v;
+        if (k == 0) { u = s; v = -off; } else if (k == 2) { u = B.w - s; v = B.d + off; }
+        else if (k == 1) { u = B.w + off; v = s; } else { u = -off; v = B.d - s; }
+        return B.toWorld(u, v, B.y0);
     };
     auto sAlongK = [&](int k, float x, float z) {
         float u, v;
         B.toLocal(x, z, u, v);
         return k == 0 ? u : k == 2 ? B.w - u : k == 1 ? v : B.d - v;
     };
-    struct Gap { float s0, s1; };
-    std::vector<Gap> gaps[4];
-    unsigned doorSides = 0;
-    // doctrine (owner round 16): ONE kept entrance (keptDoor: the first door), every other door sealed (sandbags in the
-    // doorway, BuildingPlay::fortify) with crates piled in front; the perimeter has a single gate aligned with the kept door
+    auto inNeighbour = [&](float x, float z) { for (const Building* o : nearB) if (o->contains(x, z)) return true; return false; };
     const int kd = keptDoor(B);
     int keptK = -1;
     float keptS = 0.f, keptHW = 0.6f;
@@ -342,247 +353,241 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         keptK = sideOfN(o.nx, o.nz);
         keptS = sAlongK(keptK, o.pos.x, o.pos.z);
         keptHW = 0.5f * std::max(o.width, 1.2f);
-        gaps[keptK].push_back({keptS - keptHW - 1.2f, keptS + keptHW + 1.2f});   // gate: door width + 2 x 1.2 m
-        doorSides |= 1u << keptK;
     }
-    for (int k = 0; k < 4; ++k) std::sort(gaps[k].begin(), gaps[k].end(), [](const Gap& a, const Gap& b) { return a.s0 < b.s0; });
-    // small free-standing props (kind 0 sandbag U nest, kind 3 crate): clearance checked like the walls, stamped
-    auto smallPiece = [&](uint8_t kind, float x, float z, float yaw, float sc) {
+    // survey: a side is open (a street frontage) when the ground 0.5-12 m in front of it is mostly free of neighbours
+    // (a narrower gap is a side passage: walled up across its mouth instead of lined); its kerb is the
+    // median first drop (>= 8 cm) of the baked ground going out from the facade (none on lawns / plazas)
+    struct Side { bool open = false; float kerb = -1.f; };
+    Side sd[4];
+    for (int k = 0; k < 4; ++k) {
+        int n = 0, nOpen = 0;
+        std::vector<float> kerbs;
+        for (float s = 0.5f; s < sideLen(k) - 0.25f; s += 1.f) {
+            ++n;
+            bool blocked = false;   // a neighbour within 12 m: a side passage / light well, not a frontage
+            for (float o = 0.5f; o <= 12.01f && !blocked; o += 0.5f) { const V3 p = at(k, s, o); blocked = inNeighbour(p.x, p.z); }
+            nOpen += blocked ? 0 : 1;
+            if (!bakedTop || blocked) continue;
+            const V3 p0 = at(k, s, 0.4f);
+            const float base = bakedTop(p0.x, p0.z);
+            for (float o = 0.6f; o <= 12.f; o += 0.2f) {
+                const V3 p = at(k, s, o);
+                const float h = bakedTop(p.x, p.z);
+                if (inNeighbour(p.x, p.z) || h > base + 0.4f) break;
+                if (h < base - 0.08f) { kerbs.push_back(o); break; }
+            }
+        }
+        sd[k].open = n > 0 && 2 * nOpen >= n;
+        if (!kerbs.empty() && 3 * (int)kerbs.size() >= n) {
+            std::nth_element(kerbs.begin(), kerbs.begin() + kerbs.size() / 2, kerbs.end());
+            sd[k].kerb = kerbs[kerbs.size() / 2];
+        }
+    }
+    if (keptK >= 0) sd[keptK].open = true;
+    if (std::getenv("TTZ_FORT_DEBUG"))
+        std::printf("fort survey: w %.1f d %.1f kept side %d s %.1f | open %d%d%d%d kerb %.1f %.1f %.1f %.1f\n", B.w, B.d, keptK, keptS,
+                    sd[0].open, sd[1].open, sd[2].open, sd[3].open, sd[0].kerb, sd[1].kerb, sd[2].kerb, sd[3].kerb);
+    // one sandbag segment: back (defender) face centred on `c`, enemy face towards f, n x 0.3 m long
+    int lastWhy = -1;
+    auto seg = [&](V3 c, float fx, float fz, int n, bool hi, bool dry) {
         Building::FortPiece p;
-        p.kind = kind; p.scale = sc; p.sy = sc; p.yaw = yaw;
-        if (kind == 0) { p.hx = 1.3f * sc; p.hz = 0.9f * sc; p.top = 0.9f * sc; }
-        else { p.hx = 0.55f * sc; p.hz = 0.35f * sc; p.top = 0.65f * sc; }
-        p.pos = {x, ground(x, z, B.y0), z};
-        if (!clear(p)) return false;
-        if (addObstacle) p.obstacle = addObstacle(p.pos.x, p.pos.z, p.hx, p.hz, p.yaw, p.pos.y + p.top);
-        B.fortPieces.push_back(p);
-        return true;
-    };
-    // heavy pieces (owner round 16 iteration 3): the approved B2 wall_reinforced_straight (4 m x 1.3 m x 2.3 m, kind 4)
-    // and wall_reinforced_corner posts (1.2 m, kind 5), placed in the building frame: (u, v) = centre of the piece,
-    // yaw out of side k. Length l <= 4 m (xz scale l / 4, height kept). Base = the lowest ground under its ends.
-    auto heavy = [&](int k, float u, float v, float l, uint8_t kind, bool dry) {
-        Building::FortPiece p;
-        p.kind = kind; p.yaw = std::atan2(ax[k][0], ax[k][1]);
-        if (kind == 4) { p.scale = l / 4.f; p.sy = 1.f; p.hx = 2.f * p.scale; p.hz = 0.65f * p.scale; p.top = 2.3f; }
-        else if (kind == 1) { p.scale = std::min(1.f, l / 2.f); p.sy = 1.f; p.hx = 0.5f * l; p.hz = 0.25f * p.scale; p.top = 1.2f; }   // sandbag (back face on the line)
-        else { p.scale = 1.f; p.sy = 1.f; p.hx = 0.6f; p.hz = 0.6f; p.top = 2.5f; }
-        const V3 c = B.toWorld(u, v, B.y0);
-        const float oz = kind == 4 ? 0.05f * p.scale : 0.f;
-        const float x = c.x - ax[k][0] * oz, z = c.z - ax[k][1] * oz;
-        const float tx = ax[k][1], tz = -ax[k][0];
-        // the baked ground (never a fort piece / car stamped into the live grids, whose NavGrid patch can lag a removal)
-        auto gnd = [&](float gx, float gz, float def) { return bakedTop ? bakedTop(gx, gz) : ground(gx, gz, def); };
-        float y = gnd(x, z, B.y0);
-        for (int e = -1; e <= 1; e += 2) y = std::min(y, gnd(x + tx * p.hx * (float)e, z + tz * p.hx * (float)e, y));
-        p.pos = {x, y, z};
-        wallMode = heavyMode = true;
+        p.kind = hi ? 8 : 7; p.n = (uint8_t)n; p.yaw = std::atan2(fx, fz);
+        p.hx = 0.15f * (float)n; p.hz = 0.32f; p.top = hi ? 1.5f : 1.2f;
+        const float tx = fz, tz = -fx;   // along the segment
+        float y = 1e9f;
+        for (int i = -1; i <= 1; ++i)
+            for (int j = 0; j <= 2; ++j) {
+                const float gx = c.x + tx * p.hx * (float)i + fx * 0.32f * (float)j, gz = c.z + tz * p.hx * (float)i + fz * 0.32f * (float)j;
+                y = std::min(y, bakedTop ? bakedTop(gx, gz) : ground(gx, gz, B.y0));
+            }
+        p.pos = {c.x, y, c.z};
+        // hand-laid look: one of three bag patterns by place (stable)
+        p.var = (uint8_t)(((uint32_t)std::lround(c.x * 3.3f) * 73856093u ^ (uint32_t)std::lround(c.z * 3.3f) * 19349663u) % 3u);
         int before[7];
         std::copy(why, why + 7, before);
+        wallMode = heavyMode = true;
         const bool ok = clear(p);
         wallMode = heavyMode = false;
-        if (std::getenv("TTZ_FORT_DEBUG2") && kind == 1 && !dry) {
-            int r = -1;
-            for (int q = 0; q < 7; ++q) if (why[q] != before[q]) r = q;
-            float pu, pv;
-            B.toLocal(p.pos.x, p.pos.z, pu, pv);
-            std::printf("  sandbag k%d u %.1f v %.1f l %.2f y %.2f -> %s\n", k, pu, pv, l, p.pos.y, ok ? "ok" : r == 0 ? "ground" : r == 1 ? "building" : r == 2 ? "doorway" : r == 3 ? "furniture" : r == 4 ? "piece" : r == 5 ? "car" : "top");
-        }
+        lastWhy = -1;
+        for (int q = 0; q < 7; ++q) if (why[q] != before[q]) lastWhy = q;
+        if (std::getenv("TTZ_FORT_DEBUG2")) { float pu, pv; B.toLocal(c.x, c.z, pu, pv); std::printf("  seg u %.2f v %.2f n %d f %.2f %.2f -> %d\n", pu, pv, n, fx, fz, ok ? -1 : lastWhy); }
         if (!ok || dry) return ok;
         const Box b = boxOf(p);
         if (addObstacle) p.obstacle = addObstacle(b.cx, b.cz, b.hx, b.hz, p.yaw, p.pos.y + p.top);
         B.fortPieces.push_back(p);
         return true;
     };
-    // a straight heavy run on side k, centre line D m out, from s0 to s1 along the side: 4 m pieces end to end (2 cm
-    // joints); where a piece would hit a car / building / pole it is shortened (0.25 m steps, >= 1 m) to end flush
-    // against it, and the run resumes right after the obstacle
-    // kind 4: reinforced pieces (4 m max, centre line D out); kind 1: sandbag pieces (2 m max, back face D out).
-    // Returns the length laid (dry: what would be laid; pieces of a dry run do not block each other).
-    auto heavyRun = [&](int k, float D, float s0, float s1, uint8_t kind = 4, bool dry = false) {
-        kWallOff = D;
-        const float lmax = kind == 4 ? 4.f : 2.f;
-        float s = s0, laid = 0.f;
-        while (s < s1 - 0.99f) {
+    // a run of segments: back-face line from S along unit a for len m, enemy side f. Laid from S (exact there), the
+    // remainder at the far end. A blocked slot tries shorter segments, then moves on 0.3 m; stopAtBuilding: a slot
+    // blocked by a building ends the run (side passages walled up to the neighbour). Returns the length laid.
+    bool hitB = false;   // the last run was ended by a building (stopAtBuilding)
+    auto run = [&](V3 S, float axx, float azz, float fx, float fz, float len, bool hi, bool stopAtBuilding = false, bool dry = false) {
+        float s = 0.f, laid = 0.f;
+        hitB = false;
+        while (len - s >= 0.29f) {
             bool placed = false;
-            for (float l = std::min(lmax, s1 - s); l >= 0.99f && !placed; l -= 0.25f) {
-                float u, v;
-                kWallOff = D;
-                localAt(k, s + 0.5f * l, u, v);
-                if (heavy(k, u, v, l, kind, dry)) { s += l + 0.02f; laid += l; placed = true; }
+            int blockedBy = -1;
+            for (int n = std::min(4, (int)((len - s) / 0.3f + 0.01f)); n >= 1 && !placed; --n) {
+                const float L = 0.3f * (float)n, m = s + 0.5f * L;
+                if (seg({S.x + axx * m, S.y, S.z + azz * m}, fx, fz, n, hi, dry)) { s += L + 0.02f; laid += L; placed = true; }
+                else if (n == std::min(4, (int)((len - s) / 0.3f + 0.01f))) blockedBy = lastWhy;
             }
-            if (!placed) s += 0.25f;
+            if (!placed) {
+                if (stopAtBuilding && blockedBy == 1) { hitB = true; break; }
+                s += 0.3f;
+            }
         }
         return laid;
     };
-    auto sideLen = [&](int k) { return (k & 1) ? B.d : B.w; };
-    if (B.defence >= 1 && B.fortLevel < 1) {
-        // L1 kill zone at the kept entrance: a double-L chicane of reinforced walls (2.3 m). Wall A 1.52-2.82 m out from
-        // the low side of the door to just past its high side, closed to the facade on the low side by a corner post;
-        // wall B 4.06-5.36 m out from just before the door to well past it, its high end closed back to A's line by a
-        // post. The way in: along the 1.2 m lane between A and B from the low side, round A's high end, back along the
-        // facade to the door - a serpentine under the window posts above the door.
-        if (keptK >= 0) {
-            noDoorway = true;
-            const float hw = keptHW, sA0 = keptS - hw - 2.6f, sA1 = keptS + hw + 0.6f, sB0 = keptS - hw - 0.6f, sB1 = keptS + hw + 2.6f;
-            float u, v;
-            heavyRun(keptK, 2.17f, sA0, sA1);
-            kWallOff = 0.9f; localAt(keptK, sA0 + 0.6f, u, v); heavy(keptK, u, v, 0.f, 5, false);
-            heavyRun(keptK, 4.71f, sB0, sB1);
-            kWallOff = 3.44f; localAt(keptK, sB1 - 0.6f, u, v); heavy(keptK, u, v, 0.f, 5, false);
-            noDoorway = false;
+    // a run along side k at `off` (back face) from s0 towards s1
+    auto sideRun = [&](int k, float off, float s0, float s1, bool hi, bool stopAtBuilding = false, bool dry = false) {
+        const float dir = s1 >= s0 ? 1.f : -1.f;
+        return run(at(k, s0, off), tg[k][0] * dir, tg[k][1] * dir, ax[k][0], ax[k][1], std::fabs(s1 - s0), hi, stopAtBuilding, dry);
+    };
+    // small free-standing props (kind 3 crate): clearance checked like the walls, stamped
+    auto smallPiece = [&](uint8_t kind, float x, float z, float yaw, float sc) {
+        Building::FortPiece p;
+        p.kind = kind; p.scale = sc; p.sy = sc; p.yaw = yaw;
+        if (kind == 0) { p.hx = 1.3f * sc; p.hz = 0.9f * sc; p.top = 0.9f * sc; }
+        else { p.hx = 0.55f * sc; p.hz = 0.35f * sc; p.top = 0.65f * sc; }
+        float y = 1e9f;   // the lowest ground under it (never floating)
+        for (int q = 0; q < 5; ++q) {
+            const float c = std::cos(yaw), sn = std::sin(yaw), lx = q == 4 ? 0.f : ((q & 1) ? p.hx : -p.hx), lz = q == 4 ? 0.f : ((q & 2) ? p.hz : -p.hz);
+            const float gx = x + lx * c + lz * sn, gz = z - lx * sn + lz * c;
+            y = std::min(y, bakedTop ? bakedTop(gx, gz) : ground(gx, gz, B.y0));
         }
-        // sealed doors: crates piled in front of the sandbagged doorway (two, side by side, 0.6 m out)
-        for (size_t q = 0; q < B.openings.size(); ++q) {
-            const Opening& o = B.openings[q];
-            if (o.type != OpeningType::Door || (int)q == kd) continue;
-            const float tx = o.nz, tz = -o.nx, yaw = std::atan2(o.nx, o.nz);
-            for (int sd = -1; sd <= 1; sd += 2) {
-                const float a = 0.33f * (float)sd, out = 0.3f + 0.6f;
-                const bool ok = smallPiece(3, o.pos.x + o.nx * out + tx * a, o.pos.z + o.nz * out + tz * a, yaw, 0.55f);
-                if (ok && sd < 0) {   // a third crate piled on the first, turned a little (sits on its top face: no obstacle)
-                    Building::FortPiece top = B.fortPieces.back();
-                    top.pos.y += top.top; top.yaw += 0.25f; top.scale = top.sy = 0.5f; top.obstacle = ~0u;
-                    top.hx = top.hz = 0.f;   // not a footprint (the crate below holds the ground)
-                    B.fortPieces.push_back(top);
-                }
+        p.pos = {x, y, z};
+        if (!clear(p)) return false;
+        if (addObstacle) p.obstacle = addObstacle(p.pos.x, p.pos.z, p.hx, p.hz, p.yaw, p.pos.y + p.top);
+        B.fortPieces.push_back(p);
+        return true;
+    };
+    const int L = B.defence;
+    constexpr float kLine = 0.8f, kDepth = 0.62f, kLeg = 1.8f;   // inner line back face, wall depth (+ proud bags), corner leg
+    // corners: corner k joins the end of side k to the start of side k + 1. Wrap: both sides open (a street corner);
+    // closure: one side open, the other faces a neighbour (a side passage to wall up)
+    auto cornerOn = [&](int c) { return L >= 2 ? (sd[c].open || sd[(c + 1) & 3].open) : (c == keptK || ((c + 1) & 3) == keptK); };
+    const float openDir = keptK >= 0 && keptS < 0.5f * sideLen(keptK) ? 1.f : -1.f;   // the blast wall opens towards the longer stretch
+    // ---- L1: the entrance blast wall + its return
+    float baffleOff = 2.5f, baffleS0 = 0.f, baffleS1 = 0.f;
+    if (keptK >= 0) {
+        const float span = keptHW + 1.0f;
+        baffleS0 = keptS - openDir * span; baffleS1 = keptS + openDir * span;   // from the closed end to the open end
+        for (float bo : {2.5f, 2.3f, 2.1f, 1.9f, 2.8f}) {
+            if (sideRun(keptK, bo, baffleS0, baffleS1, true, false, true) >= 1.6f * span - 0.3f) { baffleOff = bo; break; }
+        }
+        sideRun(keptK, baffleOff, baffleS0, baffleS1, true);
+        // the return: from the blast wall back towards the facade (L1) / the inner line (L2+), at the closed end
+        const float oTo = L >= 2 ? kLine + kDepth + 0.02f : 0.2f;
+        const V3 S = at(keptK, baffleS0 + openDir * 0.62f, baffleOff - 0.02f);
+        run(S, -ax[keptK][0], -ax[keptK][1], -tg[keptK][0] * openDir, -tg[keptK][1] * openDir, baffleOff - 0.02f - oTo, true);
+    }
+    // ---- corner fighting positions (1.5 m walls, firing slits) and, L2+, side passages walled up to the neighbour
+    bool wrapped[4] = {false, false, false, false}, closedEnd[4][2] = {{false, false}, {false, false}, {false, false}, {false, false}};
+    for (int c = 0; c < 4; ++c) {
+        if (!cornerOn(c)) continue;
+        const int k = c, k1 = (c + 1) & 3;
+        if (sd[k].open && sd[k1].open) {   // leg A along side k round the corner, leg B along side k1 against A's back
+            wrapped[c] = true;
+            sideRun(k, kLine, sideLen(k) + kLine + 0.6f, sideLen(k) - kLeg, true);
+            sideRun(k1, kLine, -kLine + 0.02f, kLeg, true);
+            if (L >= 2) {   // ammo in the position: two crates against the facade behind leg A
+                const V3 p = at(k, sideLen(k) - 0.9f, 0.4f);
+                smallPiece(3, p.x, p.z, std::atan2(ax[k][0], ax[k][1]) + 0.12f, 0.6f);
+            }
+        } else {
+            const bool kOpen = sd[k].open;
+            const int ko = kOpen ? k : k1;
+            const float sC = kOpen ? sideLen(k) : 0.f, inward = kOpen ? -1.f : 1.f;   // corner position along ko, towards its middle
+            sideRun(ko, kLine, sC, sC + inward * kLeg, true);
+            if (L >= 2) {
+                closedEnd[ko][kOpen ? 1 : 0] = true;
+                sideRun(ko, kLine, sC - inward * 0.02f, sC - inward * 10.f, true, true, true);   // the passage, up to the neighbour
+                if (hitB) sideRun(ko, kLine, sC - inward * 0.02f, sC - inward * 10.f, true, true);
+                const V3 p = at(ko, sC + inward * 0.9f, 0.4f);
+                smallPiece(3, p.x, p.z, std::atan2(ax[ko][0], ax[ko][1]) - 0.1f, 0.6f);
             }
         }
     }
-    if (B.defence >= 2 && B.fortLevel < 2 && keptK >= 0) {
-        // L2: a sandbag nest by the facade on the high side of the door, covering the serpentine's last turn
-        float u, v;
-        kWallOff = 0.95f;
-        localAt(keptK, keptS + keptHW + 1.9f, u, v);
-        const V3 w = B.toWorld(u, v, B.y0);
-        smallPiece(0, w.x, w.z, std::atan2(ax[keptK][0], ax[keptK][1]), 0.6f);
-    }
-    if (B.defence >= 3 && B.fortLevel < 3) {
-        // L3 perimeter: ONE closed rectangle of reinforced walls 7.5 m out (it may take the parking lane / road), corner
-        // posts at the four corners, a single 3 m gate aligned with the chicane's mouth. Parked cars, poles and
-        // neighbouring buildings in the line become part of it (pieces end flush against them, never through them).
-        constexpr float D = 7.5f, kYardMin = 0.5f;   // yard laid on < 50 % of its length: facade-line defence
-        // narrow blocks: when the yard would be mostly gaps (< 60 % of its length laid in a dry run), the defence moves
-        // onto the facade line instead: a continuous chest-high sandbag wall 0.5 m out along every frontage with ONE gap
-        // (the chicane's span at the kept door), the sealed doors behind it; each run is carried up to 6 m past the
-        // building's corners with reinforced pieces, closing the alley / side passage to the neighbour (they stop flush
-        // against the neighbour, a car or a pole).
-        float want = 0.f, got = 0.f;
-        for (int k = 0; k < 4; ++k) { const float r1 = sideLen(k) + 2.f * D - 1.24f; want += r1; got += heavyRun(k, D, -D + 0.62f, sideLen(k) + D - 0.62f, 4, true); }
-        const bool narrow = got < kYardMin * want;
-        if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort yard: %.0f of %.0f m (%s)\n", got, want, narrow ? "facade line" : "yard");
-        if (narrow) {
-            // no room for the serpentine either: the L1 chicane (reinforced pieces) and the L2 nest are taken down and the
-            // entrance becomes a compact sandbag baffle 1.6 m in front of the door gap (door + 1.6 m wide; one goes in
-            // round either end, 0.6 m between the line and the baffle)
-            std::vector<Building::FortPiece> keep;
-            for (const Building::FortPiece& p : B.fortPieces)
-                if (p.kind == 4 || p.kind == 5 || p.kind == 0) { if (removeObstacle && p.obstacle != ~0u) removeObstacle(p.obstacle); }
-                else keep.push_back(p);
-            B.fortPieces.swap(keep);
-            noDoorway = true;
-            float laidK[4] = {0, 0, 0, 0};
-            for (int k = 0; k < 4; ++k) {
-                // the line's offset: 0.5 / 0.8 m, the one laying the most (dry run; ties: the closest)
-                auto lay = [&](float off, bool dry) {
-                    if (k != keptK) return heavyRun(k, off, 0.f, sideLen(k), 1, dry);
-                    return heavyRun(k, off, 0.f, keptS - keptHW - 0.3f, 1, dry) + heavyRun(k, off, keptS + keptHW + 0.3f, sideLen(k), 1, dry);   // gap: the door
-                };
-                float best = 0.5f, bl = -1.f;
-                for (float off : {0.5f, 0.8f, 1.1f}) { const float l = lay(off, true); if (l > bl + 0.5f) { bl = l; best = off; } }
-                laidK[k] = lay(best, false);
-                if (k == keptK) heavyRun(k, best + 1.1f, keptS - keptHW - 0.8f, keptS + keptHW + 0.8f, 1);   // the baffle
-                if (laidK[k] > 0.5f * sideLen(k)) {   // a real frontage: close the passages past both corners
-                    heavyRun(k, best + 0.65f, -6.f, -0.1f);
-                    heavyRun(k, best + 0.65f, sideLen(k) + 0.1f, sideLen(k) + 6.f);
-                }
-            }
-            noDoorway = false;
-        }
-        else for (int k = 0; k < 4; ++k) {
-            const float r0 = -D + 0.62f, r1 = sideLen(k) + D - 0.62f;
+    // ---- L2: the inner line along every open frontage, corner position to corner position, open behind the blast wall
+    if (L >= 2)
+        for (int k = 0; k < 4; ++k) {
+            if (!sd[k].open) continue;
+            const int cs = (k + 3) & 3, ce = k;   // corners at the start / end of side k
+            const float s0 = cornerOn(cs) ? kLeg + 0.02f : 0.f, s1 = cornerOn(ce) ? sideLen(k) - kLeg - 0.02f : sideLen(k);
             if (k == keptK) {
-                const float g0 = keptS - keptHW - 3.2f, g1 = keptS - keptHW - 0.2f;
-                heavyRun(k, D, r0, g0);
-                heavyRun(k, D, g1, r1);
-            } else heavyRun(k, D, r0, r1);
+                const float g0 = keptS - keptHW - 0.5f, g1 = keptS + keptHW + 0.5f;
+                if (g0 > s0) sideRun(k, kLine, s0, g0, false);
+                if (s1 > g1) sideRun(k, kLine, s1, g1, false);
+            } else if (s1 > s0) sideRun(k, kLine, s0, s1, false);
         }
-        for (int k = 0; k < 4 && !narrow; ++k) {   // corner posts (the corner at the start of side k's run)
-            float u, v;
-            kWallOff = D;
-            localAt(k, -D, u, v);
-            heavy(k, u, v, 0.f, 5, false);
+    // ---- L3: the outer line at the kerb, parked cars left in it, one gate past the blast wall's open end
+    if (L >= 3) {
+        float oo[4];
+        for (int k = 0; k < 4; ++k) {
+            const float minOff = (k == keptK ? baffleOff + kDepth : kLine + kDepth) + 1.1f;
+            if (sd[k].kerb < 0.f) oo[k] = minOff + 0.4f;
+            else if (sd[k].kerb - 0.8f >= minOff) oo[k] = sd[k].kerb - 0.8f;   // on the pavement, its face at the kerb
+            else oo[k] = std::max(minOff, sd[k].kerb + 0.35f);                  // narrow pavement: on the road edge
         }
-        // corner strongpoints inside the yard: a supply container (approved, 7.2 x 4.5 x 2.6 m) laid along the wall from
-        // each corner when it fits, else a sandbag nest facing out diagonally; a crate stack beside it (yard clutter)
-        for (int k = 0; k < 4 && !narrow; ++k) {
-            float u, v;
-            const float yaw = std::atan2(ax[k][0], ax[k][1]);
-            kWallOff = D - 0.65f - 0.2f - 2.225f;
-            localAt(k, -D + 0.62f + 0.3f + 3.575f, u, v);
-            const V3 cw = B.toWorld(u, v, B.y0);
-            Building::FortPiece ct;
-            ct.kind = 6; ct.scale = 1.f; ct.sy = 1.f; ct.yaw = yaw; ct.hx = 3.575f; ct.hz = 2.225f; ct.top = 2.6f;
-            const float cc = std::cos(yaw), sn = std::sin(yaw);
-            ct.pos = {cw.x - (sn * 0.025f + cc * -0.425f), 0.f, cw.z - (cc * 0.025f - sn * -0.425f)};
-            ct.pos.y = ground(cw.x, cw.z, B.y0);
-            wallMode = heavyMode = true;
-            const bool ok = clear(ct);
-            wallMode = heavyMode = false;
-            if (ok) {
-                const Box b = boxOf(ct);
-                if (addObstacle) ct.obstacle = addObstacle(b.cx, b.cz, b.hx, b.hz, ct.yaw, ct.pos.y + ct.top);
-                B.fortPieces.push_back(ct);
-            } else {
-                kWallOff = D - 2.3f;
-                localAt(k, -D + 2.3f, u, v);
-                const V3 w = B.toWorld(u, v, B.y0);
-                const int k2 = (k + 3) & 3;   // the previous side: the corner's other wall
-                smallPiece(0, w.x, w.z, std::atan2(ax[k][0] + ax[k2][0], ax[k][1] + ax[k2][1]), 1.f);
+        for (int k = 0; k < 4; ++k) {
+            if (!sd[k].open) continue;
+            const int cs = (k + 3) & 3;
+            // ends: round a street corner (A runs past it, B starts against A's back), else on to the neighbour
+            const bool wrapS = sd[cs].open, wrapE = sd[(k + 1) & 3].open;
+            const float s0 = wrapS ? -oo[cs] + 0.02f : 0.f, s1 = wrapE ? sideLen(k) + oo[(k + 1) & 3] + 0.6f : sideLen(k);
+            if (k == keptK) {
+                const float gc = keptS + openDir * (keptHW + 2.8f), g0 = gc - 0.9f, g1 = gc + 0.9f;   // gate 1.8 m
+                sideRun(k, oo[k], s0, std::max(s0, g0), false);
+                sideRun(k, oo[k], s1, std::min(s1, g1), false);
+            } else sideRun(k, oo[k], wrapE ? s1 : s0, wrapE ? s0 : s1, false);
+            // a non-street end: on across the passage to the neighbour, else turned back to the facade line (a return
+            // in front of a flush neighbour) so the line encloses the forecourt
+            for (int e = 0; e < 2; ++e) {
+                if (e == 0 ? wrapS : wrapE) continue;
+                const float sE = e == 0 ? 0.f : sideLen(k), out = e == 0 ? -1.f : 1.f;
+                sideRun(k, oo[k], sE + out * 0.02f, sE + out * 10.f, false, true, true);
+                if (hitB) { sideRun(k, oo[k], sE + out * 0.02f, sE + out * 10.f, false, true); continue; }
+                const float lc = sideRun(k, oo[k], sE + out * 0.02f, sE + out * 0.66f, false);   // the corner piece
+                const float lr = run(at(k, sE + out * 0.02f, oo[k] - 0.02f), -ax[k][0], -ax[k][1], tg[k][0] * out, tg[k][1] * out, oo[k] - 0.3f, false, true);
+                if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort outer end k%d e%d off %.2f: corner %.1f return %.1f\n", k, e, oo[k], lc, lr);
             }
-            kWallOff = D - 1.6f;
-            localAt(k, -D + 9.0f, u, v);
-            const V3 w2 = B.toWorld(u, v, B.y0);
-            smallPiece(3, w2.x, w2.z, yaw + 0.3f, 0.8f);
         }
-        // work light: a small warm lamp on the wall piece nearest the kept entrance (not an obstacle, never a collider)
-        for (size_t q = 0; q < B.openings.size(); ++q) {
-            const Opening& o = B.openings[q];
-            if (o.type != OpeningType::Door || (int)q != kd) continue;   // the kept entrance (gate + kill zone)
-            const Building::FortPiece* best = nullptr;
-            float bd = 8.0f;
+        // work light on the blast wall, at its open end (lights the way in)
+        const Building::FortPiece* best = nullptr;
+        float bd = 1e9f;
+        if (kd >= 0) {
+            const V3 e = at(keptK, baffleS1, baffleOff);
             for (const Building::FortPiece& p : B.fortPieces) {
-                if ((p.kind != 1 && p.kind != 4) || p.scale < 0.3f) continue;
-                const float d = std::hypot(p.pos.x - o.pos.x, p.pos.z - o.pos.z);
-                if (d < bd) { bd = d; best = &p; }
+                if (p.kind != 8) continue;
+                const float d = std::hypot(p.pos.x - e.x, p.pos.z - e.z);
+                if (d < bd && d < 2.5f) { bd = d; best = &p; }
             }
-            if (!best) {   // no wall piece near the door: a slightly larger lamp on the ground beside the doorway
-                const float tx = o.nz, tz = -o.nx;
-                for (int sd = 1; sd >= -1; sd -= 2) {
-                    const float off = (0.5f * o.width + 0.45f) * (float)sd;
-                    const float x = o.pos.x + o.nx * 0.6f + tx * off, z = o.pos.z + o.nz * 0.6f + tz * off;
-                    const float y = ground(x, z, o.pos.y);
-                    bool flat = !bakedTop || std::fabs(bakedTop(x, z) - y) < 0.1f;
-                    for (int q = 0; q < 4 && flat && bakedTop; ++q)
-                        flat = std::fabs(bakedTop(x + ((q & 1) ? 0.3f : -0.3f), z + ((q & 2) ? 0.3f : -0.3f)) - y) < 0.1f;
-                    if (B.contains(x, z) || !flat) continue;
-                    Building::FortPiece L;
-                    L.kind = 2; L.scale = 0.55f; L.sy = 0.55f; L.yaw = std::atan2(o.nx, o.nz);
-                    L.pos = {x, y, z};
-                    B.fortPieces.push_back(L);
-                    break;
-                }
-                continue;
-            }
+        }
+        if (best) {
             const float c = std::cos(best->yaw), sn = std::sin(best->yaw);
-            // the end of the piece nearest the door, 0.3 m in from the end, centred on its depth
-            const float ex = c, ez = -sn;   // piece's local +x in world
-            const float side = (o.pos.x - best->pos.x) * ex + (o.pos.z - best->pos.z) * ez > 0.f ? 1.f : -1.f;
-            const float lx = side * (best->hx - 0.3f), lz = (best->kind == 4 ? 0.05f : 0.25f) * best->scale;
-            Building::FortPiece L;
-            L.kind = 2; L.scale = 0.45f; L.sy = 0.45f; L.yaw = best->yaw;
-            L.pos = {best->pos.x + lx * c + lz * sn, best->pos.y + best->top, best->pos.z - lx * sn + lz * c};
-            B.fortPieces.push_back(L);
+            Building::FortPiece Lp;
+            Lp.kind = 2; Lp.scale = 0.42f; Lp.sy = 0.42f; Lp.yaw = best->yaw;
+            const float lz = 0.15f;   // on the top course (0.4 m deep at the top), near the back
+            Lp.pos = {best->pos.x + lz * sn, best->pos.y + best->top - 0.02f, best->pos.z + lz * c};
+            B.fortPieces.push_back(Lp);
+        }
+    }
+    (void)wrapped; (void)closedEnd;
+    // sealed doors: crates piled in the sandbagged doorway's mouth (the inner line passes in front of them)
+    for (size_t q = 0; q < B.openings.size(); ++q) {
+        const Opening& o = B.openings[q];
+        if (o.type != OpeningType::Door || (int)q == kd) continue;
+        const float tx = o.nz, tz = -o.nx, yaw = std::atan2(o.nx, o.nz);
+        for (int sdn = -1; sdn <= 1; sdn += 2) {
+            const float a = 0.3f * (float)sdn, out = 0.38f;
+            const bool ok = smallPiece(3, o.pos.x + o.nx * out + tx * a, o.pos.z + o.nz * out + tz * a, yaw + 0.06f * (float)sdn, 0.5f);
+            if (ok && sdn < 0) {   // a third crate on the first, turned a little (on its top face: no obstacle)
+                Building::FortPiece top = B.fortPieces.back();
+                top.pos.y += top.top; top.yaw += 0.25f; top.scale = top.sy = 0.45f; top.obstacle = ~0u;
+                top.hx = top.hz = 0.f;
+                B.fortPieces.push_back(top);
+            }
         }
     }
     if (std::getenv("TTZ_FORT_DEBUG"))

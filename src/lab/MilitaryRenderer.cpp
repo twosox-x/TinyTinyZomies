@@ -116,6 +116,7 @@ bool MilitaryRenderer::init(GpuContext& gpu, CityRenderer& city, CharacterRender
                                         kMaxChars * (uint32_t)sizeof(CharU) + kMaxAtts * (uint32_t)sizeof(AttU) + kMaxCpuInst * (uint32_t)sizeof(Inst), 0};
     tb_ = SDL_CreateGPUTransferBuffer(gpu_->device(), &tci);
     buildMarkers();   // appends marker materials + models after the library's (library ids unchanged)
+    buildFortBags();  // appends hand-laid sandbag wall segments (library palette, new models + props only)
     mats_ = city_->createMaterialBuffer(lib_.palette);
     lib_.premeshed.resize(lib_.models.size());
     for (size_t i = 0; i < lib_.models.size(); ++i) {
@@ -188,6 +189,85 @@ void MilitaryRenderer::buildMarkers() {
             return (d >= 3.f && d < 4.2f) || (x == 4 && (y <= 1 || y >= 7)) || (y == 4 && (x <= 1 || x >= 7)) || (x == 4 && y == 4);
         }, c);
     }
+}
+
+// Hand-laid sandbag wall segments for building fortifications (game: BuildingGame drawBuildingProps), voxel 5 cm in the
+// approved prop scale and the library's sandbag materials. Bags 0.6 x 0.3 x 0.15 m laid like a field fortification:
+// alternating stretcher (two rows of bags along the wall, joints staggered) and header (bags across the wall) courses,
+// the enemy face battered (0.6 m deep at the base, ~0.4 m at the top), the defender face vertical. Each bag is a pillow
+// (top / bottom edges rounded off) with a little hand-made irregularity: shade, a short / proud bag, a sagging top bag.
+// Lengths 0.3 / 0.6 / 0.9 / 1.2 m (n = 1..4) so runs end flush without stretching a bag; heights 1.2 m (lo, 8
+// courses) and 1.5 m (hi, 10 courses, a 0.3 x 0.15 m firing slit in course 8 of the 1.2 m piece). Three seeds each.
+// Pivot: centre of the back (defender) face at ground level; +Z is the enemy side. Props fort_bags_<lo|hi>_<n>_<seed>.
+void MilitaryRenderer::buildFortBags() {
+    int mat[3] = {-1, -1, -1};
+    for (size_t i = 0; i < lib_.palette.size(); ++i) {
+        const std::string& n = lib_.palette[i].name;
+        if (n == "sandbag") mat[0] = (int)i; else if (n == "sandbagDark") mat[1] = (int)i; else if (n == "sandbagOlive") mat[2] = (int)i;
+    }
+    if (mat[0] < 0) return;
+    for (int& m : mat) if (m < 0) m = mat[0];
+    auto hash = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+        uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA77u ^ (c + 0x165667B1u) * 0xC2B2AE3Du ^ (d + 0x27D4EB2Fu) * 0x2545F491u;
+        h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+        return (float)(h & 0xFFFFFF) / 16777216.f;
+    };
+    constexpr int kZ = 13;   // 12 voxels deep at the base + 1 for a proud bag
+    for (int hi = 0; hi < 2; ++hi)
+        for (int n = 1; n <= 4; ++n)
+            for (int seed = 0; seed < 3; ++seed) {
+                const int C = hi ? 10 : 8, nx = 6 * n, ny = 3 * C;
+                MilVoxelModel m;
+                char name[48];
+                std::snprintf(name, sizeof(name), "fort_bags_%s_%d_%d", hi ? "hi" : "lo", n, seed);
+                m.name = name; m.nx = nx; m.ny = ny; m.nz = kZ; m.voxel = 0.05f;
+                m.pivot[0] = 0.5f * (float)nx; m.pivot[1] = 0.f; m.pivot[2] = 0.f;
+                m.vox.assign((size_t)nx * ny * kZ, 0);
+                const uint32_t sd = (uint32_t)(seed * 131 + n * 17 + hi * 7 + 1);
+                int bagId = 0;
+                // one bag: x [x0, x1), z [z0, z1), course c (y 3c .. 3c + 2); front: its +z face is the wall face
+                auto bag = [&](int x0, int x1, int z0, int z1, int c, bool front) {
+                    x0 = std::max(x0, 0); x1 = std::min(x1, nx);
+                    if (x1 - x0 < 2) return;
+                    const int id = bagId++;
+                    const float r = hash(sd, (uint32_t)c, (uint32_t)id, 1u);
+                    const int mi = r < 0.4f ? mat[0] : r < 0.82f ? mat[1] : mat[2];   // mostly the darker bags: the wall reads against pale pavement
+                    if (hash(sd, (uint32_t)c, (uint32_t)id, 2u) < 0.35f && x1 - x0 > 4) { if (hash(sd, (uint32_t)c, (uint32_t)id, 3u) < 0.5f) ++x0; else --x1; }   // a short bag
+                    if (front && hash(sd, (uint32_t)c, (uint32_t)id, 4u) < 0.3f) z1 = std::min(z1 + 1, kZ);                                     // a proud bag
+                    const bool sag = c == C - 1 && hash(sd, (uint32_t)c, (uint32_t)id, 5u) < 0.3f;                                             // a slumped top bag
+                    for (int dy = 0; dy < 3; ++dy) {
+                        if (sag && dy == 2) continue;
+                        for (int z = z0; z < z1; ++z)
+                            for (int x = x0; x < x1; ++x) {
+                                const bool ex = x == x0 || x == x1 - 1, ez = z == z1 - 1 || z == z0;
+                                if (dy == 2 && (ex || (ez && (front || z == 0)))) continue;   // pillow: top edges off (seams read from above)
+                                if (dy == 0 && ex && ez) continue;                            // bottom corners off
+                                m.at(x, 3 * c + dy, z) = (uint8_t)(mi + 1);
+                            }
+                    }
+                };
+                for (int c = 0; c < C; ++c) {
+                    const int D = 12 - (c * 4 + (C - 1) / 2) / (C - 1);   // battered enemy face: 12 -> 8 voxels
+                    const bool loop = hi && n == 4 && c == 7;   // firing slit: one header bag left out
+                    if ((c & 1) == 0) {   // stretchers: two rows, joints staggered course to course
+                        const int off = ((c >> 1) & 1) ? 6 : 0;
+                        for (int x = -off; x < nx; x += 12)
+                            bag(x, x + 12, 0, 6, c, false);
+                        for (int x = -off - 6; x < nx; x += 12)
+                            bag(x, x + 12, 6, D, c, true);
+                    } else {              // headers: across the wall
+                        for (int x = -3; x < nx; x += 6) {
+                            if (loop && x < 15 && x + 6 > 9) continue;
+                            bag(x, x + 6, 0, D, c, true);
+                        }
+                    }
+                }
+                lib_.models.push_back(m);
+                MilProp P;
+                P.name = name; P.category = "fort"; P.model = (int)lib_.models.size() - 1;
+                P.footprint[0] = 0.05f * (float)nx; P.footprint[1] = 0.6f;
+                lib_.props.push_back(P);
+            }
 }
 
 void MilitaryRenderer::shutdown() {

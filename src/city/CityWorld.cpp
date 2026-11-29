@@ -234,7 +234,7 @@ bool writeSyntheticCity(const std::string& dir, int ni, int nj) {
                     float x0 = tx + 8 + bx * 64, z0 = tz + 8 + bz * 64, x1 = x0 + 48, z1 = z0 + 48;
                     m.box(x0, 0, z0, x1, 0.15f, z1, 1);   // sidewalk
                     stamp(x0, z0, x1, z1, 0.15f, CELL_WALK);
-                    uint32_t hsh = (uint32_t)(i * 73856093 ^ j * 19349663 ^ (bx + 2 * bz) * 83492791);
+                    uint32_t hsh = (uint32_t)i * 73856093u ^ (uint32_t)j * 19349663u ^ (uint32_t)(bx + 2 * bz) * 83492791u;   // unsigned: same bits, no signed overflow
                     float h = 9.f + (hsh % 60);
                     m.box(x0 + 4, 0.15f, z0 + 4, x1 - 4, h, z1 - 4, (hsh >> 8) % 3 == 0 ? 3 : 2);
                     for (float y = 3.f; y < h - 2; y += 3.2f)   // a band of lit windows on the +z face

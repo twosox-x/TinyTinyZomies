@@ -842,6 +842,36 @@ hold a building against a horde (approved props only):
 - *Clutter:* sealed doors get two crates side by side plus a third (0.5) piled on the left one, turned 14 deg (on its
   top face, no obstacle); each yard corner has a crate beside its strongpoint. Pallets / tyres: no approved props.
 
+**Owner round 17 (supersedes the round 16 yard / facade-line / chicane layouts; owner: "dont feel naturally placed by
+people for max protection").** `BuildingPlay::placeFortPieces` re-plans the whole position at every level (the previous
+level's pieces and obstacles are taken down first).
+- *Pieces:* hand-laid sandbag wall segments built at load time by `MilitaryRenderer::buildFortBags` (no change to the
+  approved library; new models / props `fort_bags_{lo,hi}_{1..4}_{0..2}` appended after the RTS markers, library palette
+  `sandbag` / `sandbagDark` / `sandbagOlive`, 5 cm voxels). Bags 0.6 x 0.3 x 0.15 m in alternating stretcher / header
+  courses, battered enemy face (0.6 m deep at the base, ~0.4 m at the top), pillow-rounded bags, short / proud / slumped
+  bags and shade by seed. Lengths 0.3-1.2 m in 0.3 m steps (never stretched: a run ends flush against a car, pole, tree or
+  neighbour, the remainder < 0.3 m left open); `lo` 1.2 m chest high (kind 7), `hi` 1.5 m with a firing slit (kind 8).
+  Segments of one wall may touch (>= 5 mm); 2 cm joints; base = the lowest baked ground under the piece, drawn 2 cm into it.
+- *Survey:* a side is a street frontage when the ground 0.5-12 m in front of it is mostly free of neighbours (the kept
+  door's side always); its kerb is the median first >= 8 cm drop of the baked ground going out.
+- *L1:* the kept entrance gets a 1.5 m blast wall 2.5 m out (door + 2 m wide; 2.3 / 2.1 / 1.9 m when blocked) closed back
+  to the facade at one end (the way in is round the open end, towards the longer stretch of the frontage); corner fighting
+  positions (1.5 m, firing slits) at both corners of that frontage: wrapped round a street corner (two legs, the second
+  against the first's back) so each sees down both streets, else a straight leg. Other doors: sandbagged, with crates in
+  the doorway's mouth.
+- *L2:* the inner line, chest high, 0.8 m out along every frontage from corner position to corner position, open only
+  behind the blast wall (the entrance becomes a chicane; the return now ends at the inner line); corner positions on
+  every corner of a frontage; side passages walled up (1.5 m) from the corner to the neighbour's wall (only when the
+  neighbour is reached within 10 m); ammo crates in the corner positions.
+- *L3:* the outer line along every frontage at the kerb (face at the kerb edge on the pavement, or on the road edge where
+  the pavement is narrower than blast wall + 1.1 m lane), parked cars in it left where they stand as part of the barrier,
+  wrapped round street corners, carried across a side passage to the neighbour or turned back to the facade line in front
+  of a flush neighbour; a 1.8 m gate 2.8 m past the blast wall's open end (zig-zag approach); a work light on the blast
+  wall. Layers: outer line -> inner line -> chicane -> sealed building.
+- *Boards:* each ground-floor plank cover gets a hand-nailed pattern by place: an X, three rough horizontals, or a
+  diagonal brace over two horizontals, each board slightly off square (crossing boards 1 cm in front).
+- Review: `tests/game/r17_fort_day.txt` / `r17_fort_night.txt` -> `docs/review/r17-fort/` (`before_*` = round 16 iteration 4).
+
 ## 9. Milestone B3b: zombies in buildings (vertical warfare, GAME_DESIGN 7; PROPOSED, values UNAPPROVED)
 
 Goal: no invulnerable position. Zombies enter accessible buildings, breach barricades, climb between floors through the

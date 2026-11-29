@@ -709,7 +709,7 @@ void putBoard(MilitaryRenderer& mil, int prop, V3 c, float yaw, float roll, floa
 void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const BuildingPlay& bp, AppState* app) {
     struct Ids {
         bool init = false;
-        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp, heavy, post, container;
+        int flag[2], banner[2], barricade[2][3], nest, ring, roofPos, ammo, antenna, awning, stretcher, crate, cot, steel, slit, lamp, heavy, post, container, bags[2][4][3];
     };
     static Ids P;
     if (!P.init) {
@@ -727,6 +727,13 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         P.awning = mil.findProp("hospital_awning"); P.stretcher = mil.findProp("hospital_stretcher"); P.crate = mil.findProp("hospital_crate");
         P.cot = mil.findProp("hospital_cot");
         P.steel = mil.findProp("fort_steel_plate"); P.slit = mil.findProp("fort_slit_wall"); P.lamp = mil.findProp("crate_ammo");
+        for (int h = 0; h < 2; ++h)   // runtime sandbag segments (MilitaryRenderer::buildFortBags)
+            for (int n = 0; n < 4; ++n)
+                for (int v = 0; v < 3; ++v) {
+                    char nm[48];
+                    std::snprintf(nm, sizeof(nm), "fort_bags_%s_%d_%d", h ? "hi" : "lo", n + 1, v);
+                    P.bags[h][n][v] = mil.findProp(nm);
+                }
         P.heavy = mil.findProp("wall_reinforced_straight"); P.post = mil.findProp("wall_reinforced_corner"); P.container = mil.findProp("container_supply");
     }
     // approved prop sizes (assets/military/props.json bounds): x width, height; back face at z = 0
@@ -770,13 +777,36 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
                 if (t == 0 && !steel)   // dark backing board behind the planks (no lit glass through the gaps at night)
                     putScaled(mil, P.barricade[1][1], {c.c.x + c.nx * 0.012f, c.c.y - 0.015f, c.c.z + c.nz * 0.012f}, yaw,
                               (2.f * c.halfW + 0.01f) / kWinW[1], (c.h + 0.01f) / kWinH, 4);
-                if (t == 0 && !steel && c.floor == 0) {   // two boards nailed across the frame (an X), proud of the plank panel
-                    // within the panel (diagonal - 0.25 m); the second board 1 cm in front of the first (no overlap)
-                    const float w = 2.f * c.halfW, h = c.h, ang = std::atan2(h, w), len = std::max(0.4f, std::hypot(w, h) - 0.25f);
-                    const float th = 0.15f * len / 1.6f, d1 = 0.04f + 0.15f * (2.f * c.halfW + 0.03f) / kWinW[0] + 0.01f, d2 = d1 + th + 0.01f;
+                if (t == 0 && !steel && c.floor == 0) {   // boards nailed across the frame by hand, proud of the plank panel
+                    // pattern per window (stable hash of its place): an X, three rough horizontals, or a diagonal brace over
+                    // two horizontals; each board a little off square. Boards that cross sit 1 cm in front of the first
+                    // layer (no overlap); every board stays within the panel's width + 6 cm (nailed to the frame).
+                    const float w = 2.f * c.halfW, h = c.h;
+                    const uint32_t hs = (uint32_t)std::lround(c.c.x * 7.f) * 73856093u ^ (uint32_t)std::lround(c.c.z * 7.f) * 19349663u ^ (uint32_t)std::lround(c.c.y * 3.f) * 83492791u;
+                    auto jit = [&](int i) { return ((float)((hs >> (3 * i)) & 7u) / 7.f - 0.5f); };   // -0.5 .. 0.5
+                    const int pat = (int)((hs >> 20) % 3u);
+                    const float d1 = 0.04f + 0.15f * (2.f * c.halfW + 0.03f) / kWinW[0] + 0.01f;
                     const V3 m{c.c.x, c.c.y + 0.5f * h, c.c.z};
-                    putBoard(mil, P.barricade[1][0], {m.x + c.nx * d1, m.y, m.z + c.nz * d1}, yaw, ang, len, 0.2f, 1);
-                    putBoard(mil, P.barricade[1][0], {m.x + c.nx * d2, m.y, m.z + c.nz * d2}, yaw, -ang, len, 0.2f, 1);
+                    auto board = [&](float dy, float roll, float len, float d) {
+                        putBoard(mil, P.barricade[1][0], {m.x + c.nx * d, m.y + dy, m.z + c.nz * d}, yaw, roll, len, 0.2f, 1);
+                    };
+                    const float th = 0.15f * std::hypot(w, h) / 1.6f;
+                    if (pat == 0) {   // X
+                        const float ang = std::atan2(h, w) + 0.05f * jit(0), len = std::max(0.4f, std::hypot(w, h) - 0.25f);
+                        board(0.f, ang, len, d1);
+                        board(0.f, -ang + 0.05f * jit(1), len, d1 + th + 0.01f);
+                    } else {          // horizontals (3, or 2 under a diagonal brace)
+                        const int nh = pat == 1 ? 3 : 2;
+                        for (int i = 0; i < nh; ++i) {
+                            const float fy = nh == 3 ? (i - 1) * 0.31f : (i == 0 ? -0.3f : 0.3f);
+                            const float roll = 0.07f * jit(2 + i), len = w + 0.06f - 0.2f * std::fabs(std::sin(roll)) * w;
+                            board(fy * h + 0.04f * jit(5 + i) * h, roll, len, d1);
+                        }
+                        if (pat == 2) {
+                            const float ang = std::atan2(0.6f * h, w) * (jit(7) > 0.f ? 1.f : -1.f), len = std::max(0.4f, std::hypot(w, 0.6f * h) - 0.15f);
+                            board(0.f, ang, len, d1 + 0.15f * (w + 0.06f) / 1.6f + 0.01f);
+                        }
+                    }
                 }
             }
         }
@@ -785,6 +815,10 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
             if (p.kind == 2) {   // work light: a small warm lamp housing (approved crate scaled down, emissive tint 5)
                 putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy, 5);
                 if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 10.f, 1.f, 0.74f, 0.42f, 3.0f});
+                continue;
+            }
+            if (p.kind == 7 || p.kind == 8) {   // hand-laid sandbag segment, 2 cm into the ground (no seam, no z-fight)
+                mil.addProp(P.bags[p.kind - 7][std::clamp((int)p.n, 1, 4) - 1][p.var % 3], {p.pos.x, p.pos.y - 0.02f, p.pos.z}, p.yaw);
                 continue;
             }
             if (p.kind == 4) { putScaled(mil, P.heavy, p.pos, p.yaw, p.scale, p.sy); continue; }   // reinforced wall (perimeter / chicane)

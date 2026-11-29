@@ -1,0 +1,105 @@
+# Owner round 17: fortification doctrine pass (hand-laid sandbag walls, entrance blast wall + chicane, corner fighting
+# positions, inner line, side passages walled up, outer line at the kerb with parked cars in it). Screenshots + checks.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --time 23 --tod-paused --game-script tests/game/r17_fort_night.txt
+at 0.1  camera 20 90 0.6 0.9 80
+at 0.5    bselect 24 93.2
+at 0.5    bcapture
+at 1      bfortify free
+at 1.5    expect building defence == 1
+at 1.5    camera 28 109 0.25 0.7 45
+at 2.9    bselect 9999 9999
+at 3.3    shot docs/review/r17-fort/night_midrise_L1_45.png
+at 3.35   bselect 24 93.2
+at 3.5    camera 28 109 0.25 0.8 110
+at 4.9    bselect 9999 9999
+at 5.3    shot docs/review/r17-fort/night_midrise_L1_110.png
+at 5.35   bselect 24 93.2
+at 5.5    bfortify free
+at 6      expect building defence == 2
+at 6      camera 28 109 0.25 0.7 45
+at 7.4    bselect 9999 9999
+at 7.8    shot docs/review/r17-fort/night_midrise_L2_45.png
+at 7.85   bselect 24 93.2
+at 8      camera 28 109 0.25 0.8 110
+at 9.4    bselect 9999 9999
+at 9.8    shot docs/review/r17-fort/night_midrise_L2_110.png
+at 9.85   bselect 24 93.2
+at 10     bfortify free
+at 10.5   expect building defence == 3
+at 10.5   camera 28 109 0.25 0.7 45
+at 11.9   bselect 9999 9999
+at 12.3   shot docs/review/r17-fort/night_midrise_L3_45.png
+at 12.35  bselect 24 93.2
+at 12.5   camera 28 109 0.25 0.8 110
+at 13.9   bselect 9999 9999
+at 14.3   shot docs/review/r17-fort/night_midrise_L3_110.png
+at 14.35  bselect 24 93.2
+at 14.5   expect building fortpieces >= 3
+at 14.7   bselect 8.2 95.1
+at 14.7   bcapture
+at 15.2   bfortify free
+at 15.7   expect building defence == 1
+at 15.7   camera 3.6 74.4 -2.6 0.7 45
+at 17.1   bselect 9999 9999
+at 17.5   shot docs/review/r17-fort/night_tower_L1_45.png
+at 17.55  bselect 8.2 95.1
+at 17.7   camera 3.6 74.4 -2.6 0.8 110
+at 19.1   bselect 9999 9999
+at 19.5   shot docs/review/r17-fort/night_tower_L1_110.png
+at 19.55  bselect 8.2 95.1
+at 19.7   bfortify free
+at 20.2   expect building defence == 2
+at 20.2   camera 3.6 74.4 -2.6 0.7 45
+at 21.6   bselect 9999 9999
+at 22     shot docs/review/r17-fort/night_tower_L2_45.png
+at 22.05  bselect 8.2 95.1
+at 22.2   camera 3.6 74.4 -2.6 0.8 110
+at 23.6   bselect 9999 9999
+at 24     shot docs/review/r17-fort/night_tower_L2_110.png
+at 24.05  bselect 8.2 95.1
+at 24.2   bfortify free
+at 24.7   expect building defence == 3
+at 24.7   camera 3.6 74.4 -2.6 0.7 45
+at 26.1   bselect 9999 9999
+at 26.5   shot docs/review/r17-fort/night_tower_L3_45.png
+at 26.55  bselect 8.2 95.1
+at 26.7   camera 3.6 74.4 -2.6 0.8 110
+at 28.1   bselect 9999 9999
+at 28.5   shot docs/review/r17-fort/night_tower_L3_110.png
+at 28.55  bselect 8.2 95.1
+at 28.7   expect building fortpieces >= 3
+at 28.9   camera -245 452 0.6 0.8 60
+at 32.4   bselect -252.5 453
+at 32.4   bcapture
+at 32.9   bfortify free
+at 33.4   expect building defence == 1
+at 33.4   camera -252 452.8 1.4 0.7 45
+at 34.8   bselect 9999 9999
+at 35.2   shot docs/review/r17-fort/night_house_L1_45.png
+at 35.25  bselect -252.5 453
+at 35.4   camera -252 452.8 1.4 0.8 110
+at 36.8   bselect 9999 9999
+at 37.2   shot docs/review/r17-fort/night_house_L1_110.png
+at 37.25  bselect -252.5 453
+at 37.4   bfortify free
+at 37.9   expect building defence == 2
+at 37.9   camera -252 452.8 1.4 0.7 45
+at 39.3   bselect 9999 9999
+at 39.7   shot docs/review/r17-fort/night_house_L2_45.png
+at 39.75  bselect -252.5 453
+at 39.9   camera -252 452.8 1.4 0.8 110
+at 41.3   bselect 9999 9999
+at 41.7   shot docs/review/r17-fort/night_house_L2_110.png
+at 41.75  bselect -252.5 453
+at 41.9   bfortify free
+at 42.4   expect building defence == 3
+at 42.4   camera -252 452.8 1.4 0.7 45
+at 43.8   bselect 9999 9999
+at 44.2   shot docs/review/r17-fort/night_house_L3_45.png
+at 44.25  bselect -252.5 453
+at 44.4   camera -252 452.8 1.4 0.8 110
+at 45.8   bselect 9999 9999
+at 46.2   shot docs/review/r17-fort/night_house_L3_110.png
+at 46.25  bselect -252.5 453
+at 46.4   expect building fortpieces >= 3
+at 47.1   end
