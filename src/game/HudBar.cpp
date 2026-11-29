@@ -127,7 +127,7 @@ void tipBegin() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 4 * S);
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(0.07f, 0.08f, 0.05f, 0.96f));
     ImGui::BeginTooltip();
-    ImGui::PushFont(F, 13.f);
+    ImGui::PushFont(F, hs::fontPx(13.f, S));
 }
 void tipEnd() {
     ImGui::PopFont();
@@ -581,7 +581,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     auto resourceTip = [&](int kind) {
         ImFont* tf = hudFontBold() ? hudFontBold() : F;
         if (kind == 0) {
-            ImGui::PushFont(tf, 14.f);
+            ImGui::PushFont(tf, hs::fontPx(14.f, S));
             ImGui::TextColored(v4(kKhaki), "Income %s", signedRate(br.totalPerMin).c_str());
             ImGui::PopFont();
             ImGui::TextColored(v4(kSand), "Base %s", signedRate(br.basePerMin).c_str());
@@ -1028,7 +1028,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
             if ((hov || tipForced) && (fade > 0.5f)) {
                 ImGui::SetNextWindowPos(ImVec2(std::max(6 * S, x), a.y - 6 * S), ImGuiCond_Always, ImVec2(0.f, 1.f));   // always above the whole dock (tabs included), never over HUD chrome
                 tipBegin();
-                ImGui::PushFont(F, 14.f);
+                ImGui::PushFont(F, hs::fontPx(14.f, S));
                 ImGui::TextColored(v4(kSand), "%s", A.label.c_str());
                 ImGui::PopFont();
                 if (cost >= 0 || !keyLab.empty()) {
@@ -1233,7 +1233,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 }
                 if (hov) {   // name, state, ammo, stamina
                     tipBegin();
-                    ImGui::PushFont(FB, 14.f);
+                    ImGui::PushFont(FB, hs::fontPx(14.f, S));
                     ImGui::TextColored(v4(dead ? kBad : kSand), "%s", s.type == SquadType::Engineer ? "Engineer" : className(P.cls[i]));
                     ImGui::PopFont();
                     if (dead) ImGui::TextColored(v4(kBad), "KIA");
@@ -1306,7 +1306,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 }
                 if (hov) {
                     tipBegin();
-                    ImGui::PushFont(FB, 14.f);
+                    ImGui::PushFont(FB, hs::fontPx(14.f, S));
                     ImGui::TextColored(v4(kSand), "%s %u", nameOf(s.type), s.number);
                     ImGui::PopFont();
                     ImGui::SameLine();
@@ -1722,7 +1722,7 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
             }
             if (hov) {
                 tipBegin();
-                ImGui::PushFont(F, 14.f);
+                ImGui::PushFont(F, hs::fontPx(14.f, S));
                 ImGui::TextColored(v4(kSand), "%s", e.label.c_str());
                 ImGui::PopFont();
                 if (e.cost >= 0 || !e.hotkeyLabel.empty()) {
