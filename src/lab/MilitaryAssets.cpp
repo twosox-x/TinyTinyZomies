@@ -800,6 +800,17 @@ void MilitaryLibrary::loadVehicles(const std::string& jsonPath) {
             V.variantDoors.push_back(std::move(doors));
             V.variantWheelsFlat.push_back(flag(vi["wheelsFlat"]));
         }
+        // [GUN HUMVEE ASSETS] R20 gun Humvee turret block (absent for the plain Humvee)
+        const json::Value& tu = vj["turret"];
+        if (tu.type == json::Value::Object) {
+            V.hasTurret = true;
+            V.turretPartName = tu["part"].str; V.gunPartName = tu["gun"].str;
+            v3(tu["ringCentre"], &V.ringCentre.x); v3(tu["trunnion"], &V.trunnion.x); v3(tu["muzzle"], &V.muzzle.x); v3(tu["gunnerFeet"], &V.gunnerFeet.x);
+            V.gunMinPitch = tu["elevation"][0].f(0.f); V.gunMaxPitch = tu["elevation"][1].f(0.f);
+            V.traverseMin = tu["traverse"][0].f(0.f); V.traverseMax = tu["traverse"][1].f(0.f);
+            V.rpm = tu["rpm"].f(0.f);
+            for (const json::Value& c : vj["crew"].arr) V.crew.push_back({c["role"].str, c["cls"].str, c["seat"].str});
+        }
         vehicles.push_back(std::move(V));
     }
 }
