@@ -128,10 +128,12 @@ struct BuildingConfig {              // B3a buildings (GAME_DESIGN 6 / 7 / 14b);
     float captureRadius = 7.f;       // m from an entrance (or inside the footprint) that counts as "at the building"
     float doorClearRadius = 6.f;     // m around the entrance that must be free of zombies (exact contact lists)
     float captureAdjacent = 3.f;     // R18 #12: m from the footprint (any side) that also counts as "at the building"
+    std::array<int, 3> squadCapacity = {2, 3, 4};             // R18 #14: squads per garrison / hospital, small / medium / large
+    std::array<float, 2> squadCapacityArea = {300.f, 1500.f}; // floor area (w x d x floors, m2): small < [0] <= medium < [1] <= large
     int garrisonPrice = 150;         // role cost (UNAPPROVED)
     int hospitalPrice = 250;         // role cost (UNAPPROVED)
     int garrisonAmmo = 600;          // rounds stocked in the garrison ammo stack (posted soldiers refill from it)
-    int hospitalBeds = 4;            // patients treated at once (PROPOSED)
+    int hospitalBeds = 4;            // unused since R18 #14 (hospital capacity per squad: squadCapacity)
     float healRate = 6.f;            // hp / s per patient (PROPOSED)
     float hospitalSearch = 150.f;    // m: wounded soldiers seek a hospital within this
     float dischargeFraction = 0.95f; // patients leave at this fraction of max health

@@ -43,6 +43,7 @@ at 25   bgarrison 1
 at 60   log
 at 60   expect squad_posted 1 == 5
 at 60   expect posted_min_y > 2
+at 60   expect building squads == 1            # R18 #14: capacity per squad
 # ---- defence levels on the mid-rise (screenshots before / after per level)
 at 61   bselect 24 93.2
 at 61   bcapture

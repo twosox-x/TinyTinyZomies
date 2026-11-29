@@ -138,9 +138,9 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
             ui.worldLabel(s.x, s.y - 20, B.capture == CaptureState::Contested ? "Contested" : "Capturing", c,
                           B.capture == CaptureState::Contested ? GameUI::kLabelAlert : GameUI::kLabelStatus, true);
         } else if (B.role != BuildingRole::None) {
-            char t[64];
-            std::snprintf(t, sizeof(t), "%s · %d/%d%s", B.role == BuildingRole::Garrison ? "Garrison" : "Hospital",
-                          B.role == BuildingRole::Garrison ? (int)B.garrison.size() : (int)B.patients.size(), B.capacity, B.zombiesInside > 0 ? " !" : "");
+            char t[64];   // R18 #14: capacity per squad
+            std::snprintf(t, sizeof(t), "%s · %d/%d squads%s", B.role == BuildingRole::Garrison ? "Garrison" : "Hospital",
+                          bp.squadsIn(ctx, BuildingId{b}), B.capacity, B.zombiesInside > 0 ? " !" : "");
             const ImU32 c = B.zombiesInside > 0 ? hs::kBad : B.role == BuildingRole::Garrison ? hs::kBone : hs::kOk;
             ui.worldLabel(s.x, s.y - 8, t, c, bp.selected.v == b ? GameUI::kLabelSelected : GameUI::kLabelStatus, true);
         }
@@ -360,14 +360,17 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
     }
     char t[96];
     const Selection& sel = ui.selectionConst();
+    const int squadsIn = bp.squadsIn(ctx, bp.selected);   // R18 #14: capacity per squad (a squad enters whole)
     if (B.role == BuildingRole::Garrison) {
-        // positions as slot dots (taken = bone), ammo stock beside
-        std::snprintf(t, sizeof(t), "%d/%d", (int)B.garrison.size(), (int)B.firing.size());
+        // squads as slot dots (taken = bone), ammo stock beside
+        int manned = 0;
+        for (const FiringPosition& f : B.firing) manned += f.occupant.valid() ? 1 : 0;
+        std::snprintf(t, sizeof(t), "%d/%d", squadsIn, B.capacity);
         ImGui::BeginGroup(); ic("troops", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
-        tip("Garrison positions manned");
+        tip("Squads inside (a squad always enters whole)");
         ImGui::SameLine(0.f, 6.f * S);
-        dots((int)B.garrison.size(), (int)B.firing.size(), hs::kBone);
-        std::snprintf(t, sizeof(t), "Positions: %d of %d manned", (int)B.garrison.size(), (int)B.firing.size());
+        dots(squadsIn, B.capacity, hs::kBone);
+        std::snprintf(t, sizeof(t), "Squads: %d of %d · positions: %d of %d manned", squadsIn, B.capacity, manned, (int)B.firing.size());
         tip(t);
         std::snprintf(t, sizeof(t), "%d", bp.ammoStock(bp.selected));
         ImGui::BeginGroup(); ic("ammo", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
@@ -376,12 +379,12 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         pips(std::min(bp.ammoStock(bp.selected), 4), 4, hs::kBone);
         tip("Ammo stock");
     } else if (B.role == BuildingRole::Hospital) {
-        std::snprintf(t, sizeof(t), "%d/%d", (int)B.patients.size(), B.capacity);
+        std::snprintf(t, sizeof(t), "%d/%d", squadsIn, B.capacity);
         ImGui::BeginGroup(); ic("medic", hs::kOk); num(t, hs::kBone); ImGui::EndGroup();
-        std::snprintf(t, sizeof(t), "Beds %d of %d · heals %.0f HP/s per patient", (int)B.patients.size(), B.capacity, bc.healRate);
+        std::snprintf(t, sizeof(t), "Squads: %d of %d · %d patients · heals %.0f HP/s per patient", squadsIn, B.capacity, (int)B.patients.size(), bc.healRate);
         tip(t);
         ImGui::SameLine(0.f, 6.f * S);
-        dots((int)B.patients.size(), B.capacity, hs::kOk);
+        dots(squadsIn, B.capacity, hs::kOk);
         tip(t);
     }
     // upgrades: three tracks (doors / windows / roof nests), pips 0..3 and a "+" token with the next price
@@ -450,7 +453,9 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
     // actions as tokens: Garrison [G], Leave, Fortify, switch role
     ImGui::Dummy(ImVec2(1.f, 1.f * S));
     if (B.role == BuildingRole::Garrison) {
-        if (slot("Garrison selected squads (G)", "garrison", "G", 0, false, sel.squads.empty() ? "Garrison: select a squad first" : "Garrison: send the selected squad in"))
+        char gt[64];
+        std::snprintf(gt, sizeof(gt), "Garrison full: %d/%d squads", squadsIn, B.capacity);
+        if (slot("Garrison selected squads (G)", "garrison", "G", 0, false, sel.squads.empty() ? "Garrison: select a squad first" : squadsIn >= B.capacity ? gt : "Garrison: send the selected squad in (whole squad)"))
             for (const SquadId& s : sel.squads) bp.request({BuildingPlay::Act::Garrison, bp.selected, s, 0});
         if (slot("Leave", "exit", nullptr, 0, false, "Leave: everyone out")) bp.request({BuildingPlay::Act::Release, bp.selected, {}, 0});
     }
@@ -1053,7 +1058,8 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         else if (f == "role") out = (double)B->role;
         else if (f == "garrison") out = (double)B->garrison.size();
         else if (f == "patients") out = (double)B->patients.size();
-        else if (f == "capacity") out = B->capacity;
+        else if (f == "capacity") out = B->capacity;   // R18 #14: squads (garrison / hospital)
+        else if (f == "squads") out = bp.squadsIn(ctx, bp.selected);
         else if (f == "positions") out = (double)B->firing.size();
         else if (f == "supported") out = B->supported ? 1 : 0;
         else if (f == "floors") out = B->floors;
