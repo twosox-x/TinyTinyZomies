@@ -2038,6 +2038,20 @@ void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const ImU32 col = withA(hs::kGold, 0.65f), sh = IM_COL32(0, 0, 0, 100);
     const float dash = 3.f, gap = 2.f, step = 1.f;   // m
+    // occlusion (A R18: the line must not cut across a tower's facade): march from the ground point toward the eye over
+    // the walkable-surface height field (roofs); a sample above the ray hides that part of the line
+    const V3 eye = app.camera.eye();
+    auto visible = [&](float x, float z) {
+        if (!nav) return true;
+        const float y0 = gref + 0.15f, dx = eye.x - x, dy = eye.y - y0, dz = eye.z - z;
+        const float hl = std::sqrt(dx * dx + dz * dz);
+        if (hl < 1.f) return true;
+        for (float u = 2.f; u < std::min(hl, 220.f); u += 2.5f) {
+            const float f = u / hl;
+            if (ctx.nav->surface(x + dx * f, z + dz * f) > y0 + dy * f + 0.3f) return false;
+        }
+        return true;
+    };
     for (size_t k = 0; k < A.size(); ++k) {
         const auto& b = A[k];
         // perimeter: 4 straight sides + 4 quarter circles, walked at `step` m
@@ -2075,7 +2089,7 @@ void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
             for (float v = u; v <= std::min(u + dash, per); v += step) {
                 at(v, qx, qz);
                 float sx, sy;
-                if (!worldToScreen(app, V3{qx, gref + 0.15f, qz}, sx, sy)) { have = false; continue; }
+                if (!visible(qx, qz) || !worldToScreen(app, V3{qx, gref + 0.15f, qz}, sx, sy)) { have = false; continue; }
                 const ImVec2 cur(sx, sy);
                 if (have) { dl->AddLine(ImVec2(prev.x + 1, prev.y + 1), ImVec2(cur.x + 1, cur.y + 1), sh, 2.5f); dl->AddLine(prev, cur, col, 2.f); }
                 prev = cur; have = true;
