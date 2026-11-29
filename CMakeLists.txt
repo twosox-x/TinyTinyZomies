@@ -154,6 +154,8 @@ add_executable(ttz
   src/game/HudMenus.cpp   # [UI STYLE HOOK]
   src/game/StructuresGame.cpp
   src/game/VehiclesGame.cpp
+  src/game/GiantFx.cpp
+  src/game/GiantFxRender.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/LotCars.cpp

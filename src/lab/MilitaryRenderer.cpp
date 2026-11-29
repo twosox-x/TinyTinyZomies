@@ -118,6 +118,7 @@ bool MilitaryRenderer::init(GpuContext& gpu, CityRenderer& city, CharacterRender
     buildMarkers();   // appends marker materials + models after the library's (library ids unchanged)
     buildFortBags();  // appends hand-laid sandbag wall segments (library palette, new models + props only)
     buildZombieMaterials();
+    buildGiantFx();   // [GIANT FX] after every other material / model (their ids unchanged)
     mats_ = city_->createMaterialBuffer(lib_.palette);
     lib_.premeshed.resize(lib_.models.size());
     // R19 #2: body / gear models of every soldier (not weapons, FX, tools) get a soldier-zombie variant mesh
@@ -670,6 +671,154 @@ void MilitaryRenderer::addGlow(int model, V3 p, const float q[4], float sxz, flo
     std::memcpy(gi.quat, q, sizeof(gi.quat));
     gi.paint[0] = sxz; gi.paint[1] = sy; gi.paint[2] = 0.f; gi.paint[3] = -2000.f;
     markerBuckets_[(size_t)model].push_back(gi);
+}
+
+// [GIANT FX] one giant FX instance, scene pass only (no shadow): deformed-instance path, pos.w = 2 + 0.9 * dissolve
+void MilitaryRenderer::addFxInstance(int model, V3 p, const float q[4], float sxz, float sy, float dissolve) {
+    if (model < 0 || model >= (int)markerBuckets_.size()) return;
+    static const float id[4] = {0, 0, 0, 1};
+    Inst gi{};
+    gi.pos[0] = p.x; gi.pos[1] = p.y; gi.pos[2] = p.z; gi.pos[3] = 2.f + 0.9f * std::clamp(dissolve, 0.f, 1.f);
+    std::memcpy(gi.quat, q ? q : id, sizeof(gi.quat));
+    gi.paint[0] = sxz; gi.paint[1] = sy; gi.paint[2] = 0.f; gi.paint[3] = -2000.f;
+    markerBuckets_[(size_t)model].push_back(gi);
+}
+
+// [GIANT FX] Giant zombie FX look (docs/GIANTS_APPROVED.md 3 / 5): uranium-green emissive ramp (sacs #d0f53c, hot spots
+// #f4ff9a, veins #9ad62c), white-green core, dust in the explosion-dust tones, a dark ground crack, raw flesh / blood /
+// bone chunks. Unit voxels are scaled per instance (0.25 m voxels like the fx volumes); the flat ground models are drawn
+// 1 m across at scale 1 and stretched to the effect radius (pool: 20 cells, puddle 8, crack 49, rings 32).
+void MilitaryRenderer::buildGiantFx() {
+    for (int& m : giantFx_) m = -1;
+    enum { D0, D1, D2, CR, RB, GH, GL, GD, FL, BL, BO, CO, NM };
+    if (lib_.palette.size() + NM > 255) { SDL_Log("military renderer: palette full (%zu), no giant FX", lib_.palette.size()); return; }
+    struct Col { float r, g, b, eDay, eNight, rough; const char* name; };
+    static const Col kCol[NM] = {
+        // dust: a faint night term (moonlit dust; unlit streets would swallow it), none by day
+        {0.50f, 0.47f, 0.43f, 0, 0.3f, 1.f, "gfx_dust"}, {0.38f, 0.36f, 0.33f, 0, 0.25f, 1.f, "gfx_dust_dark"}, {0.66f, 0.63f, 0.58f, 0, 0.35f, 1.f, "gfx_dust_light"},
+        {0.07f, 0.065f, 0.06f, 0, 0, 1.f, "gfx_crack"}, {0.30f, 0.29f, 0.28f, 0, 0, 1.f, "gfx_rubble"},
+        {0.86f, 1.0f, 0.50f, 3.f, 4.f, 0.6f, "gfx_glow_hot"}, {0.62f, 0.93f, 0.18f, 2.2f, 3.f, 0.6f, "gfx_glow"},
+        {0.42f, 0.75f, 0.12f, 1.2f, 1.8f, 0.7f, "gfx_glow_dim"},
+        {0.55f, 0.30f, 0.27f, 0, 0, 0.8f, "gfx_flesh"}, {0.30f, 0.03f, 0.02f, 0, 0, 0.5f, "gfx_blood"}, {0.83f, 0.79f, 0.69f, 0, 0, 0.9f, "gfx_bone"},
+        {1.0f, 1.0f, 0.86f, 7.f, 8.f, 0.5f, "gfx_core"}};
+    const int palBase = (int)lib_.palette.size();
+    for (const Col& c : kCol) {
+        CityMaterial m;
+        m.r = srgbToLinear(c.r); m.g = srgbToLinear(c.g); m.b = srgbToLinear(c.b);
+        if (c.eDay > 0.f || c.eNight > 0.f) { m.flags = MAT_EMISSIVE; m.emissiveMode = EM_STEADY; m.emissiveDay = c.eDay; m.emissiveNight = c.eNight; }
+        m.roughness = c.rough;
+        m.name = c.name;
+        lib_.palette.push_back(m);
+    }
+    auto pal = [&](int c) { return (uint8_t)(palBase + c + 1); };
+    auto hash = [](uint32_t a, uint32_t b) {
+        uint32_t h = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u) * 0x85EBCA77u;
+        h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+        return (float)(h & 0xFFFFFF) / 16777216.f;
+    };
+    auto model = [&](const char* name, int n, int ny, float vox, float py) {
+        MilVoxelModel m;
+        m.name = name; m.nx = n; m.ny = ny; m.nz = n; m.voxel = vox;
+        m.pivot[0] = 0.5f * (float)n; m.pivot[1] = py; m.pivot[2] = 0.5f * (float)n;
+        m.vox.assign((size_t)n * ny * n, 0);
+        return m;
+    };
+    auto add = [&](MilVoxelModel& m) { lib_.models.push_back(std::move(m)); return (int)lib_.models.size() - 1; };
+    // single voxels: unit cube, centred
+    static const int kSingle[12] = {D0, D1, D2, CR, RB, GH, GL, GD, FL, BL, BO, CO};
+    for (int k = 0; k < 12; ++k) { MilVoxelModel m = model("gfx_voxel", 1, 1, 1.f, 0.5f); m.at(0, 0, 0) = pal(kSingle[k]); giantFx_[k] = add(m); }
+    // ragged edge radius (cells) at angle a: a few low harmonics with a per-seed phase
+    auto ragged = [&](float a, uint32_t seed, float amp) {
+        float r = 0.f;
+        for (int h = 2; h <= 5; ++h) r += std::sin(a * (float)h + 6.283f * hash(seed, (uint32_t)h)) * (amp / (float)h);
+        return r;
+    };
+    // radiation pools: a glowing disc, hot core, dimmer rim, a few splash drops around it (3 seeds)
+    for (int s = 0; s < 3; ++s) {
+        const int N = 20;
+        MilVoxelModel m = model("gfx_pool", N, 1, 1.f / N, 0.f);
+        const uint32_t sd = 101u + (uint32_t)s * 7u;
+        for (int z = 0; z < N; ++z)
+            for (int x = 0; x < N; ++x) {
+                const float dx = x + 0.5f - 0.5f * N, dz = z + 0.5f - 0.5f * N, d = std::sqrt(dx * dx + dz * dz), a = std::atan2(dz, dx);
+                const float edge = 0.5f * N * (0.86f + ragged(a, sd, 0.3f));
+                const float u = d / std::max(edge, 1.f), h = hash(sd + (uint32_t)(z * N + x), 3u);
+                if (u < 1.f) m.at(x, 0, z) = pal(u < 0.4f ? (h < 0.3f ? GH : GL) : u < 0.75f ? (h < 0.65f ? GL : GD) : (h < 0.2f ? GL : GD));
+                else if (d < 0.5f * N - 0.3f && h < 0.07f) m.at(x, 0, z) = pal(GD);   // splash drops
+            }
+        giantFx_[GFX_POOL0 + s] = add(m);
+    }
+    // drip puddles: a small ragged glowing splat (2 seeds)
+    for (int s = 0; s < 2; ++s) {
+        const int N = 8;
+        MilVoxelModel m = model("gfx_puddle", N, 1, 1.f / N, 0.f);
+        const uint32_t sd = 211u + (uint32_t)s * 13u;
+        for (int z = 0; z < N; ++z)
+            for (int x = 0; x < N; ++x) {
+                const float dx = x + 0.5f - 0.5f * N, dz = z + 0.5f - 0.5f * N, d = std::sqrt(dx * dx + dz * dz), a = std::atan2(dz, dx);
+                const float edge = 0.5f * N * (0.72f + ragged(a, sd, 0.5f));
+                if (d < edge) m.at(x, 0, z) = pal(d < 0.4f * edge ? GH : d < 0.8f * edge ? GL : GD);
+            }
+        giantFx_[GFX_PUDDLE0 + s] = add(m);
+    }
+    // ground crack: a dark crater with rubble, 7-9 jagged cracks running out (some branching), broken asphalt along
+    // them (3 seeds). Drawn over the street like the blast scorch, scaled to the attack splash radius.
+    for (int s = 0; s < 3; ++s) {
+        const int N = 49;
+        MilVoxelModel m = model("gfx_crack", N, 1, 1.f / N, 0.f);
+        const uint32_t sd = 307u + (uint32_t)s * 31u;
+        const float c = 0.5f * N;
+        auto put = [&](float fx, float fz, int col) {
+            const int x = (int)std::floor(fx), z = (int)std::floor(fz);
+            if (x >= 0 && z >= 0 && x < N && z < N) m.at(x, 0, z) = pal(col);
+        };
+        for (int z = 0; z < N; ++z)
+            for (int x = 0; x < N; ++x) {
+                const float dx = x + 0.5f - c, dz = z + 0.5f - c, d = std::sqrt(dx * dx + dz * dz), a = std::atan2(dz, dx);
+                const float h = hash(sd + (uint32_t)(z * N + x), 5u);
+                if (d < 3.2f * (1.f + ragged(a, sd, 0.4f))) m.at(x, 0, z) = pal(h < 0.2f ? RB : CR);
+                else if (d < 5.5f * (1.f + ragged(a, sd + 1u, 0.5f)) && h < 0.45f) m.at(x, 0, z) = pal(h < 0.3f ? RB : CR);
+            }
+        const int rays = 7 + (int)(hash(sd, 9u) * 3.f);
+        for (int r = 0; r < rays; ++r) {
+            float a = 6.2832f * ((float)r + 0.6f * (hash(sd, 20u + (uint32_t)r) - 0.5f)) / (float)rays;
+            const float len = (0.55f + 0.42f * hash(sd, 40u + (uint32_t)r)) * (c - 0.6f);
+            float x = c + std::cos(a) * 2.5f, z = c + std::sin(a) * 2.5f;
+            int step = 0;
+            for (float t = 2.5f; t < len; t += 0.5f, ++step) {
+                a += (hash(sd + (uint32_t)r * 97u, (uint32_t)step) - 0.5f) * 0.45f;
+                x += std::cos(a) * 0.5f; z += std::sin(a) * 0.5f;
+                put(x, z, CR);
+                if (t < 0.45f * len) put(x + std::sin(a) * 0.7f, z - std::cos(a) * 0.7f, CR);   // wider near the crater
+                if (hash(sd + (uint32_t)step, 60u + (uint32_t)r) < 0.18f) put(x - std::sin(a) * 1.2f, z + std::cos(a) * 1.2f, RB);
+                if (step == 9 + r % 5) {   // one branch per crack
+                    float b = a + (r % 2 ? 0.6f : -0.6f), bx = x, bz = z;
+                    for (float u = 0.f; u < 0.35f * (len - t); u += 0.5f) {
+                        b += (hash(sd + 7u, (uint32_t)(u * 10.f) + (uint32_t)r * 50u) - 0.5f) * 0.5f;
+                        bx += std::cos(b) * 0.5f; bz += std::sin(b) * 0.5f;
+                        put(bx, bz, CR);
+                    }
+                }
+            }
+        }
+        giantFx_[GFX_CRACK0 + s] = add(m);
+    }
+    // shock rings on the ground: a ragged annulus (dust / radiation green / hot green edge)
+    for (int s = 0; s < 3; ++s) {
+        const int N = 32;
+        MilVoxelModel m = model("gfx_ring", N, 1, 1.f / N, 0.f);
+        const uint32_t sd = 401u + (uint32_t)s * 17u;
+        for (int z = 0; z < N; ++z)
+            for (int x = 0; x < N; ++x) {
+                const float dx = x + 0.5f - 0.5f * N, dz = z + 0.5f - 0.5f * N, d = std::sqrt(dx * dx + dz * dz);
+                const float h = hash(sd + (uint32_t)(z * N + x), 7u);
+                if (d >= 16.f || d < 13.4f - 0.9f * h) continue;
+                const int col = s == 0 ? (h < 0.7f ? D2 : D0) : s == 1 ? (h < 0.6f ? GL : GD) : (d > 14.6f ? GL : GH);
+                m.at(x, 0, z) = pal(col);
+            }
+        giantFx_[GFX_RING_DUST + s] = add(m);
+    }
+    SDL_Log("military renderer: giant FX: %d materials (palette %zu), %d models", (int)NM, lib_.palette.size(), (int)GFX_COUNT);
 }
 
 uint32_t MilitaryRenderer::fxTracer(V3 from, V3 to, int style) {

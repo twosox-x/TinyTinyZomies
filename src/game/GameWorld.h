@@ -50,6 +50,7 @@
 #include "game/GameRender.h"
 #include "game/GameScript.h"
 #include "game/GameUI.h"
+#include "game/Giants.h"   // [GIANT FX] giant zombies: B <-> D contract (GiantFx: poses, events, radiation pools)
 #include "game/HordeBridge.h"
 #include "game/HordeVertical.h"
 #include "game/BuildingHorde.h"
@@ -122,6 +123,7 @@ public:
     BuildingHorde& buildingHorde() { return bhorde_; }          // R16 #13 infested buildings
     Structures& structures() { return structures_; }            // 14e towers, generators, floodlights, fuel stores
     Vehicles& vehicles() { return vehicles_; }                  // [VEHICLES HOOK] 14f Humvee (VehiclesGame.cpp)
+    GiantFx& giantFx() { return giantFx_; }                    // [GIANT FX] temporary until B's GiantSystem merge (-> giants().fx())
     float tickAlpha() const { return (float)(accumulator_ / kTickDt); }   // [VEHICLES HOOK] render interpolation 0..1
     const Structures& structures() const { return structures_; }
     FuelLogistics& fuel() { return fuel_; }                      // 14e fuel from cars (siphon / disassemble)
@@ -175,6 +177,7 @@ private:
     FlameAI flame_;                  // 14d: flamethrower squads (corpse burning, flame rounds)
     Structures structures_;          // 14e: towers, generators, floodlights, fuel stores (StructuresGame.cpp: App side)
     Vehicles vehicles_;              // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp: App side)
+    GiantFx giantFx_;                // [GIANT FX] temporary until B's GiantSystem merge (B fills poses / events; GiantFx.cpp pools, GiantFxRender.cpp FX)
     FuelLogistics fuel_;             // 14e: siphon / disassemble -> jerrycans carried to the fuel store
     bool structUi_ = false;          // 14e hover menus installed after GameUI's built-ins
     uint64_t gasWarned_ = 0;         // squads (bit per squad index < 64) already warned about gas
