@@ -80,6 +80,9 @@ bool App::init() {
         s_.renderer.setCity(&s_.cityRenderer);
         s_.vehicles.init(s_.city.variants);
         s_.cityRenderer.setVehicles(&s_.vehicles);
+        s_.cityProps.init(s_.city);                    // [VEHICLES HOOK] r18 street props
+        s_.cityProps.setVehicles(&s_.vehicles);
+        s_.cityRenderer.setProps(&s_.cityProps);
         s_.cityHome = s_.sandbox;
         if (!s_.simWindow.init(s_.gpu, s_.city, s_.sandbox, s_.renderer)) return false;
         s_.simWindow.enabled = o.cityFollow;
@@ -550,6 +553,7 @@ void App::frame(double dt) {
             audio::emit(audio::Ev::Explosion, {x, y, z}, scale);   // [SOUND HOOK] car blasts / chain reactions
             if (s.window) s.trauma = std::min(1.0f, s.trauma + 0.3f * scale);
         });
+        s.cityProps.update((float)(dt * s.simSpeed));   // [VEHICLES HOOK] r18: knocked props falling
     }
     pr.vehTotal = (float)(nowMs() - tv);
     double ts = nowMs();

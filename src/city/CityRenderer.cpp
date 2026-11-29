@@ -1,6 +1,7 @@
 #include "city/CityRenderer.h"
 
 #include "city/CityVehicles.h"
+#include "city/CityProps.h"   // [VEHICLES HOOK] r18
 
 #include "debug/Profiler.h"
 
@@ -383,6 +384,7 @@ void CityRenderer::upload(SDL_GPUCopyPass* cp, TileCPU& t) {
     stats_.decodeMsMax = std::max(stats_.decodeMsMax, t.decodeMs);
     g.instances = std::move(t.instances);
     if (vehicles_) vehicles_->registerTile(t.j * asset_->ni + t.i, g.instances);   // first sight: dynamic state (kept for good)
+    if (props_) props_->registerTile(t.j * asset_->ni + t.i, g.instances, t);       // [VEHICLES HOOK] r18 street props
     for (const CityInstance& v : g.instances) {   // instances may stand on the tile edge: grow the bounds
         g.bmin[0] = std::min(g.bmin[0], v.x - 3.f); g.bmax[0] = std::max(g.bmax[0], v.x + 3.f);
         g.bmin[2] = std::min(g.bmin[2], v.z - 3.f); g.bmax[2] = std::max(g.bmax[2], v.z + 3.f);
@@ -594,9 +596,16 @@ void CityRenderer::update(SDL_GPUCommandBuffer* cmd, const Camera& cam, float as
         stats_.tileDraws += (uint32_t)g.ranges.size();
         uint32_t nDyn = 0;   // dynamic vehicles (CityVehicles) of this tile: changed ones are drawn from its list below
         const Vehicle* dyn = vehicles_ ? vehicles_->tileVehicles(k, nDyn) : nullptr;
+        uint32_t pFirst = 0, pCount = 0;   // [VEHICLES HOOK] r18: knocked props of this tile, drawn lying
+        const CityProp* pd = props_ ? props_->tileDown(k, pFirst, pCount) : nullptr;
         for (size_t n = 0; n < g.instances.size(); ++n) {
             const CityInstance& v = g.instances[n];
             if (v.kind == 0 && n < nDyn && dyn[n].custom) continue;
+            if (pd && v.kind == 1 && n >= pFirst && n - pFirst < pCount && pd[n - pFirst].down) {
+                const CityProp& p = pd[n - pFirst];
+                gatherInstance(byModel, v.kind, v.variant, p.rp, p.rq, v.paint);
+                continue;
+            }
             gatherInstance(byModel, v.kind, v.variant, &v.x, v.q, v.paint);
         }
     }
@@ -727,11 +736,20 @@ float CityRenderer::heightAt(float x, float z) const {
     return g.coarse[cz * 32 + cx];
 }
 
+bool CityRenderer::propDown(int key, size_t n) const {   // [VEHICLES HOOK] r18
+    if (!props_) return false;
+    uint32_t first = 0, count = 0;
+    const CityProp* pd = props_->tileDown(key, first, count);
+    return pd && n >= first && n - first < count && pd[n - first].down;
+}
+
 void CityRenderer::propBoxes(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out) const {
     out.clear();
     for (const auto& [k, g] : tiles_)
-        for (const CityInstance& v : g.instances) {
+        for (size_t n = 0; n < g.instances.size(); ++n) {
+            const CityInstance& v = g.instances[n];
             if (v.kind != 1 || v.variant >= asset_->props.size() || v.x < x0 || v.x > x1 || v.z < z0 || v.z > z1) continue;
+            if (propDown(k, n)) continue;   // [VEHICLES HOOK] r18 knocked down
             const CityMesh& m = asset_->props[v.variant].lod0;
             const float yaw = 2.f * std::atan2(v.q[1], v.q[3]);
             const float lx = 0.5f * (m.bmin[0] + m.bmax[0]), lz = 0.5f * (m.bmin[2] + m.bmax[2]);
@@ -749,11 +767,13 @@ void CityRenderer::nearestLamps(float x, float z, int maxCount, std::vector<Poin
     std::vector<std::pair<float, PointLight>> c;
     for (auto& [k, g] : tiles_) {
         if (!g.visible) continue;
-        for (const CityInstance& v : g.instances)
-            if (v.kind == 1 && (int)v.variant == asset_->lampProp) {
+        for (size_t n = 0; n < g.instances.size(); ++n) {
+            const CityInstance& v = g.instances[n];
+            if (v.kind == 1 && (int)v.variant == asset_->lampProp && !propDown(k, n)) {   // [VEHICLES HOOK] r18: fallen lamps are dark
                 float dx = v.x - x, dz = v.z - z;
                 c.push_back({dx * dx + dz * dz, PointLight{v.x, v.y + top, v.z, 16.f, 1.0f, 0.62f, 0.32f, 2.0f}});
             }
+        }
     }
     size_t n = std::min(c.size(), (size_t)maxCount);
     std::partial_sort(c.begin(), c.begin() + (long)n, c.end(), [](auto& a, auto& b) { return a.first < b.first; });
@@ -1031,6 +1051,7 @@ void CityRenderer::rebuildLampGrid(SDL_GPUCommandBuffer* cmd) {
         for (auto& [k, g] : tiles_) keys.push_back(k);
         std::sort(keys.begin(), keys.end());
         for (int k : keys) sig = (sig ^ (uint64_t)(k + 1)) * 1099511628211ull;
+        if (props_) sig = (sig ^ (props_->serial() + 0x51ull)) * 1099511628211ull;   // [VEHICLES HOOK] r18: a lamp fell
         uint32_t bits[3];
         std::memcpy(&bits[0], &settings.lampRadius, 4);
         std::memcpy(&bits[1], &settings.lampIntensity, 4);
@@ -1045,8 +1066,10 @@ void CityRenderer::rebuildLampGrid(SDL_GPUCommandBuffer* cmd) {
     std::vector<L> lamps;
     float mnx = 1e30f, mnz = 1e30f, mxx = -1e30f, mxz = -1e30f;
     for (auto& [k, g] : tiles_)
-        for (const CityInstance& v : g.instances)
-            if (v.kind == 1 && (int)v.variant == asset_->lampProp) {
+        for (size_t n = 0; n < g.instances.size(); ++n) {
+            const CityInstance& v = g.instances[n];
+            if (v.kind != 1 || (int)v.variant != asset_->lampProp || propDown(k, n)) continue;   // [VEHICLES HOOK] r18: fallen lamps are dark
+            {
                 // sodium (warm orange) or LED (cool white) by a position hash; slight per-lamp intensity variation
                 uint32_t h = ((uint32_t)(int32_t)std::floor(v.x * 2.f) * 73856093u) ^ ((uint32_t)(int32_t)std::floor(v.z * 2.f) * 19349663u);   // unsigned: same bits, no signed overflow
                 h = (h ^ (h >> 13)) * 1274126177u;
@@ -1059,6 +1082,7 @@ void CityRenderer::rebuildLampGrid(SDL_GPUCommandBuffer* cmd) {
                 mnx = std::min(mnx, v.x); mxx = std::max(mxx, v.x);
                 mnz = std::min(mnz, v.z); mxz = std::max(mxz, v.z);
             }
+        }
     const float R = std::max(2.f, settings.lampRadius), cell = 8.f;
     std::vector<uint32_t> buf(12, 0);
     uint32_t W = 0, H = 0;

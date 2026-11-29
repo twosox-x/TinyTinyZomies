@@ -650,6 +650,24 @@ void MilitaryRenderer::fxBurst(V3 p, int kind) {
     }
 }
 
+void MilitaryRenderer::fxKnock(V3 p, V3 d, float length) {   // [VEHICLES HOOK] r18
+    if (!fxEnabled) return;
+    const float L = std::clamp(length, 0.4f, 7.f);
+    const V3 side{d.z, 0.f, -d.x};
+    for (int k = 0; k < 7; ++k) {   // bits: knocked off at the impact height, thrown forward / sideways, bounce once
+        const float h = hashf((uint32_t)fx_.size() * 7u + (uint32_t)k * 13u), s = hashf((uint32_t)k * 31u + 5u) * 2.f - 1.f;
+        const V3 at{p.x, p.y + 0.3f + 0.5f * h, p.z};
+        const V3 v = d * (2.0f + 2.5f * h) + side * (2.2f * s) + V3{0.f, 1.8f + 2.f * h, 0.f};
+        spawnFx(lib_.fxModels[MilitaryLibrary::FX_DUST], at, v, nullptr, 1.1f + 0.4f * h, 1);
+    }
+    const int n = std::clamp((int)std::ceil(L / 0.9f), 2, 7);
+    for (int k = 0; k < n; ++k) {   // dust where it hits the ground (delayed look: slow, low puffs along the length)
+        const float f = (k + 0.5f) / (float)n, s = hashf((uint32_t)k * 17u + 3u) * 2.f - 1.f;
+        const V3 at = p + d * (f * L) + side * (0.25f * s);
+        spawnFx(lib_.fxModels[MilitaryLibrary::FX_DUST_L], at, side * (0.5f * s) + V3{0.f, 0.35f, 0.f}, nullptr, 0.6f + 0.2f * f, 2);
+    }
+}
+
 // Clip events -> voxel FX (docs/MILITARY_ANIMS.md 6) at the posed weapon.
 void MilitaryRenderer::soldierEvent(const MilPoseInput& so, const CharU& C, const MilFxEvent& e) {
     if (!fxEnabled) return;

@@ -128,6 +128,7 @@ add_executable(ttz
   src/city/CityAmbient.cpp
   src/city/CitySimWindow.cpp
   src/city/CityVehicles.cpp
+  src/city/CityProps.cpp
   src/debug/DebugUI.cpp
   src/debug/Profiler.cpp
   src/lab/MilitaryLab.cpp

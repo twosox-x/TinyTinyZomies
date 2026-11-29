@@ -135,6 +135,7 @@ void CityVehicles::clear() {
     custom_.clear();
     window_.clear();
     explodeQueue_.clear();
+    patches_.clear();   // [VEHICLES HOOK] r18
     stats_ = {};
 }
 
@@ -383,6 +384,7 @@ void CityVehicles::setWindow(float ox, float oz, float cell, int gw, int gh, con
     for (uint32_t i : window_) clearBakedFootprint(all_[i]);
     for (uint32_t i = 0; i < all_.size(); ++i)   // vehicles cleared by engineers: their baked footprint is ground too
         if (all_[i].removed) { computeRect(all_[i]); if (all_[i].sx1 >= all_[i].sx0) clearBakedFootprint(all_[i]); }
+    for (const GroundPatch& p : patches_) applyPatch(p);   // [VEHICLES HOOK] r18: knocked-down street props stay down
     solid_ = base_;
     obst_ = base_;
     for (uint32_t i : window_)
@@ -396,6 +398,26 @@ void CityVehicles::setWindow(float ox, float oz, float cell, int gw, int gh, con
                             return true;
                         }),
                         explodeQueue_.end());
+}
+
+// [VEHICLES HOOK] r18: knocked-down street props (CityProps::knock)
+bool CityVehicles::applyPatch(const GroundPatch& p) {
+    if (gw_ <= 0 || base_.empty()) return false;
+    const int cx = (int)std::floor((p.x - ox_) / cell_), cz = (int)std::floor((p.z - oz_) / cell_);
+    if (cx < 0 || cz < 0 || cx >= gw_ || cz >= gh_) return false;
+    float& b = base_[(size_t)cz * gw_ + cx];
+    if (std::fabs(b - p.top) > 0.06f) return false;   // not (or no longer) the prop: a building edge, already lowered
+    b = std::min(b, p.ground);
+    return true;
+}
+
+void CityVehicles::addGroundPatch(float x, float z, float ground, float top) {
+    const GroundPatch p{x, z, ground, top};
+    patches_.push_back(p);
+    if (!applyPatch(p)) return;
+    const int cx = (int)std::floor((x - ox_) / cell_), cz = (int)std::floor((z - oz_) / cell_);
+    restampSolid(cx - 1, cz - 1, cx + 1, cz + 1, UINT32_MAX);   // base + parked vehicles + obstacles over the cell
+    markDirty(cz - 1, cz + 1);
 }
 
 void CityVehicles::groundBox(uint32_t i, float& cx, float& cz, float& hx, float& hz, float& yaw) const {

@@ -144,6 +144,13 @@ public:
     // [VEHICLES HOOK] 14f: a game vehicle (Humvee, Fast mode) rams parked car i: pushed along (dx, dz) at `speed` m/s,
     // `damage` health off (damaged / burning thresholds as a blast; drained cars never burn). False: not rammable.
     bool ram(uint32_t i, float dx, float dz, float speed, float damage);
+    // [VEHICLES HOOK] r18 street props (CityProps): a knocked-down prop's baked blocking cell becomes ground. The window
+    // cell containing (x, z) (the prop's 0.5 m HGT0 sample centre) goes from `top` (the baked prop top, ground + 1 m)
+    // down to `ground` in the base heights (so solid / zombie obstacle grid / soldier NavGrid / vehicle footprint test
+    // all see it), only while it still reads `top` (a building edge in the same cell stays). Persistent: re-applied on
+    // every window move. Marks the rows (uploaded with the next update()).
+    void addGroundPatch(float x, float z, float ground, float top);
+    uint32_t groundPatchCount() const { return (uint32_t)patches_.size(); }
     uint32_t obstacleCount() const { uint32_t n = 0; for (const GameObstacle& o : gobst_) n += o.alive ? 1 : 0; return n; }
     // Row runs (first row, count) the last update() uploaded, and a counter bumped by every update() (consumers
     // such as the soldiers' NavGrid patch the same rows instead of rebuilding).
@@ -153,6 +160,9 @@ public:
     bool enabled = true;
 
 private:
+    struct GroundPatch { float x, z, ground, top; };   // [VEHICLES HOOK] r18 knocked street props
+    std::vector<GroundPatch> patches_;
+    bool applyPatch(const GroundPatch& p);             // base_ only; true if the cell changed
     struct GameObstacle { float cx, cz, hx, hz, yaw, top; bool alive; };
     void stampObstacle(const GameObstacle& o, std::vector<float>& grid) const;
     std::vector<GameObstacle> gobst_;
