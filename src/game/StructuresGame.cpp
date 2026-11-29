@@ -144,7 +144,7 @@ std::string towerCrew(const GameContext& ctx, const Structure& T, int occupants,
         const size_t k = (size_t)P.cls[i];
         if (const Squad* s = ctx.squads->get(P.squad[i])) {
             const char* tn = s->type == SquadType::Rifle ? "Rifle squad" : s->type == SquadType::MachineGun ? "MG squad"
-                           : s->type == SquadType::Sniper ? "Sniper" : s->type == SquadType::Flamethrower ? "Flamethrower squad" : "Engineers";
+                           : s->type == SquadType::Sniper ? "Sniper" : s->type == SquadType::Flamethrower ? "Flamethrowers" : "Engineers";
             char nm[48];
             std::snprintf(nm, sizeof(nm), "%s %u", tn, s->number);
             if (names.find(nm) == std::string::npos) names += (names.empty() ? "" : ", ") + std::string(nm);

@@ -379,7 +379,7 @@ void GameUI::drawMenus(AppState& app) {
         struct Sec { const char* icon; const char* title; const char* body; };
         static const Sec kSec[8] = {
             {"moon", "Survive", "Hold the city as long as you can. Every night a horde gathers where you made the most noise, and it grows night after night. The run ends when every squad is down and there is no money for another."},
-            {"airdrop", "Deploy", "Pick a squad in the bar at the bottom (1\xE2\x80\x93" "7) and click a street or a flat roof: it parachutes in. Rifle squads, MG squads, snipers, flamers and engineers each do one job well."},
+            {"airdrop", "Deploy", "Pick a squad in the bar at the bottom (1\xE2\x80\x93" "7) and click a street or a flat roof: it parachutes in. Rifle squads, MG squads, snipers, flamethrowers and engineers each do one job well."},
             {"target", "Command", "Click a squad's marker to select it (Ctrl+1\xE2\x80\x93" "9, or drag a box for several). Right-click the ground to move; P switches the pace. Squads open fire on their own; H halts them."},
             {"ammo", "Supply", "Inside the supply zone kills pay in full and squads resupply. Drop ammo crates or place ammo containers (Supplies) so soldiers can fetch rounds."},
             {"wall", "Build and earn", "Engineers build walls, towers, generators and floodlights (Structures) and clear cars (Engineering). A walled, cleared area pays income every minute."},

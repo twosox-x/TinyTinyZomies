@@ -139,6 +139,8 @@ public:
     struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
     bool r20Stub = false;   // GameScript 'ui r20stub on': abilities / gun Humvee / runner stub data (captures before C/D/B land)
     bool abilityTargeting() const { return !abilityTarget_.empty() && tool_ == Tool::Target; }
+    // release: a category tab with nothing behind it is hidden (Abilities until the abilities gameplay fills r20.abilities)
+    bool tabShown(UiCategory c) const { return c != UiCategory::Abilities || (bool)r20.abilities.list || r20Stub; }
     // ---- giants HUD (docs/GIANTS_APPROVED.md 6): gameplay fills the hook; giantStub = preview giants (GameScript 'ui giant')
     UiGiantHooks giants;
     std::vector<UiGiant> giantStub;

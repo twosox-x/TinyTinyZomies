@@ -76,7 +76,7 @@ void groundCircle(ImDrawList* dl, const AppState& app, V3 c, float r, ImU32 col,
 ImU32 withAlpha(ImU32 c, float a) { return (c & 0x00FFFFFFu) | ((ImU32)(std::clamp(a, 0.f, 1.f) * ((c >> 24) & 0xFF)) << 24); }
 
 const char* squadName(SquadType t) {
-    return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Flamethrower ? "Flamethrower squad"
+    return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Flamethrower ? "Flamethrowers"
          : t == SquadType::Engineer ? "Engineers" : "Sniper";
 }
 SquadType buyType(Tool t) {
