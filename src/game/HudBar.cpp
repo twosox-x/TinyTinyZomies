@@ -49,7 +49,7 @@ constexpr float selW = 372;                        // selection panel width
 constexpr int selRows = 8;                         // member rows (single squad) in the fixed list area
 constexpr int selSumRows = 6;                      // squad summary rows (multi selection), last one "+ N more"
 constexpr int selActRows = 2;                      // action button rows (compact icon buttons when more are needed)
-constexpr float noticeW = 330;                     // notification rows
+constexpr float noticeW = 440;                     // alert stack area: one-line alerts are never cut short (owner R16 polish)
 }
 
 float S = 1.f;          // UI scale of this frame
