@@ -281,6 +281,12 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
         containerYaw_ = std::fmod(containerYaw_ + (e.wheel.y > 0 ? 1.f : -1.f) * kPi / 12.f + 2.f * kPi, 2.f * kPi);
         return true;
     }
+    if (tool_ == Tool::Target && targetRot_) {   // owner R18 #19: rotatable targeting (floodlights): Q / E / wheel 15 deg, T 90
+        if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) return rotateTarget(app, ctx, out, (e.wheel.y > 0 ? 1.f : -1.f) * kPi / 12.f);
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && (e.key.key == SDLK_Q || e.key.key == SDLK_E))
+            return rotateTarget(app, ctx, out, (e.key.key == SDLK_E ? 1.f : -1.f) * kPi / 12.f);
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_T) return rotateTarget(app, ctx, out, kPi / 2.f);
+    }
     if (buildingKey && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && buildingKey(app, ctx, e)) return true;   // B3a
     if (actionHotkey(app, ctx, e, out)) return true;   // registered command-bar actions (HudBar.cpp): Z X C Y U V B N M J K ...
     switch (e.type) {
@@ -609,6 +615,7 @@ void GameUI::drawPreview(AppState& app, const GameContext& ctx) {
         if (forced_) q = forcedPos_;
         else if (ImGui::GetIO().WantCaptureMouse || !pickGround(app, ctx, mp.x, mp.y, q)) return;
         ImDrawList* d = ImGui::GetBackgroundDrawList();
+        if (targetRot_ && targetPreview_) { targetPreview_(app, q, targetYaw_); return; }   // R18 #19: e.g. the floodlight cone
         groundCircle(d, app, q, 2.5f, kAmber, 2.f);
         groundCircle(d, app, q, 0.5f, kAmber, 2.f, 12);
         return;

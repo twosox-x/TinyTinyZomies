@@ -77,6 +77,12 @@ public:
     bool canPlace(const GameContext& ctx, StructureKind k, V3 pos, float yaw, const char** why) const;
     int place(GameContext& ctx, StructureKind k, V3 pos, float yaw);   // the caller charged it; blueprint (or built: cheat)
     int price(const BalanceConfig& cfg, StructureKind k) const;
+    // owner R18 #19: aim a floodlight (blueprint or built); false for other kinds (their footprints are obstacles)
+    bool setYaw(int s, float yaw) {
+        if (s < 0 || (size_t)s >= list_.size() || list_[(size_t)s].kind != StructureKind::Light || !list_[(size_t)s].alive) return false;
+        list_[(size_t)s].yaw = yaw;
+        return true;
+    }
 
     // towers
     bool occupy(GameContext& ctx, SquadId squad, int tower, std::string& msg);   // free posts filled by the squad

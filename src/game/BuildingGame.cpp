@@ -814,7 +814,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         for (const Building::FortPiece& p : B.fortPieces) {
             if (p.kind == 2) {   // work light: a small warm lamp housing (approved crate scaled down, emissive tint 5)
                 putScaled(mil, P.lamp, p.pos, p.yaw, p.scale, p.sy, 5);
-                if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 10.f, 1.f, 0.74f, 0.42f, 3.0f});
+                if (app) g_rooms.lights.push_back({p.pos.x, p.pos.y + 0.8f, p.pos.z, 8.f, 1.f, 0.78f, 0.5f, 0.9f});   // owner R18 #20: was 10 m / 3.0 (washed out)
                 continue;
             }
             if (p.kind == 7 || p.kind == 8) {   // hand-laid sandbag segment, 2 cm into the ground (no seam, no z-fight)
@@ -843,7 +843,7 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
             } else if (f.nest && f.ringFits) putScaled(mil, P.ring, {f.pos.x - c * 0.9f, f.pos.y, f.pos.z - s * 0.9f}, f.yaw, 1.f, 1.f, 6);
             else if (f.nest || f.occupant.valid() || B.defence >= 2) putScaled(mil, P.roofPos, {f.pos.x - c * 0.3f, f.pos.y, f.pos.z - s * 0.3f}, f.yaw, 1.f, 1.f, 6);
             if (f.kind == FiringKind::RoofEdge && B.defence >= 3 && app)   // L3 roof post work light (light only, no lamp mesh)
-                g_rooms.lights.push_back({f.pos.x - c * 0.9f, f.pos.y + 1.6f, f.pos.z - s * 0.9f, 7.f, 1.f, 0.74f, 0.42f, 2.2f});
+                g_rooms.lights.push_back({f.pos.x - c * 0.9f, f.pos.y + 1.6f, f.pos.z - s * 0.9f, 6.f, 1.f, 0.78f, 0.5f, 0.7f});   // R18 #20: was 7 m / 2.2
         }
         if (B.role == BuildingRole::None) continue;
         const int r = B.role == BuildingRole::Garrison ? 0 : 1;

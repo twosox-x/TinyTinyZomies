@@ -182,7 +182,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     num(sr, "generatorTank", S.generatorTank); num(sr, "generatorBurn", S.generatorBurn); num(sr, "burnPerLight", S.burnPerLight);
     num(sr, "generatorMaxLights", S.generatorMaxLights); num(sr, "cableRange", S.cableRange); num(sr, "fuelLinkRange", S.fuelLinkRange);
     if (sr["lightsOnlyAtNight"].type == json::Value::Bool) S.lightsOnlyAtNight = sr["lightsOnlyAtNight"].b;
-    num(sr, "lightRadius", S.lightRadius); num(sr, "lightIntensity", S.lightIntensity); num(sr, "lightHeight", S.lightHeight); num(sr, "lightReach", S.lightReach);
+    num(sr, "lightRadius", S.lightRadius); num(sr, "lightIntensity", S.lightIntensity); num(sr, "lightHeight", S.lightHeight); num(sr, "lightReach", S.lightReach); num(sr, "lightCone", S.lightCone);
     num(sr, "noiseIntensity", S.noiseIntensity); num(sr, "noiseRadius", S.noiseRadius); num(sr, "noiseStackRadius", S.noiseStackRadius);
     num(sr, "noiseCap", S.noiseCap); num(sr, "noiseRadiusCap", S.noiseRadiusCap); num(sr, "noiseInterval", S.noiseInterval);
     num(sr, "fuelStoreCapacity", S.fuelStoreCapacity); num(sr, "fuelStoreStart", S.fuelStoreStart);

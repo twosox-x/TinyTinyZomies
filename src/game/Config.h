@@ -239,7 +239,10 @@ struct StructureConfig {
     float cableRange = 25.f;             // m: floodlight placement / power range around a generator
     float fuelLinkRange = 30.f;          // m: a generator refills its tank from a fuel store within this
     bool lightsOnlyAtNight = true;       // PROPOSED: generators run (and burn fuel) only at night unless forced on
-    float lightRadius = 24.f, lightIntensity = 3.0f, lightHeight = 4.5f, lightReach = 9.f;   // point light per floodlight
+    // floodlight beam (owner R18 #20: was one 24 m / 3.0 point light that washed everything white): two soft point lights
+    // along the facing at 0.45 / 0.95 x lightReach, lightRadius each (quadratic falloff), the far one at 75 % intensity;
+    // lightCone = half angle (deg) of the ground wedge shown while placing / aiming (owner R18 #19)
+    float lightRadius = 10.f, lightIntensity = 0.85f, lightHeight = 4.5f, lightReach = 12.f, lightCone = 30.f;
     float noiseIntensity = 0.5f;         // horde attractor strength of one running generator
     float noiseRadius = 40.f;            // m reach of one running generator
     float noiseStackRadius = 30.f;       // m: generators within this form one area; their noise adds up
