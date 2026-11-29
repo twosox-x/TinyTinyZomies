@@ -212,6 +212,13 @@ static std::string settingsFile() {
     SDL_free(d);
     return p;
 }
+int savedGfxPreset() {   // [UI GFX HOOK] App, before Renderer::init: the saved preset (High when none)
+    std::ifstream f(settingsFile());
+    if (!f.good()) return 2;
+    std::stringstream ss; ss << f.rdbuf(); const std::string j = ss.str();
+    const size_t p = j.find("\"gfx\""), c = p == std::string::npos ? p : j.find(':', p);
+    return c == std::string::npos ? 2 : std::clamp((int)std::lround(std::strtof(j.c_str() + c + 1, nullptr)), -1, 3);
+}
 std::string GameUI::settingsText(const AppState& app) const {
     std::ostringstream o;
     o << "{\n  \"version\": 1,\n  \"volume\": [";
@@ -224,21 +231,26 @@ std::string GameUI::settingsText(const AppState& app) const {
       << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
     return o.str();
 }
-// graphics quality presets (Settings > Graphics), wired to the existing RenderSettings; applied live
+// graphics quality presets (Settings > Graphics), wired to the existing RenderSettings; applied live (MSAA: at launch)
+namespace {
+struct GfxP { float scale; int mapSize; bool single; int every; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights, msaa; };
+const GfxP kGfx[4] = {
+    {0.6f, 1024, true, 3, false, false, true, true, 4, 4, 1},     // Low (B's GPU survey): 60 % 3D resolution, 1024 single-layer
+                                                                  // shadow map every 3rd frame, no DOF / clouds, no MSAA
+    {0.8f, 1024, false, 1, true, true, true, true, 2, 6, 2},      // Medium: 80 %, 1024 shadows, MSAA 2x
+    {1.0f, 2048, false, 1, true, true, true, true, 2, 8, 4},      // High (default: the engine defaults), MSAA 4x
+    {1.0f, 4096, false, 1, true, true, false, false, 2, 12, 4},   // Ultra: full-res gas / explosions, 4096 shadow map
+};
+}
 static void applyGfx(RenderSettings& rs, int q) {
-    struct P { float scale; bool map; int mapSize; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights; };
-    static const P k[4] = {
-        {0.6f, false, 1024, false, false, true, true, 4, 4},    // Low: 60 % 3D resolution, simple shadows, no DOF / clouds
-        {0.8f, true, 1024, true, true, true, true, 2, 6},       // Medium
-        {1.0f, true, 2048, true, true, true, true, 2, 8},       // High (default: the engine defaults)
-        {1.0f, true, 4096, true, true, false, false, 2, 12},    // Ultra: full-res gas / explosions, 4K shadow map
-    };
     if (q < 0 || q > 3) return;
-    const P& p = k[q];
-    rs.renderScale = p.scale; rs.shadows = true; rs.shadowMap = p.map; rs.shadowMapSize = p.mapSize;
+    const GfxP& p = kGfx[q];
+    rs.renderScale = p.scale; rs.shadows = true; rs.shadowMap = true; rs.shadowMapSize = p.mapSize;
+    rs.shadowSingle = p.single; rs.shadowEvery = p.every;
     rs.tiltShift = p.dof; rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
     rs.maxFireLights = p.lights;
 }
+int gfxMsaa(int preset) { return preset >= 0 && preset <= 3 ? kGfx[preset].msaa : 4; }
 static void applyAudio(const float* vol, const bool* mute) {
     static const audio::Bus kBus[6] = {audio::Bus::Count, audio::Bus::Sfx, audio::Bus::Voice, audio::Bus::Amb, audio::Bus::Ui, audio::Bus::Music};
     for (int k = 0; k < 6; ++k) {
@@ -530,6 +542,8 @@ void GameUI::drawMenus(AppState& app) {
         if (toggle(dl, "##set_tips", cx + labelW - 4 * mS, sy - 1 * mS, !tipsOff_)) { tipsOff_ = !tipsOff_; if (!tipsOff_) { tipsSeen_ = 0; tipCur_ = -1; } audio::ui("ui_select"); }   // on again: replay all tips
         sy += rowH + 13 * mS;
         if (link(dl, "##set_keys", "All key bindings", cx, sy, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
+        if (gfxPreset_ >= 0 && gfxMsaa(gfxPreset_) != app.renderer.msaaSamples())   // MSAA is fixed when the renderer starts
+            mtext(dl, mF, cx, sy + 24 * mS, alphaOf(hs::kGold, 0.85f), 12.f, "Anti-aliasing changes on the next launch");
     }
     ImGui::End();
 }
