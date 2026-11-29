@@ -131,6 +131,7 @@ struct GameVehicle {
     int noProgress = 0;                // reverses that did not move it (wedged front and back)
     float turnT = 0.f;                 // R19 #10: s left of the reverse leg of a 3-point turn (target far behind the nose)
     float backT = 0.f;                 // R19 #10: s left of reversing straight to a goal close behind
+    std::array<float, 4> dmgBy{};      // hp lost by cause: zombies, collisions (cars / props), run-overs, other
     float stuckT = 0.f; V3 stuckFrom;  // soak: s driving without 0.5 m of progress (8 s = a stuck event)
     float squeezeT = 0.f;              // s of the last-resort escape: partial footprint overlap allowed (never into a building)
     struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };
