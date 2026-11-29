@@ -21,6 +21,11 @@
 namespace ttz::game {
 
 class SoldierAnimator;
+struct SoldierPool;
+struct TrackedZombie;
+
+// R19 #2 follow-up: the soldier-zombie agent a risen body spawned (same look, next to it, not dying)
+bool riseMatches(const TrackedZombie& z, V3 bodyPos, uint32_t lookY);
 
 struct DroppedWeapon {               // a weapon left on the ground for good (renderer: death clip weapon track at t)
     int infantry = 0, clip = -1;
@@ -40,13 +45,20 @@ public:
     uint64_t risen() const { return risen_; }          // zombie agents requested from dead soldiers
     uint64_t rising() const;                           // bodies in the get-up transition now
     uint64_t stayDead() const { return stayDead_; }    // bodies that cannot rise (roof, outside the simulated area)
+    uint64_t riseLost() const { return riseLost_; }    // risen bodies whose agent never showed up in the readback
+    size_t bodies() const { return bodies_.size(); }   // dead soldiers lying / rising / waiting for their agent
+    // R19 #2 follow-up: a readback soldier zombie that a risen body still stands in for (GameRender skips it until the
+    // body is released: exactly one representation at every frame)
+    bool claims(const TrackedZombie& z, const SoldierPool& P) const;
+    float delayOverride = -1.f;                        // TEST HOOK (szrise): rise delay s for new bodies (-1: config)
+    static constexpr float kRiseWaitMax = 5.f;         // s a risen body waits for its agent at most
     size_t maxWeapons = 256;                           // oldest dropped weapons are removed beyond this
-    void reset() { bodies_.clear(); weapons_.clear(); risen_ = stayDead_ = 0; }
+    void reset() { bodies_.clear(); weapons_.clear(); risen_ = stayDead_ = riseLost_ = 0; }
 private:
-    struct Body { SoldierId id; float t = 0.f, riseAt = 0.f, rise = -1.f; bool never = false; };
+    struct Body { SoldierId id; float t = 0.f, riseAt = 0.f, rise = -1.f, wait = -1.f; uint32_t lookY = 0; bool never = false; };
     std::vector<Body> bodies_;
     std::vector<DroppedWeapon> weapons_;
-    uint64_t risen_ = 0, stayDead_ = 0;
+    uint64_t risen_ = 0, stayDead_ = 0, riseLost_ = 0;
 };
 
 } // namespace ttz::game

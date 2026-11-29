@@ -6,19 +6,35 @@
 // misc.y = 0: clear the counts (T threads); misc.y = 1: one thread per live agent (shared indirect args).
 // counts.x = tiles per row, counts.z = T.
 // R19 #2: field[17T]: number of living soldier zombies (common.glsl isSoldierZombie), field[17T + 4 + 16 k ...]: up to
-// misc.z of them (pos, vel, dirs, info as uints): the CPU draws them with the soldier model (HordeBridge::soldierZombies).
+// misc.z of them (pos, vel, dirs, info as uints), walking AND dying: the CPU draws them with the soldier model
+// (HordeBridge::soldierZombies). Their corpses (R19 #2 follow-up): misc.y = 2, one thread per corpse slot:
+// field[S]: count (S = 17T + 4 + 16 misc.z), field[S + 4 + 8 k ...]: up to misc.x living corpses (pos, info as uints).
+// The zombie renderer draws neither (char_cull): one representation at every frame.
 #include "common.glsl"
 layout(local_size_x = 256) in;   // the per-agent mode shares the 256-wide indirect agent dispatch args
 layout(std430, set = 0, binding = 0) readonly buffer Agents   { Agent agents[]; };
 layout(std430, set = 0, binding = 1) readonly buffer Counters { uint counters[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Corpses  { Corpse corpses[]; };
 layout(std430, set = 1, binding = 0) buffer Field { uint field[]; };
 void main() {
     uint i = gl_GlobalInvocationID.x;
     uint T = counts.z;
-    if (misc.y == 0u) { if (i < T) field[i] = 0u; if (i == 0u) field[17u * T] = 0u; return; }
+    uint S = 17u * T + 4u + 16u * misc.z;
+    if (misc.y == 0u) { if (i < T) field[i] = 0u; if (i == 0u) { field[17u * T] = 0u; field[S] = 0u; } return; }
+    if (misc.y == 2u) {   // soldier zombie corpses
+        if (i >= min(counters[C_CORPSES], uint(corpseP.w))) return;
+        Corpse cp = corpses[i];
+        if ((cp.info.z & 1u) == 0u || !isSoldierZombie(cp.info.y)) return;
+        uint k = atomicAdd(field[S], 1u);
+        if (k < misc.x) {
+            uint b = S + 4u + 8u * k;
+            for (uint c = 0u; c < 4u; ++c) { field[b + c] = floatBitsToUint(cp.pos[c]); field[b + 4u + c] = cp.info[c]; }
+        }
+        return;
+    }
     if (i >= counters[C_LIVE]) return;
     Agent a = agents[i];
-    if (isSoldierZombie(a.info.y) && agentState(a) < ST_DYING) {
+    if (isSoldierZombie(a.info.y) && agentState(a) < ST_DEAD) {
         uint k = atomicAdd(field[17u * T], 1u);
         if (k < misc.z) {
             uint b = 17u * T + 4u + 16u * k;

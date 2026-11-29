@@ -32,6 +32,17 @@ void zombieSoldierLook(uint32_t seed, int infantry, uint32_t& lookX, uint32_t& l
             (tie << 25) | (hat << 27) | (shoe << 30);
 }
 
+bool riseMatches(const TrackedZombie& z, V3 bodyPos, uint32_t lookY) {
+    const float dx = z.pos.x - bodyPos.x, dz = z.pos.z - bodyPos.z;
+    return z.lookY == lookY && z.state < 3u && dx * dx + dz * dz < 2.5f * 2.5f && std::fabs(z.pos.y - bodyPos.y) < 2.f;
+}
+
+bool Reanimation::claims(const TrackedZombie& z, const SoldierPool& P) const {
+    for (const Body& b : bodies_)
+        if (b.wait >= 0.f && P.valid(b.id) && riseMatches(z, P.pos[b.id.index], b.lookY)) return true;
+    return false;
+}
+
 uint64_t Reanimation::rising() const {
     uint64_t n = 0;
     for (const Body& b : bodies_) n += b.rise >= 0.f ? 1 : 0;
@@ -51,13 +62,24 @@ void Reanimation::tick(GameContext& ctx, SoldierAnimator* animator) {
         Body b;
         b.id = id;
         uint32_t s = pcg(P.rng[i] ^ 0xDEADu);
-        b.riseAt = rc.delayMin + rand01(s) * std::max(0.f, rc.delayMax - rc.delayMin);
+        b.riseAt = delayOverride >= 0.f ? delayOverride : rc.delayMin + rand01(s) * std::max(0.f, rc.delayMax - rc.delayMin);
         bodies_.push_back(b);
     }
     for (Body& b : bodies_) {
         if (!P.valid(b.id) || b.never) continue;
         const uint32_t i = b.id.index;
         b.t += ctx.dt;
+        if (b.wait >= 0.f) {   // risen: the standing body stays until its agent is in the soldier-zombie readback
+            b.wait += ctx.dt;
+            bool seen = false;
+            if (const std::vector<TrackedZombie>* zs = ctx.horde ? ctx.horde->soldierZombies() : nullptr)
+                for (const TrackedZombie& z : *zs) seen = seen || riseMatches(z, P.pos[i], b.lookY);
+            if (seen || b.wait > kRiseWaitMax) {
+                if (!seen) ++riseLost_;
+                P.release(b.id);   // the soldier entity is gone: the zombie agent (drawn as the soldier) takes its place
+            }
+            continue;
+        }
         if (b.rise < 0.f) {
             if (b.t < b.riseAt) continue;
             // can the horde place a walker here? (open ground in the simulated window; roofs: B3)
@@ -98,7 +120,7 @@ void Reanimation::tick(GameContext& ctx, SoldierAnimator* animator) {
         zombieSoldierLook(P.rng[i], (int)P.infantry[i], lx, ly);
         if (ctx.horde && ctx.horde->spawnZombie(P.pos[i], P.yaw[i], std::max(0.1f, rc.healthMul), lx, ly)) {
             ++risen_;
-            P.release(b.id);   // the soldier entity is gone: the zombie agent takes its place
+            b.wait = 0.f; b.lookY = ly;   // released once the GPU reports the agent (no frame without a body)
         } else { b.never = true; ++stayDead_; }
     }
     bodies_.erase(std::remove_if(bodies_.begin(), bodies_.end(), [&](const Body& b) { return !P.valid(b.id); }), bodies_.end());

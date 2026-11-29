@@ -113,6 +113,8 @@ public:
     Fortifications& fort() { return fort_; }                    // B2
     const Fortifications& fort() const { return fort_; }
     const Reanimation& reanimation() const { return reanim_; }
+    Reanimation& reanimation() { return reanim_; }
+    GameRender& gameRender() { return render_; }
     const HordeVertical& vertical() const { return vertical_; }   // B3b
     HordeVertical& vertical() { return vertical_; }
     BuildingHorde& buildingHorde() { return bhorde_; }          // R16 #13 infested buildings

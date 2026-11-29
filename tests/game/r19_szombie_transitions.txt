@@ -1,0 +1,42 @@
+# Owner R19 #2 follow-up: a soldier zombie is shown by exactly ONE representation at every frame, from the dead soldier
+# through rise, walk, death and corpse (the CPU readback of the GPU agent lags 2-3 frames: the risen body stays until
+# its agent is in the readback; the zombie renderer never draws a soldier zombie or its corpse; dying and corpse are
+# drawn as the dead soldier with his death clip). szreps = per rendered frame: dead / rising soldier bodies + walking
+# and dying soldier-zombie agents + soldier-zombie corpses drawn (GameRender); the GPU zombie renderer culls every
+# marked agent / corpse (char_cull), so that sum is the number of visible representations.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r19_szombie_transitions.txt
+at 0.0  camera -11 117 0.6 0.9 45
+at 0.0  tod 16.5 0
+at 0.1  buy rifle -11 117
+at 24.5 szrise 3                        # TEST HOOK: rise 3 s after the death clip (shots at known times)
+at 26   expect squad 1 alive == 5
+at 26   setammo 1 0 0
+at 26.1 sethealth 1 0 0                 # TEST HOOK: member 0 dies
+at 26.3 move 1 40 117 walk              # his squad walks away (no fight at the body)
+at 28.5 expect bodies == 1
+at 28.5 szreps on
+at 30.9 szcamera 0.6 0.6 25
+at 31.1 shot r19_sz_seq1_rise.png
+at 33.5 expect risen == 1
+at 33.5 expect rise_lost == 0           # the body waited for its agent (no timeout)
+at 33.5 expect szombies == 1
+at 33.5 expect soldiers == 4
+at 35   szcamera 0.6 0.6 25
+at 35.2 shot r19_sz_seq2_walk.png
+at 36   firetest soldier 0 117 0.6
+at 36.8 szcamera 0.6 0.6 25
+at 37.0 shot r19_sz_seq3_death.png
+at 41   szlog
+at 41   szcamera 0.6 0.6 25
+at 41.2 shot r19_sz_seq4_corpse.png
+at 42   szreps off
+at 42   expect firetest_done soldier == 1
+at 42   expect szombie_kills == 1
+at 42   expect szombies == 0
+at 42   expect szcorpses == 1               # his corpse, drawn as the dead soldier
+at 42   expect szreps_frames >= 300
+at 42   expect szreps_min == 1              # never zero ...
+at 42   expect szreps_max == 1              # ... never two
+at 42   expect szombie_nan == 0
+at 42   expect no_duplicate_rewards
+at 43   end

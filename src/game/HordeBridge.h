@@ -70,6 +70,7 @@ public:
     uint64_t killsOverflowed() const override { return killsOverflowed_; }
     bool simulated(float x, float z) const override;
     const std::vector<TrackedZombie>* soldierZombies() const override { return &szombies_; }
+    const std::vector<TrackedCorpse>* soldierZombieCorpses() const override { return &szCorpses_; }
     static constexpr uint32_t kTestShooter = 0x7FFFFFF1u;   // R19 #2 script test rounds (SoldierZombieScript firetest)
     uint64_t soldierZombiesFrame() const { return szFrame_; }   // GPU frame of soldierZombies()
     uint32_t soldierZombiesLag() const override { return szLag_; }
@@ -123,6 +124,7 @@ private:
     ZombieField field_;
     std::vector<SoldierContact> contacts_;
     std::vector<TrackedZombie> szombies_;
+    std::vector<TrackedCorpse> szCorpses_;
     uint64_t szFrame_ = 0;
     uint32_t szLag_ = 0;
     std::vector<KillEvent> kills_;

@@ -54,6 +54,12 @@ public:
     int tracerEvery[3] = {3, 1, 1};
     // Weapons left on the ground by soldiers that rose as zombies (Reanimation, GameWorld sets it): drawn every frame.
     const std::vector<struct DroppedWeapon>* droppedWeapons = nullptr;
+    const class Reanimation* reanimation = nullptr;   // R19 #2: risen bodies waiting for their soldier-zombie agent
+    // R19 #2 follow-up (tests): soldier zombie representations drawn per frame (dead / rising soldier bodies + walking,
+    // dying agents + corpses); min / max over the frames while szRepsOn
+    bool szRepsOn = false;
+    int szRepsMin = 1 << 30, szRepsMax = 0, szRepsLast = 0;
+    uint64_t szRepsFrames = 0;
     static uint8_t classColor(SoldierClass c) {
         return c == SoldierClass::MachineGunner ? MK_AMBER : c == SoldierClass::Sniper ? MK_CYAN : c == SoldierClass::Flamethrower ? MK_RED : MK_GREEN;
     }
@@ -61,6 +67,8 @@ public:
 
 private:
     struct FxTrack { uint32_t gen = ~0u; int clip = -1; float t = 0.f; };
+    struct DeathTrack { V3 pos; float yaw = 0.f, t = 0.f, unseen = 0.f; int inf = 0, clip = -1; uint32_t lookY = 0; bool matched = false; };
+    std::vector<DeathTrack> deathTracks_;   // R19 #2: dying soldier zombies / their corpses: death clip time
     struct CanopyClock { uint32_t gen = ~0u; float groundT = -1.f; };
     struct CrateSeq { uint32_t gen = ~0u; bool seen = false, landed = false; MilDrop drop; };
     struct DemoSoldier { int infantry = 0; SoldierClass cls = SoldierClass::Rifleman; V3 pos; float yaw = 0; AnimPlayback anim;
