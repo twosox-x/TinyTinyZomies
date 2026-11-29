@@ -116,6 +116,7 @@ void GiantSystem::tick(GameContext& ctx, float dt) {
             stats_.maxPen = std::max(stats_.maxPen, g.pen);
         }
     }
+    separate(dt);
     giantsWorldTick(ctx, *this, dt);
     const size_t before = giants_.size();
     giants_.erase(std::remove_if(giants_.begin(), giants_.end(), [](const GiantEntity& g) { return g.state == GiantEntity::State::Dead && g.stateTime > kDeadLinger; }), giants_.end());
@@ -266,6 +267,26 @@ void GiantSystem::move(GiantEntity& g, float dt) {
         if (g.clip != GiantClip::Idle) { g.clip = GiantClip::Idle; g.clipT = 0.f; }
         g.clipT += dt; g.clipSpeed = 1.f;
     }
+}
+
+// giants never stand inside each other: overlapping pairs are eased apart (only where the footprint stays clear of buildings)
+void GiantSystem::separate(float dt) {
+    for (size_t i = 0; i < giants_.size(); ++i)
+        for (size_t j = i + 1; j < giants_.size(); ++j) {
+            GiantEntity& a = giants_[i];
+            GiantEntity& b = giants_[j];
+            if (!a.alive() || !b.alive()) continue;
+            const float dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = std::hypot(dx, dz), minD = a.footprintRadius() + b.footprintRadius();
+            if (d >= minD) continue;
+            const float nx = d > 1e-3f ? dx / d : 1.f, nz = d > 1e-3f ? dz / d : 0.f;
+            const float push = std::min(0.5f * (minD - d), 1.0f * dt);
+            auto tryMove = [&](GiantEntity& g, float sx) {
+                const V3 q{g.pos.x + nx * push * sx, g.pos.y, g.pos.z + nz * push * sx};
+                if (!nav_->ready() || nav_->penetration(q.x, q.z, g.footprintRadius()) <= g.pen + 1e-4f) { g.pos.x = q.x; g.pos.z = q.z; }
+            };
+            tryMove(a, -1.f);
+            tryMove(b, 1.f);
+        }
 }
 
 void GiantSystem::fillPoses() {

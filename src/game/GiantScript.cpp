@@ -7,6 +7,7 @@
 //   giant state ID walk|attack|stunned|dying|dead   TEST HOOK
 //   giant camera ID [YAW PITCH DIST]  camera on the giant
 //   giant log                         print every giant and the nav stats
+//   giant debugdraw on|off            placeholder boxes (GiantRender.cpp) until D's drawGiants
 // Metrics:
 //   giants count | alive | maxpen | repaths | pathfails | unsticks | navms (max plan ms)
 //   giant ID x|z|y|yaw|hp|state (0 walk 1 attack 2 stunned 3 dying 4 dead, -1 none)|stuck (s, max)|pen|maxpen|maxyawrate
@@ -73,6 +74,11 @@ bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         AppState* app = w.app();
         if (!g || !app) { err = "giant camera ID [YAW PITCH DIST]"; return true; }
         app->camera.setImmediate({g->pos.x, g->pos.y + g->height() * 0.4f, g->pos.z}, fa(a, 2, app->camera.yaw()), fa(a, 3, app->camera.pitch()), fa(a, 4, app->camera.distance()));
+        return true;
+    }
+    if (sub == "debugdraw") {
+        extern bool g_giantDebugDraw;
+        g_giantDebugDraw = a.size() < 2 || a[1] != "off";
         return true;
     }
     if (sub == "log") {

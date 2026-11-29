@@ -132,6 +132,8 @@ public:
     BuildingPlay& buildings() { return buildings_; }            // B3a
     GiantSystem& giants() { return giants_; }                   // Giants (session B, GiantSystem.h)
     const GiantSystem& giants() const { return giants_; }
+    GiantFx& giantFx() { return giants_.fx(); }                 // D's name for the giants' pose / FX contract (Giants.h)
+    const GiantFx& giantFx() const { return giants_.fx(); }
     const BuildingPlay& buildings() const { return buildings_; }
     struct SquadStart { int ammo = 0; };          // per squad (purchase order): total rounds when the squad was bought
     const std::vector<SquadStart>& squadStarts() const { return squadStarts_; }

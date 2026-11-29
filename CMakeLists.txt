@@ -169,6 +169,7 @@ add_executable(ttz
   src/game/GiantSystem.cpp           # Giants G1 core (registry, tick, steering)
   src/game/GiantNav.cpp              # Giants G1 per-tier pathfinding
   src/game/GiantScript.cpp           # Giants G1 verbs / metrics
+  src/game/GiantRender.cpp           # Giants G1 debug draw (until D's drawGiants)
   src/game/GiantsWorld.cpp           # Giants G2 (horde plough, car shove)
   src/game/GiantsCombat.cpp          # Giants G3 (combat)
   src/game/GiantsSpawn.cpp           # Giants G3 (spawning)

@@ -126,6 +126,7 @@ public:
 private:
     void move(GiantEntity& g, float dt);
     void fillPoses();
+    void separate(float dt);
     std::vector<GiantEntity> giants_;
     GiantFx fx_;
     std::unique_ptr<GiantNav> nav_;
