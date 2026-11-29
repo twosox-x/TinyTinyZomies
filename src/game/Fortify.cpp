@@ -246,6 +246,7 @@ void Fortifications::rebuildMasks(const AppState& app) {
 }
 
 void Fortifications::windowMoved(AppState& app) {
+    pendZ0_ = INT32_MAX; pendZ1_ = 0;   // the NavGrid is rebuilt from scratch
     computeStreetLevel(app);
     masksDirty_ = true;
     rebuildMasks(app);
@@ -352,6 +353,8 @@ int Fortifications::navAudit(const AppState& app, const NavGrid& nav, float x0, 
 }
 
 void Fortifications::patchNav(AppState& app, NavGrid& nav) {
+    // R18 #16: the rows are collected here (navH_ / navMask_ follow every frame); the NavGrid gets ONE patch per game tick
+    // over the union of the rows (flushNav, called before the tick runs: never later than the next tick)
     const CityVehicles& V = app.vehicles;
     if (reserveDirty_ && nav.ready() && navMask_.size() == nav.mask().size()) { reserveBlueprints(app); nav.setMask(navMask_); }
     if (gateRowsZ1_ > gateRowsZ0_ && nav.ready() && navH_.size() == V.simHeights().size()) {   // [GATE HOOK] gate cells changed
@@ -359,10 +362,7 @@ void Fortifications::patchNav(AppState& app, NavGrid& nav) {
         gateRowsZ0_ = INT32_MAX; gateRowsZ1_ = 0;
         if (z1 > z0) {
             navRows(app, z0, z1);
-            nav.setMask(navMask_);
-            nav.updateRows(navH_, z0, z1 - z0);
-            nav.updateShotRows(V.simHeights(), z0, z1 - z0);
-            ++navPatches_;
+            pendZ0_ = std::min(pendZ0_, z0); pendZ1_ = std::max(pendZ1_, z1);
         }
     }
     if (V.updateSerial() == navSerial_) return;
@@ -371,16 +371,26 @@ void Fortifications::patchNav(AppState& app, NavGrid& nav) {
     if (runs.empty() || !nav.ready()) return;
     const std::vector<float>& h = V.simHeights();
     const Sandbox& sb = app.sandbox;
-    if (navH_.size() != h.size()) { navHeights(app); nav.setMask(navMask_); nav.build(navH_, sb.gridW, sb.gridH, sb.originX, sb.originZ, sb.cellSize); nav.setShotHeights(h); return; }
-    uint32_t z0 = ~0u, z1 = 0;
+    if (navH_.size() != h.size()) {
+        navHeights(app); nav.setMask(navMask_); nav.build(navH_, sb.gridW, sb.gridH, sb.originX, sb.originZ, sb.cellSize); nav.setShotHeights(h);
+        pendZ0_ = INT32_MAX; pendZ1_ = 0;
+        return;
+    }
     for (const auto& r : runs) {
-        z0 = std::min(z0, r.first); z1 = std::max(z1, r.first + r.second);
+        pendZ0_ = std::min(pendZ0_, (int)r.first); pendZ1_ = std::max(pendZ1_, (int)(r.first + r.second));
         navRows(app, (int)r.first, (int)(r.first + r.second));
         navRows_ += r.second;
     }
+}
+
+void Fortifications::flushNav(AppState& app, NavGrid& nav) {
+    if (pendZ1_ <= pendZ0_) return;
+    const int z0 = pendZ0_, z1 = pendZ1_;
+    pendZ0_ = INT32_MAX; pendZ1_ = 0;
+    if (!nav.ready() || navH_.size() != app.vehicles.simHeights().size()) return;
     nav.setMask(navMask_);
-    nav.updateRows(navH_, (int)z0, (int)(z1 - z0));   // one local patch (walkability of these rows, islands)
-    nav.updateShotRows(h, (int)z0, (int)(z1 - z0));   // rounds: the zombies' grid (gates block them)
+    nav.updateRows(navH_, z0, z1 - z0);                              // one local patch (walkability of these rows, islands)
+    nav.updateShotRows(app.vehicles.simHeights(), z0, z1 - z0);   // rounds: the zombies' grid (gates block them)
     ++navPatches_;
 }
 

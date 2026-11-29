@@ -64,7 +64,8 @@ public:
 
     void tick(AppState& app, GameContext& ctx);
     const std::vector<float>& navHeights(const AppState& app);   // sim heights with gate cells lowered
-    void patchNav(AppState& app, NavGrid& nav);                   // rows uploaded this frame -> NavGrid::updateRows
+    void patchNav(AppState& app, NavGrid& nav);                   // rows uploaded this frame -> pending NavGrid rows
+    void flushNav(AppState& app, NavGrid& nav);                   // pending rows -> one NavGrid::updateRows (before a tick)
     const std::vector<uint8_t>& navMask() const { return navMask_; }   // NavGrid::setMask before a full build (navHeights)
     void windowMoved(AppState& app);
     void postSim(SDL_GPUCommandBuffer* cmd) { if (gpuOk_) gpu_.postSim(cmd); }
@@ -106,6 +107,7 @@ private:
     bool masksDirty_ = true;
     std::vector<std::pair<uint64_t, int8_t>> gateSide_;   // [GATE HOOK] (piece << 32 | vehicle id) -> side of the gate line
     uint32_t gateVehiclePasses_ = 0;
+    int pendZ0_ = INT32_MAX, pendZ1_ = 0;                  // R18 #16: rows patched since the last flushNav (union)
     int gateRowsZ0_ = INT32_MAX, gateRowsZ1_ = 0;          // [GATE HOOK] window rows whose gate cells changed (patchNav)
     uint64_t idsSerial_ = 0, idsTerritory_ = 0;
     float idsX0_ = 0, idsZ0_ = 0, idsX1_ = 0, idsZ1_ = 0;   // window the id grid covers (regions outside keep their state)

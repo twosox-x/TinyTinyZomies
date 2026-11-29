@@ -162,6 +162,15 @@ private:
     std::vector<float> min5_;           // lowest height within 2 cells (parapet test)
     std::vector<float> rowMin_;         // computeMin5 scratch
     std::vector<uint32_t> islStack_, islMembers_;   // computeIslands scratch
+    // incremental islands (computeIslands): strips of kStripRows rows with their local components and leaving links
+    static constexpr int kStripRows = 32;
+    struct IslComp { uint32_t size, minCell; uint8_t drop; };
+    std::vector<uint32_t> islLoc_;      // per cell: local component (1-based, within its strip), 0 = not walkable (raw)
+    std::vector<std::vector<IslComp>> islStrips_;
+    std::vector<std::vector<std::pair<uint32_t, uint32_t>>> islCross_;   // per strip: links (cell, cell) leaving it
+    std::vector<uint8_t> islMask_;      // mask at the last island pass (changed rows are re-filled)
+    std::vector<uint32_t> islBase_, islParent_, islKept_, islLabel_;
+    std::vector<IslComp> islGlobal_;
     std::vector<float> roofD_;          // computeRoof: distance per (di, dj) offset, for roofDR_ / roofDCell_
     int roofDR_ = -1;
     float roofDCell_ = 0.f;
@@ -183,7 +192,7 @@ private:
     uint32_t searchStamp_ = 0;
     uint32_t goalCell_ = 0;
     void computeWalk(int z0, int z1);
-    void computeIslands(int hz0, int hz1);   // heights changed in rows [hz0, hz1) (min5 update)
+    void computeIslands(int hz0, int hz1, int d0, int d1);   // heights changed in [hz0, hz1) (min5); links in [d0, d1)
     bool edge(int i, int j, int di, int dj) const;   // passable step from cell (i, j) to (i + di, j + dj)
     int vaultSpan(int i, int j, int di, int dj) const;   // raised cells of a vault link from (i, j) along (di, dj); 0: none
     bool cellOf(float x, float z, int& i, int& j) const;

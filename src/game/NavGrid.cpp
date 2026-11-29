@@ -34,7 +34,8 @@ void NavGrid::build(const std::vector<float>& heights, int gw, int gh, float ox,
     g_.assign(n, 0.f); parent_.assign(n, 0); stamp_.assign(n, 0); closed_.assign(n, 0); searchStamp_ = 0;
     computeWalk(0, gh_);
     min5_.clear();   // new grid: min5 from scratch
-    computeIslands(0, gh_);
+    islLoc_.clear();   // new grid: every strip from scratch
+    computeIslands(0, gh_, 0, gh_);
     edgeD_.assign(n, kRoofScan); obsD_.assign(n, kRoofScan);
     computeRoof(0, gh_);
     for (Query& q : queries_) q.started = false;   // grid changed: restart searches in flight
@@ -49,7 +50,19 @@ void NavGrid::updateRows(const std::vector<float>& heights, int z0, int rows) {
         for (int j = a; j < b; ++j)
             std::copy(heights.begin() + (size_t)j * gw_, heights.begin() + (size_t)(j + 1) * gw_, shotH_.begin() + (size_t)j * gw_);
     computeWalk(std::max(0, a - 1), std::min(gh_, b + 1));
-    computeIslands(a, b);   // heights changed in rows [a, b) only
+    // rows whose links / roof drops may differ: walkRaw rows recomputed, heights, min5 (2 rows around them), and the
+    // rows where the mask changed since the last island pass (vault links read the obstacle bit of the strip cells)
+    int d0 = a - 2, d1 = b + 2;
+    if (islMask_.size() != mask_.size()) { d0 = 0; d1 = gh_; }
+    else if (!mask_.empty()) {
+        const auto f = std::mismatch(mask_.begin(), mask_.end(), islMask_.begin());
+        if (f.first != mask_.end()) {
+            const auto l = std::mismatch(mask_.rbegin(), mask_.rend(), islMask_.rbegin());
+            const int m0 = (int)((size_t)(f.first - mask_.begin()) / (size_t)gw_), m1 = (int)((size_t)(mask_.rend() - l.first - 1) / (size_t)gw_) + 1;
+            d0 = std::min(d0, m0); d1 = std::max(d1, m1);
+        }
+    }
+    computeIslands(a, b, std::max(0, d0), std::min(gh_, d1));
     const int R = (int)std::ceil(kRoofScan / cell_) + 3;   // clearances depend on cells up to kRoofScan (+ min5) away
     computeRoof(std::max(0, a - R), std::min(gh_, b + R));
     for (Query& q : queries_) if (!q.done) q.started = false;
@@ -118,70 +131,144 @@ bool NavGrid::vaultLeg(V3 a, V3 b, float& top) const {
     return true;
 }
 
-void NavGrid::computeIslands(int hz0, int hz1) {
-    walk_ = walkRaw_;   // r19 #9: the cull below starts afresh (a pocket culled earlier may be connected now)
-    std::fill(island_.begin(), island_.end(), 0u);
+void NavGrid::computeIslands(int hz0, int hz1, int d0, int d1) {
+    // Connected components of the raw walk graph (step edges + vault links), components under kMinIslandCells culled
+    // from walk_, the kept ones labelled 1..n in scan order of their first cell (= what a full scan-order flood fill
+    // gives: links are symmetric, so a component's seed is its lowest cell). Incremental: the grid is cut into strips
+    // of kStripRows rows; each strip keeps its local components (flood fill inside the strip) and the links that leave
+    // it (cell pairs). Only strips holding rows [d0, d1) (where walkRaw / heights / mask / min5 changed) are re-filled,
+    // and the leaving links of strips within the link reach (3 rows) of them recomputed; a union-find over the local
+    // components then gives the global ones.
+    walk_ = walkRaw_;   // r19 #9: the cull starts afresh (a pocket culled earlier may be connected now)
     computeMin5(hz0, hz1);
-    std::vector<uint32_t>& stack = islStack_;
-    std::vector<uint32_t>& members = islMembers_;
-    std::vector<uint32_t> sizes(1, 0);
-    islandRoof_.assign(1, 0);
-    uint32_t next = 1;
+    const size_t N = h_.size();
+    const int nS = (gh_ + kStripRows - 1) / kStripRows;
+    bool full = d0 <= 0 && d1 >= gh_;
+    if (islLoc_.size() != N || islStrips_.size() != (size_t)nS || islCross_.size() != (size_t)nS) {
+        full = true;
+        islLoc_.assign(N, 0);
+        islStrips_.assign((size_t)nS, {});
+        islCross_.assign((size_t)nS, {});
+    }
     const uint8_t* W = walk_.data();
     const float* H = h_.data();
-    uint32_t* I = island_.data();
     const float up = stepUp_;
     const bool masked = mask_.size() == h_.size();
     const uint8_t* M = mask_.data();
-    // step or vault link from cell c towards (di, dj): edge(ci, cj, di, dj) inlined (in bounds, both cells walkable,
-    // the height step within stepUp_), else a vault over a low wall to the landing vaultSpan + 1 cells away
-    auto link = [&](uint32_t c, int ci, int cj, int di, int dj, bool inBounds, uint32_t n) {
-        int s = 0;
-        if (!(inBounds && W[n] && W[c] && !(std::fabs(H[c] - H[n]) > up))) {
-            // vaultSpan's own first-cell rejects, inlined (most failed steps are no vault: a wall, a kerb, the edge)
-            if (!inBounds) return;
-            const float rise = H[n] - H[c];
-            if (rise <= up || rise > kVaultHeight || (masked && (M[n] & 1u))) return;
-            s = vaultSpan(ci, cj, di, dj);
-            if (s <= 0) return;
-            n = (uint32_t)((size_t)(cj + dj * (s + 1)) * gw_ + (size_t)(ci + di * (s + 1)));
-        }
-        if (!I[n]) { I[n] = next; stack.push_back(n); }
+    // the step or vault link from cell c towards (di, dj): the target cell, or ~0u (edge() inlined, then vaultSpan)
+    auto target = [&](uint32_t c, int ci, int cj, int di, int dj) -> uint32_t {
+        const int x = ci + di, z = cj + dj;
+        if (x < 0 || z < 0 || x >= gw_ || z >= gh_) return ~0u;
+        const uint32_t n = (uint32_t)((size_t)z * gw_ + x);
+        if (W[n] && W[c] && !(std::fabs(H[c] - H[n]) > up)) return n;
+        const float rise = H[n] - H[c];
+        if (rise <= up || rise > kVaultHeight || (masked && (M[n] & 1u))) return ~0u;
+        const int s = vaultSpan(ci, cj, di, dj);
+        if (s <= 0) return ~0u;
+        return (uint32_t)((size_t)(cj + dj * (s + 1)) * gw_ + (size_t)(ci + di * (s + 1)));
     };
-    for (int j = 0; j < gh_; ++j)
-        for (int i = 0; i < gw_; ++i) {
-            const size_t c0 = (size_t)j * gw_ + i;
-            if (!walk_[c0] || island_[c0]) continue;
-            members.clear();
-            stack.assign(1, (uint32_t)c0);
-            island_[c0] = next;
-            while (!stack.empty()) {
-                const uint32_t c = stack.back(); stack.pop_back();
-                members.push_back(c);
-                const int ci = (int)(c % (uint32_t)gw_), cj = (int)(c / (uint32_t)gw_);
-                link(c, ci, cj, 1, 0, ci + 1 < gw_, c + 1);
-                link(c, ci, cj, -1, 0, ci > 0, c - 1);
-                link(c, ci, cj, 0, 1, cj + 1 < gh_, c + (uint32_t)gw_);
-                link(c, ci, cj, 0, -1, cj > 0, c - (uint32_t)gw_);
+    std::vector<uint32_t>& stack = islStack_;
+    uint32_t* L = islLoc_.data();
+    for (int S = 0; S < nS; ++S) {
+        const int s0 = S * kStripRows, s1 = std::min(gh_, s0 + kStripRows);
+        if (full || (s0 < d1 && s1 > d0)) {   // re-fill the strip's local components
+            std::vector<IslComp>& comps = islStrips_[(size_t)S];
+            comps.clear();
+            std::fill(L + (size_t)s0 * gw_, L + (size_t)s1 * gw_, 0u);
+            const uint32_t r0 = (uint32_t)s0 * (uint32_t)gw_, r1 = (uint32_t)s1 * (uint32_t)gw_;
+            for (uint32_t c0 = r0; c0 < r1; ++c0) {
+                if (!W[c0] || L[c0]) continue;
+                comps.push_back({0u, c0, 0u});
+                const uint32_t id = (uint32_t)comps.size();
+                IslComp& k = comps.back();
+                L[c0] = id;
+                stack.assign(1, c0);
+                while (!stack.empty()) {
+                    const uint32_t c = stack.back(); stack.pop_back();
+                    ++k.size;
+                    if (min5_[c] < H[c] - 2.5f) k.drop = 1;
+                    const int ci = (int)(c % (uint32_t)gw_), cj = (int)(c / (uint32_t)gw_);
+                    const int d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                    for (auto& o : d) {
+                        const uint32_t n = target(c, ci, cj, o[0], o[1]);
+                        if (n == ~0u || n < r0 || n >= r1 || L[n]) continue;   // links leaving the strip: islCross_
+                        L[n] = id;
+                        stack.push_back(n);
+                    }
+                }
             }
-            if ((int)members.size() < kMinIslandCells) {
-                for (uint32_t c : members) { walk_[c] = 0; island_[c] = 0; }
-                continue;
-            }
-            // roof island: a drop of more than 2.5 m along its rim (right beside a rim cell, or behind a parapet)
-            bool drop = false;
-            for (uint32_t c : members) if (min5_[c] < h_[c] - 2.5f) { drop = true; break; }
-            if (islandRoof_.size() <= next) islandRoof_.resize(next + 1, 0);
-            islandRoof_[next] = drop ? 1 : 0;
-            sizes.resize(next + 1, 0);
-            sizes[next] = (uint32_t)members.size();
-            ++next;
         }
-    // the largest island is the street network, never a roof
-    uint32_t big = 0;
-    for (uint32_t k = 1; k < sizes.size(); ++k) if (sizes[k] > sizes[big]) big = k;
-    if (big < islandRoof_.size()) islandRoof_[big] = 0;
-    islandRoof_.resize(next, 0);
+        if (full || (s0 < d1 + 3 && s1 > d0 - 3)) {   // links leaving the strip (only z links reach other rows, <= 3)
+            std::vector<std::pair<uint32_t, uint32_t>>& cr = islCross_[(size_t)S];
+            cr.clear();
+            for (int j = s0; j < s1; ++j) {
+                if (j >= s0 + 3 && j < s1 - 3) { j = s1 - 4; continue; }
+                for (int i = 0; i < gw_; ++i) {
+                    const uint32_t c = (uint32_t)((size_t)j * gw_ + i);
+                    if (!W[c]) continue;
+                    for (int dj = -1; dj <= 1; dj += 2) {
+                        const uint32_t n = target(c, i, j, 0, dj);
+                        if (n == ~0u) continue;
+                        const int nj = (int)(n / (uint32_t)gw_);
+                        if (nj < s0 || nj >= s1) cr.push_back({c, n});
+                    }
+                }
+            }
+        }
+    }
+    // union-find over every strip's local components
+    std::vector<uint32_t>& base = islBase_;
+    base.assign((size_t)nS + 1, 0);
+    for (int S = 0; S < nS; ++S) base[(size_t)S + 1] = base[(size_t)S] + (uint32_t)islStrips_[(size_t)S].size();
+    const uint32_t nC = base[(size_t)nS];
+    std::vector<uint32_t>& par = islParent_;
+    par.resize(nC);
+    for (uint32_t k = 0; k < nC; ++k) par[k] = k;
+    auto find = [&](uint32_t x) { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+    for (int S = 0; S < nS; ++S)
+        for (const auto& pr : islCross_[(size_t)S]) {
+            const uint32_t la = L[pr.first], lb = L[pr.second];
+            if (!la || !lb) continue;
+            const uint32_t sb = (uint32_t)((pr.second / (uint32_t)gw_) / (uint32_t)kStripRows);
+            uint32_t ra = find(base[(size_t)S] + la - 1), rb = find(base[sb] + lb - 1);
+            if (ra != rb) { if (ra < rb) std::swap(ra, rb); par[ra] = rb; }
+        }
+    // global components: size, lowest cell, roof drop; kept ones labelled by their lowest cell
+    std::vector<IslComp>& g = islGlobal_;
+    g.assign(nC, IslComp{0u, ~0u, 0u});
+    for (int S = 0; S < nS; ++S)
+        for (size_t k = 0; k < islStrips_[(size_t)S].size(); ++k) {
+            const IslComp& c = islStrips_[(size_t)S][k];
+            IslComp& r = g[find(base[(size_t)S] + (uint32_t)k)];
+            r.size += c.size; r.minCell = std::min(r.minCell, c.minCell); r.drop |= c.drop;
+        }
+    std::vector<uint32_t>& kept = islKept_;
+    kept.clear();
+    for (uint32_t k = 0; k < nC; ++k) if (par[k] == k && g[k].size >= (uint32_t)kMinIslandCells) kept.push_back(k);
+    std::sort(kept.begin(), kept.end(), [&](uint32_t x, uint32_t y) { return g[x].minCell < g[y].minCell; });
+    std::vector<uint32_t>& label = islLabel_;
+    label.assign(nC, 0);
+    islandRoof_.assign(kept.size() + 1, 0);
+    uint32_t big = 0, bigSize = 0;
+    for (size_t q = 0; q < kept.size(); ++q) {
+        label[kept[q]] = (uint32_t)q + 1;
+        islandRoof_[q + 1] = g[kept[q]].drop;
+        if (g[kept[q]].size > bigSize) { bigSize = g[kept[q]].size; big = (uint32_t)q + 1; }
+    }
+    islandRoof_[big] = 0;   // the largest island is the street network, never a roof
+    for (uint32_t k = 0; k < nC; ++k) label[k] = label[find(k)];
+    uint32_t* I = island_.data();
+    uint8_t* Wm = walk_.data();
+    for (int S = 0; S < nS; ++S) {
+        const uint32_t b0 = base[(size_t)S];
+        const size_t r0 = (size_t)S * kStripRows * gw_, r1 = std::min((size_t)gh_, (size_t)(S + 1) * kStripRows) * gw_;
+        for (size_t c = r0; c < r1; ++c) {
+            const uint32_t l = L[c] ? label[b0 + L[c] - 1] : 0u;
+            I[c] = l;
+            if (!l) Wm[c] = 0;   // culled (small) or not walkable
+        }
+    }
+    islMask_ = mask_;
 }
 
 void NavGrid::computeMin5(int z0, int z1) {
