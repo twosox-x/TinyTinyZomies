@@ -55,6 +55,7 @@ Ev cueEv(game::AudioCueKind k) {
 void bridgeTick(const AppState& app, game::TickEvents& ev, const game::SoldierPool& soldiers, const std::vector<game::SoldierContact>& contacts) {
     using game::SoldierClass; using game::FxKind; using game::KillCause;
     for (const game::ShotEvent& s : ev.shots) {
+        if (s.turret) continue;   // R20: the gun Humvee turret has its own cue (TurretShot)
         switch (s.cls) {
             case SoldierClass::Rifleman: emit(Ev::ShotRifle, s.origin); break;
             case SoldierClass::MachineGunner: emit(Ev::ShotMG, s.origin); break;
