@@ -36,7 +36,7 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float doorTime = 0.5f;             // s a door takes to swing
     float boardStep = 0.6f;            // s between two soldiers climbing in through the same door
     float ramMinSpeed = 2.f;           // m/s: Fast mode rams parked cars above this (Quiet never rams, it stops)
-    float ramDamageBase = 6.f, ramDamagePerV2 = 1.2f;  // Humvee hp lost per ram: base + k v^2 (impact energy)
+    float ramDamageBase = 6.f, ramDamagePerV2 = 0.35f; // Humvee hp lost per ram: base + k v^2 (R19 soak: 10 m/s ~41 hp, was 126)
     float carDamageBase = 10.f, carDamagePerV2 = 0.6f; // parked car health (100) lost per ram: dented at speed, burns on a 2nd hit
     float ramKeepSpeed = 0.7f;         // fraction of speed kept through a ram
     float ramGrace = 1.5f;             // s: plough on through the car just rammed while it is pushed away
@@ -131,6 +131,7 @@ struct GameVehicle {
     int noProgress = 0;                // reverses that did not move it (wedged front and back)
     float turnT = 0.f;                 // R19 #10: s left of the reverse leg of a 3-point turn (target far behind the nose)
     float backT = 0.f;                 // R19 #10: s left of reversing straight to a goal close behind
+    std::array<float, 4> dmgBy{};      // hp lost by cause: zombies, collisions (cars / props), run-overs, other
     float stuckT = 0.f; V3 stuckFrom;  // soak: s driving without 0.5 m of progress (8 s = a stuck event)
     float squeezeT = 0.f;              // s of the last-resort escape: partial footprint overlap allowed (never into a building)
     struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };

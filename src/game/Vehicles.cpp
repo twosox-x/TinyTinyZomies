@@ -382,6 +382,8 @@ bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_
         const int i = (int)std::floor((x - g.ox) / g.cell), j = (int)std::floor((z - g.oz) / g.cell);
         if (i < 2 || j < 2 || i >= g.w - 2 || j >= g.h - 2 || !g.free[(size_t)j * g.w + i]) continue;
         out = {x, ctx.nav->surface(x, z), z};
+        std::vector<V3> pth;
+        if (!planPath(ctx, from, out, pth, false) || pth.empty()) continue;   // cut off: another one
         return true;
     }
     return false;
@@ -408,8 +410,18 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
 
 void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* why) {
     if (v.phase == VehiclePhase::Wreck || hp <= 0.f) return;
+    const std::string w = why ? why : "";
+    const int cause = w.rfind("overrun", 0) == 0 ? 0 : (w.rfind("rammed", 0) == 0 || w.rfind("hit too many", 0) == 0) ? 1 : w.rfind("ran over", 0) == 0 ? 2 : 3;
+    v.dmgBy[(size_t)cause] += hp;
     v.hp -= hp;
     if (v.hp > 0.f) return;
+    {   // the notice names what did most of the damage (not just the last blow)
+        static const char* kCause[4] = {"overrun by zombies", "too many collisions", "ran over too many zombies", nullptr};
+        size_t top = 0;
+        for (size_t c = 1; c < 4; ++c) if (v.dmgBy[c] > v.dmgBy[top]) top = c;
+        if (kCause[top]) why = kCause[top];
+        SDL_Log("vehicles: DESTROYED %d at %.1f %.1f: zombies %.0f, collisions %.0f, run-overs %.0f, other %.0f hp", v.id, v.pos.x, v.pos.z, v.dmgBy[0], v.dmgBy[1], v.dmgBy[2], v.dmgBy[3]);
+    }
     // destroyed: explodes, everyone inside dies (owner 14f), the burnt wreck stays as an obstacle
     v.hp = 0.f; v.phase = VehiclePhase::Wreck; v.driving = false; v.path.clear(); v.sim.setSpeed(0.f);
     ++stats_.destroyed;
@@ -806,9 +818,10 @@ void Vehicles::tick(GameContext& ctx) {
             const uint32_t car = carAt(hit.x, hit.z);
             const float dir = (v.reverseT > 0.f || v.sim.speed < 0.f) ? -1.f : 1.f;
             if (car != ~0u && ramCar(car, dir * std::sin(v.sim.yaw), dir * std::cos(v.sim.yaw), 2.5f, 4.f, v.sim.pos)) {
+                const bool again = car == v.lastRamCar && v.sinceRam < 2.f;   // pushing the same car: one scrape per 2 s
                 v.lastRamCar = car; v.sinceRam = 0.f; ++stats_.rams; v.blockedFor = 0.f;
-                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, 0.6f});
-                damage(ctx, v, 2.f, "rammed too many cars");
+                if (ctx.events && !again) ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, 0.6f});
+                if (!again) damage(ctx, v, 1.f, "rammed too many cars");
                 free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw);
             }
         }
