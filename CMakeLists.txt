@@ -102,6 +102,7 @@ set(TTZ_GAME_CORE
   src/game/VehicleSim.cpp
   src/game/VehicleSimTest.cpp
   src/game/Vehicles.cpp
+  src/game/VehiclesTurret.cpp
   src/game/FlameAI.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp

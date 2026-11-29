@@ -49,6 +49,21 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float zombieDps = 0.5f;            // R19 balance (A, UNAPPROVED): hp/s per zombie pressing on it (800 hp: 20 zombies ~80 s)
     float shakeOffSpeed = 4.f;         // R19: above this (m/s) zombies on the hull do no damage and are knocked off
     float shakeOffInterval = 0.4f;
+    // R20 gun Humvee (owner-approved preview; numbers are the preview's proposals, UNAPPROVED / tunable)
+    int gunPrice = 2400;               // UNAPPROVED: buy card (E styles it)
+    int gunCapacity = 2;               // crew: engineer driver + MG gunner, no passengers
+    float turretRate = 2.2f;           // rad/s traverse (~125 deg/s)
+    float turretOnTarget = 0.08f;      // rad: fires only within this of the target bearing
+    float turretRange = 45.f;          // m
+    float turretRpm = 500.f;           // rounds / min
+    int burstMin = 6, burstMax = 8;    // rounds per burst
+    float burstPause = 0.45f;          // s between bursts
+    float turretSpread = 1.2f;         // deg cone
+    float turretDamage = 1.2f;         // per round (MG round; a zombie has 1.0)
+    float turretNoise = 1.3f, turretNoiseRadius = 90.f;
+    float driverRepairBelow = 0.7f;    // hp fraction: the engineer driver gets out to repair a parked gun Humvee
+    float driverRepairSafe = 12.f;     // m: only with no zombie this close
+    float bailDamage = 0.3f;           // health fraction the crew loses bailing out of a wreck
     float runOverSpeed = 3.0f;         // m/s: Fast mode kills zombies in front of the bumper above this
     float runOverDamage = 10.f;        // per ray (a normal zombie has 1.0: always a kill)
     float runOverReach = 1.1f;         // m ahead of the bumper (+ the distance driven in two ticks)
@@ -134,6 +149,18 @@ struct GameVehicle {
     int noProgress = 0;                // reverses that did not move it (wedged front and back)
     float turnT = 0.f;                 // R19 #10: s left of the reverse leg of a 3-point turn (target far behind the nose)
     float backT = 0.f;                 // R19 #10: s left of reversing straight to a goal close behind
+    uint8_t kind = 0;                  // 0 humvee, 1 gun humvee [GUN HUMVEE ASSETS]
+    // R20 gun Humvee: turret (relative to the body), gun elevation (negative = up), recoil, firing state, roles
+    float turretYaw = 0.f, gunPitch = 0.f, recoil = 0.f;
+    float fireT = 0.f, burstCool = 0.f;   // s to the next round / s of pause before the next burst
+    int burstLeft = 0;
+    uint32_t rounds = 0, turretKills = 0;
+    bool hasTarget = false, exactTarget = false, onTarget = false;
+    V3 target, lockPos; bool lockActive = false;
+    SoldierId driver, gunner;          // gun Humvee roles (also in crew)
+    struct Repairer { SoldierId s; V3 spot; int phase = 0; float t = 0.f; };   // the engineer driver out repairing
+    std::vector<Repairer> repairing;
+    float repairWait = 0.f;
     std::array<float, 4> dmgBy{};      // hp lost by cause: zombies, collisions (cars / props), run-overs, other
     float stuckT = 0.f; V3 stuckFrom;  // soak: s driving without 0.5 m of progress (8 s = a stuck event)
     float squeezeT = 0.f;              // s of the last-resort escape: partial footprint overlap allowed (never into a building)
@@ -162,7 +189,11 @@ public:
     VehicleDef def = VehicleDef::humvee();
 
     bool canDrop(const GameContext& ctx, V3 p, const char** why) const;
-    int airdrop(GameContext& ctx, V3 p, float yaw);            // the caller charged it; returns the vehicle id
+    int airdrop(GameContext& ctx, V3 p, float yaw, uint8_t kind = 0);   // the caller charged it; returns the vehicle id
+    // R20: crew for a gun Humvee bought from the card (App hook: spawns an MG gunner + an engineer as one hybrid squad)
+    std::function<SquadId(V3 at, std::vector<SoldierId>& out)> spawnGunCrew;
+    int capacityOf(const GameVehicle& v) const { return v.kind == 1 ? cfg.gunCapacity : cfg.capacity; }
+    bool turretMuzzle(const GameVehicle& v, V3& pos, V3& dir) const;   // world muzzle point / barrel direction (CPU)
     bool board(GameContext& ctx, SquadId squad, int vehicle, std::string& msg);
     bool unload(GameContext& ctx, int vehicle, std::string& msg);                                   // everyone out
     bool unload(GameContext& ctx, int vehicle, const std::vector<SoldierId>& who, std::string& msg); // only these (empty: all)
@@ -193,7 +224,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, shakeOffs = 0, stuckEvents = 0, gaveUp = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, shakeOffs = 0, stuckEvents = 0, gaveUp = 0, turretRounds = 0, turretBursts = 0, turretKills = 0, driverRepairs = 0, bailOuts = 0, recrews = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
@@ -216,6 +247,10 @@ private:
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
     void stepOut(GameContext& ctx, GameVehicle& v, uint32_t i, int door);
     void park(GameVehicle& v, bool on);
+    void turretTick(GameContext& ctx, GameVehicle& v);          // R20: target, traverse, bursts (VehiclesTurret.cpp)
+    void driverJobs(GameContext& ctx, GameVehicle& v);          // R20: the engineer driver gets out to repair
+    void bailOut(GameContext& ctx, GameVehicle& v);             // R20: the gun Humvee crew survives its wreck
+    std::vector<HitRequest> turretHits_;                        // rounds of this tick (preCombat appends them)
     void notice(const std::string& t, bool bad, V3 p) { notices_.push_back({t, bad, p}); }
     std::vector<GameVehicle> list_;
     std::vector<NoiseEvent> noise_;

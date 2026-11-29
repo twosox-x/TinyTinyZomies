@@ -110,8 +110,17 @@ void GameRender::update(AppState& app, const GameContext& ctx, float frameDt, fl
     if (const SoldierPool* P = ctx.soldiers) {
         for (uint32_t i = 0; i < (uint32_t)P->capacity(); ++i) {
             if (!P->used[i] || P->infantry[i] >= lib.infantry.size()) continue;
-            if (P->post[i] == POST_INSIDE) continue;   // B3a: patients inside a hospital (interiors are never drawn)
+            V3 gPos; float gYaw = 0.f;
+            const bool gunner = P->post[i] == POST_INSIDE && insidePose && insidePose(i, std::clamp(alpha, 0.f, 1.f), gPos, gYaw);   // [VEHICLES HOOK] R20
+            if (P->post[i] == POST_INSIDE && !gunner) continue;   // B3a: patients inside a hospital (interiors are never drawn)
             MilPoseInput p;
+            if (gunner) {   // R20: the MG gunner stands in the turret, turning with it; his own MG is hidden
+                soldierPose(P->anim[i], P->infantry[i], gPos, gYaw, app.paused ? 0.f : ahead, p);
+                p.noWeapon = true;
+                ++mil_->stats().soldiers;
+                mil_->addSoldier(p);
+                continue;
+            }
             const bool moving = P->alive(i);
             soldierPose(P->anim[i], P->infantry[i], moving ? P->pos[i] + P->vel[i] * ahead : P->pos[i], P->yaw[i], app.paused ? 0.f : ahead, p);
             p.noWeapon = P->unarmed[i] != 0;   // rising dead soldier: his weapon stays on the ground
