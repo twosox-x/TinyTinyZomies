@@ -27,6 +27,7 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | [Battle at sea](https://opengameart.org/content/battle-at-sea) | thimras | CC0 | chain_explosion |
 | [Bird,cricket,frog and mosquito sounds](https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds) | aj-0 | CC0 | amb_night |
 | [Car engine start 01](https://opengameart.org/content/car-engine-start-01) | looneybits | CC0 | gen_start |
+| [Car Sound Effects Pack (Low Quality)](https://opengameart.org/content/car-sound-effects-pack-low-quality) | ggbotnet | CC0 | veh_door_close, veh_door_open, veh_engine, veh_engine_start, veh_engine_stop |
 | [Car signal](https://opengameart.org/content/car-signal) | yaroslavnovikov | CC0 | amb_day, car_alarm |
 | [Catching fire](https://opengameart.org/content/catching-fire) | themightyglider | CC0 | flame_ignite |
 | [Cheers](https://opengameart.org/content/cheers-0) | nocturnalvanguard | CC0 | vo_kill |
@@ -188,3 +189,8 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | `alert_casualty` | UI | 1 | Low bong with weight. |
 | `ui_upgrade_done` | UI | 2 | Ratchet zip + latch + coin ping. |
 | `sting_daynight` | UI | 2 | Short percussive jingle (Kenney jingles), dry, with body. |
+| `veh_engine` | Vehicles | 1 | Car engine loop x1.2 with a low layer; pitched by speed in game (idle .. fast). |
+| `veh_engine_start` | Vehicles | 1 | Car engine start-up x1.25 into the engine loop. |
+| `veh_engine_stop` | Vehicles | 1 | Car engine turning off x1.25. |
+| `veh_door_open` | Vehicles | 2 | Car door open (latch + swing) x1.5, tiny room. |
+| `veh_door_close` | Vehicles | 2 | Car door slam x1.5 (heavy, metallic), tiny room. |

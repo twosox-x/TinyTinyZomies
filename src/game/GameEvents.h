@@ -45,7 +45,8 @@ enum class AudioCueKind : uint8_t {
     Reload, EmptyClick, ImpactMetal, ImpactConcrete, ImpactWood,
     AlertAttack, AlertBreach, AlertCasualty, AlertAmmo,
     GenStart, GenStop, GenOutOfFuel, StructureCollapse, TowerCreak, PlaneFlyover, ChuteDeploy, ContainerLand, Radio,
-    ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb
+    ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
+    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver   // 14f
 };
 struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; };
 

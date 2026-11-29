@@ -121,6 +121,16 @@ void installVehicles(GameWorld& w, AppState& app) {
         side = side >= 0.f ? 1.f : -1.f;
         return app.vehicles.ram(car, 0.55f * dx + side * lx, 0.55f * dz + side * lz, speed, damage);
     };
+    vs.carBox = [&app](uint32_t car, Obb& b) {   // 2c: a parked car still there (not removed / burning / wrecked)
+        if (car >= app.vehicles.count()) return false;
+        const Vehicle& c = app.vehicles.vehicle(car);
+        if (c.removed) return false;
+        app.vehicles.groundBox(car, b.cx, b.cz, b.hx, b.hz, b.yaw);
+        return true;
+    };
+    vs.removeCar = [&w, &app](uint32_t car) {   // the engineers' removal path (fuel yield, persistent), else the city directly
+        if (w.engineers().removeVehicle) w.engineers().removeVehicle(car); else app.vehicles.removeVehicle(car);
+    };
     vs.exploded = [&app](const GameVehicle& v) {   // the existing blast path: zombies, nearby cars (chain), FX, sound
         app.sim.requestExplosion(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
         app.renderer.addBlast(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
@@ -205,6 +215,26 @@ void installVehicles(GameWorld& w, AppState& app) {
         }
     };
     ui.registerSelectionAction(std::move(mode));
+
+    UiSelectionAction clear;   // 2c: GAME_DESIGN 14f "the driver can step out to disassemble cars in front"
+    clear.id = "sel.veh.clearcar"; clear.label = "Clear car ahead"; clear.icon = UiIcon::Build; clear.order = 53;
+    clear.visible = [](const UiCtx& u) { return selectionAboard(u, true); };
+    clear.enabled = [&w](const UiCtx& u, std::string* why) {
+        for (const SquadId& id : u.ui.selectionConst().squads) {
+            const int v = w.vehicles().vehicleOf(id);
+            for (const GameVehicle& g : w.vehicles().all())
+                if (g.id == v) {
+                    if (!g.clearing.empty()) { if (why) *why = "The driver is already at it"; return false; }
+                    if (w.vehicles().carAhead(w.context(), g) == ~0u) { if (why) *why = "No car in front of the Humvee"; return false; }
+                    return true;
+                }
+        }
+        if (why) *why = "Not aboard a Humvee";
+        return false;
+    };
+    clear.tooltip = [](const UiCtx&) { return std::string("The driver steps out, dismantles the parked car in front\n(about 14 s) and climbs back in."); };
+    clear.onSelect = [](const UiCtx& u) { Command c; c.type = CommandType::VehicleClearCar; c.squads = u.ui.selectionConst().squads; u.out.push(c); };
+    ui.registerSelectionAction(std::move(clear));
 }
 
 bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
@@ -230,6 +260,15 @@ bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
     case CommandType::UnloadVehicle: {
         bool ok = false;
         for (const SquadId& s : c.squads) { const int v = vs.vehicleOf(s); std::string msg; if (v >= 0) ok = vs.unload(ctx, v, c.soldiers, msg) || ok; }
+        return ok;
+    }
+    case CommandType::VehicleClearCar: {
+        bool ok = false;
+        for (const SquadId& s : c.squads) {
+            const int v = vs.vehicleOf(s);
+            if (v < 0) continue;
+            std::string msg; const bool b = vs.clearCar(ctx, v, msg); ui.notify(msg, !b, ctx.time); ok = ok || b;
+        }
         return ok;
     }
     case CommandType::VehicleMode:
@@ -348,6 +387,13 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (L.verb == "clearcar") {   // clearcar SQUAD: the driver of the squad's Humvee clears the car in front
+        const Squad* s = squadNo(ctx, (int)fa(a, 0));
+        if (!s) { err = "clearcar SQUAD"; return true; }
+        Command c; c.type = CommandType::VehicleClearCar; c.squads = {s->id};
+        w.commands().push(c);
+        return true;
+    }
     if (L.verb == "unload" || L.verb == "drivemode") {
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         if (!s) { err = L.verb + " SQUAD"; return true; }
@@ -380,6 +426,12 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_rams") { out = st.rams; return true; }
     if (m == "vehicles_destroyed") { out = st.destroyed; return true; }
     if (m == "vehicles_crew_killed") { out = st.crewKilled; return true; }
+    if (m == "vehicles_runovers") { out = st.runOvers; return true; }
+    if (m == "vehicles_clear_orders") { out = st.clearOrders; return true; }  // 2c: driver out to clear a car
+    if (m == "vehicles_cars_cleared") { out = st.carsCleared; return true; }
+    if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
+    if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
+    if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
     if (m == "squad_aboard") {
         const Squad* s = k < a.size() ? squadNo(w.context(), std::atoi(a[k].c_str())) : nullptr;
         if (!s) { err = "squad_aboard N"; return true; }
@@ -399,6 +451,8 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
         else if (f == "z") out = v.pos.z;
         else if (f == "speed") out = v.sim.speed;
         else if (f == "hp") out = v.hp;
+        else if (f == "attackers") out = v.attackers;
+        else if (f == "clearing") out = (double)v.clearing.size();
         else if (f == "mode") out = v.mode == DriveMode::Fast ? 0 : 1;
         else if (f == "obstacle") out = v.obstacle != ~0u ? 1 : 0;
         else if (f == "pitch") out = v.sim.pitch * 180.0 / kPi;

@@ -1,6 +1,7 @@
 // GAME_DESIGN 14f vehicles (Humvee). See Vehicles.h.
 #include "game/Vehicles.h"
 
+#include "game/Config.h"
 #include "game/HordeInterface.h"
 #include "game/NavGrid.h"
 
@@ -363,7 +364,7 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
     std::vector<V3> path;
     if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast) || path.empty()) { notice("No route for the Humvee", true, goal); return false; }
     v->path = path;
-    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f;
+    v->goal = path.back(); v->pathI = 0; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = false;
     for (size_t d = 0; d < 4; ++d) if (v->doorOpen[d]) { v->doorOpen[d] = false; v->doorSince[d] = 0.f; }
     ++stats_.drives;
     return true;
@@ -403,7 +404,7 @@ void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* wh
 bool Vehicles::driveStraight(GameContext&, int id, V3 goal) {   // TEST HOOK
     GameVehicle* v = get(id);
     if (!v || v->phase != VehiclePhase::Ready || v->crew.empty()) return false;
-    v->path = {goal}; v->pathI = 0; v->goal = goal; v->driving = true; v->blocked = false; v->blockedFor = 0.f;
+    v->path = {goal}; v->pathI = 0; v->goal = goal; v->driving = true; v->blocked = false; v->blockedFor = 0.f; v->straight = true;
     ++stats_.drives;
     return true;
 }
@@ -444,9 +445,120 @@ void Vehicles::preAi(GameContext& ctx) {
     }
 }
 
+uint32_t Vehicles::carAhead(const GameContext& ctx, const GameVehicle& v) const {
+    (void)ctx;
+    Obb b;
+    if (v.blockCar != ~0u && carBox && carBox(v.blockCar, b)) return v.blockCar;
+    if (!carAt) return ~0u;
+    const float hl = 0.5f * def.length;
+    for (float z = hl + 0.3f; z <= hl + 5.f; z += 0.5f)   // the nearest car in front of the bumper (within ~5 m)
+        for (float x : {0.f, -0.7f, 0.7f}) {
+            const V3 p = toWorld(v, {x, 0.f, z});
+            const uint32_t c = carAt(p.x, p.z);
+            if (c != ~0u && (!carBox || carBox(c, b))) return c;
+        }
+    return ~0u;
+}
+
+bool Vehicles::clearCar(GameContext& ctx, int id, std::string& msg) {
+    GameVehicle* v = get(id);
+    if (!v || v->phase != VehiclePhase::Ready) { msg = "No vehicle ready"; return false; }
+    if (!ctx.soldiers || v->crew.empty()) { msg = "Nobody in the Humvee"; return false; }
+    if (!v->clearing.empty()) { msg = "The driver is already clearing a car"; return false; }
+    if (std::fabs(v->sim.speed) > 0.5f) { msg = "Stop the Humvee first"; return false; }
+    const uint32_t car = carAhead(ctx, *v);
+    Obb box;
+    if (car == ~0u || !carBox || !carBox(car, box)) { msg = "No car in front of the Humvee"; return false; }
+    v->driving = false; v->path.clear();
+    const SoldierId drv = v->crew.front();   // the driver (first aboard)
+    v->crew.erase(v->crew.begin());
+    int door = 0;
+    if (def.doors.empty() || def.doors[0].jammed || def.doors[0].missing) door = 1;
+    stepOut(ctx, *v, drv.index, door);
+    // his work spot: beside the car, on the Humvee's side
+    float dx = v->pos.x - box.cx, dz = v->pos.z - box.cz;
+    const float l = std::max(0.01f, std::hypot(dx, dz));
+    dx /= l; dz /= l;
+    GameVehicle::Clearer c;
+    c.s = drv; c.car = car; c.phase = 1;
+    c.spot = {box.cx + dx * (std::max(box.hx, box.hz) + 0.6f), v->pos.y, box.cz + dz * (std::max(box.hx, box.hz) + 0.6f)};
+    if (ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(c.spot, 3.f, o)) c.spot = o; c.spot.y = ctx.nav->surface(c.spot.x, c.spot.z); }
+    walkTo(ctx, drv.index, c.spot);
+    v->clearing.push_back(c);
+    ++stats_.clearOrders;
+    msg = "The driver steps out to clear the car";
+    return true;
+}
+
+void Vehicles::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& caps, std::vector<HitRequest>& hits) const {
+    hits.clear();
+    for (const GameVehicle& v : list_) {
+        if (v.phase != VehiclePhase::Ready) continue;
+        const float hl = 0.5f * def.length, hw = 0.5f * def.width;
+        for (int k = 0; k < kCapsules; ++k) {   // front, middle, rear: the body (zombies press on it, the horde counts them)
+            HordeSoldier h;
+            h.pos = toWorld(v, {0.f, 0.f, (float)(k - 1) * (hl - hw)});
+            h.pos.y = v.pos.y;
+            h.radius = hw - 0.05f; h.height = def.height;
+            // a crewed Humvee is prey (the people inside); empty it is only an obstacle (engine noise draws them too)
+            h.attraction = v.crew.empty() || !ctx.cfg ? 0.f : 0.7f * ctx.cfg->threat.soldierAttraction;
+            h.packedId = kCapsuleIndex | ((uint32_t)(v.id * kCapsules + k) << 16);
+            caps.push_back(h);
+        }
+        // owner 14f run-over: Fast mode at speed kills zombies in front of the bumper (rays at knee height)
+        if (v.mode != DriveMode::Fast || v.sim.speed < cfg.runOverSpeed || v.crew.empty()) continue;
+        const float c = std::cos(v.yaw), sn = std::sin(v.yaw);
+        const V3 fwd{sn, 0.f, c};
+        const float reach = cfg.runOverReach + 0.1f + 2.f * v.sim.speed * (float)kTickDt;
+        for (int r = 0; r < 4; ++r) {
+            const float x = (-0.85f + 0.5667f * (float)r) * (hw / 1.1f);
+            for (float y : {0.45f, 1.0f}) {
+                HitRequest h;
+                h.origin = toWorld(v, {x, 0.f, hl - 0.1f});
+                h.origin.y = v.pos.y + y;
+                h.dir = fwd;
+                h.maxDist = reach;
+                h.damage = cfg.runOverDamage;
+                h.shooterPacked = kRunOverIndex | ((uint32_t)v.id << 16);
+                h.flags = 0u;   // full blood
+                hits.push_back(h);
+            }
+        }
+    }
+}
+
 void Vehicles::tick(GameContext& ctx) {
     const float dt = ctx.dt;
     SoldierPool* P = ctx.soldiers;
+    // ---- 2b: zombies on the Humvee (latest contacts of the body capsules) and run-over kills (this tick's kills)
+    for (GameVehicle& v : list_) v.attackers = 0;
+    if (ctx.horde)
+        for (const SoldierContact& c : ctx.horde->contacts()) {
+            if ((c.packedId & 0xFFFFu) != kCapsuleIndex) continue;
+            if (GameVehicle* v = get((int)((c.packedId >> 16) / kCapsules))) v->attackers += c.attackers;
+        }
+    if (ctx.events)
+        for (const KillEvent& k : ctx.events->kills) {
+            if ((k.shooterPacked & 0xFFFFu) != kRunOverIndex) continue;
+            GameVehicle* v = get((int)(k.shooterPacked >> 16));
+            if (!v || v->phase != VehiclePhase::Ready) continue;
+            ++v->runOvers; ++stats_.runOvers;
+            v->sim.setSpeed(v->sim.speed * cfg.runOverSlow);
+            v->sim.impulse(-0.25f, 0.f, (v->runOvers & 1u) ? 0.02f : -0.02f);   // a small bump under a wheel
+            ctx.events->cues.push_back({AudioCueKind::VehicleRunOver, k.pos, 1.f});
+        }
+    for (GameVehicle& v : list_) {
+        if (v.phase != VehiclePhase::Ready || v.attackers <= 0) { v.attackCue = 0.f; continue; }
+        const float dmg = (float)v.attackers * cfg.zombieDps * dt;
+        stats_.zombieDamage += dmg;
+        v.attackCue -= dt;
+        if (v.attackCue <= 0.f) {
+            v.attackCue = 0.45f;
+            ++stats_.zombieHits;
+            if (ctx.events) ctx.events->cues.push_back({AudioCueKind::ZombieAttackMetal, v.pos, std::min(1.5f, 0.6f + 0.05f * (float)v.attackers)});
+        }
+        damage(ctx, v, dmg, "overrun by zombies");
+    }
     for (GameVehicle& v : list_) {
         for (float& d : v.doorSince) d += dt;
         v.stampGhost = std::max(0.f, v.stampGhost - dt);
@@ -475,6 +587,46 @@ void Vehicles::tick(GameContext& ctx) {
             continue;
         }
         if (v.phase == VehiclePhase::Wreck) { v.prev = v.cur; continue; }
+        // ---- 2c: the driver out dismantling the car in front, then back in
+        if (P) {
+            for (size_t k = 0; k < v.clearing.size();) {
+                GameVehicle::Clearer& c = v.clearing[k];
+                const uint32_t i = c.s.index;
+                if (!P->valid(c.s) || !P->alive(i)) { v.clearing.erase(v.clearing.begin() + (long)k); continue; }
+                Obb box;
+                const bool carThere = carBox && carBox(c.car, box);
+                const float d = dist2D(P->pos[i], c.spot);
+                bool back = !carThere;
+                if (!back && c.phase <= 1) {
+                    if (d < cfg.clearReach) c.phase = 2;
+                    else if (P->state[i] == SoldierState::Idle && P->stateTime[i] > 2.f) walkTo(ctx, i, c.spot);
+                }
+                if (!back && c.phase == 2) {
+                    if (P->state[i] == SoldierState::Idle && d < cfg.clearReach + 0.8f) {   // works (fights first: SoldierAI)
+                        c.work += dt;
+                        P->yaw[i] = std::atan2(box.cx - P->pos[i].x, box.cz - P->pos[i].z);
+                        c.cue -= dt;
+                        if (c.cue <= 0.f) { c.cue = 1.4f; if (ctx.events) ctx.events->cues.push_back({AudioCueKind::ImpactMetal, {box.cx, P->pos[i].y + 0.6f, box.cz}, 0.6f}); }
+                    } else if (P->state[i] == SoldierState::Idle && P->stateTime[i] > 2.f && d > 3.f) walkTo(ctx, i, c.spot);
+                    if (c.work >= cfg.driverClearTime) {
+                        if (removeCar) removeCar(c.car);
+                        ++stats_.carsCleared;
+                        vnav_.builtAt = -1e9;   // the street is open: fresh vehicle grid
+                        if (v.blockCar == c.car) v.blockCar = ~0u;
+                        notice("Car cleared: the driver climbs back in", false, {box.cx, v.pos.y, box.cz});
+                        back = true;
+                    }
+                }
+                if (back) {   // back to the driver's door and in (the boarding path)
+                    int door = 0;
+                    if (def.doors.empty() || def.doors[0].jammed || def.doors[0].missing) door = 1;
+                    if (door < (int)def.doors.size()) { v.boarding.push_back({c.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); ++stats_.reboarded; }
+                    v.clearing.erase(v.clearing.begin() + (long)k);
+                    continue;
+                }
+                ++k;
+            }
+        }
         // ---- boarding: at the door -> open it -> climb in (staggered per door)
         if (P) {
             for (size_t k = 0; k < v.boarding.size();) {
@@ -483,7 +635,7 @@ void Vehicles::tick(GameContext& ctx) {
                 const V3 door = doorWorld(v, b.door);
                 if (b.atDoor < 0.f && dist2D(P->pos[i], door) < cfg.boardReach) {
                     b.atDoor = 0.f; P->vel[i] = {}; P->setState(i, SoldierState::Idle);
-                    if (!v.doorOpen[(size_t)b.door]) { v.doorOpen[(size_t)b.door] = true; v.doorSince[(size_t)b.door] = 0.f; if (ctx.events) ctx.events->cues.push_back({AudioCueKind::Radio, door, 0.f}); }
+                    if (!v.doorOpen[(size_t)b.door]) { v.doorOpen[(size_t)b.door] = true; v.doorSince[(size_t)b.door] = 0.f; }
                 }
                 if (b.atDoor >= 0.f) {
                     b.atDoor += dt;
@@ -561,7 +713,7 @@ void Vehicles::tick(GameContext& ctx) {
                     v.lastRamCar = car; v.sinceRam = 0.f; ++v.rams; ++stats_.rams; stats_.ramDamage += dmg;
                     v.sim.setSpeed(sp * cfg.ramKeepSpeed);
                     v.sim.impulse(-0.6f, -0.08f * sp / 10.f, 0.f);   // the nose kicks down, then the body rocks back
-                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(2.f, sp / 6.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
+                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, std::min(2.f, sp / 6.f)}); ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(2.f, sp / 6.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
                     NoiseEvent n; n.pos = hit; n.intensity = 1.2f; n.radius = 70.f; n.duration = 3.f;
                     noise_.push_back(n);
                     damage(ctx, v, dmg, "rammed too many cars");
@@ -571,12 +723,14 @@ void Vehicles::tick(GameContext& ctx) {
         }
         if (v.phase == VehiclePhase::Wreck) { v.cur.pos = v.pos; continue; }
         if (!free) {   // building, wall (or a parked car in Quiet mode / too slow to ram): stop
+            if (carAt) { const uint32_t c = carAt(hit.x, hit.z); if (c != ~0u) v.blockCar = c; }   // 2c: the driver can clear it
             v.sim.pos.x = before.x; v.sim.pos.z = before.z; v.sim.yaw = yawBefore; v.sim.setSpeed(0.f);
             v.blockedFor += dt;
             if (!v.blocked) { v.blocked = true; ++stats_.blocked; }
             if (v.driving && !v.path.empty() && dist2D(v.sim.pos, v.path.back()) < 8.f) {   // close enough: park here
                 v.driving = false; v.path.clear(); ++stats_.arrived; v.blocked = false; v.blockedFor = 0.f;
             }
+            if (v.blockedFor > 2.5f && v.driving && v.straight) { v.driving = false; v.path.clear(); }   // TEST HOOK: just stops
             if (v.blockedFor > 2.5f && v.driving) {   // re-plan once, then give up
                 v.blockedFor = 0.f;
                 vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
@@ -584,7 +738,7 @@ void Vehicles::tick(GameContext& ctx) {
                 if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast) && !pth.empty()) { v.path = pth; v.pathI = 0; } else v.driving = false;
                 notice("Humvee blocked", true, v.sim.pos);
             }
-        } else { v.blocked = false; v.blockedFor = 0.f; }
+        } else { v.blocked = false; v.blockedFor = 0.f; if (v.sim.speed > 1.f) v.blockCar = ~0u; }
         stats_.driven += dist2D(before, v.sim.pos);
         v.pos = v.sim.pos; v.yaw = v.sim.yaw;
         v.cur.pos = v.pos; v.cur.yaw = v.yaw; v.cur.heave = v.sim.heave; v.cur.pitch = v.sim.pitch; v.cur.roll = v.sim.roll;
@@ -602,6 +756,14 @@ void Vehicles::tick(GameContext& ctx) {
         // parked: a gameplay obstacle once it has stood still for a moment
         v.parkedFor = (moving || v.driving) ? 0.f : v.parkedFor + dt;   // never stamp itself while it still drives
         if (v.parkedFor > 0.6f && v.obstacle == ~0u && v.leaving.empty()) park(v, true);
+        // [SOUND HOOK] doors and engine start / stop (cues on changes; the running engine loop: VehiclesGame.cpp)
+        if (ctx.events) {
+            for (size_t d = 0; d < 4; ++d)
+                if (v.doorOpen[d] != v.doorWas[d]) ctx.events->cues.push_back({v.doorOpen[d] ? AudioCueKind::VehicleDoorOpen : AudioCueKind::VehicleDoorClose, doorWorld(v, (int)d), 1.f});
+            if (v.crewWas == 0 && !v.crew.empty()) ctx.events->cues.push_back({AudioCueKind::VehicleStart, v.pos, 1.f});
+            if (v.crewWas > 0 && v.crew.empty()) ctx.events->cues.push_back({AudioCueKind::VehicleStop, v.pos, 1.f});
+        }
+        v.doorWas = v.doorOpen; v.crewWas = v.crew.size();
     }
 }
 

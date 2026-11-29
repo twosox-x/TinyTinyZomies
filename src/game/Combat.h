@@ -40,6 +40,7 @@ public:
     // GAME_DESIGN 14e: extra capsules uploaded after the soldiers (Structures: tower base proxies; ids with index 0xFFFF,
     // never a soldier): zombies collide with them and the horde reports their attackers (tower pressure damage).
     std::vector<HordeSoldier> extraCapsules;
+    std::vector<HitRequest> extraHits;         // [VEHICLES HOOK] 14f: Humvee run-over rays (queued with the rounds)
 
     void tick(GameContext& ctx);               // after SoldierAI and SoldierAnimator::tick (events of this tick)
     // An external noise source (scripts / tests; later: explosions, vehicles): joins the aged noise list -> attractors.

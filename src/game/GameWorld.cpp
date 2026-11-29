@@ -330,6 +330,7 @@ void GameWorld::applyCommands(AppState& app) {
         case CommandType::BoardVehicle:
         case CommandType::UnloadVehicle:
         case CommandType::VehicleMode:
+        case CommandType::VehicleClearCar:
             if (!vehicleCommand(*this, app, c)) ++refused_;
             break;
         case CommandType::Spawn:
@@ -397,6 +398,7 @@ void GameWorld::tick(AppState& app) {
         for (const auto& n : fuel_.notices()) ui_.notify(n.first, n.second, ctx_.time);
         fuel_.notices().clear();
         structures_.preCombat(ctx_, combat_.extraCapsules);
+        vehicles_.preCombat(ctx_, combat_.extraCapsules, combat_.extraHits);   // [VEHICLES HOOK] 14f: body capsules, run-over rays
     }
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
@@ -436,6 +438,10 @@ void GameWorld::tick(AppState& app) {
         app.vehicles.sirenCars(sc);
         for (uint32_t i : sc) { const Vehicle& v = app.vehicles.vehicle(i); sirenPos_.push_back({v.p[0], v.p[1], v.p[2]}); }
         audio::setSirens(sirenPos_);                           // [SOUND HOOK] live siren cars (destroyed ones drop out)
+        std::vector<audio::EngineState> eng;                   // [VEHICLES HOOK] 14f: running Humvee engines (crew aboard)
+        for (const GameVehicle& v : vehicles_.all())
+            if (v.phase == VehiclePhase::Ready && !v.crew.empty()) eng.push_back({v.pos, std::clamp(std::fabs(v.sim.speed) / 16.f + (v.driving ? 0.15f : 0.f), 0.f, 1.f)});
+        audio::setEngines(eng);
     }
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i
     audio::bridgeTick(app, events_, soldiers_, horde_.contacts());                           // [SOUND HOOK] TickEvents -> audio (consumes cues)

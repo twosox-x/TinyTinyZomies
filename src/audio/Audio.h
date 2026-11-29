@@ -33,6 +33,7 @@ enum class Ev : uint16_t {
     GenStart, GenStop, GenOutOfFuel, StructureCollapse, TowerCreak,
     AlertAttack, AlertBreach, AlertAmmo, AlertCasualty, DayNight,
     ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
+    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver,
     Count
 };
 const char* evName(Ev e);
@@ -62,6 +63,9 @@ void uiAction(const std::string& actionId, bool ok);   // HUD card / selection a
 void setHorde(uint32_t live);            // whole simulated population (music input only)
 void setHordeNear(uint32_t n);          // zombies in view / near soldiers: drives the horde loops (0 = silence)
 void setSirens(const std::vector<V3>& positions);   // police cars / ambulances with a running siren (3D loops, nearest 4)
+// GAME_DESIGN 14f vehicles: running engines (3D loops, nearest 3). load 0 idle .. 1 flat out (pitch + level follow it).
+struct EngineState { V3 pos; float load = 0.f; };
+void setEngines(const std::vector<EngineState>& engines);
 void setNight(bool night);
 void setMusicVolume(float linear);      // independent music volume (1 = config level)
 void setMusicIntensity(float v);        // manual intensity 0..1 for testing; < 0 = automatic (battlefield data)

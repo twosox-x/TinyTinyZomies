@@ -12,7 +12,9 @@
 // Values are UNAPPROVED defaults (VehicleConfig); CPU only (testable), App side in VehiclesGame.cpp.
 #include "game/GameContext.h"
 #include "game/GameEvents.h"
+#include "game/HordeInterface.h"
 #include "game/Soldiers.h"
+#include "game/Walls.h"
 #include "game/VehicleSim.h"
 
 #include <array>
@@ -43,6 +45,15 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float noiseInterval = 0.6f;
     float arriveRadius = 3.0f;         // m: path end reached
     float lookAhead = 5.5f;            // m: pure-pursuit look-ahead
+    // 2b: zombies on the Humvee, run-over
+    float zombieDps = 1.0f;            // Humvee hp per second per zombie pressing on it (600 hp: 20 zombies ~30 s)
+    float runOverSpeed = 3.0f;         // m/s: Fast mode kills zombies in front of the bumper above this
+    float runOverDamage = 10.f;        // per ray (a normal zombie has 1.0: always a kill)
+    float runOverReach = 1.1f;         // m ahead of the bumper (+ the distance driven in two ticks)
+    float runOverSlow = 0.97f;         // speed kept per zombie run over
+    // 2c: the driver steps out to dismantle a car in front (engineer repair: session C, EngineerAI r17)
+    float driverClearTime = 14.f;      // s for the driver alone (an engineer squad: EngineerConfig.carTime engineer-s)
+    float clearReach = 1.6f;           // m from his work spot
 };
 
 struct VehicleSeatDef { V3 pos; int door = 0; };
@@ -96,6 +107,17 @@ struct GameVehicle {
     uint32_t lastRamCar = ~0u;
     float sinceRam = 99.f;
     uint32_t rams = 0;
+    // 2b: zombies pressing on it (latest contacts of its capsules), audio state (cues on changes)
+    int attackers = 0;
+    float attackCue = 0.f;
+    std::array<bool, 4> doorWas{};
+    size_t crewWas = 0;
+    uint32_t runOvers = 0;
+    // 2c: the parked car that stopped it (~0u none) and the driver out clearing it
+    uint32_t blockCar = ~0u;
+    bool straight = false;             // TEST HOOK driveStraight: no re-plan when blocked (it just stops)
+    struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };
+    std::vector<Clearer> clearing;
 };
 
 class Vehicles {
@@ -107,6 +129,8 @@ public:
     std::function<uint32_t(float x, float z)> carAt;             // parked city car whose box covers (x, z) (~0u none)
     std::function<bool(uint32_t car, float dx, float dz, float speed, float damage, V3 from)> ramCar;   // push + damage it
     std::function<void(const GameVehicle&)> exploded;            // FX: blast, car chain, sound (App)
+    std::function<bool(uint32_t car, Obb& box)> carBox;          // 2c: ground box of a parked car (false: gone)
+    std::function<void(uint32_t car)> removeCar;                 // 2c: dismantled (the engineers' removal: fuel yield too)
     void damage(GameContext& ctx, GameVehicle& v, float hp, const char* why);   // collisions, zombies; 0 -> explodes
 
     VehicleConfig cfg;
@@ -119,6 +143,10 @@ public:
     bool unload(GameContext& ctx, int vehicle, const std::vector<SoldierId>& who, std::string& msg); // only these (empty: all)
     bool drive(GameContext& ctx, int vehicle, V3 goal);
     void setMode(int vehicle, DriveMode m);
+    // 2c (GAME_DESIGN 14f "the driver can step out to disassemble cars in front"): the driver gets out at his door,
+    // dismantles the parked car that blocks the Humvee (or the nearest one ahead within 6 m) and climbs back in.
+    bool clearCar(GameContext& ctx, int vehicle, std::string& msg);
+    uint32_t carAhead(const GameContext& ctx, const GameVehicle& v) const;   // the car to clear (~0u none)
     // GameWorld: a Move for squads that are aboard drives their vehicle instead (true: consumed)
     bool handleMove(GameContext& ctx, const std::vector<SquadId>& squads, V3 goal);
     int vehicleOf(SquadId squad) const;                         // vehicle the squad rides / boards (-1 none)
@@ -127,6 +155,12 @@ public:
     bool inside(uint32_t soldier) const;
 
     void preAi(GameContext& ctx);                               // before SoldierAI: passengers pinned, boarders walking
+    // before Combat::tick (after Structures::preCombat filled the capsules): body capsules (zombies collide with the
+    // Humvee and the horde reports attackers on it) and, in Fast mode at speed, run-over rays ahead of the bumper
+    void preCombat(const GameContext& ctx, std::vector<HordeSoldier>& capsules, std::vector<HitRequest>& hits) const;
+    static constexpr uint32_t kCapsuleIndex = 0xFFFEu;   // HordeSoldier::packedId low half (| capsule << 16); never a soldier
+    static constexpr uint32_t kRunOverIndex = 0xFFFDu;   // HitRequest::shooterPacked low half (| vehicle << 16)
+    static constexpr int kCapsules = 3;
     void tick(GameContext& ctx);                                // airdrop, boarding, driving, unloading, noise
 
     GameVehicle* get(int id);
@@ -134,7 +168,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0; double driven = 0, ramDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;

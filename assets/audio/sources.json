@@ -1064,6 +1064,53 @@
     "assets/audio/sfx/ui/sting_daynight_0.ogg",
     "assets/audio/sfx/ui/sting_daynight_1.ogg"
    ]
+  },
+  "veh_engine": {
+   "title": "Humvee engine (loop)",
+   "category": "Vehicles",
+   "processing": "Car engine loop x1.2 with a low layer; pitched by speed in game (idle .. fast).",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/vehicles/veh_engine_0.ogg"
+   ]
+  },
+  "veh_engine_start": {
+   "title": "Humvee engine start",
+   "category": "Vehicles",
+   "processing": "Car engine start-up x1.25 into the engine loop.",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/vehicles/veh_engine_start_0.ogg"
+   ]
+  },
+  "veh_engine_stop": {
+   "title": "Humvee engine stop",
+   "category": "Vehicles",
+   "processing": "Car engine turning off x1.25.",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/vehicles/veh_engine_stop_0.ogg"
+   ]
+  },
+  "veh_door_open": {
+   "title": "Humvee door open",
+   "category": "Vehicles",
+   "processing": "Car door open (latch + swing) x1.5, tiny room.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/vehicles/veh_door_open_0.ogg",
+    "assets/audio/sfx/vehicles/veh_door_open_1.ogg"
+   ]
+  },
+  "veh_door_close": {
+   "title": "Humvee door close",
+   "category": "Vehicles",
+   "processing": "Car door slam x1.5 (heavy, metallic), tiny room.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/vehicles/veh_door_close_0.ogg",
+    "assets/audio/sfx/vehicles/veh_door_close_1.ogg"
+   ]
   }
  },
  "sources": {
@@ -3051,6 +3098,35 @@
     ],
     "x/OGG/jingles_HIT/jingles_HIT05.ogg": [
      "sting_daynight"
+    ]
+   }
+  },
+  "car-sound-effects-pack-low-quality": {
+   "pack": "Car Sound Effects Pack (Low Quality)",
+   "url": "https://opengameart.org/content/car-sound-effects-pack-low-quality",
+   "author": "ggbotnet",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/car_sound_effects_pack.zip"
+   ],
+   "files": {
+    "x/Car_Engine_Loop_2.ogg": [
+     "veh_engine",
+     "veh_engine_start"
+    ],
+    "x/Car_Engine_Start_Up.ogg": [
+     "veh_engine_start"
+    ],
+    "x/Car_Engine_Turning_Off.ogg": [
+     "veh_engine_stop"
+    ],
+    "x/Car_Door_Open.ogg": [
+     "veh_door_open"
+    ],
+    "x/Car_Door_Close.ogg": [
+     "veh_door_close"
     ]
    }
   }
