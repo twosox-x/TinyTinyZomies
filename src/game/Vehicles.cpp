@@ -62,6 +62,7 @@ int Vehicles::footprintHits(const GameContext& ctx, const GameVehicle& v, V3 p, 
             const float dx = x - v.stampPos.x, dz = z - v.stampPos.z, lx = dx * sc - dz * ss, lz = dx * ss + dz * sc;
             if (std::fabs(lx) < 0.5f * def.width + 0.3f && std::fabs(lz) < 0.5f * def.length + 0.3f) continue;
         }
+        if (v.sinceKnock < 0.8f && dist2D({x, 0.f, z}, v.knockAt) < 1.3f) continue;   // the prop just knocked down
         const bool walk = ctx.nav->walkable(x, z), obst = ctx.nav->onObstacle(x, z);
         const float sd = std::fabs(ctx.nav->surface(x, z) - p.y);
         if (!walk || sd > 0.6f) {
@@ -589,6 +590,7 @@ void Vehicles::tick(GameContext& ctx) {
         v.stampGhost = std::max(0.f, v.stampGhost - dt);
         v.sinceRam += dt;
         v.flingT += dt;
+        v.sinceKnock += dt;
         v.squeezeT = std::max(0.f, v.squeezeT - dt);
         v.prev = v.cur;
         GroundFn ground = [&](float x, float z) { return groundAt(ctx, v, x, z); };
@@ -743,6 +745,32 @@ void Vehicles::tick(GameContext& ctx) {
             const int now = footprintHits(ctx, v, v.sim.pos, v.sim.yaw), was = footprintHits(ctx, v, before, yawBefore);
             if (was > 0 && now <= was) free = true;   // already overlapping (nav grid changed under it): may move out, never deeper
             if (v.squeezeT > 0.f && now <= 4) free = true;   // last resort (wedged front and back): graze past, never into a building
+        }
+        if (!free && propAt && knockProp && (std::fabs(v.sim.speed) > 0.8f || (v.blocked && (v.driving || v.reverseT > 0.f)))) {   // owner R18 #1: lamps, bins, hydrants, benches go down (also pushed over from a standstill)
+            const uint32_t pr = propAt(hit.x, hit.z, 1.0f);
+            const float sp = std::max(1.5f, std::fabs(v.sim.speed)), dir = (v.reverseT > 0.f || v.sim.speed < 0.f) ? -1.f : 1.f;
+            if (pr != ~0u && knockProp(pr, dir * std::sin(v.sim.yaw), dir * std::cos(v.sim.yaw), sp)) {
+                v.sinceKnock = 0.f; v.knockAt = hit; ++stats_.propsKnocked;
+                v.sim.setSpeed(v.sim.speed * cfg.propKeepSpeed);
+                v.sim.impulse(-0.2f, 0.f, 0.f);
+                const int mat = propMaterial ? propMaterial(pr) : 0;
+                if (ctx.events) ctx.events->cues.push_back({mat == 2 ? AudioCueKind::ImpactWood : mat == 0 ? AudioCueKind::ImpactMetal : AudioCueKind::ImpactConcrete, hit, std::min(1.5f, 0.5f + sp / 8.f)});
+                NoiseEvent n; n.pos = hit; n.intensity = 0.6f; n.radius = 40.f; n.duration = 2.f;
+                noise_.push_back(n);
+                damage(ctx, v, cfg.propDamage, "hit too many lamp posts");
+                free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw);
+            }
+        }
+        if (!free && v.mode == DriveMode::Fast && carAt && ramCar && v.blocked && (v.driving || v.reverseT > 0.f) && v.blockedFor > 0.25f
+            && std::fabs(v.sim.speed) <= cfg.ramMinSpeed) {   // owner R18 #1: pressed against a parked car in Fast mode: shove it aside
+            const uint32_t car = carAt(hit.x, hit.z);
+            const float dir = (v.reverseT > 0.f || v.sim.speed < 0.f) ? -1.f : 1.f;
+            if (car != ~0u && ramCar(car, dir * std::sin(v.sim.yaw), dir * std::cos(v.sim.yaw), 2.5f, 4.f, v.sim.pos)) {
+                v.lastRamCar = car; v.sinceRam = 0.f; ++stats_.rams; v.blockedFor = 0.f;
+                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, 0.6f});
+                damage(ctx, v, 2.f, "rammed too many cars");
+                free = footprintFree(ctx, v, v.sim.pos, v.sim.yaw);
+            }
         }
         if (!free && v.mode == DriveMode::Fast && v.sim.speed > cfg.ramMinSpeed && carAt && ramCar) {
             // owner 14f: Fast mode rams through parked cars (pushed, damaged, maybe set burning); every ram costs the
