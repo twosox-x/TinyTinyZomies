@@ -53,29 +53,6 @@ function ghGun(dmg) {   // heavy MG (generic, M2-style proportions): receiver, p
   if (dmg === 2) for (const c of [...g.map.values()]) if (pv(733, c.x, c.y, c.z) < 0.15) c.m = "burnt";
   return g;
 }
-// owner R20 review: in the turret the gunner is part of the vehicle model (not the full soldier actor with its own
-// weapon): an upper-body crew figure at the soldiers' voxel size (V_M), hands on the MG's spade grips; turns with the turret.
-function ghCrewFigure() {
-  const g = makeSet(1);   // cells of V_M (1.7 / 18 m), the soldiers' voxel; origin = ring centre
-  const cam = (x, y, z) => ["mcTan", "mcGreen", "mcBrown", "mcTan"][Math.floor(pv(77, x, y, z) * 4)];
-  const put = (x0, x1, y0, y1, z0, z1, m) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) g.set(x + 0.5, y + 0.5, z + 0.5, typeof m === "function" ? m(x, y, z) : m); };
-  put(-2, 1, -6, 3, -6, -4, cam);                 // torso (from inside the cab up through the ring)
-  put(-2, 1, 0, 3, -7, -7, "coyote");             // plate carrier back
-  put(-2, 1, 0, 2, -3, -3, "coyote");             // plate carrier front + pouches
-  put(-1, 0, 2, 2, -2, -2, "coyoteDark");
-  put(-1, 0, 4, 4, -5, -4, "skin2");              // neck
-  put(-1, 0, 5, 6, -5, -4, "skin2");              // head
-  put(-1, 0, 5, 5, -3, -3, "lens");               // goggles
-  put(-2, 1, 7, 7, -6, -3, "coyote");             // helmet
-  put(-2, 1, 6, 6, -6, -6, "coyoteDark"); put(-2, -2, 5, 6, -5, -4, "coyoteDark"); put(1, 1, 5, 6, -5, -4, "coyoteDark");
-  for (const sx of [-1, 1]) {                     // arms: shoulders -> forearms forward -> gloves on the grips
-    const xa = sx < 0 ? -3 : 2;
-    put(xa, xa, 2, 3, -5, -4, cam);
-    put(xa, xa, 2, 2, -3, -2, cam);
-    put(sx < 0 ? -2 : 1, sx < 0 ? -2 : 1, 2, 2, -1, -1, "black");
-  }
-  return g;
-}
 function buildGunHumvee(opts) {
   const dmg = (opts && opts.damage) | 0;
   const m = buildHumvee({ damage: dmg });
@@ -85,7 +62,6 @@ function buildGunHumvee(opts) {
   const trun = [0, GH.TRUN_Y, GH.TRUN_Z];
   const trunModel = [0, GH.RING_Y + GH.TRUN_Y, GH.RING_Z + GH.TRUN_Z];   // pivots are model-space (library convention)
   m.parts.push({ name: "gun", set: ghGun(dmg), unitM: PROP_M, pivot: hvM(trunModel), parent: "turret", note: "trunnion (turret frame); elevation = rotate X (negative = up)" });
-  m.parts.push({ name: "crew", set: ghCrewFigure(), unitM: V_M, pivot: hvM(ringC), parent: "turret", note: "turret gunner figure (V_M voxels); hidden when the gunner is out" });
   m.name = "gun_humvee"; m.label = ["Gun Humvee", "Gun Humvee (damaged)", "Gun Humvee (wreck)"][dmg];
   m.hatch = null;
   m.turret = { part: "turret", gun: "gun", traverse: [-Math.PI, Math.PI], elevation: [-0.35, 0.18], rpm: 500,
