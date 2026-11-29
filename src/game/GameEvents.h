@@ -59,7 +59,7 @@ enum class AudioCueKind : uint8_t {
     IncendiaryBlast,   // C: per incendiary bomb at impact (pos = impact point)
     FirePool           // C: a fire pool starts (pos = centre, intensity = radius / 3.4 m, seconds = burn time, 0 = 15 s)
 };
-struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; };
+struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; V3 vel{}; float seconds = 0.f; };   // [SOUND HOOK] R20: vel / seconds
 
 struct TickEvents {
     std::vector<ShotEvent> shots;

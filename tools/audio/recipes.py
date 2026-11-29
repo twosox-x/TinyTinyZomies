@@ -914,3 +914,113 @@ def _(v): return foley(L(CAR, "Car_Door_Open"), 1.5 if v == 0 else 1.62, 150)
 
 @recipe("veh_door_close", "Vehicles", "Humvee door close", "Car door slam x1.5 (heavy, metallic), tiny room.", 2, -16)
 def _(v): return foley(L(CAR, "Car_Door_Close"), 1.45 if v == 0 else 1.58, 120)
+
+
+# R20 (gun Humvee, runners, bombardment) ------------------------------------------------------
+# All from OpenGameArt CC0 recordings. The bomb whistle is the one sound whose pitch contour is imposed by processing:
+# a recorded steam whistle (bart, CC0) played back with a falling speed curve (varispeed), see bomb_whistle.
+def rms(x): return float(np.sqrt((x.astype(np.float64) ** 2).mean() + 1e-12))
+
+
+def varispeed(x, r0, r1, dur, curve=1.6):
+    """Play x back with a playback-rate curve r0 -> r1 over `dur` seconds of output (tape speed ramp: pitch follows)."""
+    n = int(dur * SR)
+    t = np.linspace(0, 1, n)
+    r = r1 + (r0 - r1) * (1 - t) ** curve
+    pos = np.cumsum(r)
+    pos = np.clip(pos, 0, len(x) - 2)
+    i = pos.astype(np.int64); f = (pos - i)[:, None].astype(np.float32)
+    return (x[i] * (1 - f) + x[i + 1] * f).astype(np.float32)
+
+
+HMG = [("B_24P", 0), ("E_25P", 0), ("W_29P", 0), ("M_21P", 0)]   # .30-06 Springfield 1917 / Arisaka / Tikka, Mosin 7.62x54R (near mic)
+NAVAL = "tiny-naval-battle"   # qubodup, CC0 (US military public-domain recordings)
+
+
+@recipe("turret_mg", "Weapons", "Turret heavy MG round", "One round of the gun Humvee's M2-style heavy MG: full-power rifle shots (.30-06 / 7.62x54R) at tape x1.38 (heavier than the squad MG x1.5 and the rifle x1.7), chest boost, naval-gun thump (-7 dB re the shot, lowpassed) + low layer at original pitch (-9 dB re the shot), tail cut to 0.3 s so rounds at ~500 rpm stay distinct.", 4, -12)
+def _(v):
+    f, e = HMG[v]
+    x = D.autotrim(ev(FA, f, e))
+    y = T(x, 1.38 * jit(0.03)); y = HP(y, 90); y = EQ(y, 230, 3, 0.9); y = EQ(y, 2800, 2, 0.8); y = CUT(y, 0.3, 0.12)
+    y = ROOM(y, 0.08, 0.2)
+    th = CUT(LPm(T(D.autotrim(L(NAVAL, "GunShot.")), 1.3), 220), 0.22, 0.12)
+    th = th * (rms(y) / max(rms(th), 1e-6))                            # thump level relative to the shot, not absolute
+    lo = D.fadeout(D.hp(LOW(x, 140, 0), 35)[:int(0.32 * SR)].copy(), 0.15)
+    lo = lo * (rms(y) / max(rms(lo), 1e-6)) if MINI else lo
+    return D.mix([(y, 0, 0), (th, 0, -7), (lo, 0, -9)])
+
+
+@recipe("runner_shriek", "Zombies", "Runner shriek", "R20 runner spotting a target: human evil screeches (nocturnalvanguard) / a ghoul shriek (darsycho), rubberband pitch x1.38 (shriller than the walker's x1.3 aggro), cut to ~0.85 s.", 5, -15)
+def _(v):
+    x = ev("evil-screech", "evil_screech_1", v) if v < 4 else ev("hungry-ghoul", "hungry-ghoul", 8)
+    y = zvoice(x, 1.38)
+    y = EQ(y, 3200, 2, 0.8)
+    return CUT(y, 0.85, 0.25)
+
+
+@recipe("runner_step", "Zombies", "Runner bare-foot slap", "One sprinting bare-foot footfall: wet towel slap on a floor (qubodup) + stone heel step (qubodup / Fantozzi), tape x1.7, hp 200, tiny room.", 6, -22)
+def _(v):
+    slap = CUT(D.autotrim(L("12-wet-towel", f"wet_towel_on_floor-{[1, 3, 5, 7, 9, 11][v]:02d}")), 0.1, 0.05)
+    heel = CUT(D.autotrim(ev("fantozzi", ["Fantozzi-StoneL1", "Fantozzi-StoneR1", "Fantozzi-StoneL2", "Fantozzi-StoneR2", "Fantozzi-StoneL3", "Fantozzi-StoneR3"][v], 0)), 0.12, 0.05)
+    return CUT(foley(D.mix([(slap, 0, 0), (heel, 0.004, -5)]), 1.7 * jit(0.05), 200, 0.04, 0.1), 0.16, 0.05)
+
+
+def jet_roar(dur, v):
+    roar = D.stretch_loop(L("rocket-launch", "launch", 1.9, 3.6), dur)                  # qubodup rocket launch: sustained roar
+    whine = D.stretch_loop(HP(T(L("thruster", "space_ship", 1.0 + v, 4.0), 1.2), 400), dur)   # ezduzziteh thruster: turbine hiss
+    body = L("underwater-or-space-engine", "underwater_or_space_engine", 10 + 20 * v, dur)    # gmason engine rumble
+    return roar, whine, body
+
+
+@recipe("bomber_flyover", "Abilities", "Bomber flyover", "R20 flying-wing jet pass, 16 s: rocket-launch roar x1.15 (qubodup) + thruster whine x1.2 (ezduzziteh) + engine rumble (gmason) + low layer -6 dB at original pitch. Steady core with 2.5 s fade-in / 4 s fade-out: the engine moves the voice along the run (distance falloff, pan, lowpass) and applies the doppler shift.", 2, -14)
+def _(v):
+    dur = 16.0
+    roar, whine, body = jet_roar(dur, v)
+    r = LPm(HP(T(roar, 1.15), 60), 7000)[:int(dur * SR)]
+    w = whine[:int(dur * SR)]
+    b = HP(T(body, 1.1), 40)[:int(dur * SR)]
+    lo = LOW(D.mix([(roar, 0, 0), (body, 0, 0)]), 120, -6)[:int(dur * SR)]
+    y = D.mix([(r, 0, 0), (w, 0, -9), (b, 0, -5), (lo, 0, 0)], dur)
+    return D.fadein(D.fadeout(y, 4.0), 2.5)
+
+
+@recipe("bomb_whistle", "Abilities", "Falling bomb whistle", "R20 falling bomb, 1.6 s: a recorded steam whistle (bart, CC0) played back with a falling speed curve (varispeed x2.1 -> x1.15: the pitch drops about an octave as the bomb falls), air rush from a whoosh (pyranostudios) high-passed, swelling in as it nears. The glide is imposed by processing; the tone itself is the recording.", 3, -18)
+def _(v):
+    x = D.stretch_loop(L("steam-whistle", "steam_whistle.", 0.25, 1.8), 5.0)
+    r0, r1 = [(2.1, 1.15), (2.0, 1.05), (2.25, 1.2)][v]
+    dur = 1.6
+    w = varispeed(x, r0, r1, dur) if MINI else x[:int(dur * SR)]
+    w = D.lp(w, 6000)
+    air = HP(D.stretch_loop(L("air-whoosh", "whoosh2", 0.0, 5.0), dur), 900)[:int(dur * SR)]
+    y = D.mix([(w, 0, 0), (air, 0, -10)], dur)
+    env = (np.linspace(0, 1, len(y)) ** 1.8 * 0.9 + 0.1)[:, None]
+    return D.fadeout(D.fadein((y * env).astype(np.float32), 0.15), 0.04)
+
+
+@recipe("bomb_blast", "Explosions", "HE bomb blast", "R20 HE bomb: bigger than the car blast - crack + body at tape x1.3 (car x1.45), ship-hit body (thimras), muffled-explosion sub thump and a low layer at original pitch -4 dB (car -12, chain -3), 2.4 s tail, debris rain.", 3, -8)
+def _(v):
+    crack = [("explosion-0", "explosion"), ("war-on-water", "boatexplode"), ("explosions-4", "explosion2")][v]
+    body = [("battle-at-sea", "cannon_hit_ship_short"), ("battle-at-sea", "ship_destroyed_short"), ("battle-at-sea", "cannon_hit_1")][v]
+    a = boom(L(*crack), 1.3, -4, 2.4)
+    b = boom(L(*body), 1.2, -6, 2.6)
+    sub = LOW(D.autotrim(L("muffled-distant", "")), 90, -2)[:int(3 * SR)]
+    return D.mix([(a, 0, 0), (b, 0.01, -2), (D.fadeout(sub.copy(), 1.2), 0, 0), (debris(2.2, 18), 0.25, -4)])
+
+
+@recipe("incendiary_whoosh", "Explosions", "Incendiary bomb", "R20 incendiary impact: fireball whoosh (julien-matthey via diligentcircle) x1.2 + flare ignition + swish + a small pop (car-blast crack, low -12 dB) + the first second of fire roar.", 3, -11)
+def _(v):
+    fb = foley(L("fireball-1", ""), 1.2 * jit(), 80)
+    fl = foley(L("flare-ignition", ""), 1.1, 120)
+    sw = foley(L("swishes", f"swish-{[4, 8, 12][v]}."), 0.9 if MINI else 1.0, 80)
+    pop = boom(L(*[("explosions-4", "explosions4"), ("explosion-0", "explosion"), ("explosions-4", "explosion2")][v]), 1.5, -12, 0.8)
+    return D.mix([(fb, 0, 0), (pop, 0, -6), (fl, 0.03, -4), (sw, 0, -5), (D.fadeout(fire(2.0, 1.2, 12 + 3 * v), 1.4), 0.15, -3)])
+
+
+@recipe("fire_pool", "Abilities", "Incendiary fire pool (loop)", "R20 burning pool (3.4 m): fireplace fire x1.15 + crackling x1.25 + a low roar (rocket-launch roar lowpassed 500 Hz) - bigger and deeper than the flamer's burning_puddle.", 1, -20, "int")
+def _(v):
+    dur = 8.0
+    a = HP(fire(dur, 1.15, 4), 120)
+    b = D.stretch_loop(amb(L("fire-crackling", ""), 1.25, 300), dur)
+    r = D.lp(D.hp(D.stretch_loop(L("rocket-launch", "launch", 2.2, 3.2), dur), 60), 500, 2)
+    r = r * (rms(a) / max(rms(r), 1e-6))
+    return D.loopify(D.mix([(a, 0, 0), (b, 0, -6), (r, 0, -9)], dur), 0.6)

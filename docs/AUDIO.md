@@ -141,3 +141,30 @@ b4_gate_car 16/16.
   game-side throttle: the audio engine rate-limits.
 - `AudioCueKind::RunnerFootfall` (same function): every foot contact of the runner/sprint clip a runner plays (clip events
   0 s and 0.27 s of the 0.54 s cycle, clip time from the gait phase as char_pose.comp), pos = the runner.
+
+## R20 sounds (gun Humvee, runners, bombardment)
+
+Every R20 sound is a cue: push `game::AudioCue{kind, pos, intensity}` onto `TickEvents::cues` (`ctx.events->cues`) from
+your own module, one line, marked `// [SOUND HOOK]`. `pos` is a world position (y = height). The bridge maps the kind to an
+`audio::Ev` (`cueEv` in GameAudioBridge.cpp); the engine does all rate limiting, so fire the cue every time the thing
+happens and never throttle on the game side. No alert beeps or UI stingers for any of these (R18 / R19 rules).
+`AudioCue` gained two optional fields, `vel` (m/s) and `seconds`; only BomberFlyover / FirePool read them.
+
+| Who | AudioCueKind | When / pos / intensity | Sound, engine behaviour |
+|---|---|---|---|
+| D (gun Humvee) | `TurretShot` | every round the turret MG fires; pos = muzzle; intensity 1 | `turret_mg` (one round, 0.3 s). Weapon class, -4 dB, min gap 0.1 s, at most 4 voices: ~500 rpm bursts of 6-8 come out round by round and stop exactly with the gun. Distinct from the squad MG (`mg_sustained`, one burst sample per 0.6 s). |
+| B (runners) | `RunnerShriek` | when a runner first spots a target; pos = runner; intensity 1 | `runner_shriek` (voice bus). At most one per 4 s among shrieks the listener can hear (an out-of-earshot shriek does not use up the 4 s). |
+| B (runners) | `RunnerFootfall` | every footfall of a sprinting runner (~3.7 / s per runner: 2.6 m stride at 4.8 m/s); pos = runner; intensity 1 | `runner_step` (one bare-foot slap). Min gap 0.06 s, at most 4 voices: ~16 slaps / s in total whatever the number of runners, so a pack never spams; fades with camera height like soldier steps. |
+| C (bombardment) | `BomberFlyover` | once per run, when the bomber starts its approach (z -150 m); pos = bomber position now (with its altitude); `vel` = bomber velocity (32 m/s along the run heading); intensity 1 | `bomber_flyover` (16 s). The engine moves the voice at `vel` (distance falloff, pan, distance lowpass) and applies the doppler shift from the radial speed. Nothing to update per tick. |
+| C | `BombWhistle` | per bomb, 1.6 s before its impact (or at release if the fall is shorter); pos = impact point | `bomb_whistle` (1.6 s, pitch falling an octave; the clip ends at the impact). Min gap 0.12 s, at most 3 at once. |
+| C | `BombBlast` | per HE bomb, at impact; pos = impact point; intensity 1 (scale ~ blast scale / 1.6) | `bomb_blast` (bigger than `car_explosion`). 3+ bombs within 2.5 s add one `debris_rain`. Its own event: bomb sticks do not trigger the car chain-reaction sound; cars set on fire by the bombs keep using `Explosion` as before. |
+| C | `IncendiaryBlast` | per incendiary bomb, at impact; pos = impact point | `incendiary_whoosh` (fireball whoosh + small pop + first second of fire). |
+| C | `FirePool` | once when a fire pool starts; pos = pool centre; intensity = radius / 3.4 m; `seconds` = burn time (0 = 15 s) | `fire_pool` loop. The engine keeps the pool list: the nearest 3 burning pools play, 0.6 s rise, the last 5 s burn down to silence. |
+
+Test: `TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_sounds.txt`
+fires every R20 cue through the TEST HOOK verb `cue KIND X Z [INTENSITY] [VX VZ] [SECONDS]` (GameScript.cpp; BomberFlyover
+is placed 22 m above the ground) and logs `audio-event <Ev> -> <sound>`; at exit `audio: stats ... missing=0`.
+Ear check: `python3 tools/audio/ear_check_r20.py` writes `docs/review/ws-d/r20_mix.wav` (30 s, each sound at its game
+level, rifle shot / squad MG / car explosion as references; timeline in the script header).
+Sources and processing: docs/SOUND_SOURCES.md (`bomb_whistle`'s falling pitch is imposed by varispeed processing of a
+recorded steam whistle). Not yet heard by the owner: levels are first guesses from the measured mix.
