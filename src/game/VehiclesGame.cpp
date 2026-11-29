@@ -473,6 +473,18 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         else std::printf("  knocked prop %u %s\n", id, app->cityProps.name(id).c_str());
         return true;
     }
+    if (L.verb == "soakdrive") {   // TEST HOOK (soak): soakdrive SQUAD R SEED -> a random reachable street goal within R m
+        const Squad* s = squadNo(ctx, (int)fa(a, 0));
+        const int v = s ? w.vehicles().vehicleOf(s->id) : -1;
+        GameVehicle* g = v >= 0 ? w.vehicles().get(v) : nullptr;
+        if (!g || a.size() < 3) { err = "soakdrive SQUAD R SEED (squad aboard a vehicle)"; return true; }
+        uint32_t rng = (uint32_t)fa(a, 2) * 2654435761u + 12345u;
+        V3 goal;
+        if (!w.vehicles().randomGoal(ctx, g->pos, fa(a, 1), rng, goal)) { err = "no reachable goal"; return true; }
+        SDL_Log("soak: leg to %.1f %.1f (from %.1f %.1f)", goal.x, goal.z, g->pos.x, g->pos.z);
+        if (!w.vehicles().drive(ctx, v, goal)) SDL_Log("soak: drive refused (no route)");
+        return true;
+    }
     if (L.verb == "clearahead") {   // clearahead SQUAD: the driver of the squad's Humvee clears the car in front
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         if (!s) { err = "clearahead SQUAD"; return true; }
@@ -525,6 +537,8 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
     if (m == "vehicles_props") { out = st.propsKnocked; return true; }
     if (m == "vehicles_three_point") { out = st.threePoint; return true; }    // R19 #10: 3-point turns started
+    if (m == "vehicles_stuck") { out = st.stuckEvents; return true; }          // soak: 8 s without progress while driving
+    if (m == "vehicles_gave_up") { out = st.gaveUp; return true; }
     if (m == "vehicles_backups") { out = st.backups; return true; }           // R19 #10: reversed straight to a goal behind
     if (m == "vehicles_pile_pushes") { out = st.pilePushes; return true; }    // R18: corpse piles pushed out of the path         // R18: street props knocked down
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it

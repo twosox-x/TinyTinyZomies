@@ -1,5 +1,5 @@
-# Owner R19 #11: the 6 m vehicle gate (UNAPPROVED values). A short wall across the lane between the parked cars at
-# z 150 (x -7.5 .. 1.5, ends against the cars), a vehicle gate placed into it (vgate: the 6 m span merges the pieces it
+# Owner R19 #11: the 7 m vehicle gate (UNAPPROVED values). A short wall across the lane between the parked cars at
+# z 150 (x -7.5 .. 1.5, ends against the cars), a vehicle gate placed into it (vgate: the 7 m span merges the pieces it
 # covers into one gate piece), then the Humvee drives from the lane south of it to the lane north of it: the gate opens
 # for the crewed vehicle, the vehicle planner / footprint pass it, the zombies' grid stays blocked. City seed1, default
 # window. Headless:
@@ -9,14 +9,17 @@ at 0.1  humvee -11 125 0
 at 0.1  buy rifle -5 102
 at 1.0  wall cheap -7.5 150 1.5 150                    # 9 m: 4 + 4 + 1 m pieces
 at 1.5  expect walls == 3
-at 2.0  vgate -3 150 0                                 # into the wall (aligned to it; the span snaps to x -5.5 .. 0.5)
+at 2.0  vgate -3 150 0                                 # into the wall (aligned to it; the 7 m span snaps to x -6.5 .. 0.5)
 at 2.5  expect vehicle_gates == 1
 at 2.5  expect gates == 1
 at 2.5  expect wall -2.5 150 wide == 1
-at 2.5  expect wall -2.5 150 length > 5.9
-at 2.5  expect walls == 3                              # 2 m + 6 m gate + 1 m
+at 2.5  expect wall -2.5 150 length > 6.9
+at 2.5  expect walls == 3                              # 1 m + 7 m gate + 1 m
 at 2.5  expect solid_at -2.5 150 > 1                   # zombies: blocked by the gate
 at 2.5  expect same_island -2.5 146 -2.5 154 == 1      # soldiers: pass it
+at 2.5  expect walkable -5.4 150 == 1                  # owner/A: a clear opening of about 5 m (slim 0.7 m end posts):
+at 2.5  expect walkable -3 150 == 1                    #   walkable across x -5.4 .. -0.6 (4.8 m of the soldier NavGrid,
+at 2.5  expect walkable -0.6 150 == 1                  #   ~5.5 m between the posts) -> the vehicle planner has >= 2 lanes
 at 3.0  expect wall -2.5 150 open < 0.05               # closed: nobody near
 at 3.0  expect gate_vehicle_opens == 0
 at 25   board 1 -11 125
@@ -29,7 +32,7 @@ at 58   move 1 -3 163                                  # north, through the gate
 at 59   expect wall -2.5 150 open > 0.3                # opening as the Humvee approaches (z ~144, 6 m short)
 at 59.55 shot docs/review/ws-d/r19_vehicle_gate.png   # the Humvee in the open gate
 at 60   expect wall -2.5 150 open > 0.9
-at 60   expect vehicle 1 x > -5                       # crossing inside the gate span (x -5.5 .. 0.5)
+at 60   expect vehicle 1 x > -5                       # crossing inside the gate span (x -6.5 .. 0.5)
 at 60   expect vehicle 1 x < 0
 at 90   expect vehicle 1 dist -3 163 < 9
 at 90   expect vehicle 1 z > 156                       # north of the wall

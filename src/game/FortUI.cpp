@@ -778,9 +778,9 @@ void GameUI::registerFortActions() {
         {"struct.gate", "Gate", 0, true, SDLK_J, UiIcon::Gate, 30,
          "Gate: soldiers pass, zombies do not; counts as closed for territory.\nOne 4 m gate per click. Over a wall it replaces that part;\n"
          "next to a wall end it continues the wall. Engineers fit it."},
-        // [GATE HOOK] R19 #11: the 6 m vehicle gate card, next to the gate card (same tool, wide)
+        // [GATE HOOK] R19 #11: the 7 m vehicle gate card, next to the gate card (same tool, wide)
         {"struct.vgate", "Vehicle gate", 0, true, 0, UiIcon::Gate, 31,
-         "Vehicle gate (6 m, double leaves): opens for the Humvee and for soldiers, zombies do not pass;\n"
+         "Vehicle gate (7 m, ~5 m clear, double leaves): opens for the Humvee and for soldiers, zombies do not pass;\n"
          "counts as closed for territory. Over a straight wall it replaces 6 m of it;\n"
          "next to a wall end it continues the wall. Wheel: rotate. Engineers fit it.", true},
     };
