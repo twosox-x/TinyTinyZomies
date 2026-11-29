@@ -1,0 +1,13 @@
+# Owner round 18 #9: a lone soldier "stuck" on a tall tower roof. A sniper on the stepped tower top (8 84, 147 m) is
+# ordered to the street: he goes down through the roof hatch and the stair core (inside the building, at most 22.5 s
+# for a 39-storey tower; was 88 s standing visibly at the hatch), else he would parachute down. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_roof_down.txt
+at 0.0  camera 8 88 0.6 1.0 60
+at 0.1  buy sniper 8 84
+at 24   expect squad 1 y >= 140
+at 25   move 1 4 66                       # a street point at the tower's foot
+at 60   log
+at 60   expect stair_trips + roof_jumps >= 1
+at 60   expect squad 1 y < 3              # down on the street
+at 60   expect squad 1 dist 4 66 < 6
+at 61   end

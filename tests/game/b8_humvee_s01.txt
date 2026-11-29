@@ -1,0 +1,18 @@
+# Owner R18 s01 replay: the Humvee parked nose-against a street lamp on the kerb, then driven on from a standstill
+# (Quiet: no ram; it still pushes the lamp over). The at-speed case is b8_humvee_lamp. City seed1, lamp 526 at
+# -4.24 100.78; the Humvee drops 2.6 m behind it, facing it. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_s01.txt
+at 0.0  camera -5 102 0.6 0.95 22
+at 0.1  humvee -5.3 103.2 156
+at 0.1  buy rifle -11 118
+at 24   expect vehicle 1 phase == 1
+at 25   board 1 -5.3 103.2
+at 45   expect vehicle 1 aboard == 5
+at 45   shot docs/review/ws-d/r18_s01_before.png
+at 45.5 drivemode 1 quiet
+at 46   driveline 1 -1.8 92                          # TEST HOOK: from a standstill straight on (normal unstick)
+at 52   shot docs/review/ws-d/r18_s01_after.png
+at 52   expect prop_down -4.24 100.78 == 1           # the lamp went over
+at 60   log
+at 60   expect vehicle 1 dist -1.8 92 < 9            # and it got where it was sent
+at 62   end

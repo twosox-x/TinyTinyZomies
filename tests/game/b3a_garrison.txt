@@ -26,6 +26,8 @@ at 70   log
 at 70   expect bstat entered >= 5
 at 70   expect squad_posted 1 == 5
 at 70   expect building posted == 5
+at 70   expect building squads == 1             # R18 #14: capacity per squad
+at 70   expect building capacity == 4           # large building (9 floors): 4 squads (UNAPPROVED)
 at 70   expect posted_window >= 2
 at 70   expect posted_roof >= 1
 at 70   expect posted_min_y > 3                # nobody stands on the ground floor

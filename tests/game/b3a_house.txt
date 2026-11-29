@@ -1,5 +1,6 @@
 # Milestone B3a: the second representative building, a 2-storey suburban house (pitched roof: no roof positions,
-# first-floor windows on every side), captured and garrisoned by a rifle squad that fires from the windows. Run:
+# first-floor windows on every side), captured and garrisoned by a rifle squad that fires from the windows. R18 #14:
+# capacity per squad (2 here): the engineers enter whole (one waits inside), a third squad is refused. Run:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b3a_house.txt
 at 0.1  camera -245 452 0.6 0.8 60            # the window follows the camera to the suburbs
 at 3    bselect -252.5 453
@@ -7,14 +8,21 @@ at 3    expect building supported == 1
 at 3    expect building positions == 7       # 14e: the house's real windows (facade art), first floor
 at 3    expect building roofpos == 0          # pitched roof
 at 3    buy rifle -239 452
-at 27   expect landed == 5
+at 3    buy engineer -244 466                 # R18 #14 (owner s04): a second squad, engineers (3)
+at 27   expect landed == 8
 at 27   bdoor 1
 at 42   expect building capture == 2
 at 42   brole garrison
+at 43   expect building capacity == 2        # R18 #14: 2 squads (small building: 9.3 x 9 m x 2 floors), not 7 soldiers
 at 43   bgarrison 1
+at 44   bgarrison 2                           # the engineers enter whole: 2 free windows, the third waits inside
+at 50   buy rifle -239 452                    # squad 3
 at 65   log
-at 65   expect squad_posted 1 == 5            # capacity 7: the whole squad is posted
-at 65   expect building garrison == 5
+at 65   expect squad_posted 1 == 5            # 7 windows: the whole rifle squad is posted
+at 65   expect squad_posted 2 + squad_inside 2 == 3   # the whole engineer squad is in (never split, nobody left outside)
+at 65   expect squad_inside 2 == 1
+at 65   expect building squads == 2
+at 65   expect building garrison == 8
 at 65   expect posted_min_y > 2.5             # first floor
 at 66   bbarricade doors planks
 at 67   expect building barricades == 1
@@ -22,6 +30,10 @@ at 67   spawn 40 -225 452 6
 at 67   spawn 30 -253 425 6
 at 70   camera -250 453 0.6 0.95 55
 at 72   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/house_garrison.png
+at 72.5 shot docs/review/r18-capture/house_garrison_squads.png
+at 75   bgarrison 3                           # refused: "Garrison full: 2/2 squads"
+at 77   expect squad_posted 3 + squad_inside 3 == 0
+at 77   expect building squads == 2
 at 110  log
 at 110  expect posted_rounds >= 8
 at 110  expect kills >= 8
