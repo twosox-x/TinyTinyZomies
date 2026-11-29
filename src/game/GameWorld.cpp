@@ -177,6 +177,18 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     installStructures(*this, app);                             // 14e: tower / generator / light / fuel jobs, car fuel, UI
     installVehicles(*this, app);                               // [VEHICLES HOOK] 14f
     // R20 HUD (src/game/UiR20.h): runners closing on a squad (B: game/Runners.h runnersClosing, harvested runner list)
+    ui_.giants.list = [this](const GameContext&, std::vector<UiGiant>& out) {   // giants (B) -> HUD (E)
+        std::vector<GiantHudRow> rows;
+        giantsHudList(giants_, rows);
+        for (const GiantHudRow& r : rows) {
+            if (!r.alive && !r.dying) continue;
+            UiGiant g;
+            g.id = (int)r.id; g.tier = std::clamp(r.tier, 1, 3); g.name = r.name;
+            g.height = giantSpec((GiantTier)g.tier).h; g.pos = {r.head.x, r.head.y - g.height, r.head.z};   // bar at pos + 1.06 height
+            g.hp = r.hp; g.hpMax = r.hpMax; g.sacs = r.sacs; g.sacsMax = r.sacsMax; g.dying = r.dying;
+            out.push_back(g);
+        }
+    };
     ui_.r20.runners.closing = [](const GameContext& c, UiRunnerAlert& o) { RunnerAlert a; if (!runnersClosing(c, a)) return false; o.count = a.count; o.nearest = a.nearest; o.distance = a.distance; return true; };
     ctx_.events = &events_;
     ctx_.animEvents = &animEvents_;
