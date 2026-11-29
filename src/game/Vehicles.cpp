@@ -943,6 +943,7 @@ void Vehicles::tick(GameContext& ctx) {
         if (fling && ctx.gas && v.mode == DriveMode::Fast && v.sim.speed > 3.f && v.pileT >= cfg.pileInterval) {
             const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f});
             const int n = ctx.gas->corpsesNear(front, cfg.pileRadius);
+            if (getenv("TTZ_VDBG")) SDL_Log("vehicles: pile probe t=%.2f at %.1f %.1f corpses %d (window %u, ready %d)", ctx.time, front.x, front.z, n, ctx.gas->stats().corpses, (int)ctx.gas->ready());
             if (n > 0) {
                 v.pileT = 0.f; ++stats_.pilePushes;
                 fling({front.x, v.pos.y + 0.1f, front.z}, cfg.pileRadius, cfg.pileStrength + 0.4f * v.sim.speed, 0.2f);
