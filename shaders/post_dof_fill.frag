@@ -14,7 +14,7 @@ void main() {
     vec4 b0 = texture(bgTex, vUv);
     vec4 f0 = texture(fgTex, vUv);
     float R = min(max(abs(b0.a), texture(tiles, vUv).r), d0.x);
-    float r = max(R / 6.0, 0.75);   // 3 rings -> half the ring spacing
+    float r = max(R / (2.0 * d2.z), 0.75);   // half the gather's ring spacing
     vec2 texel = vec2(d0.y, d0.z) * r;
     vec4 bg = vec4(b0.rgb, 1.0) * 2.0;
     vec4 fg = vec4(f0.rgb * f0.a, f0.a) * 2.0;   // premultiplied

@@ -63,6 +63,9 @@ struct AppOptions {
     float todHours = -1.f, todSpeed = 1.f, dayCycleMinutes = 0.f;   // 0 = TimeOfDaySettings defaults
     bool todPaused = false;
     bool noDof = false;            // --no-dof: miniature depth of field off (comparison shots)
+    float cityLod1 = 0.f;          // --city-lod1 M: CitySettings::lod1Dist (0: default)
+    int msaa = 0;                  // --msaa 1|2|4: scene MSAA (0: preset / default)
+    int dofQuality = -1;           // --dof-quality 0|1|2: RenderSettings::dofQuality (-1: default)
     int shadowMode = 1;            // --shadows 0 off | 1 key-light shadow map | 2 legacy moon height field
     std::string lab;               // --lab military: Military Asset Lab (src/lab/MilitaryLab.h)
     std::vector<std::string> labViews;   // --lab-views v1,v2,..: lab camera preset per --shots frame (headless review captures)

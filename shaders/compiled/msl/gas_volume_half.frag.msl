@@ -35,8 +35,8 @@ struct Frame
 
 struct GasVolumes
 {
-    float4 gLo[32];
-    float4 gHi[32];
+    float4 gLo[64];
+    float4 gHi[64];
     float4 gOrigin;
     uint4 gDim;
     float4 gStyle;
@@ -143,11 +143,14 @@ float gasAt(thread const float2& xz, constant GasVolumes& _938, const device Fie
     int2 i = int2(floor(g));
     float2 f = g - float2(i);
     f = (f * f) * (float2(3.0) - (f * 2.0));
+    float2 ext = float2(_938.gDim.xy) * _938.gOrigin.z;
+    float2 rel = xz - _938.gOrigin.xy;
+    float border = fast::min(fast::min(rel.x, rel.y), fast::min(ext.x - rel.x, ext.y - rel.y));
     int2 param = i;
     int2 param_1 = i + int2(1, 0);
     int2 param_2 = i + int2(0, 1);
     int2 param_3 = i + int2(1);
-    return mix(mix(gasCell(param, _938, _1012), gasCell(param_1, _938, _1012), f.x), mix(gasCell(param_2, _938, _1012), gasCell(param_3, _938, _1012), f.x), f.y);
+    return mix(mix(gasCell(param, _938, _1012), gasCell(param_1, _938, _1012), f.x), mix(gasCell(param_2, _938, _1012), gasCell(param_3, _938, _1012), f.x), f.y) * smoothstep(0.0, 24.0, border);
 }
 
 static inline __attribute__((always_inline))
@@ -178,16 +181,16 @@ float gasDensity(thread const float3& q, thread const float& ground, thread cons
     float3 param_4 = float3(q.x - (drift.x * 2.0), (q.y * 1.39999997615814208984375) - (t * 0.119999997317790985107421875), q.z - (drift.y * 2.0)) * 0.89999997615814208984375;
     float churn = gNoise(param_4);
     float d = ((edge * (0.449999988079071044921875 + (0.550000011920928955078125 * fast::min(lvl, 1.0)))) * (1.0 - smoothstep(0.449999988079071044921875, 1.0, hf))) * (0.449999988079071044921875 + (1.10000002384185791015625 * churn));
-    float _1237;
+    float _1273;
     if (d > 0.119999997317790985107421875)
     {
-        _1237 = d * (1.2000000476837158203125 + (0.4000000059604644775390625 * fast::min(lvl, 3.0)));
+        _1273 = d * (1.2000000476837158203125 + (0.4000000059604644775390625 * fast::min(lvl, 3.0)));
     }
     else
     {
-        _1237 = 0.0;
+        _1273 = 0.0;
     }
-    return _1237;
+    return _1273;
 }
 
 static inline __attribute__((always_inline))
@@ -391,25 +394,25 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
     }
     float dist = length(((lo + hi) * 0.5) - ro);
     float want = dist * _938.gStyle.z;
-    float _1352;
+    float _1388;
     if (_938.gStyle.z <= 0.0)
     {
-        _1352 = 0.25;
+        _1388 = 0.25;
     }
     else
     {
-        float _1358;
+        float _1394;
         if (want <= 0.25)
         {
-            _1358 = 0.25;
+            _1394 = 0.25;
         }
         else
         {
-            _1358 = (want <= 0.5) ? 0.5 : 1.0;
+            _1394 = (want <= 0.5) ? 0.5 : 1.0;
         }
-        _1352 = _1358;
+        _1388 = _1394;
     }
-    float v = _1352;
+    float v = _1388;
     if (_938.gHi[i].w > 0.0)
     {
         v = _938.gHi[i].w;
@@ -430,19 +433,19 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
     float3 Pfirst = float3(0.0);
     bool any_ = false;
     float night = _115.todP.x;
-    int _1455;
+    int _1491;
     float param_4;
     for (int k = 0; k < 128; k++)
     {
         if (tMax.x < tMax.y)
         {
-            _1455 = (tMax.x < tMax.z) ? 0 : 2;
+            _1491 = (tMax.x < tMax.z) ? 0 : 2;
         }
         else
         {
-            _1455 = (tMax.y < tMax.z) ? 1 : 2;
+            _1491 = (tMax.y < tMax.z) ? 1 : 2;
         }
-        int ax = _1455;
+        int ax = _1491;
         float tExit = fast::min(tMax[ax], t1);
         float3 q = (float3(cell) + float3(0.5)) * v;
         float2 param = q.xz;
@@ -454,9 +457,9 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
         float3 param_1 = q;
         float param_2 = fast::min(ground, _938.gLo[i].w + 0.699999988079071044921875);
         float param_3 = time;
-        float _1511 = gasDensity(param_1, param_2, param_3, param_4, _938, _1012);
+        float _1547 = gasDensity(param_1, param_2, param_3, param_4, _938, _1012);
         float hf = param_4;
-        float d = _1511;
+        float d = _1547;
         if (d > 0.0)
         {
             float seg = fast::max(tExit - tEnter, 0.0);
@@ -501,8 +504,8 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _115 [[buffer
     float a_1 = fast::min(alpha, _938.gStyle.w);
     float3 param_11 = col;
     float3 param_12 = Pfirst;
-    float3 _1679 = finish(param_11, param_12, _115);
-    out.outColor = float4(_1679 * a_1, a_1);
+    float3 _1715 = finish(param_11, param_12, _115);
+    out.outColor = float4(_1715 * a_1, a_1);
     return out;
 }
 

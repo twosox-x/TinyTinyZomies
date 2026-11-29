@@ -334,8 +334,9 @@ void Renderer::shutdown() {
     gpu_ = nullptr;
 }
 
-void Renderer::ensureTargets(uint32_t w, uint32_t h) {
-    if (w == targetW_ && h == targetH_ && resolved_) return;
+void Renderer::ensureTargets(uint32_t w, uint32_t h, uint32_t dofDiv) {
+    if (w == targetW_ && h == targetH_ && resolved_ && dofDiv == dofDiv_) return;
+    dofDiv_ = dofDiv;
     SDL_GPUDevice* d = gpu_->device();
     for (auto t : {colorMS_, depth_, resolved_, dofPre_, dofBgA_, dofFgA_, dofBgB_, dofFgB_, dofTile_, dofTileD_, final_})
         if (t) SDL_ReleaseGPUTexture(d, t);
@@ -351,8 +352,8 @@ void Renderer::ensureTargets(uint32_t w, uint32_t h) {
     resolved_ = SDL_CreateGPUTexture(d, &ci);
     final_ = SDL_CreateGPUTexture(d, &ci);
     ci.format = kDofFormat;
-    ci.width = std::max(1u, w / 2);
-    ci.height = std::max(1u, h / 2);
+    ci.width = std::max(1u, w / dofDiv);
+    ci.height = std::max(1u, h / dofDiv);
     for (SDL_GPUTexture** t : {&dofPre_, &dofBgA_, &dofFgA_, &dofBgB_, &dofFgB_}) *t = SDL_CreateGPUTexture(d, &ci);
     ci.width = (ci.width + kDofTile - 1) / kDofTile;
     ci.height = (ci.height + kDofTile - 1) / kDofTile;
@@ -670,7 +671,7 @@ void Renderer::removeExtension(int id) {
 void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_t w, uint32_t h, const Camera& cam,
                       const CrowdSim& sim, double time, const RenderSettings& rs, CharacterRenderer* chars, uint32_t outW,
                       uint32_t outH) {
-    ensureTargets(w, h);
+    ensureTargets(w, h, rs.dofQuality <= 0 ? 4u : 2u);
     ensureShadowMap((uint32_t)rs.shadowMapSize);
     const bool modular = chars && rs.characterModel == 1;
     if (modular && !skipCharacterPrepare_) prepareCharacters(cmd, w, h, cam, sim, time, rs, chars);
@@ -884,29 +885,12 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
     if (rs.drawFxVolumes && (!fxBlasts_.empty() || !fires_.empty() || !flames_.empty())) {
         // nearest first: with conservative depth the near-face pass rejects voxels behind closer ones early
         struct Vol { Vec4 a, b; float d; Vec4 c{}; };
-        Vol vols[kMaxFxVolumes];
-        uint32_t n = 0;
-        for (auto it = fxBlasts_.rbegin(); it != fxBlasts_.rend() && n < (uint32_t)kMaxFxVolumes; ++it, ++n)
-            vols[n] = {{it->x, it->y, it->z, it->age}, {it->scale, 0.f, it->seed, 1.f}, 0.f};
-        for (const FlameVolume& f : flames_) {   // 14d flamethrower streams / ground-fire pools (kind 2 / 3; c.zw = yaw, pitch)
-            if (n >= (uint32_t)kMaxFxVolumes) break;
-            vols[n++] = {{f.x, f.y, f.z, (float)time}, {f.length, (float)f.kind, (float)(f.seed % 997u), f.strength}, 0.f, {0.f, 0.f, f.yaw, f.pitch}};
-        }
-        for (const FireVolume& f : fires_) {
-            if (n >= (uint32_t)kMaxFxVolumes) break;
-            vols[n++] = {{f.x, f.y, f.z, (float)time}, {f.length, 1.f, (float)(f.seed % 997u), f.strength}, 0.f};
-        }
-        for (uint32_t k = 0; k < n; ++k) vols[k].d = (vols[k].a.x - e.x) * (vols[k].a.x - e.x) + (vols[k].a.z - e.z) * (vols[k].a.z - e.z);
-        std::stable_sort(vols, vols + n, [](const Vol& a, const Vol& b) { return a.d < b.d; });
-        int sx0 = (int)w, sy0 = (int)h, sx1 = 0, sy1 = 0;
-        float cover = 0.f;
-        for (uint32_t k = 0; k < n; ++k) {
-            fx.a[k] = vols[k].a;
-            fx.b[k] = vols[k].b;
-            // conservative world box (mirrors blastShape / wreckBox in fx_volume.glsl) -> screen coverage and scissor
-            const Vec4& A = vols[k].a;
-            const Vec4& B = vols[k].b;
-            float rx, y0 = A.y - 1.f, y1;
+        // conservative world box (mirrors blastShape / wreckBox / streamBox / poolBox in fx_volume.glsl): xz half size
+        // around the origin, y range
+        auto volBox = [](const Vol& v, float& rx, float& y0, float& y1) {
+            const Vec4& A = v.a;
+            const Vec4& B = v.b;
+            y0 = A.y - 1.f;
             if (B.y < 0.5f) {
                 const float sb = std::pow(B.x, 0.8f), ss = std::sqrt(B.x), t = A.w, R = 1.9f * sb;
                 const float r = R * (1.f + 0.22f * t), hc = 0.55f * R + 2.6f * ss * t / (1.f + 0.12f * t);
@@ -915,6 +899,48 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
             } else if (B.y < 1.5f) { rx = 0.6f * B.x + 4.5f; y1 = A.y + 14.f; }
             else if (B.y < 2.5f) { rx = B.x * 1.1f + 2.5f; y0 = A.y - 2.5f; y1 = A.y + 3.f; }   // stream: around the nozzle
             else { rx = 1.3f * B.x + 0.5f; y1 = A.y + 2.6f; }                                   // ground-fire carpet
+        };
+        // R18 owner (fire / explosions cut off a short way from the camera): every live volume is a candidate, the
+        // off-screen ones are dropped (corners against the side / far planes) and the kMaxFxVolumes nearest visible
+        // ones drawn, so the slots go to what is on screen; far volumes are small on screen and take the coarse LOD
+        // (voxel size by projected size + the coverage budget below), not the full cost
+        std::vector<Vol> cand;
+        cand.reserve(fxBlasts_.size() + flames_.size() + fires_.size());
+        for (auto it = fxBlasts_.rbegin(); it != fxBlasts_.rend(); ++it)
+            cand.push_back({{it->x, it->y, it->z, it->age}, {it->scale, 0.f, it->seed, 1.f}, 0.f});
+        for (const FlameVolume& f : flames_)   // 14d flamethrower streams / ground-fire pools (kind 2 / 3; c.zw = yaw, pitch)
+            cand.push_back({{f.x, f.y, f.z, (float)time}, {f.length, (float)f.kind, (float)(f.seed % 997u), f.strength}, 0.f,
+                            {0.f, 0.f, f.yaw, f.pitch}});
+        for (const FireVolume& f : fires_)
+            cand.push_back({{f.x, f.y, f.z, (float)time}, {f.length, 1.f, (float)(f.seed % 997u), f.strength}, 0.f});
+        cand.erase(std::remove_if(cand.begin(), cand.end(), [&](const Vol& v) {
+                       float rx, y0, y1;
+                       volBox(v, rx, y0, y1);
+                       int out[5] = {0, 0, 0, 0, 0};
+                       for (int c = 0; c < 8; ++c) {
+                           const float px = v.a.x + ((c & 1) ? rx : -rx), py = (c & 2) ? y1 : y0, pz = v.a.z + ((c & 4) ? rx : -rx);
+                           const float cx = vp(0, 0) * px + vp(0, 1) * py + vp(0, 2) * pz + vp(0, 3);
+                           const float cy = vp(1, 0) * px + vp(1, 1) * py + vp(1, 2) * pz + vp(1, 3);
+                           const float cz = vp(2, 0) * px + vp(2, 1) * py + vp(2, 2) * pz + vp(2, 3);
+                           const float cw = vp(3, 0) * px + vp(3, 1) * py + vp(3, 2) * pz + vp(3, 3);
+                           out[0] += cx < -cw; out[1] += cx > cw; out[2] += cy < -cw; out[3] += cy > cw; out[4] += cz > cw;
+                       }
+                       return out[0] == 8 || out[1] == 8 || out[2] == 8 || out[3] == 8 || out[4] == 8;
+                   }),
+                   cand.end());
+        for (Vol& v : cand) v.d = (v.a.x - e.x) * (v.a.x - e.x) + (v.a.z - e.z) * (v.a.z - e.z);
+        std::stable_sort(cand.begin(), cand.end(), [](const Vol& x, const Vol& y) { return x.d < y.d; });
+        const uint32_t n = (uint32_t)std::min<size_t>(cand.size(), (size_t)kMaxFxVolumes);
+        const Vol* vols = cand.data();
+        int sx0 = (int)w, sy0 = (int)h, sx1 = 0, sy1 = 0;
+        float cover = 0.f;
+        for (uint32_t k = 0; k < n; ++k) {
+            fx.a[k] = vols[k].a;
+            fx.b[k] = vols[k].b;
+            // conservative world box (mirrors blastShape / wreckBox in fx_volume.glsl) -> screen coverage and scissor
+            const Vec4& A = vols[k].a;
+            float rx, y0, y1;
+            volBox(vols[k], rx, y0, y1);
             float vx0 = 1e9f, vy0 = 1e9f, vx1 = -1e9f, vy1 = -1e9f;
             bool behind = false;
             for (int c = 0; c < 8; ++c) {
@@ -1124,10 +1150,14 @@ void Renderer::postProcess(SDL_GPUCommandBuffer* cmd, uint32_t w, uint32_t h, co
     // max CoC radius in half-res px (the scene alpha encodes CoC / max CoC); the tile dilation must reach that far
     const float maxCoc = std::clamp(dofMaxBlurEff_ * (float)h * 0.5f, 1.f, 48.f);   // zoom-adaptive (RenderSettings::dofAt)
     if (dof) {
-        const float dilate = std::ceil(maxCoc / (float)kDofTile);
+        // CoC stays in half-res px at every quality; quarter-res layers (dofQuality 0) cover 2 half px per texel, so
+        // their tiles span 2 x kDofTile half px (dilation in those tiles) and the prefilter averages 4 x 4 full-res px
+        const float q = dofDiv_ > 2 ? 2.f : 1.f;
+        const float dilate = std::ceil(maxCoc / ((float)kDofTile * q));
+        const float rings = rs.dofQuality >= 2 ? 3.f : 2.f;
         float u[12] = {maxCoc, 1.f / (float)hw, 1.f / (float)hh, rs.dofHighlightGain,
                        rs.dofHighlightThreshold, rs.dofHexAperture, (float)kDofTile, dilate,
-                       0.26f, 0, 0, 0};
+                       0.26f, 0.25f * q, rings, 0};
         SDL_GPUTextureSamplerBinding t0{resolved_, linear_};
         fullscreen(dofPre_, nullptr, pDofPre_, &t0, 1, u, sizeof(u));
         SDL_GPUTextureSamplerBinding t1{dofPre_, linear_};

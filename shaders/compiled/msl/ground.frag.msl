@@ -139,6 +139,71 @@ float3 heat(thread float& t)
 }
 
 static inline __attribute__((always_inline))
+float mapEdgeFade(thread const float3& P, constant Frame& _131)
+{
+    if (_131.mapP.z <= _131.mapP.x)
+    {
+        return 0.0;
+    }
+    float2 o = fast::max(_131.mapP.xy - P.xz, P.xz - _131.mapP.zw);
+    float d = length(fast::max(o, float2(0.0))) + fast::min(fast::max(o.x, o.y), 0.0);
+    return smoothstep(-120.0, 0.0, d);
+}
+
+static inline __attribute__((always_inline))
+float3 finish(thread float3& col, thread const float3& P, constant Frame& _131)
+{
+    float d = length(P - _131.camPos.xyz);
+    float f = (1.0 - exp((-_131.fogColor.w) * fast::max(d - _131.groundColor.w, 0.0))) * 0.699999988079071044921875;
+    float3 param = P;
+    col = mix(col, float3(0.0040000001899898052215576171875, 0.00449999980628490447998046875, 0.006000000052154064178466796875), float3(mapEdgeFade(param, _131)));
+    col = mix(col, _131.fogColor.xyz, float3(fast::clamp(f, 0.0, 1.0)));
+    float _1010;
+    if (_131.sunColor.w > 0.0)
+    {
+        _1010 = _131.sunColor.w;
+    }
+    else
+    {
+        _1010 = 1.0;
+    }
+    col *= _1010;
+    col /= (float3(1.0) + (col * 0.300000011920928955078125));
+    return powr(fast::clamp(col, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
+}
+
+static inline __attribute__((always_inline))
+float4 finishA(thread const float3& col, thread const float3& P, constant Frame& _131)
+{
+    float d = fast::max(length(P - _131.camPos.xyz), 0.001000000047497451305389404296875);
+    float r = (d - _131.sunDir.w) / d;
+    float rb = sign(r) * fast::max(abs(r) - _131.dofP.x, 0.0);
+    float coc = _131.skyColor.w * rb;
+    bool _1068 = _131.dofP.y > 0.0;
+    bool _1074;
+    if (_1068)
+    {
+        _1074 = _131.skyColor.w > 0.0;
+    }
+    else
+    {
+        _1074 = _1068;
+    }
+    if (_1074)
+    {
+        float4 cp = _131.viewProj * float4(P, 1.0);
+        float ny = abs(cp.y / fast::max(abs(cp.w), 9.9999997473787516355514526367188e-05));
+        float tilt = _131.dofP.y * smoothstep(_131.dofP.z, 1.0, ny);
+        coc = ((r >= 0.0) ? 1.0 : (-1.0)) * fast::max(abs(coc), tilt);
+    }
+    coc = fast::clamp(coc, -1.0, 1.0);
+    float3 param = col;
+    float3 param_1 = P;
+    float3 _1119 = finish(param, param_1, _131);
+    return float4(_1119, 0.5 + (0.5 * coc));
+}
+
+static inline __attribute__((always_inline))
 float decalAt(thread const int2& c, thread const uint& layer, constant Frame& _131, const device Decals& _1548)
 {
     int2 d = int2(_131.gridDim.xy) * int2(3);
@@ -571,71 +636,6 @@ float3 shadeV(thread const float3& albedo, thread const float3& N, thread const 
     return albedo * (((hemi + key) + pointLights(param_1, param_2, _131)) + lampLights(param_3, param_4, _131, _414));
 }
 
-static inline __attribute__((always_inline))
-float mapEdgeFade(thread const float3& P, constant Frame& _131)
-{
-    if (_131.mapP.z <= _131.mapP.x)
-    {
-        return 0.0;
-    }
-    float2 o = fast::max(_131.mapP.xy - P.xz, P.xz - _131.mapP.zw);
-    float d = length(fast::max(o, float2(0.0))) + fast::min(fast::max(o.x, o.y), 0.0);
-    return smoothstep(-120.0, 0.0, d);
-}
-
-static inline __attribute__((always_inline))
-float3 finish(thread float3& col, thread const float3& P, constant Frame& _131)
-{
-    float d = length(P - _131.camPos.xyz);
-    float f = (1.0 - exp((-_131.fogColor.w) * fast::max(d - _131.groundColor.w, 0.0))) * 0.699999988079071044921875;
-    float3 param = P;
-    col = mix(col, float3(0.0040000001899898052215576171875, 0.00449999980628490447998046875, 0.006000000052154064178466796875), float3(mapEdgeFade(param, _131)));
-    col = mix(col, _131.fogColor.xyz, float3(fast::clamp(f, 0.0, 1.0)));
-    float _1010;
-    if (_131.sunColor.w > 0.0)
-    {
-        _1010 = _131.sunColor.w;
-    }
-    else
-    {
-        _1010 = 1.0;
-    }
-    col *= _1010;
-    col /= (float3(1.0) + (col * 0.300000011920928955078125));
-    return powr(fast::clamp(col, float3(0.0), float3(1.0)), float3(0.4545454680919647216796875));
-}
-
-static inline __attribute__((always_inline))
-float4 finishA(thread const float3& col, thread const float3& P, constant Frame& _131)
-{
-    float d = fast::max(length(P - _131.camPos.xyz), 0.001000000047497451305389404296875);
-    float r = (d - _131.sunDir.w) / d;
-    float rb = sign(r) * fast::max(abs(r) - _131.dofP.x, 0.0);
-    float coc = _131.skyColor.w * rb;
-    bool _1068 = _131.dofP.y > 0.0;
-    bool _1074;
-    if (_1068)
-    {
-        _1074 = _131.skyColor.w > 0.0;
-    }
-    else
-    {
-        _1074 = _1068;
-    }
-    if (_1074)
-    {
-        float4 cp = _131.viewProj * float4(P, 1.0);
-        float ny = abs(cp.y / fast::max(abs(cp.w), 9.9999997473787516355514526367188e-05));
-        float tilt = _131.dofP.y * smoothstep(_131.dofP.z, 1.0, ny);
-        coc = ((r >= 0.0) ? 1.0 : (-1.0)) * fast::max(abs(coc), tilt);
-    }
-    coc = fast::clamp(coc, -1.0, 1.0);
-    float3 param = col;
-    float3 param_1 = P;
-    float3 _1119 = finish(param, param_1, _131);
-    return float4(_1119, 0.5 + (0.5 * coc));
-}
-
 fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer(0)]], const device StaticH& _1794 [[buffer(1)]], const device CorpseH& _1973 [[buffer(2)]], const device Density& _1960 [[buffer(3)]], const device NavDir& _2026 [[buffer(4)]], const device NavDist& _2109 [[buffer(5)]], const device Decals& _1548 [[buffer(6)]], const device ShadowH& _1172 [[buffer(7)]], const device LampGrid& _414 [[buffer(8)]], depth2d_array<float> shadowMap [[texture(0)]], sampler shadowMapSmplr [[sampler(0)]])
 {
     main0_out out = {};
@@ -888,18 +888,29 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer
         overlay = mix(overlay, float3(0.20000000298023223876953125, 1.0, 0.4000000059604644775390625), float3(ring));
         overlayA = fast::max(overlayA, ring);
     }
-    float2 param_9 = xz;
-    uint param_10 = 2u;
-    float scorch = decalBilinear(param_9, param_10, _131, _1548) / 255.0;
-    float2 param_11 = floor(xz * 6.0);
-    float sn = hash12(param_11);
+    if ((_131.gridDim.w & 64u) != 0u)
+    {
+        if (overlayA < 0.0199999995529651641845703125)
+        {
+            discard_fragment();
+        }
+        float3 param_9 = overlay * overlayA;
+        float3 param_10 = in.vWorld;
+        out.outColor = finishA(param_9, param_10, _131);
+        return out;
+    }
+    float2 param_11 = xz;
+    uint param_12 = 2u;
+    float scorch = decalBilinear(param_11, param_12, _131, _1548) / 255.0;
+    float2 param_13 = floor(xz * 6.0);
+    float sn = hash12(param_13);
     albedo *= (1.0 - (0.85000002384185791015625 * smoothstep(0.1500000059604644775390625, 0.60000002384185791015625, scorch + ((sn - 0.5) * 0.300000011920928955078125))));
-    float2 param_12 = xz;
-    uint param_13 = 0u;
-    float bloodAmt = decalBilinear(param_12, param_13, _131, _1548);
-    float2 param_14 = floor(xz * 8.0);
-    float2 param_15 = floor(xz * 3.0);
-    float bn = (hash12(param_14) * 0.5) + (hash12(param_15) * 0.5);
+    float2 param_14 = xz;
+    uint param_15 = 0u;
+    float bloodAmt = decalBilinear(param_14, param_15, _131, _1548);
+    float2 param_16 = floor(xz * 8.0);
+    float2 param_17 = floor(xz * 3.0);
+    float bn = (hash12(param_16) * 0.5) + (hash12(param_17) * 0.5);
     float bloodCov = smoothstep(0.449999988079071044921875, 0.60000002384185791015625, (bloodAmt / 160.0) + ((bn - 0.5) * 0.550000011920928955078125));
     if (bloodCov > 0.0)
     {
@@ -911,22 +922,22 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer
     int i_1 = 0;
     for (;;)
     {
-        bool _2317 = i_1 < 8;
-        bool _2324;
-        if (_2317)
+        bool _2338 = i_1 < 8;
+        bool _2345;
+        if (_2338)
         {
-            _2324 = (_131.gridDim.w & 64u) == 0u;
+            _2345 = (_131.gridDim.w & 64u) == 0u;
         }
         else
         {
-            _2324 = _2317;
+            _2345 = _2338;
         }
-        if (_2324)
+        if (_2345)
         {
             if (_131.blasts[i_1].w < 0.0)
             {
-                int _2359 = i_1;
-                i_1 = _2359 + 1;
+                int _2380 = i_1;
+                i_1 = _2380 + 1;
                 continue;
             }
             float r_1 = length(xz - _131.blasts[i_1].xz);
@@ -935,8 +946,8 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer
             {
                 emissive += (((float3(1.0, 0.699999988079071044921875, 0.300000011920928955078125) * smoothstep(3.0, 0.0, r_1)) * (1.0 - (age / 0.800000011920928955078125))) * 4.0);
             }
-            int _2359 = i_1;
-            i_1 = _2359 + 1;
+            int _2380 = i_1;
+            i_1 = _2380 + 1;
             continue;
         }
         else
@@ -946,14 +957,14 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer
     }
     albedo = powr(albedo, float3(2.2000000476837158203125)) * 2.0;
     float3 N = float3(0.0, 1.0, 0.0);
-    float3 param_16 = in.vWorld;
-    float3 param_17 = N;
-    float3 param_18 = albedo;
+    float3 param_18 = in.vWorld;
     float3 param_19 = N;
-    float3 param_20 = in.vWorld;
-    float param_21 = ao;
-    float param_22 = moonVisibility(param_16, param_17, _131, _1172, shadowMap, shadowMapSmplr);
-    float3 col = shadeV(param_18, param_19, param_20, param_21, param_22, _131, _414);
+    float3 param_20 = albedo;
+    float3 param_21 = N;
+    float3 param_22 = in.vWorld;
+    float param_23 = ao;
+    float param_24 = moonVisibility(param_18, param_19, _131, _1172, shadowMap, shadowMapSmplr);
+    float3 col = shadeV(param_20, param_21, param_22, param_23, param_24, _131, _414);
     float3 V = fast::normalize(_131.camPos.xyz - in.vWorld);
     for (uint i_2 = 0u; i_2 < _131.gridDim.z; i_2++)
     {
@@ -964,29 +975,29 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Frame& _131 [[buffer
     }
     if ((_131.gridDim.w & 64u) != 0u)
     {
-        bool _2456 = overlayA < 0.0199999995529651641845703125;
-        bool _2463;
-        if (_2456)
+        bool _2477 = overlayA < 0.0199999995529651641845703125;
+        bool _2484;
+        if (_2477)
         {
-            _2463 = dot(emissive, emissive) < 9.9999997473787516355514526367188e-05;
+            _2484 = dot(emissive, emissive) < 9.9999997473787516355514526367188e-05;
         }
         else
         {
-            _2463 = _2456;
+            _2484 = _2477;
         }
-        if (_2463)
+        if (_2484)
         {
             discard_fragment();
         }
-        float3 param_23 = (overlay * overlayA) + emissive;
-        float3 param_24 = in.vWorld;
-        out.outColor = finishA(param_23, param_24, _131);
+        float3 param_25 = (overlay * overlayA) + emissive;
+        float3 param_26 = in.vWorld;
+        out.outColor = finishA(param_25, param_26, _131);
         return out;
     }
     col = mix(col, overlay, float3(overlayA));
-    float3 param_25 = col + emissive;
-    float3 param_26 = in.vWorld;
-    out.outColor = finishA(param_25, param_26, _131);
+    float3 param_27 = col + emissive;
+    float3 param_28 = in.vWorld;
+    out.outColor = finishA(param_27, param_28, _131);
     return out;
 }
 

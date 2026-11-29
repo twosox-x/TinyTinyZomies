@@ -27,7 +27,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _41 [[buffer(0)
     float4 b0 = bgTex.sample(bgTexSmplr, in.vUv);
     float4 f0 = fgTex.sample(fgTexSmplr, in.vUv);
     float R = fast::min(fast::max(abs(b0.w), tiles.sample(tilesSmplr, in.vUv).x), _41.d0.x);
-    float r = fast::max(R / 6.0, 0.75);
+    float r = fast::max(R / (2.0 * _41.d2.z), 0.75);
     float2 texel = float2(_41.d0.y, _41.d0.z) * r;
     float4 bg = float4(b0.xyz, 1.0) * 2.0;
     float4 fg = float4(f0.xyz * f0.w, f0.w) * 2.0;
@@ -42,16 +42,16 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _41 [[buffer(0)
         fg += float4(f.xyz * f.w, f.w);
     }
     out.outBg = float4(bg.xyz / float3(bg.w), b0.w);
-    float3 _187;
+    float3 _190;
     if (fg.w > 9.9999997473787516355514526367188e-06)
     {
-        _187 = fg.xyz / float3(fg.w);
+        _190 = fg.xyz / float3(fg.w);
     }
     else
     {
-        _187 = f0.xyz;
+        _190 = f0.xyz;
     }
-    out.outFg = float4(_187, fg.w / 10.0);
+    out.outFg = float4(_190, fg.w / 10.0);
     return out;
 }
 

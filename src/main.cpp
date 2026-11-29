@@ -99,6 +99,9 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--tod-speed")) o.todSpeed = (float)std::atof(next());
         else if (!std::strcmp(a, "--tod-paused")) o.todPaused = true;
         else if (!std::strcmp(a, "--no-dof")) o.noDof = true;
+        else if (!std::strcmp(a, "--city-lod1")) o.cityLod1 = (float)std::atof(next());
+        else if (!std::strcmp(a, "--msaa")) o.msaa = std::atoi(next());
+        else if (!std::strcmp(a, "--dof-quality")) o.dofQuality = std::atoi(next());
         else if (!std::strcmp(a, "--shadows")) o.shadowMode = std::atoi(next());
         else if (!std::strcmp(a, "--day-cycle")) o.dayCycleMinutes = (float)std::atof(next());
         else if (!std::strcmp(a, "--map")) o.cityMap = !std::strcmp(next(), "city");

@@ -52,7 +52,7 @@ float flick(thread const float3& c)
 fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _33 [[buffer(0)]], texture2d<float> src [[texture(0)]], sampler srcSmplr [[sampler(0)]])
 {
     main0_out out = {};
-    float2 t = float2(_33.d0.y, _33.d0.z) * 0.25;
+    float2 t = float2(_33.d0.y, _33.d0.z) * _33.d2.y;
     float4 s0 = src.sample(srcSmplr, (in.vUv + float2(-t.x, -t.y)));
     float4 s1 = src.sample(srcSmplr, (in.vUv + float2(t.x, -t.y)));
     float4 s2 = src.sample(srcSmplr, (in.vUv + float2(-t.x, t.y)));
@@ -78,16 +78,16 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Dof& _33 [[buffer(0)
     w *= float4(flick(param_8), flick(param_9), flick(param_10), flick(param_11));
     float3 avg = ((((c0 * w.x) + (c1 * w.y)) + (c2 * w.z)) + (c3 * w.w)) / float3(dot(w, float4(1.0)));
     float cmin = fast::min(fast::min(cocs.x, cocs.y), fast::min(cocs.z, cocs.w));
-    float _276;
+    float _278;
     if (cmin < (-1.0))
     {
-        _276 = cmin;
+        _278 = cmin;
     }
     else
     {
-        _276 = dot(cocs, float4(0.25));
+        _278 = dot(cocs, float4(0.25));
     }
-    float coc = _276;
+    float coc = _278;
     out.outColor = float4(avg, coc);
     return out;
 }
