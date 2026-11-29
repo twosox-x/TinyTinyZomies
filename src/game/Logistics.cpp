@@ -54,7 +54,7 @@ bool slotUsable(const GameContext& ctx, const SupplyPoint& p, V3 s) {
     const bool cont = p.kind == SupplyKind::Container;
     const float cs = std::cos(p.yaw), sn = std::sin(p.yaw);
     const float dx0 = p.pos.x - s.x, dz0 = p.pos.z - s.z, len = std::sqrt(dx0 * dx0 + dz0 * dz0);
-    if (len < 1e-3f) return false;
+    if (len < 1e-3f) return true;   // on the point itself (a crate on a tiny roof: the crate is no obstacle)
     for (float t = 0.f; t <= len; t += 0.2f) {
         const float x = s.x + dx0 / len * t, z = s.z + dz0 / len * t, dx = x - p.pos.x, dz = z - p.pos.z;
         const bool body = cont ? std::fabs(dx * cs - dz * sn) <= 3.05f + kSlotMargin && std::fabs(dx * sn + dz * cs) <= 1.25f + kSlotMargin

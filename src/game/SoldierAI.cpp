@@ -1727,7 +1727,9 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
             const float d = dist2D(P.pos[r], P.pos[m.index]);
             if (d < bd) { bd = d; best = (int)m.index; }
         }
-        if (best < 0 || P.carry[r] <= 0) { P.runner[r] = 0; s.runner = {}; continue; }   // done (leftover stays with him)
+        // done (leftover stays with him). r19: a short grace as after a death, or dry mates all ran off on their own
+        // the same tick instead of the next runner going (b1_runner: 5 self trips at once)
+        if (best < 0 || P.carry[r] <= 0) { P.runner[r] = 0; s.runner = {}; s.runnerGrace = 1.f; continue; }
         P.deliverTo[r] = P.idOf((uint32_t)best);
         if (deck) { P.target[r].active = false; P.vel[r] = {}; P.setState(r, SoldierState::Collecting); continue; }   // a step away on the deck
         P.setState(r, SoldierState::Moving);

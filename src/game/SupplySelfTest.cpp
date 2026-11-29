@@ -239,7 +239,8 @@ int runSupplySelfTest(const BalanceConfig& cfgIn) {
         const int stock0 = kind == 0 ? cfgIn.logistics.containerStock[0] : cfgIn.logistics.crateStock[0];
         w.run(60.f);
         int now = 0;
-        for (const SoldierId& m : s->members) now += w.pool.mag[m.index] + w.pool.reserve[m.index];
+        // incl. an ammo runner's load not yet handed over (P.carry: conserved, r18 #11 sends runners for one low member)
+        for (const SoldierId& m : s->members) now += w.pool.mag[m.index] + w.pool.reserve[m.index] + w.pool.carry[m.index];
         const SupplyPoint* p = w.lg.get(spid);
         const int stock = p ? p->stock[0] : 0;
         const int gained = now - start, taken = stock0 - stock;
