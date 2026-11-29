@@ -32,8 +32,10 @@ faster than anything else pays. The rules below make territory and supply lines 
 - **Supply zone.** Ground within `economy.supplyZoneRadius` (100 m) of controlled territory, a garrison or a landed
   ammunition container. Crates do not count (consumables, not a base).
 - **Kill bounty.** A kill pays `killReward` x 1 / (1 + kills of the last 60 s / `killSoftCap`) (40): the first kills of
-  a minute pay in full, a mass kill much less, so kill income grows only with the log of the kill rate (190 kills / min
-  ~ 210 $ / min, 1000 kills / min ~ 390 $ / min). Outside the supply zone a kill pays `remoteKillFactor` (25 %) of that.
+  a minute pay in full, a mass kill much less. At a steady R kills / min a kill pays 1 / (1 + R / 40), so kill income
+  is R x 3 / (1 + R / 40) $ / min, approaching 3 x 40 = 120 $ / min (190 kills / min ~ 99, 1000 kills / min ~ 115)
+  instead of growing without bound (old: 570 and 3000). Outside the supply zone a kill pays `remoteKillFactor` (25 %)
+  of that (at most ~30 $ / min). Holding even a small walled block (0.16 ha: 640 $ / min) out-earns any kill rate.
 - **Real ammunition.** Soldiers and ammo runners fetch only from supplies within `resupplySearchRadius` (80 m). A squad
   far from its containers, crates and garrisons runs dry and must be ordered back or supplied (airdrop, container).
 - **Upkeep.** Every deployed squad costs `squads.*.upkeepPerMin` (rifle 30, MG 45, sniper 15, flamethrower 35,

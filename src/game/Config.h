@@ -48,8 +48,8 @@ struct EconomyConfig {
     std::array<double, 3> killReward = {5, 0, 0};   // per KillCause (Soldier, Explosion, Other)
     int containerPrice = 1500, airdropPrice = 400;
     // GAME_DESIGN 2a "pay for holding ground, not for farming" (every value UNAPPROVED):
-    // bounty x 1 / (1 + kills of the last 60 s / killSoftCap) (diminishing returns, smooth: income grows only with the
-    // log of the kill rate) x 1 inside the supply zone (within supplyZoneRadius m of controlled territory, a garrison
+    // bounty x 1 / (1 + kills of the last 60 s / killSoftCap) (diminishing returns, smooth: at a steady kill rate the
+    // kill income approaches killReward x killSoftCap per minute) x 1 inside the supply zone (within supplyZoneRadius m of controlled territory, a garrison
     // or a landed container), x remoteKillFactor outside it.
     double killSoftCap = 40;          // kills per minute at which a bounty is worth half
     double remoteKillFactor = 0.25;   // bounty share paid for kills far from supply
