@@ -26,6 +26,7 @@ at 68   expect vehicle 1 aboard == 1                  # the gunner stays on the 
 at 95   expect driver_repairs >= 1
 at 95   expect vehicle 1 hp == 800
 at 95   expect vehicle 1 aboard == 2                  # back in
+at 95.5 soak grant 4000                              # TEST HOOK: funding for a second one
 at 96   gunhumvee -11 98 0                            # a second gun Humvee (squad 2 = its crew)
 at 122  expect vehicle 2 phase == 1
 at 122  unload 2                                      # its crew gets out: an empty gun Humvee
