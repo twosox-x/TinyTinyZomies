@@ -173,6 +173,7 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
 void Abilities::impact(Run& r, Bomb& b) {
     b.landed = true;
     ++stats_.landed;
+    SDL_Log("abilities: impact %s t=%.2f at (%.1f %.1f %.1f)", r.kind == AbilityKind::Bombard ? "HE" : "incendiary", w_->context().time, b.pos.x, b.pos.y, b.pos.z);
     GameContext& ctx = w_->context();
     r.lastImpact = ctx.time;
     const V3 p = b.pos;
@@ -227,7 +228,7 @@ void Abilities::tick() {
                 const V3 lat = vh - r.dir * va;
                 b.pos = rel + r.dir * (va * (1.f - std::exp(-K * a)) / K) + lat * a;
                 b.pos.y = yOf(r, b.zr) + kBayDropY - 0.5f * kG * a * a;
-                b.vel = r.dir * (va * std::exp(-K * a)) + lat;
+                b.vel = r.dir * (va * std::exp(-K * a)) + lat;   // (lat has no y)
                 b.vel.y = -kG * a;
             } else {
                 // horizontal drag along the run (exact), gravity
@@ -235,8 +236,9 @@ void Abilities::tick() {
                 const V3 lat = V3{b.vel.x, 0.f, b.vel.z} - r.dir * va;
                 b.pos = b.pos + r.dir * (va * (1.f - e) / K) + lat * dt;
                 b.pos.y += b.vel.y * dt - 0.5f * kG * dt * dt;
+                const float vy = b.vel.y - kG * dt;
                 b.vel = r.dir * (va * e) + lat;
-                b.vel.y -= kG * dt;
+                b.vel.y = vy;
             }
             const float g = heightAt(b.pos.x, b.pos.z);
             if (b.pos.y <= g) { b.pos.y = g; impact(r, b); }
@@ -468,7 +470,7 @@ void drawAbilities(MilitaryRenderer& mil, GameWorld& w, float) {
 // metrics: ability_ready K, ability_cooldown K, ability_price K, ability_runs, ability_active, ability_refused,
 //   bombs_dropped, bombs_landed, ability_kills, ability_gibs, ability_air_peak, ability_cars, ability_pools, ability_doors,
 //   ability_plan X Z HDG ok|heading|altitude|auto|maxtop|ground|blocker (heading in deg), car_state X Z (-1 none,
-//   0 intact 1 damaged 2 burning 3 wrecked: the car nearest within 4 m), corpses_near X Z R (gas readback)
+//   0 intact 1 damaged 2 burning 3 wrecked: the car nearest within 4 m, now or where it was parked), corpses_near X Z R (gas readback)
 namespace {
 float fa(const std::vector<std::string>& a, size_t i, float d = 0.f) { return i < a.size() ? (float)std::atof(a[i].c_str()) : d; }
 constexpr float kDeg = 3.14159265f / 180.f;
@@ -568,7 +570,7 @@ bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::st
         for (uint32_t i = 0; i < app->vehicles.count(); ++i) {
             const Vehicle& c = app->vehicles.vehicle(i);
             if (c.removed) continue;
-            const float d = std::hypot(c.p[0] - x, c.p[2] - z);
+            const float d = std::min(std::hypot(c.p[0] - x, c.p[2] - z), std::hypot(c.bp[0] - x, c.bp[2] - z));   // now, or where it was parked (thrown wrecks)
             if (d < best) { best = d; out = (double)c.state; }
         }
         return true;
