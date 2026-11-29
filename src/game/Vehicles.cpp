@@ -729,6 +729,9 @@ void Vehicles::tick(GameContext& ctx) {
             // owner R19 #10: turning round in tight spots. Target far behind the nose at low speed: a 3-point turn (reverse on
             // opposite lock until the nose points within ~60 deg of the route, then forward on full lock); a goal close
             // and nearly straight behind: just reverse to it.
+            if (v.driving && v.turnT <= 0.f && v.backT <= 0.f && toGoal < 6.f && v.pathI + 1 >= v.path.size() && std::fabs(err) > 1.9f) {
+                v.driving = false; v.path.clear(); ++stats_.arrived; in = {}; in.brake = 1.f;   // overshot by a few metres: park here
+            }
             if (v.turnT < 0.f) v.turnT = std::min(0.f, v.turnT + dt);   // cooldown after a blocked reverse leg (forward leg first)
             if (v.driving && v.reverseT <= 0.f && v.turnT == 0.f && v.backT <= 0.f && std::fabs(v.sim.speed) < 1.5f && std::fabs(err) > 1.9f) {
                 if (toGoal < 12.f && std::fabs(err) > 2.6f) { v.backT = 5.f; ++stats_.backups; }
