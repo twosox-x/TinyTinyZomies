@@ -489,9 +489,13 @@ void GameWorld::preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt)
     if (!app.paused) {
         accumulator_ += frameDt * app.simSpeed;
         int n = 0;
-        while (accumulator_ >= kTickDt && n < kMaxTicksPerFrame) { tick(app); accumulator_ -= kTickDt; ++n; }
+        while (accumulator_ >= kTickDt && n < kMaxTicksPerFrame) {
+            if (n == 0) fort_.flushNav(app, nav_);   // R18 #16: this frame's (and earlier tick-less frames') nav rows, one patch per tick
+            tick(app); accumulator_ -= kTickDt; ++n;
+        }
         if (accumulator_ > kTickDt) accumulator_ = 0.0;     // cannot keep up: drop game time like the sim does
-    }
+    } else fort_.flushNav(app, nav_);                          // paused: no tick to wait for
+
     horde_.preSim(cmd);
 }
 
