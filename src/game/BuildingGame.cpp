@@ -250,6 +250,16 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::Dummy(ImVec2(max * (w + gap), lh));
     };
     auto num = [&](const char* t, ImU32 col) { ImGui::PushStyleColor(ImGuiCol_Text, v4(col)); ImGui::TextUnformatted(t); ImGui::PopStyleColor(); };
+    // a dim row label in a fixed column (rows line up: "Squads 2/2 ●●", "Ammo 600 ▪▪▪▪", "Doors ▪▪▪  + $80")
+    auto lab = [&](const char* t, float colW = 44.f) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::PushFont(hudFont(), hs::fontPx(11.f, S));
+        const ImVec2 ts = ImGui::CalcTextSize(t);
+        wl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(p.x, p.y + (lh - ts.y) * 0.5f), hs::kDim, t);
+        ImGui::PopFont();
+        ImGui::Dummy(ImVec2(std::max(colW * S, ts.x + 4.f * S), lh));
+        ImGui::SameLine(0.f, 0.f);
+    };
     const double funds = ctx.economy ? ctx.economy->funding() : 1e18;
     // a token button (InvisibleButton + hs::token); `id` keeps the old button labels as IDs. Stays clickable when
     // greyed out: the request refuses with its own message (sound, notice), exactly as before.
@@ -366,21 +376,21 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         int manned = 0;
         for (const FiringPosition& f : B.firing) manned += f.occupant.valid() ? 1 : 0;
         std::snprintf(t, sizeof(t), "%d/%d", squadsIn, B.capacity);
-        ImGui::BeginGroup(); ic("troops", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
+        ImGui::BeginGroup(); ic("troops", hs::kDim); lab("Squads"); num(t, squadsIn >= B.capacity ? hs::kGold : hs::kBone); ImGui::EndGroup();
         tip("Squads inside (a squad always enters whole)");
         ImGui::SameLine(0.f, 6.f * S);
         dots(squadsIn, B.capacity, hs::kBone);
         std::snprintf(t, sizeof(t), "Squads: %d of %d · positions: %d of %d manned", squadsIn, B.capacity, manned, (int)B.firing.size());
         tip(t);
         std::snprintf(t, sizeof(t), "%d", bp.ammoStock(bp.selected));
-        ImGui::BeginGroup(); ic("ammo", hs::kDim); num(t, hs::kBone); ImGui::EndGroup();
+        ImGui::BeginGroup(); ic("ammo", hs::kDim); lab("Ammo"); num(t, hs::kBone); ImGui::EndGroup();
         tip("Ammo stock");
         ImGui::SameLine(0.f, 6.f * S);
         pips(std::min(bp.ammoStock(bp.selected), 4), 4, hs::kBone);
         tip("Ammo stock");
     } else if (B.role == BuildingRole::Hospital) {
         std::snprintf(t, sizeof(t), "%d/%d", squadsIn, B.capacity);
-        ImGui::BeginGroup(); ic("medic", hs::kOk); num(t, hs::kBone); ImGui::EndGroup();
+        ImGui::BeginGroup(); ic("medic", hs::kOk); lab("Squads"); num(t, squadsIn >= B.capacity ? hs::kGold : hs::kBone); ImGui::EndGroup();
         std::snprintf(t, sizeof(t), "Squads: %d of %d · %d patients · heals %.0f HP/s per patient", squadsIn, B.capacity, (int)B.patients.size(), bc.healRate);
         tip(t);
         ImGui::SameLine(0.f, 6.f * S);
@@ -414,6 +424,8 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::PushID(tr);
         ImGui::BeginGroup();
         ic(trIcon[tr], hs::kDim);
+        static const char* trShort[3] = {"Doors", "Windows", "Nests"};
+        lab(trShort[tr]);
         if (tr < 2) std::snprintf(t, sizeof(t), "%s: %s", trName[tr], lvNames[lv]);
         else std::snprintf(t, sizeof(t), "%s: %d of %d positions", trName[tr], nests, (int)B.firing.size());
         ImGui::EndGroup();

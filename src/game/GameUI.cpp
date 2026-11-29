@@ -591,6 +591,7 @@ void GameUI::drawSquadPins(AppState& app) {
         std::snprintf(num, sizeof(num), "%u", p.number);
         t.num = num;
         hs::token(dl, c, t, p.icon, S);
+        tokenRects_.insert(tokenRects_.end(), {c.x - d * 0.5f - 4.f * S, c.y - d * 0.5f - 4.f * S, c.x + d * 0.5f + 4.f * S, y});   // pin + stem
         // small status marks right of the token: ammo (amber low / red out), corpse gas (pulsing green)
         float sx = c.x + d * 0.5f + 7.f * S;
         auto pip = [&](ImU32 col) { dl->AddCircleFilled(ImVec2(sx, c.y - 4.f * S), 3.f * S, col, 10); dl->AddCircle(ImVec2(sx, c.y - 4.f * S), 3.f * S, kShadow, 10, 1.f); sx += 8.f * S; };

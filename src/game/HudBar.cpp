@@ -1950,6 +1950,7 @@ void GameUI::flushWorldLabels(AppState& app) {
     std::vector<std::pair<const WorldLabel*, R>> keep;
     for (size_t k = 0; k + 3 < hudRects_.size(); k += 4) placed.push_back({hudRects_[k], hudRects_[k + 1], hudRects_[k + 2], hudRects_[k + 3]});
     const size_t hudN = placed.size();
+    for (size_t k = 0; k + 3 < tokenRects_.size(); k += 4) placed.push_back({tokenRects_[k], tokenRects_[k + 1], tokenRects_[k + 2], tokenRects_[k + 3]});   // units: never covered
     auto overlaps = [&](const R& r, size_t from) {
         for (size_t k = from; k < placed.size(); ++k) {
             const R& q = placed[k];
@@ -1972,7 +1973,7 @@ void GameUI::flushWorldLabels(AppState& app) {
         if (overlaps(r, 0)) {
             bool ok = false;
             const float h = r.y1 - r.y0 + 2 * S;
-            for (float dy : {h, -h, 2 * h}) {
+            for (float dy : {-h, -2 * h, -3 * h, h}) {   // above the token stack first
                 R q{r.x0, r.y0 + dy, r.x1, r.y1 + dy};
                 if (!overlaps(q, 0)) { r = q; ok = true; break; }
             }
@@ -2004,6 +2005,7 @@ void GameUI::flushWorldLabels(AppState& app) {
     }
     labels_.clear();
     hudRects_.clear();
+    tokenRects_.clear();
 }
 
 // per-frame HUD setup (scale, font, animation step); called by GameUI::draw
