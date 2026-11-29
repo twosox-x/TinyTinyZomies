@@ -400,8 +400,8 @@ void CityRenderer::upload(SDL_GPUCopyPass* cp, TileCPU& t) {
         SDL_GPUTransferBuffer* tb = SDL_CreateGPUTransferBuffer(d, &tci);
         auto* p = (uint8_t*)SDL_MapGPUTransferBuffer(d, tb, false);
         uint8_t* q = p;
-        for (int l = 0; l < 3; ++l) { std::memcpy(q, t.lod[l].verts.data(), t.lod[l].verts.size() * sizeof(CityVertex)); q += t.lod[l].verts.size() * sizeof(CityVertex); }
-        for (int l = 0; l < 3; ++l) { std::memcpy(q, t.lod[l].idx.data(), t.lod[l].idx.size() * 4); q += t.lod[l].idx.size() * 4; }
+        for (int l = 0; l < 3; ++l) { if (!t.lod[l].verts.empty()) std::memcpy(q, t.lod[l].verts.data(), t.lod[l].verts.size() * sizeof(CityVertex)); q += t.lod[l].verts.size() * sizeof(CityVertex); }
+        for (int l = 0; l < 3; ++l) { if (!t.lod[l].idx.empty()) std::memcpy(q, t.lod[l].idx.data(), t.lod[l].idx.size() * 4); q += t.lod[l].idx.size() * 4; }
         SDL_UnmapGPUTransferBuffer(d, tb);
         SDL_GPUTransferBufferLocation src{tb, 0};
         SDL_GPUBufferRegion dst{g.vb, 0, vbBytes};
@@ -1048,7 +1048,7 @@ void CityRenderer::rebuildLampGrid(SDL_GPUCommandBuffer* cmd) {
         for (const CityInstance& v : g.instances)
             if (v.kind == 1 && (int)v.variant == asset_->lampProp) {
                 // sodium (warm orange) or LED (cool white) by a position hash; slight per-lamp intensity variation
-                uint32_t h = (uint32_t)((int32_t)std::floor(v.x * 2.f) * 73856093) ^ (uint32_t)((int32_t)std::floor(v.z * 2.f) * 19349663);
+                uint32_t h = ((uint32_t)(int32_t)std::floor(v.x * 2.f) * 73856093u) ^ ((uint32_t)(int32_t)std::floor(v.z * 2.f) * 19349663u);   // unsigned: same bits, no signed overflow
                 h = (h ^ (h >> 13)) * 1274126177u;
                 const float r = (float)(h & 0xffff) / 65535.f, r2 = (float)((h >> 16) & 0xff) / 255.f;
                 const bool led = r < settings.lampLedShare;
