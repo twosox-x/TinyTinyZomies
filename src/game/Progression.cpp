@@ -5,6 +5,7 @@
 #include "app/App.h"
 #include "game/GameContext.h"
 #include "game/HordeBridge.h"
+#include "game/Soldiers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,58 @@ int Progression::hordesFor(const ProgressionConfig& c, int nights) {
     return 1 + (int)std::floor((double)std::max(nights, 0) / std::max(c.nightsPerExtraHorde, 1.f));
 }
 
+float Progression::pressureRateFor(const ProgressionConfig& c, float soldiers) {
+    if (!c.pressureEnabled || soldiers <= 0.f || c.pressureMaxPerMin <= 0.f) return 0.f;
+    return c.pressureMaxPerMin * (1.f - std::exp(-soldiers * c.pressurePerSoldier / c.pressureMaxPerMin));
+}
+
+void Progression::pressure(AppState& app, GameContext& ctx, HordeBridge& horde, std::vector<Attractor>& attr) {
+    st_.pressureRate = 0; st_.pressureGroups = 0;
+    if (!enabled_ || !st_.started || !c_.pressureEnabled || !ctx.squads || !ctx.soldiers) return;
+    const SoldierPool& P = *ctx.soldiers;
+    const auto& squads = ctx.squads->squads;
+    if (pressureAcc_.size() < squads.size()) pressureAcc_.resize(squads.size(), 0.f);
+    const bool due = ctx.time - lastPressure_ >= c_.pressureInterval;
+    const SimParams& S = app.sim.params();
+    const float x0 = app.sim.originX(), z0 = app.sim.originZ(), W = S.gridW * S.cellSize, H = S.gridH * S.cellSize;
+    int room = std::min((int)(S.agentCapacity * 0.85f), c_.pressureMaxLive) - (int)app.sim.stats().live;
+    const float r2 = c_.pressureRadius * c_.pressureRadius;
+    for (size_t si = 0; si < squads.size(); ++si) {
+        const Squad& q = squads[si];
+        if (q.deploying) continue;
+        V3 c{};
+        int mine = 0;
+        for (const SoldierId& m : q.members)
+            if (P.valid(m) && P.alive(m.index)) { c = c + P.pos[m.index]; ++mine; }
+        if (!mine) continue;
+        c = c * (1.f / (float)mine);
+        if (!horde.simulated(c.x, c.z)) continue;
+        int n = 0;   // soldiers of every squad around this one's centre (the group)
+        for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
+            if (P.used[i] && P.alive(i) && (P.pos[i].x - c.x) * (P.pos[i].x - c.x) + (P.pos[i].z - c.z) * (P.pos[i].z - c.z) <= r2) ++n;
+        n = std::max(n, mine);
+        const float share = (float)mine / (float)n;   // the group's rate, split over its squads by their share
+        const float rate = pressureRateFor(c_, (float)n) * share;
+        st_.pressureRate += rate;
+        ++st_.pressureGroups;
+        pressureAcc_[si] += rate / 60.f * (float)ctx.dt;
+        const float reach = std::min(c_.pressureAttractMax, c_.pressureAttractBase + c_.pressureAttractPerSoldier * (float)n);
+        attr.push_back({c, 1.f, 3.f, reach});   // the group is a beacon: zombies within reach come
+        const int want = (int)pressureAcc_[si];
+        if (!due || want < 1 || room < want) continue;
+        rng_ = rng_ * 1664525u + 1013904223u;
+        const float a = (float)(rng_ >> 8) / 16777216.f * 6.2831853f;
+        const float px = std::clamp(c.x + std::cos(a) * c_.pressureSpawnDistance, x0 + 8.f, x0 + W - 8.f);
+        const float pz = std::clamp(c.z + std::sin(a) * c_.pressureSpawnDistance, z0 + 8.f, z0 + H - 8.f);
+        const float hs = std::clamp(std::sqrt((float)want) * 1.2f, 4.f, 20.f);
+        app.sim.requestSpawn(Rect{px - hs, pz - hs, px + hs, pz + hs}, (uint32_t)want);
+        pressureAcc_[si] -= (float)want;
+        room -= want;
+        st_.pressureSpawned += (uint64_t)want;
+    }
+    if (due) lastPressure_ = ctx.time;
+}
+
 void Progression::reset(const ProgressionConfig& c, bool enabled) {
     c_ = c;
     st_ = {};
@@ -33,6 +86,7 @@ void Progression::reset(const ProgressionConfig& c, bool enabled) {
     startTime_ = 0; lastMaterialize_ = -1e9; hotUpdated_ = -1e9; lastSirenSpawn_ = -1e9; sirenCheck_ = -1e9;
     spawnDist_ = c.spawnDistance;
     heat_.clear(); hordes_.clear(); pulls_.clear(); crowded_.clear();
+    pressureAcc_.clear(); lastPressure_ = -1e9;
 }
 
 void Progression::addHeat(float x, float z, float amount, double time) {
@@ -184,6 +238,7 @@ void Progression::tick(AppState& app, GameContext& ctx, const TickEvents& ev, Ho
     pulls_.erase(std::remove_if(pulls_.begin(), pulls_.end(), [t](const Pull& p) { return p.until < t; }), pulls_.end());
     for (const Pull& p : pulls_) attr.push_back({p.pos, 1.f, 6.f, p.reach});
     sirens(app, ctx, horde, attr);
+    pressure(app, ctx, horde, attr);
     horde.setDirectorAttractors(attr);
 }
 

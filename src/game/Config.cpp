@@ -59,7 +59,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         const json::Value& q = root["squads"][kSquad[c]];
         SquadDef& Q = squad[(size_t)c];
         Q.cls = kSquadCls[c];
-        num(q, "size", Q.size); num(q, "price", Q.price); num(q, "formationSpacing", Q.formationSpacing);
+        num(q, "size", Q.size); num(q, "price", Q.price); num(q, "formationSpacing", Q.formationSpacing); num(q, "upkeepPerMin", Q.upkeepPerMin);
     }
     const json::Value& e = root["economy"];
     num(e, "startFunding", economy.startFunding); num(e, "baseIncomePerMin", economy.baseIncomePerMin);
@@ -67,6 +67,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     num(e["killReward"], "soldier", economy.killReward[0]); num(e["killReward"], "explosion", economy.killReward[1]);
     num(e["killReward"], "other", economy.killReward[2]);
     num(e, "containerPrice", economy.containerPrice); num(e, "airdropPrice", economy.airdropPrice);
+    num(e, "killSoftCap", economy.killSoftCap); num(e, "remoteKillFactor", economy.remoteKillFactor); num(e, "supplyZoneRadius", economy.supplyZoneRadius);
     const json::Value& l = root["logistics"];
     for (int a = 0; a < (int)kAmmoTypes; ++a) {
         num(l["containerStock"], kAmmo[a], logistics.containerStock[(size_t)a]);
@@ -86,6 +87,11 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         num(g, "nightSpeedMul", P.nightSpeedMul); num(g, "nightAwarenessMul", P.nightAwarenessMul); num(g, "nightDamageMul", P.nightDamageMul);
         num(g, "sirenFraction", P.sirenFraction); num(g, "sirenCrowd", P.sirenCrowd); num(g, "sirenMaxCrowds", P.sirenMaxCrowds);
         num(g, "sirenRange", P.sirenRange); num(g, "sirenInterval", P.sirenInterval); num(g, "sirenAwareness", P.sirenAwareness);
+        if (g.has("pressureEnabled")) P.pressureEnabled = g["pressureEnabled"].n(1.0) != 0.0;
+        num(g, "pressureRadius", P.pressureRadius); num(g, "pressurePerSoldier", P.pressurePerSoldier); num(g, "pressureMaxPerMin", P.pressureMaxPerMin);
+        num(g, "pressureInterval", P.pressureInterval); num(g, "pressureSpawnDistance", P.pressureSpawnDistance);
+        num(g, "pressureAttractBase", P.pressureAttractBase); num(g, "pressureAttractPerSoldier", P.pressureAttractPerSoldier);
+        num(g, "pressureAttractMax", P.pressureAttractMax); num(g, "pressureMaxLive", P.pressureMaxLive);
     }
     const json::Value& t = root["threat"];
     num(t, "attackReach", threat.attackReach); num(t, "damagePerSecond", threat.damagePerSecond);

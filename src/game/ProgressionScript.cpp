@@ -112,6 +112,13 @@ bool progressionMetric(GameWorld& w, const std::string& m, const std::vector<std
     else if (m == "siren_crowds") out = S.sirenCrowds;
     else if (m == "siren_attractors") out = S.sirenAttractors;
     else if (m == "siren_spawned") out = (double)S.sirenSpawned;
+    else if (m == "prog_pressure_spawned") out = (double)S.pressureSpawned;   // GAME_DESIGN 2a deployment pressure
+    else if (m == "prog_pressure_rate") out = S.pressureRate;                 // zombies / min drawn by all groups now
+    else if (m == "prog_pressure_groups") out = S.pressureGroups;
+    else if (m == "prog_pressure_at") {                                       // prog_pressure_at N: rate for n soldiers
+        if (k >= a.size()) { err = "prog_pressure_at N"; return true; }
+        out = Progression::pressureRateFor(C, (float)std::atof(a[k++].c_str()));
+    }
     else if (m == "siren_capable") { out = 0; if (app) for (uint32_t i = 0; i < app->vehicles.count(); ++i) out += app->vehicles.sirenCapable(i) ? 1 : 0; }
     else if (m == "siren_lights") {
         out = 0;
@@ -122,6 +129,16 @@ bool progressionMetric(GameWorld& w, const std::string& m, const std::vector<std
     else if (m == "eco_kills") out = ib.killsPerMin;
     else if (m == "eco_total") out = ib.totalPerMin;
     else if (m == "eco_kills_min") out = (double)ib.killsLastMinute;
+    else if (m == "eco_upkeep") out = ib.upkeepPerMin;                 // GAME_DESIGN 2a: squad upkeep $ / min (a cost)
+    else if (m == "eco_bounty") out = ib.bountyFactor;                 // share of the bounty the next in-zone kill pays
+    else if (m == "eco_anchors") out = (double)w.economy().supplyAnchors();
+    else if (m == "eco_upkeep_total") out = -w.economy().totalByKind(LedgerKind::Upkeep);
+    else if (m == "eco_in_zone") {                                     // eco_in_zone X Z: 1 inside the supply zone
+        if (k + 1 >= a.size()) { err = "eco_in_zone X Z"; return true; }
+        const float x = (float)std::atof(a[k].c_str()), z = (float)std::atof(a[k + 1].c_str());
+        k += 2;
+        out = w.economy().inSupplyZone(x, z) ? 1 : 0;
+    }
     else { err = "unknown metric " + m; return true; }
     return true;
 }

@@ -1,0 +1,28 @@
+# GAME_DESIGN 2a (owner R18): an MG squad farming kills deep in the city, ~140 m from the only container (outside the
+# 80 m resupply radius and the 100 m supply zone): kills pay the remote, diminishing bounty and the squad runs dry.
+# Measured (r18, UNAPPROVED values): 525 kills by t=115 paid 81 $ (old rule: 1575 $); ammo 1200 -> 0, nothing fetched.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_economy_farm.txt
+at 0.1  container -29 117 1.57
+at 0.2  buy mg 110 117
+at 25 spawn 80 140 140 8
+at 35 spawn 80 140 140 8
+at 45 spawn 80 140 140 8
+at 55 spawn 80 140 140 8
+at 65 spawn 80 140 140 8
+at 75 spawn 80 140 140 8
+at 85 spawn 80 140 140 8
+at 95 spawn 80 140 140 8
+at 105 spawn 80 140 140 8
+at 115 spawn 80 140 140 8
+at 55   log
+at 55   expect eco_in_zone 110 117 == 0
+at 55   expect eco_upkeep == 45
+at 55   expect eco_total == eco_base + eco_territory + eco_kills - eco_upkeep
+at 85   log
+at 115  log
+at 115  expect delivered == 0                 # the container is out of reach: nobody fetches
+at 115  expect squad 1 ammo < 100              # ... so the squad runs (nearly) dry
+at 115  expect reward_total < kills            # < 1 $ per kill on average (full bounty 3 $)
+at 115  expect funding_reward_matches_kills
+at 115  expect ledger_balanced
+at 116  end

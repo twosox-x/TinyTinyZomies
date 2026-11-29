@@ -1,0 +1,19 @@
+# GAME_DESIGN 2a (owner R18): the same MG squad and zombie stream next to held ground (walled compound) and a container:
+# kills pay the full (diminishing) bounty, territory pays, the squad can resupply.
+# Measured (r18, UNAPPROVED values) at t=55: 117 kills paid 165 $ (deep in the city: 149 kills paid 47 $).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b7_economy_hold.txt
+at 0.0  cheat build 1
+at 0.1  wall cheap -22 125 -6 125 -1 129 -6 133 -22 133 -22 125
+at 0.1  container -29 117 1.57
+at 0.2  buy mg -11 117
+at 25 spawn 80 25 140 8
+at 35 spawn 80 25 140 8
+at 45 spawn 80 25 140 8
+at 55   log
+at 55   expect eco_in_zone -11 117 == 1
+at 55   expect territory_total > 0
+at 55   expect reward_total > kills            # > 1 $ per kill on average
+at 55   expect eco_total == eco_base + eco_territory + eco_kills - eco_upkeep
+at 55   expect funding_reward_matches_kills
+at 55   expect ledger_balanced
+at 56   end
