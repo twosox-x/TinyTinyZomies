@@ -4309,7 +4309,7 @@ function placeProps(ctx) {
       const ring = L.filter(p => p.depth < 3.6), inner = L.filter(p => p.depth > 7);
       // big plazas: the plaza kit (towers/plazakit.js) lays out the interior; its light furniture comes back as props
       const lay = CityCore.plazaLayout ? CityCore.plazaLayout(net, F, R, c) : null;
-      if (lay) for (const q of lay.props) out.push({ type: q.type, x: q.x, y: hsM + lay.y, z: q.z, yaw: q.yaw, road: lay.road });
+      if (lay) for (const q of lay.props) out.push({ type: q.type, x: q.x, y: hsM + lay.y + (q.dy || 0), z: q.z, yaw: q.yaw, road: lay.road });
       ring.forEach((p) => {
         const k = Math.round((p.x - net.bounds.x0) / step) + Math.round((p.z - net.bounds.z0) / step);   // position-based: same from any box
         const r = net.roads[p.road], [px, pz] = pointAt(r, Math.max(0, Math.min(r.len, p.s)));
