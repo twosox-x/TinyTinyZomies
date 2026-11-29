@@ -15,6 +15,7 @@ struct ShotEvent {
     V3 origin, dir;                  // muzzle (world), unit direction after spread
     float maxDist = 0.f, damage = 0.f;
     bool headshot = false;           // rolled on the CPU (deterministic stream), applied on the GPU if the ray hits
+    bool turret = false;             // [VEHICLES HOOK] R20 gun Humvee round (its own sound: AudioCueKind::TurretShot)
 };
 
 // A zombie died. Read back from the GPU kill ring (HordeBridge); `seq` is strictly increasing over the whole session,
