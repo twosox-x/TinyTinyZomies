@@ -43,6 +43,10 @@ Ev cueEv(game::AudioCueKind k) {
         case K::VehicleStart: return Ev::VehicleStart;       case K::VehicleStop: return Ev::VehicleStop;
         case K::VehicleDoorOpen: return Ev::VehicleDoorOpen; case K::VehicleDoorClose: return Ev::VehicleDoorClose;
         case K::VehicleRam: return Ev::VehicleRam;           case K::VehicleRunOver: return Ev::VehicleRunOver;
+        case K::TurretShot: return Ev::ShotTurretMG;         case K::RunnerShriek: return Ev::RunnerShriek;   // R20
+        case K::RunnerFootfall: return Ev::RunnerFootfall;   case K::BomberFlyover: return Ev::BomberFlyover;
+        case K::BombWhistle: return Ev::BombWhistle;         case K::BombBlast: return Ev::BombBlast;
+        case K::IncendiaryBlast: return Ev::IncendiaryBlast; case K::FirePool: return Ev::FirePool;
     }
     return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }
@@ -96,7 +100,7 @@ void bridgeTick(const AppState& app, game::TickEvents& ev, const game::SoldierPo
         wasNear[i] = c.nearby > 0;
         if (c.attackers > 0 && ((attackTick + i) % 12u) == 0) emit(Ev::ZombieAttack, zp, std::min(1.5f, 0.7f + 0.1f * c.attackers));
     }
-    for (const game::AudioCue& c : ev.cues) { const Ev e = cueEv(c.kind); if (e != Ev::Count) emit(e, c.pos, c.intensity); }
+    for (const game::AudioCue& c : ev.cues) { const Ev e = cueEv(c.kind); if (e != Ev::Count) emit(e, c.pos, c.intensity, c.vel, c.seconds); }
     ev.cues.clear();
     // horde aggregate + GPU-side counters (roof-edge falls, reanimations) from the sim stats readback
     const SimStats& st = app.sim.stats();

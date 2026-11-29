@@ -1130,6 +1130,97 @@
     "assets/audio/sfx/structures/power_click_0.ogg",
     "assets/audio/sfx/structures/power_click_1.ogg"
    ]
+  },
+  "turret_mg": {
+   "title": "Turret heavy MG round",
+   "category": "Weapons",
+   "processing": "One round of the gun Humvee's M2-style heavy MG: full-power rifle shots (.30-06 / 7.62x54R) at tape x1.38 (heavier than the squad MG x1.5 and the rifle x1.7), chest boost, naval-gun thump (-7 dB re the shot, lowpassed) + low layer at original pitch (-9 dB re the shot), tail cut to 0.3 s so rounds at ~500 rpm stay distinct.",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/weapons/turret_mg_0.ogg",
+    "assets/audio/sfx/weapons/turret_mg_1.ogg",
+    "assets/audio/sfx/weapons/turret_mg_2.ogg",
+    "assets/audio/sfx/weapons/turret_mg_3.ogg"
+   ]
+  },
+  "runner_shriek": {
+   "title": "Runner shriek",
+   "category": "Zombies",
+   "processing": "R20 runner spotting a target: human evil screeches (nocturnalvanguard) / a ghoul shriek (darsycho), rubberband pitch x1.38 (shriller than the walker's x1.3 aggro), cut to ~0.85 s.",
+   "variations": 5,
+   "files": [
+    "assets/audio/sfx/zombies/runner_shriek_0.ogg",
+    "assets/audio/sfx/zombies/runner_shriek_1.ogg",
+    "assets/audio/sfx/zombies/runner_shriek_2.ogg",
+    "assets/audio/sfx/zombies/runner_shriek_3.ogg",
+    "assets/audio/sfx/zombies/runner_shriek_4.ogg"
+   ]
+  },
+  "runner_step": {
+   "title": "Runner bare-foot slap",
+   "category": "Zombies",
+   "processing": "One sprinting bare-foot footfall: wet towel slap on a floor (qubodup) + stone heel step (qubodup / Fantozzi), tape x1.7, hp 200, tiny room.",
+   "variations": 6,
+   "files": [
+    "assets/audio/sfx/zombies/runner_step_0.ogg",
+    "assets/audio/sfx/zombies/runner_step_1.ogg",
+    "assets/audio/sfx/zombies/runner_step_2.ogg",
+    "assets/audio/sfx/zombies/runner_step_3.ogg",
+    "assets/audio/sfx/zombies/runner_step_4.ogg",
+    "assets/audio/sfx/zombies/runner_step_5.ogg"
+   ]
+  },
+  "bomber_flyover": {
+   "title": "Bomber flyover",
+   "category": "Abilities",
+   "processing": "R20 flying-wing jet pass, 16 s: rocket-launch roar x1.15 (qubodup) + thruster whine x1.2 (ezduzziteh) + engine rumble (gmason) + low layer -6 dB at original pitch. Steady core with 2.5 s fade-in / 4 s fade-out: the engine moves the voice along the run (distance falloff, pan, lowpass) and applies the doppler shift.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/abilities/bomber_flyover_0.ogg",
+    "assets/audio/sfx/abilities/bomber_flyover_1.ogg"
+   ]
+  },
+  "bomb_whistle": {
+   "title": "Falling bomb whistle",
+   "category": "Abilities",
+   "processing": "R20 falling bomb, 1.6 s: a recorded steam whistle (bart, CC0) played back with a falling speed curve (varispeed x2.1 -> x1.15: the pitch drops about an octave as the bomb falls), air rush from a whoosh (pyranostudios) high-passed, swelling in as it nears. The glide is imposed by processing; the tone itself is the recording.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/abilities/bomb_whistle_0.ogg",
+    "assets/audio/sfx/abilities/bomb_whistle_1.ogg",
+    "assets/audio/sfx/abilities/bomb_whistle_2.ogg"
+   ]
+  },
+  "bomb_blast": {
+   "title": "HE bomb blast",
+   "category": "Explosions",
+   "processing": "R20 HE bomb: bigger than the car blast - crack + body at tape x1.3 (car x1.45), ship-hit body (thimras), muffled-explosion sub thump and a low layer at original pitch -4 dB (car -12, chain -3), 2.4 s tail, debris rain.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/explosions/bomb_blast_0.ogg",
+    "assets/audio/sfx/explosions/bomb_blast_1.ogg",
+    "assets/audio/sfx/explosions/bomb_blast_2.ogg"
+   ]
+  },
+  "incendiary_whoosh": {
+   "title": "Incendiary bomb",
+   "category": "Explosions",
+   "processing": "R20 incendiary impact: fireball whoosh (julien-matthey via diligentcircle) x1.2 + flare ignition + swish + a small pop (car-blast crack, low -12 dB) + the first second of fire roar.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/explosions/incendiary_whoosh_0.ogg",
+    "assets/audio/sfx/explosions/incendiary_whoosh_1.ogg",
+    "assets/audio/sfx/explosions/incendiary_whoosh_2.ogg"
+   ]
+  },
+  "fire_pool": {
+   "title": "Incendiary fire pool (loop)",
+   "category": "Abilities",
+   "processing": "R20 burning pool (3.4 m): fireplace fire x1.15 + crackling x1.25 + a low roar (rocket-launch roar lowpassed 500 Hz) - bigger and deeper than the flamer's burning_puddle.",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/abilities/fire_pool_0.ogg"
+   ]
   }
  },
  "sources": {
@@ -1173,6 +1264,18 @@
     ],
     "x/Prepared SFX Library/Walther PPQ/X_39P.wav": [
      "carbine_shot"
+    ],
+    "x/Prepared SFX Library/1917/B_24P.wav": [
+     "turret_mg"
+    ],
+    "x/Prepared SFX Library/Arisaka/E_25P.wav": [
+     "turret_mg"
+    ],
+    "x/Prepared SFX Library/Mosin Nagant/M_21P.wav": [
+     "turret_mg"
+    ],
+    "x/Prepared SFX Library/Tikka/W_29P.wav": [
+     "turret_mg"
     ]
    }
   },
@@ -1255,7 +1358,8 @@
     ],
     "x/Pirates/boatexplode.ogg": [
      "car_explosion",
-     "chain_explosion"
+     "chain_explosion",
+     "bomb_blast"
     ],
     "x/Ships/shipexplode.ogg": [
      "car_explosion",
@@ -1381,7 +1485,8 @@
     "x/cast iron clangs - Marker #1.wav": [
      "chain_explosion",
      "debris_rain",
-     "container_land"
+     "container_land",
+     "bomb_blast"
     ],
     "x/cast iron clangs - Marker #15.wav": [
      "zattack_metal"
@@ -1420,7 +1525,8 @@
      "container_land",
      "shovel",
      "gabion_place",
-     "gabion_done"
+     "gabion_done",
+     "bomb_blast"
     ],
     "x/leaves01.ogg": [
      "steps_grass"
@@ -1460,7 +1566,8 @@
      "chain_explosion",
      "debris_rain",
      "zattack_wood",
-     "container_land"
+     "container_land",
+     "bomb_blast"
     ],
     "x/wood_impact/impactwood13.mp3.flac": [
      "zattack_wood"
@@ -1495,7 +1602,8 @@
    "files": {
     "ignition.flac": [
      "flame_ignite",
-     "fire_whoosh"
+     "fire_whoosh",
+     "incendiary_whoosh"
     ]
    }
   },
@@ -1552,7 +1660,9 @@
      "flame_pilot",
      "corpse_fire",
      "burning_puddle",
-     "fire_whoosh"
+     "fire_whoosh",
+     "incendiary_whoosh",
+     "fire_pool"
     ]
    }
   },
@@ -1593,7 +1703,8 @@
    ],
    "files": {
     "fire-1.wav": [
-     "corpse_fire"
+     "corpse_fire",
+     "fire_pool"
     ]
    }
   },
@@ -1646,6 +1757,13 @@
     "explosion1_0.ogg": [
      "car_explosion",
      "chain_explosion"
+    ],
+    "explosion2.ogg": [
+     "bomb_blast",
+     "incendiary_whoosh"
+    ],
+    "explosions4.ogg": [
+     "incendiary_whoosh"
     ]
    }
   },
@@ -1678,7 +1796,9 @@
    "files": {
     "explosion.wav": [
      "car_explosion",
-     "chain_explosion"
+     "chain_explosion",
+     "bomb_blast",
+     "incendiary_whoosh"
     ]
    }
   },
@@ -1704,7 +1824,14 @@
    ],
    "files": {
     "ship_destroyed_short.ogg": [
-     "chain_explosion"
+     "chain_explosion",
+     "bomb_blast"
+    ],
+    "cannon_hit_1.ogg": [
+     "bomb_blast"
+    ],
+    "cannon_hit_ship_short.ogg": [
+     "bomb_blast"
     ]
    }
   },
@@ -1722,12 +1849,14 @@
     "x/metal_falling_01.ogg": [
      "chain_explosion",
      "debris_rain",
-     "container_land"
+     "container_land",
+     "bomb_blast"
     ],
     "x/wood_falling_02.ogg": [
      "chain_explosion",
      "debris_rain",
-     "container_land"
+     "container_land",
+     "bomb_blast"
     ],
     "x/wood_squeak_01.ogg": [
      "zombie_reanimate",
@@ -1822,6 +1951,15 @@
     ],
     "x/swishes/swish-9.wav": [
      "chute_deploy"
+    ],
+    "x/swishes/swish-12.wav": [
+     "incendiary_whoosh"
+    ],
+    "x/swishes/swish-4.wav": [
+     "incendiary_whoosh"
+    ],
+    "x/swishes/swish-8.wav": [
+     "incendiary_whoosh"
     ]
    }
   },
@@ -2184,32 +2322,38 @@
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneL1.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneL2.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneL3.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneR1.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneR2.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-StoneR3.flac": [
      "steps_asphalt_walk",
      "steps_asphalt_run",
-     "squad_march"
+     "squad_march",
+     "runner_step"
     ],
     "x/Fantozzi-footsteps/flac/Fantozzi-SandL2.flac": [
      "steps_grass"
@@ -2623,6 +2767,9 @@
    "files": {
     "NenadSimic%20-%20Muffled%20Distant%20Explosion.wav": [
      "container_land"
+    ],
+    "NenadSimic - Muffled Distant Explosion.wav": [
+     "bomb_blast"
     ]
    }
   },
@@ -3156,6 +3303,186 @@
     ],
     "x/Car_Door_Close.ogg": [
      "veh_door_close"
+    ]
+   }
+  },
+  "tiny-naval-battle-sounds-set": {
+   "pack": "Tiny Naval Battle Sounds Set",
+   "url": "https://opengameart.org/content/tiny-naval-battle-sounds-set",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/qubodup-NavalBattleSoundSet-cc0_0.7z"
+   ],
+   "files": {
+    "x/qubodup-NavalBattleSoundSet-cc0/GunShot.wav": [
+     "turret_mg"
+    ]
+   }
+  },
+  "evil-screech-1": {
+   "pack": "Evil Screech 1",
+   "url": "https://opengameart.org/content/evil-screech-1",
+   "author": "nocturnalvanguard",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/evil_screech_1.ogg"
+   ],
+   "files": {
+    "evil_screech_1.ogg": [
+     "runner_shriek"
+    ]
+   }
+  },
+  "hungry-ghoul": {
+   "pack": "Hungry ghoul",
+   "url": "https://opengameart.org/content/hungry-ghoul",
+   "author": "darsycho",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/hungry-ghoul_0.ogg"
+   ],
+   "files": {
+    "hungry-ghoul_0.ogg": [
+     "runner_shriek"
+    ]
+   }
+  },
+  "12-wet-towel-hittingfallingpunching-floor-sounds": {
+   "pack": "12 wet towel hitting/falling/punching floor sounds",
+   "url": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/wet_towel_on_floor.7z"
+   ],
+   "files": {
+    "x/wet_towel_on_floor/wet_towel_on_floor-01.flac": [
+     "runner_step"
+    ],
+    "x/wet_towel_on_floor/wet_towel_on_floor-03.flac": [
+     "runner_step"
+    ],
+    "x/wet_towel_on_floor/wet_towel_on_floor-05.flac": [
+     "runner_step"
+    ],
+    "x/wet_towel_on_floor/wet_towel_on_floor-07.flac": [
+     "runner_step"
+    ],
+    "x/wet_towel_on_floor/wet_towel_on_floor-09.flac": [
+     "runner_step"
+    ],
+    "x/wet_towel_on_floor/wet_towel_on_floor-11.flac": [
+     "runner_step"
+    ]
+   }
+  },
+  "rocket-launch": {
+   "pack": "Rocket launch",
+   "url": "https://opengameart.org/content/rocket-launch",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/launch.7z"
+   ],
+   "files": {
+    "x/launch/launch.wav": [
+     "bomber_flyover",
+     "fire_pool"
+    ]
+   }
+  },
+  "thruster": {
+   "pack": "Thruster",
+   "url": "https://opengameart.org/content/thruster",
+   "author": "ezduzziteh",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/space_ship_0.ogg"
+   ],
+   "files": {
+    "space_ship_0.ogg": [
+     "bomber_flyover"
+    ]
+   }
+  },
+  "underwater-or-space-engine-rumble": {
+   "pack": "underwater or space engine rumble",
+   "url": "https://opengameart.org/content/underwater-or-space-engine-rumble",
+   "author": "gmason",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/deep_rumble.mp3",
+    "https://opengameart.org/sites/default/files/deep_rumble.ogg",
+    "https://opengameart.org/sites/default/files/underwater_engine.mp3",
+    "https://opengameart.org/sites/default/files/underwater_or_space_engine_0.ogg"
+   ],
+   "files": {
+    "underwater_or_space_engine_0.ogg": [
+     "bomber_flyover"
+    ]
+   }
+  },
+  "steam-whistle": {
+   "pack": "Steam whistle",
+   "url": "https://opengameart.org/content/steam-whistle",
+   "author": "bart",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/steam_whistle.wav",
+    "https://opengameart.org/sites/default/files/steamwhistle_0.wav"
+   ],
+   "files": {
+    "steam_whistle.wav": [
+     "bomb_whistle"
+    ]
+   }
+  },
+  "air-whoosh": {
+   "pack": "Air whoosh",
+   "url": "https://opengameart.org/content/air-whoosh",
+   "author": "pyranostudios",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/whoosh2_0.wav"
+   ],
+   "files": {
+    "whoosh2_0.wav": [
+     "bomb_whistle"
+    ]
+   }
+  },
+  "fireball-1": {
+   "pack": "Fireball",
+   "url": "https://opengameart.org/content/fireball-1",
+   "author": "diligentcircle",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/105016__julien-matthey__jm-fx-fireball-01.wav"
+   ],
+   "files": {
+    "105016__julien-matthey__jm-fx-fireball-01.wav": [
+     "incendiary_whoosh"
     ]
    }
   }

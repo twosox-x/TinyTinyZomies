@@ -1,0 +1,55 @@
+# R20 sounds (sessionD/r20-sounds): fires every new R20 AudioCue through the TEST HOOK verb `cue` and logs what plays.
+# Run: TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_sounds.txt
+# Expected: one "audio-event <Ev> -> <sound>" line per cue, and at exit "audio: stats ... missing=0" with every R20 event
+# in the "audio: events" counters (ShotTurretMG RunnerShriek RunnerFootfall BomberFlyover BombWhistle BombBlast
+# IncendiaryBlast FirePool). Rate limits (turret 0.1 s, shriek 4 s, footfalls 0.06 s) show up as rateLimited; the gaps are
+# audio-clock time, so on a slow headless run (sim slower than real time) only the same-tick duplicates are certain to be
+# held back. Takes several minutes on lavapipe.
+at 0.1  camera -10 124 0.6 0.95 40
+at 1.00   cue TurretShot -6 124
+at 1.12   cue TurretShot -6 124
+at 1.24   cue TurretShot -6 124
+at 1.36   cue TurretShot -6 124
+at 1.48   cue TurretShot -6 124
+at 1.60   cue TurretShot -6 124
+at 1.72   cue TurretShot -6 124
+at 2.60   cue TurretShot -6 124
+at 2.72   cue TurretShot -6 124
+at 2.84   cue TurretShot -6 124
+at 2.96   cue TurretShot -6 124
+at 3.08   cue TurretShot -6 124
+at 3.20   cue TurretShot -6 124
+at 3.32   cue TurretShot -6 124
+at 3.44   cue TurretShot -6 124
+at 5.00   cue RunnerShriek -14 128
+at 5.00   cue RunnerShriek -12 126                     # same tick: held back by the 4 s spacing (rateLimited)
+at 5.00   cue RunnerShriek -900 900                    # out of earshot: dropped without using the 4 s (culledFar)
+at 6.00   cue RunnerShriek -15 130
+at 9.50   cue RunnerShriek -13 120
+at 6.20   cue RunnerFootfall -16 126
+at 6.20   cue RunnerFootfall -15 127                   # same tick: rate-limited (a pack never spams)
+at 6.20   cue RunnerFootfall -14 128
+at 6.33   cue RunnerFootfall -12 129
+at 6.47   cue RunnerFootfall -16 126
+at 6.60   cue RunnerFootfall -12 129
+at 6.74   cue RunnerFootfall -16 126
+at 6.87   cue RunnerFootfall -12 129
+at 7.01   cue RunnerFootfall -16 126
+at 7.14   cue RunnerFootfall -12 129
+at 7.28   cue RunnerFootfall -16 126
+at 7.41   cue RunnerFootfall -12 129
+at 7.55   cue RunnerFootfall -16 126
+at 7.68   cue RunnerFootfall -12 129
+at 11.00  cue BomberFlyover -10 -26 1 0 32
+at 14.40  cue BombWhistle -12 118
+at 16.00  cue BombBlast -12 118
+at 14.60  cue BombWhistle -10 124
+at 16.20  cue BombBlast -10 124
+at 14.80  cue BombWhistle -8 130
+at 16.40  cue BombBlast -8 130
+at 19.00  cue BombWhistle -14 132
+at 20.60  cue IncendiaryBlast -14 132
+at 20.60  cue FirePool -14 132 1 0 0 8
+at 21.40  cue IncendiaryBlast -6 134
+at 21.40  cue FirePool -6 134 0.8 0 0 6
+at 32.00  end

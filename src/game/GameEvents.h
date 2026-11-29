@@ -47,9 +47,18 @@ enum class AudioCueKind : uint8_t {
     AlertAttack, AlertBreach, AlertCasualty, AlertAmmo,
     GenStart, GenStop, GenOutOfFuel, StructureCollapse, TowerCreak, PlaneFlyover, ChuteDeploy, ContainerLand, Radio,
     ZombieAttackWood, ZombieAttackMetal, ZombieAttackSandbag, TowerClimb,
-    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver   // 14f
+    VehicleStart, VehicleStop, VehicleDoorOpen, VehicleDoorClose, VehicleRam, VehicleRunOver,  // 14f
+    // [SOUND HOOK] R20 (docs/AUDIO.md "R20 sounds"): D turret, B runners, C bombardment
+    TurretShot,        // D: one round of the gun Humvee's turret MG (pos = muzzle); fire every round, audio rate-limits
+    RunnerShriek,      // B: a runner first spots a target (pos = runner); audio keeps >= 4 s between audible shrieks
+    RunnerFootfall,    // B: one sprinting footfall (pos = runner); audio rate-limits, never one voice per runner
+    BomberFlyover,     // C: once per run (pos = bomber now, vel = bomber velocity m/s); audio moves it + doppler
+    BombWhistle,       // C: per bomb, 1.6 s before impact (pos = impact point); the clip ends at the impact
+    BombBlast,         // C: per HE bomb at impact (pos = impact point)
+    IncendiaryBlast,   // C: per incendiary bomb at impact (pos = impact point)
+    FirePool           // C: a fire pool starts (pos = centre, intensity = radius / 3.4 m, seconds = burn time, 0 = 15 s)
 };
-struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; };
+struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; V3 vel{}; float seconds = 0.f; };   // [SOUND HOOK] R20: vel / seconds
 
 struct TickEvents {
     std::vector<ShotEvent> shots;

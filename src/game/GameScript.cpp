@@ -449,6 +449,21 @@ bool GameScript::tick(GameWorld& world, double time) {
             const V3 p{f(a, 0), world.context().nav && world.context().nav->ready() ? world.context().nav->surface(f(a, 0), f(a, 1)) : 0.f, f(a, 1)};
             if (world.context().horde) world.context().horde->requestExplosion(p, f(a, 2, 1.f));
             world.combat().addBlast(p, f(a, 2, 1.f));
+        } else if (L.verb == "cue") {   // [SOUND HOOK] TEST HOOK (R20 sounds): cue KIND X Z [INTENSITY] [VX VZ] [SECONDS]
+            static const std::pair<const char*, AudioCueKind> kR20Cues[] = {   // pushes one AudioCue (BomberFlyover: 22 m up)
+                {"TurretShot", AudioCueKind::TurretShot}, {"RunnerShriek", AudioCueKind::RunnerShriek},
+                {"RunnerFootfall", AudioCueKind::RunnerFootfall}, {"BomberFlyover", AudioCueKind::BomberFlyover},
+                {"BombWhistle", AudioCueKind::BombWhistle}, {"BombBlast", AudioCueKind::BombBlast},
+                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool}};
+            const AudioCueKind* kind = nullptr;
+            for (const auto& [n, k] : kR20Cues) if (!a.empty() && a[0] == n) kind = &k;
+            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 cue kinds)"); continue; }
+            const float x = f(a, 1), z = f(a, 2);
+            float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
+            if (*kind == AudioCueKind::BomberFlyover) y += 22.f;
+            AudioCue c{*kind, {x, y, z}, f(a, 3, 1.f)};
+            c.vel = {f(a, 4), 0.f, f(a, 5)}; c.seconds = f(a, 6);
+            world.context().events->cues.push_back(c);
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }
