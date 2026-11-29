@@ -231,7 +231,6 @@ void Combat::tick(GameContext& ctx) {
                 runnerBiteDamage_ += (float)c.bites * cfg.runner.biteDamage;
                 runnerBites_ += c.bites;
                 if (runnerFirstBite_ < 0.0) runnerFirstBite_ = ctx.time;
-                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerBite, P.pos[i], std::min(1.f, (float)c.bites * 0.5f)});   // [SOUND HOOK]
             }
             P.health[i] -= dmg;
             damageTaken_ += dmg;

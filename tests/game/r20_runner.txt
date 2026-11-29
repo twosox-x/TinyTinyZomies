@@ -1,7 +1,7 @@
 # R20 runner zombies (docs/R20_APPROVED.md 2, balance.json "runner" UNAPPROVED): the GPU horde variant (common.glsl isRunner;
 # own meshes from tools/r20_lab/runner_model.js via tools/convert_characters.mjs, 4 skins, red eyes; R20 Lab clips
 # runner/sprint / attack / death / idle_twitch played by char_pose.comp), sprint 4.8 m/s, hearing x1.8, 1 in 40 spawns,
-# one bite per 1.0 s attack at 0.5 s, a shriek event (AudioCueKind::RunnerShriek) once per target acquisition.
+# one bite per 1.0 s attack at 0.5 s, AudioCueKind::RunnerShriek once per target acquisition, RunnerFootfall per sprint step.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_runner.txt
 # Phase A (hearing, walker speed): a runner and a walker 60 m (path cost ~80 m) from a 60 m noise (walker reach 60 m, runner 108 m);
 #   4 walkers 35 m from it pursue it (walker speed unchanged). Phase B (sprint, attack, bite, death, shriek, HUD query):
@@ -49,6 +49,7 @@ at 47   expect runner_samples >= 30
 at 47   expect runner_speed >= 4.4                 # sprint 4.8 m/s
 at 47   expect runner_speed <= 5.2
 at 47   rlog
+at 47   expect footfalls >= 20                    # RunnerFootfall: ~3.7 per s while sprinting
 at 54   rlog
 at 54   expect rbites >= 2
 at 54   expect rbite_delay >= 0.35                 # the bite lands at 0.5 s of the attack

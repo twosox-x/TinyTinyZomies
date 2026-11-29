@@ -17,7 +17,7 @@
 //   idle_twitch) rclip_unknown (samples with an out-of-range clip)
 //   navdist X Z (nav distance field value at the cell, sync read)
 //   rbites rbite_damage rbite_delay (first bite time - the first attack's start, s; -1 none) shrieks acquisitions
-//   shriek_max_per_acq shrieks_suppressed closing closing_count closing_dist (runnersClosing, the HUD query)
+//   shriek_max_per_acq shrieks_suppressed footfalls closing closing_count closing_dist (runnersClosing, the HUD query)
 #include "game/GameScript.h"
 
 #include "app/App.h"
@@ -245,6 +245,7 @@ bool runnerMetric(GameWorld& w, const std::string& m, const std::vector<std::str
     if (m == "shrieks") { out = (double)w.runners().shrieks(); return true; }
     if (m == "acquisitions") { out = (double)w.runners().acquisitions(); return true; }
     if (m == "shriek_max_per_acq") { out = (double)w.runners().maxShrieksPerAcquisition(); return true; }
+    if (m == "footfalls") { out = (double)w.runners().footfalls(); return true; }
     if (m == "shrieks_suppressed") { out = (double)w.runners().suppressed(); return true; }
     if (m == "closing" || m == "closing_count" || m == "closing_dist") {
         RunnerAlert al;

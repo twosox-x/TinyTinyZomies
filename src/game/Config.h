@@ -94,7 +94,6 @@ struct RunnerConfig {
     float hearingMul = 1.8f;         // x the walker's awareness reach
     float biteDamage = 12.f;         // hp per bite (one bite per 1.0 s attack, at 0.5 s; walkers: threat.damagePerSecond)
     float attackReach = 0.9f;        // m from the soldier capsule surface to the runner's body edge that starts an attack
-    float shriekCooldown = 8.f;      // s per runner between two shriek events (D also limits to 1 per 4 s nearby)
 };
 
 struct StaminaConfig {               // soldiers run by default when they can; stamina limits sprinting
