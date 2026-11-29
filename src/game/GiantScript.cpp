@@ -38,7 +38,7 @@ bool tierOf(const std::string& s, GiantTier& t) {
 }
 }
 
-bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
+bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (L.verb != "giant") return giantsWorldVerb(w, L, err) || giantsCombatVerb(w, L, err);
     GiantSystem& gs = w.giants();
     const std::vector<std::string>& a = L.args;
@@ -108,7 +108,7 @@ bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     return true;
 }
 
-bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) {
+bool giantsCoreMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) {
     GiantSystem& gs = w.giants();
     if (m == "giants") {
         if (k >= a.size()) { err = "giants count|alive|maxpen|repaths|pathfails|unsticks|navms"; return true; }

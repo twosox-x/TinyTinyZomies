@@ -46,6 +46,7 @@
 #include "game/FuelLogistics.h"
 #include "game/Structures.h"
 #include "game/Vehicles.h"   // [VEHICLES HOOK] 14f
+#include "game/Giants.h"     // [GIANT ASSETS]
 #include "game/GameEvents.h"
 #include "game/GameRender.h"
 #include "game/GameScript.h"

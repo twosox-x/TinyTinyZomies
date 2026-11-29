@@ -62,6 +62,11 @@ GiantSystem::~GiantSystem() = default;
 
 void GiantSystem::init(GameWorld& w, AppState& a, const std::string& balancePath) {
     world = &w; app = &a;
+    for (int k = 0; k < 3; ++k) {   // D's converted models are the source of truth for height / sac count
+        const GiantTier t = (GiantTier)(k + 1);
+        if (giantHeight(t) > 0.f) g_spec[k].h = giantHeight(t);
+        if (giantSacCount(t) > 0) g_spec[k].sacs = giantSacCount(t);
+    }
     loadGiantSpecs(balancePath);
     nav_->setCity(a.city.loaded() ? &a.city : nullptr);
 }
@@ -91,13 +96,18 @@ uint32_t GiantSystem::spawn(GiantTier tier, V3 pos, float yaw) {
     g.pos = pos; g.yaw = yaw;
     g.hp = g.hpMax = s.hp;
     g.goal = pos;
-    // placeholder sac layout (body-local, metres) until G3 / the converted model provides the real one: spread over the
-    // back / shoulders / flanks between 45 % and 90 % of the height
+    // sacs: body-local centres from the converted model at its idle pose (giantSocketWorld "sacK" of a giant at the origin
+    // facing +Z); a spread placeholder without assets
     g.sacs.resize((size_t)s.sacs);
+    GiantPose rest; rest.tier = tier; rest.pos = {0, 0, 0}; rest.yaw = 0.f; rest.clip = GiantClip::Idle; rest.t = 0.f;
     for (int k = 0; k < s.sacs; ++k) {
+        GiantSac& sc = g.sacs[(size_t)k];
+        sc.r = s.h * 0.035f;
+        const std::string nm = "sac" + std::to_string(k);
+        V3 p;
+        if (giantSocketWorld(rest, nm.c_str(), p)) { sc.local = p; continue; }
         const float a = 2.3999632f * k, hh = s.h * (0.45f + 0.45f * std::fmod(k * 0.618034f, 1.f));
-        g.sacs[(size_t)k].local = {std::sin(a) * s.footprint * 0.7f, hh, std::cos(a) * s.footprint * 0.6f};
-        g.sacs[(size_t)k].r = s.h * 0.035f;
+        sc.local = {std::sin(a) * s.footprint * 0.5f, hh, std::cos(a) * s.footprint * 0.4f};
     }
     giants_.push_back(std::move(g));
     ++stats_.spawned;
@@ -243,28 +253,47 @@ void GiantSystem::move(GiantEntity& g, float dt) {
             }
         }
     }
-    // walk cycle (footfalls): bipeds 2 strikes per cycle, the Behemoth 4 (LH LF RH RF)
-    const float stride = std::max(0.1f, s.speed * s.cycle);
-    const int strikes = g.tier == GiantTier::Behemoth ? 4 : 2;
+    // walk cycle: the baked walk clip (D: giantClipInfo) sets the cycle length, the ground speed at playback rate 1 and the
+    // footfall times (feet planted: clip time advances by distance / clip speed); Footfall events at the striking limb.
+    // Without assets: spec cycle, two (Behemoth four) strikes per cycle, feet placed from the footprint.
+    const GiantClipInfo* wi = giantClipInfo(g.tier, GiantClip::Walk);
+    const float len = wi && wi->length > 0.f ? wi->length : s.cycle;
+    const float clipV = wi && wi->speed > 0.f ? wi->speed : s.speed;   // m/s at rate 1
     const float ph0 = g.walkPhase;
-    g.walkPhase += moved2 / stride;
+    g.walkPhase += moved2 / std::max(0.05f, clipV * len);
     if (moved2 > 0.f) {
-        const int k0 = (int)std::floor(ph0 * strikes), k1 = (int)std::floor(g.walkPhase * strikes);
-        for (int k = k0 + 1; k <= k1; ++k) {
-            const int foot = k % strikes;
-            const float side = (foot % 2 ? 1.f : -1.f) * r * 0.45f, fwd = g.tier == GiantTier::Behemoth ? (foot < 2 ? -0.5f : 0.6f) * r : 0.f;
+        auto emit = [&](V3 p) {
             GiantFxEvent e;
             e.kind = GiantFxKind::Footfall; e.tier = g.tier; e.giant = g.id;
-            e.pos = {g.pos.x + std::cos(g.yaw) * side + fx * fwd, g.pos.y, g.pos.z - std::sin(g.yaw) * side + fz * fwd};
-            e.dir = {fx, 0.f, fz};
+            e.pos = p; e.dir = {fx, 0.f, fz};
             fx_.events.push_back(e);
+        };
+        if (wi && !wi->footfalls.empty()) {
+            for (size_t k = 0; k < wi->footfalls.size(); ++k) {
+                const float f = wi->footfalls[k] / len;   // 0..1
+                // crossed f (or f + 1) in (ph0, walkPhase]
+                if (!((ph0 < f && f <= g.walkPhase) || (ph0 < f + 1.f && f + 1.f <= g.walkPhase))) continue;
+                GiantPose pose; pose.tier = g.tier; pose.pos = g.pos; pose.yaw = g.yaw; pose.clip = GiantClip::Walk; pose.t = wi->footfalls[k];
+                V3 p = g.pos;
+                if (k < wi->footfallParts.size()) giantSocketWorld(pose, wi->footfallParts[k].c_str(), p);
+                p.y = g.pos.y;
+                emit(p);
+            }
+        } else {
+            const int strikes = g.tier == GiantTier::Behemoth ? 4 : 2;
+            const int k0 = (int)std::floor(ph0 * strikes), k1 = (int)std::floor(g.walkPhase * strikes);
+            for (int k = k0 + 1; k <= k1; ++k) {
+                const int foot = k % strikes;
+                const float side = (foot % 2 ? 1.f : -1.f) * r * 0.3f, fwd = g.tier == GiantTier::Behemoth ? (foot < 2 ? -0.4f : 0.4f) * r : 0.f;
+                emit({g.pos.x + std::cos(g.yaw) * side + fx * fwd, g.pos.y, g.pos.z - std::sin(g.yaw) * side + fz * fwd});
+            }
         }
     }
     g.walkPhase -= std::floor(g.walkPhase);
     if (moved2 > 1e-4f) {
         g.clip = GiantClip::Walk;
-        g.clipT = g.walkPhase * s.cycle;
-        g.clipSpeed = std::clamp(moved2 / dt / s.speed, 0.f, 1.5f);
+        g.clipT = g.walkPhase * len;
+        g.clipSpeed = std::clamp(moved2 / dt / clipV, 0.f, 2.f);
     } else {
         if (g.clip != GiantClip::Idle) { g.clip = GiantClip::Idle; g.clipT = 0.f; }
         g.clipT += dt; g.clipSpeed = 1.f;
@@ -292,7 +321,8 @@ void GiantSystem::separate(float dt) {
 }
 
 void GiantSystem::fillPoses() {
-    fx_.poses.clear();
+    // D's giantshow TEST HOOK poses (ids 0x7000..0x7fff) stay; ours are rebuilt
+    fx_.poses.erase(std::remove_if(fx_.poses.begin(), fx_.poses.end(), [](const GiantPose& p) { return p.id < 0x7000u || p.id >= 0x8000u; }), fx_.poses.end());
     for (const GiantEntity& g : giants_) {
         GiantPose p;
         p.id = g.id; p.tier = g.tier; p.pos = g.pos; p.yaw = g.yaw;

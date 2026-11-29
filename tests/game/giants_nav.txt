@@ -1,63 +1,70 @@
-# Giants G1 (GiantNav / GiantSystem steering): each tier walks a downtown route (Main Street east, then north up Division
-# Street) and a suburban route (Willow Bend Court, a 10 m lane the Colossus does not fit, then south down Briar Lane).
-# Checks: the footprint never enters a building / water cell (maxpen == 0 every tick), every giant arrives, never stuck
-# for 5 s, yaw rate bounded (60 / 40 / 30 deg/s by tier). Placeholder boxes (giant debugdraw) until D's drawGiants.
+# Giants G1 (GiantNav / GiantSystem steering): each tier walks a downtown route and a suburban route on the baked city.
+# Footprints = the bounding radius of the approved models (Hulk 3.0 m, Behemoth 5.8 m, Colossus 12.5 m, + 0.5 m margin), so
+# the Hulk takes the side streets, the Behemoth the wider streets and the Colossus only the avenues / plazas.
+#   downtown: 1 Hulk 3rd Street (-120, 92) -> Division Street (-14, 104); 2 Behemoth (-100, 92) -> (-14, 88);
+#             3 Colossus Main Street / Division plaza (-60, -28) -> Division Street (-17, 100)
+#   suburbs : 4 Hulk 16th Street (-240, 420) -> Briar Lane (-230, 505); 5 Behemoth Union Avenue (-240, 535) -> Lincoln
+#             Avenue (-168, 480); 6 Colossus Union Avenue (-265, 528) -> Lincoln Avenue (-175, 455)
+# Checks: the footprint never enters a building / water cell (maxpen == 0 over every tick), all arrive, never stuck 5 s,
+# yaw rate bounded (60 / 40 / 30 deg/s). Captures at 45 m and 110 m (D's converted models, drawGiants).
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_nav.txt
-at 0.0  camera -70 20 0.6 0.9 110
-at 0.1  giant debugdraw on
-# downtown: ids 1 Hulk, 2 Behemoth, 3 Colossus (one behind the other on Main Street, heading east)
-at 0.2  giant spawn hulk -88 15 75
-at 0.2  giant spawn behemoth -103 19 75
-at 0.2  giant spawn colossus -125 24 75
-at 0.3  giant goto 1 -24 62
-at 0.3  giant goto 2 -27 46
-at 0.3  giant goto 3 -31 30
-# suburbs: ids 4 Hulk, 5 Behemoth, 6 Colossus on Willow Bend Court, heading east to Briar Lane, then south
-at 0.2  giant spawn hulk -268 441 75
-at 0.2  giant spawn behemoth -284 444 75
-at 0.2  giant spawn colossus -300 447 75
-at 0.3  giant goto 4 -231 500
-at 0.3  giant goto 5 -233 484
-at 0.3  giant goto 6 -235 468
+at 0.0  camera -60 40 0.6 0.9 110
+at 0.2  giant spawn hulk -120 92 90
+at 0.2  giant spawn behemoth -100 92 90
+at 0.2  giant spawn colossus -60 -28 20
+at 0.2  giant spawn hulk -240 420 170
+at 0.2  giant spawn behemoth -240 535 90
+at 0.2  giant spawn colossus -265 528 90
+at 0.3  giant goto 1 -14 104
+at 0.3  giant goto 2 -14 88
+at 0.3  giant goto 3 -17 100
+at 0.3  giant goto 4 -230 505
+at 0.3  giant goto 5 -168 480
+at 0.3  giant goto 6 -175 455
 at 1.0  expect giants count == 6
+at 1.0  expect giants pathfails == 0
 at 1.0  giant log
-at 30   giant camera 1 0.6 0.75 45
-at 30.2 shot docs/review/giants/nav_downtown_45m.png
-at 31   giant camera 2 0.6 0.9 110
-at 31.2 shot docs/review/giants/nav_downtown_110m.png
-at 40   giant camera 4 0.6 0.75 45
-at 40.2 shot docs/review/giants/nav_suburb_45m.png
-at 41   giant camera 5 0.6 0.9 110
+at 25   giant camera 1 2.4 0.55 45
+at 25.2 shot docs/review/giants/nav_downtown_hulk_45m.png
+at 26   giant camera 3 2.4 0.75 110
+at 26.2 shot docs/review/giants/nav_downtown_110m.png
+at 40   giant camera 4 0.4 0.55 45
+at 40.2 shot docs/review/giants/nav_suburb_hulk_45m.png
+at 41   giant camera 6 2.0 0.75 110
 at 41.2 shot docs/review/giants/nav_suburb_110m.png
 at 60   giant log
 at 60   expect giants maxpen == 0
+at 90   giant camera 2 2.0 0.55 45
+at 90.2 shot docs/review/giants/nav_downtown_behemoth_45m.png
 at 120  giant log
 at 120  expect giants maxpen == 0
 at 120  expect giant 1 hasgoal == 0
-at 120  expect giant 1 dist -24 62 < 2
+at 120  expect giant 1 dist -14 104 < 2
 at 120  expect giant 4 hasgoal == 0
-at 120  expect giant 4 dist -231 500 < 2
-at 180  giant log
-at 180  expect giants maxpen == 0
-at 180  expect giants pathfails == 0
-at 180  expect giant 2 hasgoal == 0
-at 180  expect giant 2 dist -27 46 < 2.5
-at 180  expect giant 3 hasgoal == 0
-at 180  expect giant 3 dist -31 30 < 2.5
-at 180  expect giant 5 hasgoal == 0
-at 180  expect giant 5 dist -233 484 < 2.5
-at 180  expect giant 6 hasgoal == 0
-at 180  expect giant 6 dist -235 468 < 2.5
-at 180  expect giant 1 stuck < 5
-at 180  expect giant 2 stuck < 5
-at 180  expect giant 3 stuck < 5
-at 180  expect giant 4 stuck < 5
-at 180  expect giant 5 stuck < 5
-at 180  expect giant 6 stuck < 5
-at 180  expect giant 1 maxyawrate <= 60.5
-at 180  expect giant 4 maxyawrate <= 60.5
-at 180  expect giant 2 maxyawrate <= 40.5
-at 180  expect giant 5 maxyawrate <= 40.5
-at 180  expect giant 3 maxyawrate <= 30.5
-at 180  expect giant 6 maxyawrate <= 30.5
-at 180.5 end
+at 120  expect giant 4 dist -230 505 < 2
+at 150  giant camera 3 2.4 0.5 45
+at 150.2 shot docs/review/giants/nav_downtown_colossus_45m.png
+at 260  giant log
+at 260  expect giants maxpen == 0
+at 260  expect giants pathfails == 0
+at 260  expect giant 2 hasgoal == 0
+at 260  expect giant 2 dist -14 88 < 2.5
+at 260  expect giant 3 hasgoal == 0
+at 260  expect giant 3 dist -17 100 < 2.5
+at 260  expect giant 5 hasgoal == 0
+at 260  expect giant 5 dist -168 480 < 2.5
+at 260  expect giant 6 hasgoal == 0
+at 260  expect giant 6 dist -175 455 < 2.5
+at 260  expect giant 1 stuck < 5
+at 260  expect giant 2 stuck < 5
+at 260  expect giant 3 stuck < 5
+at 260  expect giant 4 stuck < 5
+at 260  expect giant 5 stuck < 5
+at 260  expect giant 6 stuck < 5
+at 260  expect giant 1 maxyawrate <= 60.5
+at 260  expect giant 4 maxyawrate <= 60.5
+at 260  expect giant 2 maxyawrate <= 40.5
+at 260  expect giant 5 maxyawrate <= 40.5
+at 260  expect giant 3 maxyawrate <= 30.5
+at 260  expect giant 6 maxyawrate <= 30.5
+at 260.5 end
