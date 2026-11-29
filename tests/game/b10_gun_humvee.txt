@@ -1,0 +1,43 @@
+# R20 gun Humvee (owner-approved preview, docs/R20_APPROVED.md 1; numbers UNAPPROVED): bought with its crew aboard
+# (engineer driver + MG gunner, one hybrid squad), the turret finds zombies, traverses and fires bursts (real Combat
+# hits: kills), also while driving; the engineer gets out to repair it; wrecked, the crew bails out and mans an empty
+# gun Humvee again. City seed1, the street at x -11. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_gun_humvee.txt
+at 0.1  gunhumvee -11 125 0
+at 0.3  expect vehicles == 1
+at 0.3  expect vehicle 1 kind == 1
+at 0.3  expect vehicle 1 aboard == 2                  # crew aboard from the start, no passengers
+at 0.3  expect vehicle 1 gunner == 1
+at 0.3  expect vehicle 1 driver == 1
+at 0.3  expect squads == 1                            # the crew squad (MG + engineer)
+at 24   expect vehicle 1 phase == 1
+at 26   spawn 10 -11 142 3                            # zombies up the street (~17 m)
+at 40   log
+at 40   expect turret_bursts >= 1
+at 40   expect turret_rounds >= 6
+at 40   expect turret_kills >= 1                      # real hits (credited to the gunner)
+at 41   spawn 16 -11 104 3                            # more behind it
+at 42   move 1 -11 112                                # the squad aboard drives (towards them, firing on the move)
+at 52   expect turret_kills >= 5
+at 52   expect vehicle 1 dist -11 112 < 9
+at 60   damagevehicle 1 450                           # TEST HOOK: 800 -> 350 hp (below 70 %)
+at 68   expect vehicle 1 repairing == 1               # the engineer is out at the front wheel
+at 68   expect vehicle 1 aboard == 1                  # the gunner stays on the turret
+at 95   expect driver_repairs >= 1
+at 95   expect vehicle 1 hp == 800
+at 95   expect vehicle 1 aboard == 2                  # back in
+at 96   gunhumvee -11 98 0                            # a second gun Humvee (squad 2 = its crew)
+at 122  expect vehicle 2 phase == 1
+at 122  unload 2                                      # its crew gets out: an empty gun Humvee
+at 130  expect vehicle 2 aboard == 0
+at 131  damagevehicle 1 100000                        # TEST HOOK: the first one is wrecked
+at 132  expect vehicle 1 phase == 2
+at 132  expect crew_bailouts == 2                     # both crew survive, next to the burning wreck
+at 132  expect squad 1 alive == 2
+at 133  board 1 -11 98                                # the hybrid squad mans the empty gun Humvee
+at 155  log
+at 155  expect vehicle 2 aboard == 2
+at 155  expect vehicle 2 gunner == 1
+at 155  expect vehicle 2 driver == 1
+at 155  expect gun_recrews >= 1
+at 157  end

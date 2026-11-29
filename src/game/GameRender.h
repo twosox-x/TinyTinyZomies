@@ -49,6 +49,9 @@ public:
     // B2 (walls, gates, rubble, containers with their cargo canopies, wall previews): drawn by Fortifications
     // through this hook between beginFrame and endFrame (frame dt).
     std::function<void(MilitaryRenderer&, float)> extraDraw;
+    // [VEHICLES HOOK] R20: a soldier inside a vehicle who is drawn anyway (the gun Humvee's gunner on the turret):
+    // true -> drawn at pos / yaw, his own weapon hidden (the turret MG fires)
+    std::function<bool(uint32_t soldier, float alpha, V3& pos, float& yaw)> insidePose;
     // Tracer cadence per SoldierClass (rifle, MG, sniper): every N-th round of a soldier draws a tracer (0: none).
     // The sniper's is a thin, faint streak (suppressed rifle).
     int tracerEvery[3] = {3, 1, 1};
