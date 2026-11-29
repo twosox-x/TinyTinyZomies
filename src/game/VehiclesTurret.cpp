@@ -10,8 +10,8 @@
 //                (negative = up, approved part limits). Fires only on target (within turretOnTarget rad), also while
 //                the Humvee drives.
 //   Fire       : turretRpm in bursts of burstMin..burstMax, burstPause between bursts; every round is a real Combat
-//                HitRequest (queued with the soldiers' rounds) credited to the gunner (kills / rewards), a ShotEvent
-//                (sound) and noise; recoil 4 cm (drawn).
+//                HitRequest (queued with the soldiers' rounds) credited to the gunner (kills / rewards), a TurretShot
+//                cue (R20 turret_mg sound), a ShotEvent (turret = true) and noise; recoil 4 cm (drawn).
 //   Driver     : parked, damaged below driverRepairBelow, no zombie within driverRepairSafe for 2 s: the engineer
 //                steps out by the front-left door, repairs at the front wheel (one engineer: VehicleConfig::repairTime
 //                engineer-seconds for the whole bar) and climbs back in when done or when zombies come close. The
@@ -127,8 +127,9 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         v.recoil = 0.04f;
         if (ctx.events) {
             ShotEvent s;
-            s.shooter = v.gunner; s.cls = SoldierClass::MachineGunner; s.origin = mp; s.dir = dir; s.maxDist = h.maxDist; s.damage = h.damage;
-            ctx.events->shots.push_back(s);   // sound (MG until the R20 turret sound), progression "first shot"
+            s.shooter = v.gunner; s.cls = SoldierClass::MachineGunner; s.origin = mp; s.dir = dir; s.maxDist = h.maxDist; s.damage = h.damage; s.turret = true;
+            ctx.events->shots.push_back(s);   // progression "first shot" (its sound: the TurretShot cue)
+            ctx.events->cues.push_back({AudioCueKind::TurretShot, mp, 1.f});
             NoiseEvent n; n.pos = mp; n.intensity = cfg.turretNoise; n.radius = cfg.turretNoiseRadius; n.duration = 2.f;
             ctx.events->noise.push_back(n);
         }
