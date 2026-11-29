@@ -452,6 +452,13 @@ bool GameScript::tick(GameWorld& world, double time) {
                 const std::string lab = ui.clickHoverEntry(*app, world.context(), q, p, (size_t)std::max(0, std::atoi(a[3].c_str())), &why);
                 std::printf("[script] hoverclick '%s'%s%s\n", lab.c_str(), why.empty() ? "" : " refused: ", why.c_str());
                 if (lab.empty()) bad("ui hoverclick: no hover menu entry there");
+            } else if (a[0] == "rotate" && a.size() >= 2) {   // ui rotate DEG: Q / E / wheel on a rotatable targeting (R18 #19)
+                if (!ui.rotateTarget(*app, world.context(), q, f(a, 1) * 3.14159265f / 180.f)) bad("ui rotate: no rotatable placement active");
+            } else if ((a[0] == "target" || a[0] == "place") && a.size() >= 3) {   // ui target X Z: the cursor there (preview);
+                V3 p{f(a, 1), 0, f(a, 2)};                                            // ui place X Z: a placement click there
+                if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
+                if (a[0] == "target") ui.forcePreview(ui.tool(), p);
+                else { ui.clearForcedFlag(); ui.placeAt(*app, world.context(), p, q); }
             } else bad("ui: unknown sub-verb");
         } else if (L.verb == "camera") {
             if (!app || a.size() < 2) { bad("camera X Z [YAW PITCH DIST]"); continue; }

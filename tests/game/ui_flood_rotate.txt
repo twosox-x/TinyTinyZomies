@@ -1,0 +1,34 @@
+# Owner R18 #19 / #20: floodlights rotate while placing (Q / E / wheel = `ui rotate`) and after placing (click the
+# floodlight -> "Aim floodlight": Q / E / wheel turn it live, LMB points it), with the light's ground wedge drawn in the
+# world; the light itself is a soft two-light beam along the facing (no more white-out). Night, time paused:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --time 23 --tod-paused --width 1920 --height 1080 \
+#       --game-script tests/game/ui_flood_rotate.txt
+# (exit code = failed expectations; captures under ../docs/review/r18-flood/)
+at 0.1  cheat build 1
+at 0.1  camera -9 129 0.6 0.9 40
+at 0.2  structure fuel -16 124
+at 0.2  structure generator -10 124
+at 0.4  structure light -14 131 200                    # a scripted one (yaw 200 deg) for comparison
+at 0.6  ui action struct.light                         # the Floodlight card: rotatable placement
+at 0.7  ui rotate 90                                   # E x 6
+at 0.7  ui target -4 128
+at 1.5  shot ../docs/review/r18-flood/place_preview.png   # the wedge under the cursor, facing +X (90 deg)
+at 1.6  ui place -4 128
+at 2.0  expect structures_alive light == 2
+at 2.0  expect light -4 128 yaw == 90
+at 2.0  expect light -14 131 yaw == 200
+at 2.5  expect lights_lit == 2                         # night: the generator runs
+at 3.0  shot ../docs/review/r18-flood/lit_night.png
+at 3.2  ui hoverclick -4 128 0                         # "Aim floodlight" (primary entry of the floodlight's card)
+at 3.3  ui rotate -45                                  # Q x 3: the light turns live
+at 3.3  ui target -2 134
+at 3.6  expect light -4 128 yaw == 45
+at 4.0  shot ../docs/review/r18-flood/aim_rotate.png      # the placed light's wedge while aiming
+at 4.2  ui place -10 135                               # LMB: point it at the click (atan2(-6, 7) = -40.6 deg)
+at 4.5  expect light -4 128 yaw == 319
+at 4.5  expect tool == 0
+at 5.0  camera -6 130 0.6 0.9 60
+at 6.0  shot ../docs/review/r18-flood/aimed_night.png
+at 6.2  camera 2 100 0.6 0.85 70                       # street lamps along the avenue: the lamp level at night
+at 7.5  shot ../docs/review/r18-flood/lamps_night.png
+at 8    end

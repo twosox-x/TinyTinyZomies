@@ -280,6 +280,14 @@ void GameUI::beginTargeting(const std::string& label, const std::string& hint, s
     tool_ = Tool::Target;
     forced_ = false;
     targetLabel_ = label; targetHint_ = hint; targetFn_ = std::move(fn);
+    targetRot_ = false; targetPreview_ = {}; targetOnRotate_ = {};
+}
+bool GameUI::rotateTarget(AppState& app, const GameContext& ctx, CommandQueue& out, float d) {
+    if (tool_ != Tool::Target || !targetRot_) return false;
+    constexpr float k2Pi = 6.2831853f;
+    targetYaw_ = std::fmod(std::fmod(targetYaw_ + d, k2Pi) + k2Pi, k2Pi);
+    if (targetOnRotate_) { const UiCtx u{app, ctx, *this, out}; targetOnRotate_(u, targetYaw_); }
+    return true;
 }
 void GameUI::notifyAt(const std::string& text, bool bad, double time, V3 pos) {
     notify(text, bad, time);

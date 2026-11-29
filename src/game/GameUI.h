@@ -80,6 +80,16 @@ public:
     UiCategory category() const { return tab_; }
     // A context action that needs a ground point: the next LMB on the ground calls fn (RMB / Esc cancel).
     void beginTargeting(const std::string& label, const std::string& hint, std::function<void(const UiCtx&, V3)> fn);
+    // owner R18 #19: a rotatable targeting (floodlights). Call right after beginTargeting: Q / E / wheel turn targetYaw()
+    // 15 deg (T 90); `preview` draws over the cursor ring every frame (cursor ground point, yaw); `onRotate` (optional)
+    // runs on every turn (aiming a placed floodlight: the light turns live).
+    using TargetPreview = std::function<void(const AppState&, V3 cursor, float yaw)>;
+    void setTargetRotation(float yaw, TargetPreview preview, std::function<void(const UiCtx&, float)> onRotate = {}) {
+        targetRot_ = true; targetYaw_ = yaw; targetPreview_ = std::move(preview); targetOnRotate_ = std::move(onRotate);
+    }
+    float targetYaw() const { return targetYaw_; }
+    bool rotateTarget(AppState& app, const GameContext& ctx, CommandQueue& out, float deltaRad);   // false: no rotatable target
+    void placeAt(AppState& app, const GameContext& ctx, V3 p, CommandQueue& out);   // a placement click at p (scripts too)
     const HudLayout& layout() const { return layout_; }
     // ---- World labels (decluttered): text over the 3D view is collected per frame and placed by priority; a label
     // that would overlap a higher-priority one tries a nudge, else is dropped; identical text close by is merged; labels
@@ -131,7 +141,6 @@ public:
 private:
     void selectAt(AppState& app, const GameContext& ctx, float x, float y, bool additive, CommandQueue& out);
     void selectBox(AppState& app, const GameContext& ctx, float x0, float y0, float x1, float y1, bool additive, CommandQueue& out);
-    void placeAt(AppState& app, const GameContext& ctx, V3 p, CommandQueue& out);
     void drawTopBar(AppState& app, const GameContext& ctx);
     void drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& out);
     void drawSelection(AppState& app, const GameContext& ctx, CommandQueue& out);
@@ -207,6 +216,10 @@ private:
     HudLayout layout_;
     std::string targetLabel_, targetHint_;
     std::function<void(const UiCtx&, V3)> targetFn_;
+    bool targetRot_ = false;
+    float targetYaw_ = 0.f;
+    TargetPreview targetPreview_;
+    std::function<void(const UiCtx&, float)> targetOnRotate_;
     UiHoverMenu hoverMenu_;
     bool hoverOpen_ = false;
     double hoverSeen_ = -100, hoverOverMenu_ = -100;
