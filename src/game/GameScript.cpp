@@ -447,6 +447,13 @@ bool GameScript::tick(GameWorld& world, double time) {
                 if (world.context().nav && world.context().nav->ready()) p.y = world.context().nav->surface(p.x, p.z);
                 ui.forcePreview(Tool::Select, p);
                 ui.forceHover = true;
+            } else if (a[0] == "wheel" && a.size() >= 2) {   // ui wheel N [shift]: a real mouse-wheel event (R18: rotation)
+                if (a.size() >= 3 && a[2] == "shift") SDL_SetModState(SDL_KMOD_LSHIFT);
+                SDL_Event e{};
+                e.type = SDL_EVENT_MOUSE_WHEEL;
+                e.wheel.y = f(a, 1);
+                world.handleEvent(*app, e);
+                SDL_SetModState(SDL_KMOD_NONE);
             } else if (a[0] == "carclick" && a.size() >= 3) {   // ui carclick X Z [right]: a real click on the parked car
                 V3 p{f(a, 1), 0, f(a, 2)};                        // nearest X Z (8 m) -> its car menu (R18 #17)
                 const uint32_t v = app->vehicles.parkedAt(p.x, p.z, 8.f);

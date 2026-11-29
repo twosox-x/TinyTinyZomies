@@ -397,7 +397,7 @@ void GameUI::registerBuiltinActions() {
     toolCard("sup.container", UiCategory::Supplies, UiIcon::Container, "Ammo container", Tool::PlaceContainer, SDLK_V, 10,
              [](const UiCtx& u) { return u.ctx.cfg->economy.containerPrice; },
              "Central ammunition container (finite stock). Soldiers walk to it to refill.\nArrives by parachute, never disappears and blocks zombies like a wall piece.",
-             "LMB: place  |  Q / E: rotate  |  Esc: cancel");
+             "LMB: place  |  wheel: rotate (Shift: 15°)  |  Esc: cancel");
     toolCard("sup.airdrop", UiCategory::Supplies, UiIcon::Airdrop, "Ammo drop", Tool::Airdrop, SDLK_B, 20,
              [](const UiCtx& u) { return u.ctx.cfg->economy.airdropPrice; },
              "Airdrop crate by parachute near your units (finite stock).\nEmpty crates disappear.", "LMB: drop  |  Shift: keep  |  Esc: cancel");

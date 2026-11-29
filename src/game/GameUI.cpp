@@ -23,6 +23,16 @@
 
 namespace ttz::game {
 
+float wheelRotate(float yaw, const SDL_Event& e) {
+    constexpr float k2Pi = 6.28318531f, kSnap = k2Pi / 24.f, kFine = 4.f * k2Pi / 360.f;
+    const float w = e.wheel.y;
+    float y;
+    if (SDL_GetModState() & SDL_KMOD_SHIFT) y = (std::floor(yaw / kSnap + 0.5f) + (w > 0 ? 1.f : -1.f)) * kSnap;   // next 15 deg
+    else y = yaw + std::clamp(w, -3.f, 3.f) * kFine;   // 4 deg per notch, proportional for smooth scrolling
+    y = std::fmod(y, k2Pi);
+    return y < 0.f ? y + k2Pi : y;
+}
+
 namespace {
 constexpr float kPi = 3.14159265f;
 
@@ -277,16 +287,12 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     }
     if (constructionKey(app, ctx, e, out)) return true;   // 14d engineers / gate / car clearing / Ctrl+Z (FortUI.cpp)
     if (tool_ == Tool::BuildWall && wallEvent(app, ctx, e, out)) return true;   // B2 wall tool (FortUI.cpp)
-    if (tool_ == Tool::PlaceContainer && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {   // B2: rotate 15 deg
-        containerYaw_ = std::fmod(containerYaw_ + (e.wheel.y > 0 ? 1.f : -1.f) * kPi / 12.f + 2.f * kPi, 2.f * kPi);
+    if (tool_ == Tool::PlaceContainer && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) {   // owner R18: wheel only, fine
+        containerYaw_ = wheelRotate(containerYaw_, e);
         return true;
     }
-    if (tool_ == Tool::Target && targetRot_) {   // owner R18 #19: rotatable targeting (floodlights): Q / E / wheel 15 deg, T 90
-        if (e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f) return rotateTarget(app, ctx, out, (e.wheel.y > 0 ? 1.f : -1.f) * kPi / 12.f);
-        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && (e.key.key == SDLK_Q || e.key.key == SDLK_E))
-            return rotateTarget(app, ctx, out, (e.key.key == SDLK_E ? 1.f : -1.f) * kPi / 12.f);
-        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.key == SDLK_T) return rotateTarget(app, ctx, out, kPi / 2.f);
-    }
+    if (tool_ == Tool::Target && targetRot_ && e.type == SDL_EVENT_MOUSE_WHEEL && e.wheel.y != 0.f)   // R18 #19 floodlights: wheel only
+        return rotateTarget(app, ctx, out, wheelRotate(targetYaw(), e) - targetYaw());
     if (buildingKey && e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && buildingKey(app, ctx, e)) return true;   // B3a
     if (actionHotkey(app, ctx, e, out)) return true;   // registered command-bar actions (HudBar.cpp): Z X C Y U V B N M J K ...
     switch (e.type) {
@@ -294,12 +300,6 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
         if (e.key.repeat) return false;
         const SDL_Keycode k = e.key.key;
         auto toggle = [&](Tool t) { tool_ = tool_ == t ? Tool::Select : t; forced_ = false; return true; };
-        if ((k == SDLK_Q || k == SDLK_E) && tool_ == Tool::PlaceContainer) {   // B2: 15 deg steps (T: 90)
-            containerYaw_ = std::fmod(containerYaw_ + (k == SDLK_E ? 1.f : -1.f) * kPi / 12.f + 2.f * kPi, 2.f * kPi);
-            return true;
-        }
-        (void)toggle;   // purchase / build hotkeys are registered actions (actionHotkey)
-        if (k == SDLK_T && tool_ == Tool::PlaceContainer) { containerYaw_ = std::fmod(containerYaw_ + kPi / 2.f, 2.f * kPi); return true; }
         if (k == SDLK_H && !sel_.squads.empty()) {
             Command c; c.type = CommandType::Stop; c.squads = sel_.squads; out.push(c);
             return true;
