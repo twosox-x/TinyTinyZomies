@@ -5,6 +5,7 @@
 #include "game/Giants.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace ttz::audio {
 
@@ -27,7 +28,7 @@ void giantAudio(const game::GiantFxEvent& e, game::TickEvents& ev) {
         case GiantFxKind::Roar: cue(kRoar[t]); break;
         case GiantFxKind::DeathFall: cue(kFall[t]); break;
         case GiantFxKind::Drip: cue(AudioCueKind::GiantDrip); break;
-        case GiantFxKind::Hit: cue(AudioCueKind::GiantHit, std::clamp(0.7f + 0.5f * e.scale, 0.6f, 1.3f)); break;   // rifle 0.6 -> 1.0
+        case GiantFxKind::Hit: cue(AudioCueKind::GiantHit, std::clamp(0.6f + 0.2f * std::sqrt(std::max(e.scale, 0.f)), 0.6f, 1.3f)); break;   // scale = damage: rifle 0.6 -> 0.75, 12+ -> 1.3
         case GiantFxKind::SacBurst:   // the pop + the radiation pool it leaves (GiantFx::Pool life 12 s)
             cue(AudioCueKind::GiantSacBurst);
             cue(AudioCueKind::GiantPool, kPoolLevel[t], 12.f);

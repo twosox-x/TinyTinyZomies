@@ -1,5 +1,5 @@
 # Giant sounds (sessionD/giants-audio, docs/AUDIO.md "Giants"): fires every giant AudioCue through the TEST HOOK verb `cue`
-# and every GiantFxEvent kind through `giantfx KIND TIER X Z [SCALE]` (calls audio::giantAudio, the helper D's FX code uses),
+# and every GiantFxEvent kind through `giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE]` (GiantFx::tick calls audio::giantAudio, the helper D's FX code uses),
 # and logs what plays.
 # Run: TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_sounds.txt
 # Expected: one "audio-event <Ev> -> <sound>" line per cue (giantfx SacBurst / CoreBurst log two: the burst + GiantPool),
@@ -55,7 +55,7 @@ at 37.8   giantfx Footfall 3 -14 128
 at 38.2   giantfx Roar 1 -10 124
 at 38.2   giantfx Drip 2 -12 126
 at 40.0   giantfx Stomp 2 -12 126
-at 41.0   giantfx Hit 3 -14 128 0.6
+at 41.0   giantfx Hit 3 -14 128 0 1 0.6
 at 41.5   giantfx SacBurst 3 -14 128
 at 42.5   giantfx DeathFall 1 -10 124
 at 44.0   giantfx CoreBurst 3 -14 128

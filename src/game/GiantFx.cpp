@@ -6,6 +6,8 @@
 #include "game/Giants.h"
 
 #include "app/App.h"
+#include "audio/GiantAudio.h"   // [SOUND HOOK] every event makes its sound
+#include "game/GameEvents.h"
 #include "game/GameContext.h"
 #include "game/GameScript.h"
 #include "game/GameWorld.h"
@@ -13,6 +15,7 @@
 #include "game/Soldiers.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -52,6 +55,7 @@ void GiantFx::tick(GameContext& ctx) {
             if (pools_.size() >= kMaxPools) pools_.erase(pools_.begin());   // the oldest goes first
             pools_.push_back(p);
         }
+        if (ctx.events) audio::giantAudio(e, *ctx.events);   // footfall / roar / burst ... cues (the engine rate-limits)
         if (drawQueue.size() < kMaxQueue) drawQueue.push_back(e);
     }
     events.clear();
@@ -97,7 +101,9 @@ bool giantFxVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (!a.empty() && a[0] == "clear") { w.giantFx().clearFx(); giantFxClearRender(); return true; }   // review scripts: a clean street
     if (a.size() < 4) { err = "giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE]"; return true; }
     int kind = -1;
-    for (int k = 0; k < 8; ++k) if (a[0] == kKindNames[k]) kind = k;
+    std::string kn = a[0];
+    for (char& ch : kn) ch = (char)std::tolower((unsigned char)ch);   // "SacBurst" == "sacburst"
+    for (int k = 0; k < 8; ++k) if (kn == kKindNames[k]) kind = k;
     if (kind < 0) { err = "giantfx: unknown kind " + a[0]; return true; }
     GiantFxEvent e;
     e.kind = (GiantFxKind)kind;

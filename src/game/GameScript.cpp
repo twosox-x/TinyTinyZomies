@@ -3,7 +3,6 @@
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
-#include "audio/GiantAudio.h"   // [SOUND HOOK] giantfx TEST HOOK
 #include "game/Giants.h"
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
@@ -29,6 +28,8 @@ bool giantFxVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIA
 bool giantFxMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // [GIANT ASSETS]
 // GAME_DESIGN 14e rooftops (RoofScript.cpp)
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
@@ -316,6 +317,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
     if (giantFxMetric(w, m, a, k, out, err)) return err.empty();     // [GIANT FX] giant_pools / giant_pool_damage / giant_fx KIND
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
+    if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
     err = "unknown metric " + m;
@@ -484,21 +486,6 @@ bool GameScript::tick(GameWorld& world, double time) {
             AudioCue c{*kind, {x, y, z}, f(a, 3, 1.f)};
             c.vel = {f(a, 4), 0.f, f(a, 5)}; c.seconds = f(a, 6);
             world.context().events->cues.push_back(c);
-        } else if (L.verb == "giantfx") {   // [SOUND HOOK] TEST HOOK (giants): giantfx KIND TIER X Z [SCALE] -> audio::giantAudio
-            static const std::pair<const char*, GiantFxKind> kGiantFx[] = {
-                {"Footfall", GiantFxKind::Footfall}, {"Stomp", GiantFxKind::Stomp}, {"Drip", GiantFxKind::Drip},
-                {"SacBurst", GiantFxKind::SacBurst}, {"Roar", GiantFxKind::Roar}, {"Hit", GiantFxKind::Hit},
-                {"DeathFall", GiantFxKind::DeathFall}, {"CoreBurst", GiantFxKind::CoreBurst}};
-            const GiantFxKind* kind = nullptr;
-            for (const auto& [n, k] : kGiantFx) if (!a.empty() && a[0] == n) kind = &k;
-            const int tier = a.size() > 1 ? std::atoi(a[1].c_str()) : 0;
-            if (!kind || a.size() < 4 || tier < 1 || tier > 3 || !world.context().events) { bad("giantfx KIND TIER(1-3) X Z [SCALE]"); continue; }
-            GiantFxEvent e;
-            e.kind = *kind; e.tier = (GiantTier)tier;
-            const float x = f(a, 2), z = f(a, 3);
-            e.pos = {x, world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f, z};
-            e.scale = f(a, 4, 1.f);
-            audio::giantAudio(e, *world.context().events);
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }
@@ -838,6 +825,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!verr2.empty()) bad(verr2.c_str());
         } else if (std::string gerr; giantFxVerb(world, L, gerr)) {   // [GIANT FX] giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE] (GiantFx.cpp)
             if (!gerr.empty()) bad(gerr.c_str());
+        } else if (std::string gaerr; giantVerb(world, L, gaerr)) {   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+            if (!gaerr.empty()) bad(gaerr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
