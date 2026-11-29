@@ -158,6 +158,9 @@ private:
     std::vector<float> min5_;           // lowest height within 2 cells (parapet test)
     std::vector<float> rowMin_;         // computeMin5 scratch
     std::vector<uint32_t> islStack_, islMembers_;   // computeIslands scratch
+    std::vector<float> roofD_;          // computeRoof: distance per (di, dj) offset, for roofDR_ / roofDCell_
+    int roofDR_ = -1;
+    float roofDCell_ = 0.f;
     void computeRoof(int z0, int z1);
     void computeMin5(int z0, int z1);   // heights changed in rows [z0, z1)
     float roofPenalty(size_t c) const;  // A* extra cost per step of a roof cell near the rim / an obstacle
