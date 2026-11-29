@@ -44,6 +44,7 @@ struct Voice {
     float base = 1.f;                 // linear gain from table * intensity (loops: driven by targetLoop)
     float gl = 0, gr = 0, tl = 0, tr = 0;   // current / target channel gains
     float lpA = 1.f, zl = 0, zr = 0;  // one-pole lowpass
+    float rate = 1.f, frac = 0.f;      // playback rate (engines: pitch follows load); 1 = the plain integer path
 };
 
 struct Map { const char* sound; Bus bus; Cls cls; float db; float minGap; int maxInst; int prio; };
@@ -98,6 +99,12 @@ const Map kMap[(size_t)Ev::Count] = {
     {"zattack_metal", Bus::Sfx, Cls::Individual, -3, 0.35f, 3, 1},
     {"zattack_sandbag", Bus::Sfx, Cls::Individual, -3, 0.35f, 3, 1},
     {"tower_climb", Bus::Sfx, Cls::Individual, -2, 1.0f, 2, 1},
+    {"veh_engine_start", Bus::Sfx, Cls::Individual, -1, 0.5f, 2, 2},   // VehicleStart
+    {"veh_engine_stop", Bus::Sfx, Cls::Individual, -3, 0.5f, 2, 2},    // VehicleStop
+    {"veh_door_open", Bus::Sfx, Cls::Individual, -3, 0.12f, 3, 1},     // VehicleDoorOpen
+    {"veh_door_close", Bus::Sfx, Cls::Individual, -2, 0.12f, 3, 1},    // VehicleDoorClose
+    {"container_land", Bus::Sfx, Cls::Big, -3, 0.25f, 2, 3},           // VehicleRam (heavy metal crunch)
+    {"gore_splat", Bus::Sfx, Cls::Individual, -2, 0.08f, 4, 1},        // VehicleRunOver
 };
 
 const char* kEvNames[(size_t)Ev::Count] = {
@@ -108,7 +115,8 @@ const char* kEvNames[(size_t)Ev::Count] = {
     "CalloutContact", "CalloutAmmo", "CalloutKill", "CalloutPanic", "CalloutOrder", "SoldierHurt", "SoldierDeath", "Radio",
     "GenStart", "GenStop", "GenOutOfFuel", "StructureCollapse", "TowerCreak",
     "AlertAttack", "AlertBreach", "AlertAmmo", "AlertCasualty", "DayNight",
-    "ZombieAttackWood", "ZombieAttackMetal", "ZombieAttackSandbag", "TowerClimb"};
+    "ZombieAttackWood", "ZombieAttackMetal", "ZombieAttackSandbag", "TowerClimb",
+    "VehicleStart", "VehicleStop", "VehicleDoorOpen", "VehicleDoorClose", "VehicleRam", "VehicleRunOver"};
 
 // managed loops (aggregation + ambience)
 enum LoopId { L_HordeS, L_HordeM, L_HordeL, L_March, L_Day, L_Night, L_Flame, L_Count };
@@ -153,10 +161,13 @@ struct State {
         uint32_t hordeNear = 0, live = 0; bool night = false; uint32_t steps = 0;
         float busUser[(size_t)Bus::Count] = {1.f, 1.f, 1.f, 1.f, 1.f}; float master = 0.9f, musicVol = 1.f, musicOverride = -1.f;
         std::vector<V3> sirens;
+        std::vector<EngineState> engines;
     } ctl, ctlAudio;
     bool nightMain = false; double mainNow = 0;
     double lastAlertAny = -100;                 // global alert spacing (R16 #18)
     int sirenVoice[4] = {-1, -1, -1, -1};
+    int engineVoice[3] = {-1, -1, -1};
+    float engineLoad[3] = {0, 0, 0};
 };
 State* S = nullptr;
 
@@ -299,6 +310,24 @@ void mix(int frames) {
         const float bg = S->busGain[(size_t)v.bus] * S->busUser[(size_t)v.bus] * S->master;
         const float dl = (v.tl - v.gl) / frames, dr = (v.tr - v.gr) / frames;   // per-block linear ramp
         const int16_t* s = v.clip->s.data();
+        if (v.rate != 1.f) {   // resampled (linear interpolation), looping only (engines)
+            const uint32_t nf = v.clip->frames;
+            for (int i = 0; i < frames && nf > 1; ++i) {
+                const uint32_t a = v.pos % nf, b = (a + 1) % nf;
+                const float l = (s[a * 2] + (s[b * 2] - s[a * 2]) * v.frac) * (1.f / 32768.f);
+                const float r = (s[a * 2 + 1] + (s[b * 2 + 1] - s[a * 2 + 1]) * v.frac) * (1.f / 32768.f);
+                v.zl += v.lpA * (l - v.zl); v.zr += v.lpA * (r - v.zr);
+                v.gl += dl; v.gr += dr;
+                out[(size_t)i * 2] += v.zl * v.gl * bg;
+                out[(size_t)i * 2 + 1] += v.zr * v.gr * bg;
+                v.frac += v.rate;
+                const uint32_t adv = (uint32_t)v.frac;
+                v.frac -= (float)adv;
+                v.pos = (a + adv) % nf;
+            }
+            v.gl = v.tl; v.gr = v.tr;
+            continue;
+        }
         for (int i = 0; i < frames; ++i) {
             if (v.pos >= v.clip->frames) {
                 if (v.loop) v.pos = 0; else { v.alive = false; break; }
@@ -346,6 +375,27 @@ void updateSirens(const std::vector<V3>& sirens) {
         if (vi < 0) continue;
         Voice& v = S->voices[vi];
         v.p = sirens[(size_t)pick[k]]; v.base = 0.55f;
+        spatialise(v);
+    }
+}
+
+void updateEngines(const std::vector<EngineState>& en, float dt) {
+    int pick[3] = {-1, -1, -1}; float pd[3] = {1e18f, 1e18f, 1e18f};
+    for (int i = 0; i < (int)en.size(); ++i) {   // nearest three to the listener
+        const float dx = en[(size_t)i].pos.x - S->lis.x, dz = en[(size_t)i].pos.z - S->lis.z, d = dx * dx + dz * dz;
+        for (int k = 0; k < 3; ++k) if (d < pd[k]) { for (int j = 2; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
+    }
+    const int si = findSound("veh_engine");
+    for (int k = 0; k < 3; ++k) {
+        int& vi = S->engineVoice[k];
+        if (pick[k] < 0 || si < 0) { if (vi >= 0) { S->voices[vi].alive = false; vi = -1; } S->engineLoad[k] = 0.f; continue; }
+        const EngineState& e = en[(size_t)pick[k]];
+        if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Individual, 0.4f, 3, true, e.pos, true);
+        if (vi < 0) continue;
+        float& L = S->engineLoad[k];   // smoothed: revs rise / fall over ~0.4 s
+        L += (std::clamp(e.load, 0.f, 1.f) - L) * (1.f - std::exp(-dt / 0.4f));
+        Voice& v = S->voices[vi];
+        v.p = e.pos; v.base = 0.32f + 0.5f * L; v.rate = 0.82f + 0.55f * L;
         spatialise(v);
     }
 }
@@ -444,6 +494,7 @@ void process(int frames, float* out) {
         S->now += dt;
         updateLoops(dt);
         updateSirens(c.sirens);
+        updateEngines(c.engines, dt);
         S->music.update(dt);
         for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
         if (out) { mix(n); std::memcpy(out + (size_t)done * 2, S->mixBuf.data(), (size_t)n * 2 * sizeof(float)); }
@@ -550,6 +601,7 @@ void uiAction(const std::string& id, bool ok) {
 void setHorde(uint32_t live) { TTZ_CTL(S->ctl.live = live); }
 void setHordeNear(uint32_t n) { TTZ_CTL(S->ctl.hordeNear = n); }
 void setSirens(const std::vector<V3>& positions) { TTZ_CTL(S->ctl.sirens = positions); }
+void setEngines(const std::vector<EngineState>& engines) { TTZ_CTL(S->ctl.engines = engines); }
 void setBusVolume(Bus b, float v) { if ((size_t)b < (size_t)Bus::Count) TTZ_CTL(S->ctl.busUser[(size_t)b] = std::clamp(v, 0.f, 2.f)); }
 float getBusVolume(Bus b) { return S && (size_t)b < (size_t)Bus::Count ? S->ctl.busUser[(size_t)b] : 1.f; }
 void setMasterVolume(float v) { TTZ_CTL(S->ctl.master = 0.9f * std::clamp(v, 0.f, 2.f)); }

@@ -868,3 +868,35 @@ def _(v):
 
 @recipe("sting_daynight", "UI", "Day / night sting", "Short percussive jingle (Kenney jingles), dry, with body.", 2, -16)
 def _(v): return ui_mix([(D.autotrim(L("85-short-music", ["jingles_HIT00", "jingles_HIT05"][v])), 0, 0), (body(-8, 7, 0.15), 0, 0)], 0.8)
+
+
+# VEHICLES (GAME_DESIGN 14f Humvee) -----------------------------------------------------------
+CAR = "car-sound-effects-pack"   # ggbotnet, CC0
+
+
+def veh_engine(dur):
+    x = L(CAR, "Car_Engine_Loop_2")
+    y = HP(T(x, 1.2), 70)            # big diesel: gentler than the generator (x1.35); the game raises the pitch with speed
+    return D.mix([(D.stretch_loop(y, dur), 0, 0), (D.stretch_loop(LOW(x, 160, -8), dur), 0, 0)])
+
+
+@recipe("veh_engine", "Vehicles", "Humvee engine (loop)", "Car engine loop x1.2 with a low layer; pitched by speed in game (idle .. fast).", 1, -20, "int")
+def _(v): return D.loopify(veh_engine(5.0), 0.4)
+
+
+@recipe("veh_engine_start", "Vehicles", "Humvee engine start", "Car engine start-up x1.25 into the engine loop.", 1, -17)
+def _(v):
+    c = foley(L(CAR, "Car_Engine_Start_Up"), 1.25, 90)
+    return D.mix([(c, 0, 0), (D.fadeout(D.fadein(veh_engine(1.6), 0.25), 0.9), len(c) / SR - 0.35, -3)])
+
+
+@recipe("veh_engine_stop", "Vehicles", "Humvee engine stop", "Car engine turning off x1.25.", 1, -18)
+def _(v): return foley(L(CAR, "Car_Engine_Turning_Off"), 1.25, 90)
+
+
+@recipe("veh_door_open", "Vehicles", "Humvee door open", "Car door open (latch + swing) x1.5, tiny room.", 2, -18)
+def _(v): return foley(L(CAR, "Car_Door_Open"), 1.5 if v == 0 else 1.62, 150)
+
+
+@recipe("veh_door_close", "Vehicles", "Humvee door close", "Car door slam x1.5 (heavy, metallic), tiny room.", 2, -16)
+def _(v): return foley(L(CAR, "Car_Door_Close"), 1.45 if v == 0 else 1.58, 120)

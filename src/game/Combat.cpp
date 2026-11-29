@@ -298,6 +298,7 @@ void Combat::tick(GameContext& ctx) {
     }
     for (const HordeSoldier& h : extraCapsules) if (upload_.size() < kMaxGpuSoldiers) upload_.push_back(h);   // 14e tower bases
     ctx.horde->uploadSoldiers(upload_);
+    for (const HitRequest& h : extraHits) if (hits_.size() < kMaxHitsPerTick) hits_.push_back(h);   // [VEHICLES HOOK] 14f run-over
     ctx.horde->queueHits(hits_);
     attractors_.clear();
     if (ctx.squads)

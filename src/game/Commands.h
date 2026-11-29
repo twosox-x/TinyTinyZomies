@@ -31,7 +31,8 @@ enum class CommandType : uint8_t { Select, Move, Stop, BuySquad, BuyContainer, B
                                    BoardVehicle /* 14f: the squads board the vehicle at pos */,
                                    RepairVehicle /* r17: engineer squads repair the (damaged) vehicle at pos */,
                                    UnloadVehicle /* 14f: the vehicles of the squads unload */,
-                                   VehicleMode /* 14f: count 0 fast, 1 quiet */ };
+                                   VehicleMode /* 14f: count 0 fast, 1 quiet */,
+                                   VehicleClearCar /* 14f 2c: the driver of the squads' vehicle clears the car in front */ };
 
 struct Command {
     CommandType type = CommandType::Stop;

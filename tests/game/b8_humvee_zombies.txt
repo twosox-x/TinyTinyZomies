@@ -1,0 +1,23 @@
+# 14f Humvee, increment 2b: zombies attack a crewed Humvee (body capsules: they press on it, the horde counts them,
+# hp drops) and Fast mode runs zombies over (rays ahead of the bumper: kills). City seed1 (pivot -17 117). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_zombies.txt
+at 0.1  humvee -11 125 180                       # facing south
+at 0.1  buy rifle -5 102
+at 24   expect vehicle 1 phase == 1
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45.5 spawn 14 -11 117 2                           # in front of the parked, crewed Humvee
+at 52   log
+at 55   expect vehicle 1 attackers >= 3              # pressing on the hull
+at 55   expect vehicles_zombie_damage > 5
+at 55   expect vehicle 1 hp < 600
+at 55   expect vehicles_zombie_hits >= 2             # metal attack cues
+at 55   expect vehicle 1 aboard == 5                 # safe inside (not soldier targets)
+at 56   drivemode 1 fast
+at 56   spawn 30 -11 106 3                           # a crowd on the street ahead
+at 57   drivestraight 1 -11 92                       # TEST HOOK: straight through it
+at 64   log
+at 64   expect vehicles_runovers >= 5
+at 64   expect vehicle 1 z < 100                     # ploughed through
+at 64   expect vehicle 1 phase == 1
+at 66   end

@@ -40,6 +40,9 @@ Ev cueEv(game::AudioCueKind k) {
         case K::Radio: return Ev::Radio;
         case K::ZombieAttackWood: return Ev::ZombieAttackWood;   case K::ZombieAttackMetal: return Ev::ZombieAttackMetal;
         case K::ZombieAttackSandbag: return Ev::ZombieAttackSandbag; case K::TowerClimb: return Ev::TowerClimb;
+        case K::VehicleStart: return Ev::VehicleStart;       case K::VehicleStop: return Ev::VehicleStop;
+        case K::VehicleDoorOpen: return Ev::VehicleDoorOpen; case K::VehicleDoorClose: return Ev::VehicleDoorClose;
+        case K::VehicleRam: return Ev::VehicleRam;           case K::VehicleRunOver: return Ev::VehicleRunOver;
     }
     return Ev::Radio;
 }

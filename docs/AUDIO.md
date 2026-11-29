@@ -113,3 +113,14 @@ b4_gate_car 16/16.
   alert at most once per 10 s; the breach alert only for real breaches (not "income paused"); the radio squelch no
   longer plays with the ammo callout (and at most once per 30 s).
 - #15 sirens: `audio::setSirens(positions)` each frame; the nearest 4 get positional `siren_loop` voices.
+
+## Humvee (GAME_DESIGN 14f, increment 2b)
+
+- Engine: `audio::setEngines()` (GameWorld, every tick) gets every Ready Humvee with crew aboard; the nearest three play
+  `veh_engine` as a 3D loop. Load = speed / 16 m/s (+0.15 while driving): pitch 0.82x idle .. 1.37x flat out (resampled
+  voice, `Voice::rate`), level rises with it; smoothed over ~0.4 s. No crew: no engine.
+- Cues (`AudioCueKind::Vehicle*`, Vehicles.cpp): engine start (first soldier in) / stop (last one out), door open / close
+  at each door (on every door state change), ram (heavy metal crunch + the impact), run-over (gore splat per kill),
+  zombies pounding the hull (`ZombieAttackMetal`, every 0.45 s while any press on it).
+- Sources: ggbotnet "Car Sound Effects Pack (Low Quality)", CC0 (docs/SOUND_SOURCES.md). Recipes `veh_*` in
+  tools/audio/recipes.py. Not yet heard by the owner: levels are first guesses.
