@@ -75,6 +75,10 @@ public:
     // tests / scripts / HUD
     uint64_t navPatches() const { return navPatches_; }
     uint64_t navPatchedRows() const { return navRows_; }
+    // r19 #9 audit: cells of the rectangle whose soldier walkability (the NavGrid as patched row by row) differs from a
+    // from-scratch NavGrid of the current vehicle grids; stale = walkable after the rebuild but blocked now (invisible
+    // obstacles for soldiers and the Humvee). State is left exactly as it was.
+    int navAudit(const AppState& app, const NavGrid& nav, float x0, float z0, float x1, float z1, int* stale);
     uint32_t obstacles() const { return obstacleCount_; }
     uint64_t wallsDestroyed() const { return destroyedTotal_; }
     bool gpuReady() const { return gpuOk_; }

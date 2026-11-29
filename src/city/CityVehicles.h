@@ -155,6 +155,11 @@ public:
     // Row runs (first row, count) the last update() uploaded, and a counter bumped by every update() (consumers
     // such as the soldiers' NavGrid patch the same rows instead of rebuilding).
     const std::vector<std::pair<uint32_t, uint32_t>>& uploadedRuns() const { return runs_; }
+    // Owner R19 #9: every row run the last update() recomputed (a superset of uploadedRuns: also rows whose zombie
+    // heights stayed the same while a vehicle there woke / fell asleep, e.g. a wreck settling exactly where its last
+    // moving stamp was). The soldiers' NavGrid tells parked cars (exact box) from moving ones (whole stamp) by state,
+    // so it must re-read these rows too or the settled wreck keeps its moving-vehicle mask (invisible margin cells).
+    const std::vector<std::pair<uint32_t, uint32_t>>& dirtyRuns() const { return dirtyRuns_; }
     uint64_t updateSerial() const { return updateSerial_; }
     void seed(uint32_t s) { rng_ = s ? s : 1u; }
     bool enabled = true;
@@ -202,6 +207,7 @@ private:
     std::vector<uint8_t> rowDirty_;        // rows of simH_ to recompute / compare / upload
     std::vector<uint32_t> act_;            // scratch (active vehicles of this update)
     std::vector<std::pair<uint32_t, uint32_t>> runs_;   // scratch (changed row runs)
+    std::vector<std::pair<uint32_t, uint32_t>> dirtyRuns_;   // rows recomputed by the last update() (dirtyRuns)
     float acc_ = 0.f;
     uint32_t rng_ = 0x9E3779B9u, fireCursor_ = 0;
     VehicleStats stats_;

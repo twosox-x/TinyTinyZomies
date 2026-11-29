@@ -439,6 +439,13 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (L.verb == "removecar") {   // TEST HOOK (r19 #9): removecar X Z: the parked city car there vanishes at once
+        AppState* app = w.app();
+        const uint32_t car = app && a.size() >= 2 ? app->vehicles.parkedAt(fa(a, 0), fa(a, 1), 1.f) : UINT32_MAX;
+        if (car == UINT32_MAX || !app->vehicles.removeVehicle(car)) { err = "removecar X Z (no parked car within 1 m)"; return true; }
+        std::printf("  removed car %u\n", car);
+        return true;
+    }
     // [VEHICLES HOOK] r18 street props: props X Z R (list, test authoring), knockprop X Z [DIRX DIRZ [SPEED]] (knock the
     // nearest knockable prop within 2 m over, default direction +z, 8 m/s)
     if (L.verb == "props") {
@@ -535,6 +542,18 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
                 const CityProp& p = app->cityProps.prop(i);
                 if (p.down && std::hypot(p.x - x, p.z - z) < 2.f) { out = 1; break; }
             }
+        return true;
+    }
+    if (m == "nav_stale" || m == "nav_diff") {   // r19 #9: nav_stale|nav_diff X0 Z0 X1 Z1 (NavGrid patch vs full rebuild)
+        if (k + 4 > a.size()) { err = m + " X0 Z0 X1 Z1"; return true; }
+        const float x0 = (float)std::atof(a[k].c_str()), z0 = (float)std::atof(a[k + 1].c_str());
+        const float x1 = (float)std::atof(a[k + 2].c_str()), z1 = (float)std::atof(a[k + 3].c_str());
+        k += 4;
+        const NavGrid* nav = w.context().nav;
+        AppState* app = w.app();
+        int stale = 0;
+        const int diff = nav && app ? w.fort().navAudit(*app, *nav, x0, z0, x1, z1, &stale) : 0;
+        out = m == "nav_stale" ? stale : diff;
         return true;
     }
     if (m == "squad_aboard") {
