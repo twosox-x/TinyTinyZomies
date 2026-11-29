@@ -1024,3 +1024,215 @@ def _(v):
     r = D.lp(D.hp(D.stretch_loop(L("rocket-launch", "launch", 2.2, 3.2), dur), 60), 500, 2)
     r = r * (rms(a) / max(rms(r), 1e-6))
     return D.loopify(D.mix([(a, 0, 0), (b, 0, -6), (r, 0, -9)], dur), 0.6)
+
+
+# GIANTS (irradiated giant zombies, docs/GIANTS_APPROVED.md) ----------------------------------
+# All from OpenGameArt CC0 recordings. Doctrine for things this big in the miniature world: the giants are NOT
+# miniaturised like the small zombies (x1.3 up). Their bodies are slowed / pitched DOWN (tape x0.65-0.95, rubberband
+# x0.6-0.92) and every weight-bearing sound keeps a controlled low layer at the ORIGINAL pitch (LOW, like bomb_blast /
+# car_explosion): Hulk -8 dB, Behemoth -5 dB, Colossus -2 dB. Detail layers (gravel, debris, crackle) stay tabletop-small
+# (tape x1.5-1.8) so the scale reads: a huge thing in a tiny world. "Irradiated": a faint crackle / steam-hiss layer.
+TROLL = "big-scary-troll"        # darsycho
+BEAST = "monster-or-beast"       # pauliuw
+HITS = "37-hits"                 # qubodup (independent.nu ljudbank)
+BFH = "75-cc0-breaking"          # rubberduck
+
+
+def crackle(dur, k=1.0, v=0):
+    """Irradiated crackle / sizzle: steam hiss (bart) band-limited + fuse crackle (themightyglider), dur seconds."""
+    h = D.stretch_loop(D.autotrim(L("steam-release", f"steam hisses - Marker #{1 + v % 5}")), dur)
+    h = D.lp(D.hp(T(h, k), 1500), 7000)
+    f = D.stretch_loop(D.autotrim(L("simple-fuse", "fuse_0")), dur)
+    f = HP(T(f, 1.1 * k), 600)
+    return D.mix([(h, 0, 0), (f, 0, -4)], dur)
+
+
+def gravel_bits(n, dur, k=1.7, g=-8):
+    """Tabletop-small grit / pebbles settling (gravel steps + rock falls), n bits over dur seconds."""
+    parts = []
+    srcs = [("different-steps", "gravel"), (BFH, "bfh1_rock_falling_02"), (BFH, "bfh1_rock_falling_04"), (BFH, "bfh1_rock_falling_08")]
+    for i in range(n):
+        p, s = srcs[i % len(srcs)]
+        x = CUT(foley(ev(p, s, i), k * jit(0.12), 300), 0.2)
+        t = (D.RNG.random() ** 1.4) * dur
+        parts.append((D.pan(x, D.RNG.random() * 1.2 - 0.6), t, g - 8 * t / max(dur, 1e-3) - D.RNG.random() * 5))
+    return D.mix(parts)
+
+
+def thump(x, k, low, h=45, tail=0.6):
+    """A heavy body impact: x at tape k (k < 1 = slower / deeper), hp h, short room, + LOW layer at original pitch."""
+    x = D.autotrim(x)
+    y = CUT(HP(T(x, k * jit(0.03)), h), tail, tail * 0.4)
+    y = ROOM(y, 0.1, 0.16)
+    lo = D.fadeout(LOW(x, 120, low)[:int(tail * 1.3 * SR)].copy(), tail * 0.6)
+    return D.mix([(y, 0, 0), (lo, 0, 0)])
+
+
+STOMPS = [(HITS, "hit02"), (HITS, "hit07"), (HITS, "hit08"), (HITS, "hit33"), (HITS, "hit21"), (HITS, "hit22")]
+
+
+@recipe("giant_step_hulk", "Giants", "Hulk footfall", "Heavy bare-foot thud of a 5.25 m brute: mech stomp (hc) x0.95 + a low punch hit (qubodup) x0.9 + jump landing (qubodup), low layer at original pitch -8 dB, a pinch of tabletop gravel.", 4, -19)
+def _(v):
+    a = thump(L("mech-stomp", "stomp"), 0.95, -8, 50, 0.45)
+    b = thump(L(*STOMPS[v]), 0.9, -10, 50, 0.4)
+    c = foley(L("jump-landing", "jumpland."), 1.0, 60, 0.06, 0.1)
+    return CUT(D.mix([(a, 0, 0), (b, 0.004, -3), (c, 0, -6), (gravel_bits(3, 0.25), 0.03, -4)]), 0.7, 0.25)
+
+
+@recipe("giant_step_behemoth", "Giants", "Behemoth footfall", "A 10.5 m knuckle-walker's step: the knuckles land (mud slap, rubberduck + low punch, qubodup, x0.9) then the foot thump 90 ms later (mech stomp x0.85 + low punch x0.8), low layer at original pitch -5 dB, gravel settling.", 4, -17)
+def _(v):
+    kn = D.mix([(thump(L("25-cc0-mud", f"mud_{[3, 5, 13, 19][v]:02d}"), 0.9, -12, 60, 0.3), 0, 0),
+                (thump(L(*STOMPS[(v + 2) % 6]), 0.9, -9, 50, 0.35), 0.002, -2)])
+    ft = thump(L("mech-stomp", "stomp"), 0.85, -5, 40, 0.6)
+    pb = thump(L(*STOMPS[(v + 3) % 6]), 0.8, -8, 40, 0.5)
+    return CUT(D.mix([(kn, 0, -3), (ft, 0.09, 0), (pb, 0.094, -3), (gravel_bits(5, 0.45), 0.12, -3)]), 1.0, 0.35)
+
+
+@recipe("giant_step_colossus", "Giants", "Colossus footfall", "A 21 m walking reactor's footfall: an earth-shaking boom - mech stomp x0.75 + low punch x0.72 + muffled distant explosion (nenadsimic) sub at original pitch, low layer -2 dB, a short ground shake (mieki256 earthquake) and a pebble / debris rattle (rubberduck, x1.7).", 4, -14)
+def _(v):
+    ft = thump(L("mech-stomp", "stomp"), 0.75, -2, 35, 0.8)
+    pb = thump(L(*STOMPS[(v + 1) % 6]), 0.72, -4, 35, 0.7)
+    sub = D.fadeout(LOW(D.autotrim(L("muffled-distant", "")), 90, -3)[:int(1.4 * SR)].copy(), 0.9)
+    sh = D.fadeout(D.fadein(HP(L("earthquake", "shake", 0.3 + 0.9 * v, 1.6), 60), 0.05), 1.0)
+    return CUT(D.mix([(ft, 0, 0), (pb, 0.006, -3), (sub, 0, 0), (sh, 0.04, -10), (gravel_bits(9, 0.9), 0.1, -2)]), 1.7, 0.6)
+
+
+def roar_crackle(y, v, g=-20):
+    return D.mix([(y, 0, 0), (D.fadein(crackle(len(y) / SR, 1.0, v), 0.3), 0.1, g)])
+
+
+@recipe("giant_roar_hulk", "Giants", "Hulk roar", "Troll roars (darsycho) at rubberband pitch x0.92 + a zombie growl (zombies sound pack) x0.85 underneath, faint irradiated crackle (steam hiss + fuse), ~1.3 s. Deeper than any small zombie (those are x1.3 up).", 4, -15)
+def _(v):
+    r = D.autotrim(ev(TROLL, "troll-roars", v))
+    r = HP(P(r, 0.92 * jit(0.03), 0.95), 60)
+    z = HP(P(D.autotrim(L("zombies-sound-pack", ZOMB[[5, 8, 14, 22][v]])), 0.85, 0.95), 70)
+    y = D.mix([(r, 0, 0), (CUT(z, len(r) / SR, 0.3), 0.05, -7)])
+    return CUT(ROOM(roar_crackle(y, v, -22), 0.12, 0.16), 1.9, 0.5)
+
+
+@recipe("giant_roar_behemoth", "Giants", "Behemoth roar", "Beast / demon growls (pauliuw) pitched down x0.78 (rubberband), a bear growl (antumdeluge, US FWS recording) x0.8 and a troll roar (darsycho) x0.72 layered, low layer at original pitch -6 dB, irradiated crackle, ~2.4 s.", 3, -14)
+def _(v):
+    src = L(BEAST, ["Beast Growl 2", "Beast Growl 3", "Demon Growl"][v])
+    b = HP(P(D.autotrim(src), 0.78, 0.9), 45)
+    br = HP(P(D.autotrim(ev("bear-growls", f"bear_0{1 + v % 2}", v)), 0.8, 0.9), 50)
+    t = HP(P(D.autotrim(ev(TROLL, "troll-roars", v + 3)), 0.72, 0.85), 45)
+    lo = LOW(D.autotrim(src), 160, -6)
+    y = D.mix([(b, 0, 0), (CUT(br, 2.4, 0.5), 0.08, -5), (CUT(t, 2.4, 0.5), 0.0, -6), (lo, 0, 0)])
+    return CUT(ROOM(roar_crackle(y, v + 1, -21), 0.15, 0.18), 2.6, 0.7)
+
+
+@recipe("giant_roar_colossus", "Giants", "Colossus roar", "The deep monster roar (trazzz123) / t-rex calls (caveboytup, made from CC0 alligator / lion / elk) pitched down x0.68 (rubberband), a troll roar x0.6 and a bear growl x0.65 layered, low layer at original pitch -3 dB, the hiss-crackle of the open reactor core, ~3.4 s.", 3, -13)
+def _(v):
+    base = D.autotrim(L("cc0-deep-monster", "monster_roar")) if v == 0 else D.autotrim(ev("t-rex", "t-rex_calls", [2, 4][v - 1]))
+    a = HP(P(base, 0.68, 0.85), 35)
+    t = HP(P(D.autotrim(ev(TROLL, "troll-roars", v + 1)), 0.6, 0.8), 35)
+    br = HP(P(D.autotrim(ev("bear-growls", f"bear_0{2 - v % 2}", v + 1)), 0.65, 0.85), 40)
+    lo = LOW(base, 140, -3)
+    y = D.mix([(CUT(a, 3.4, 0.8), 0, 0), (CUT(t, 3.0, 0.8), 0.1, -5), (CUT(br, 3.0, 0.8), 0.25, -8), (lo[:int(3.4 * SR)], 0, 0)])
+    return CUT(ROOM(roar_crackle(y, v + 2, -19), 0.2, 0.2), 3.5, 0.9)
+
+
+def slam_body(k, low, v):
+    """Ground slam core: low punch hits + the dull explosion (qubodup) + mech stomp, slowed by k, LOW at original pitch."""
+    a = thump(L(*STOMPS[v % 6]), k, low, 40, 0.7)
+    b = thump(L("dull-explosion", "explosion_dull"), k * 0.9, low - 2, 40, 0.5)
+    c = thump(L("mech-stomp", "stomp"), k * 0.85, low, 35, 0.8)
+    return D.mix([(a, 0, 0), (b, 0.003, -2), (c, 0.006, -2)])
+
+
+@recipe("giant_slam_hulk", "Giants", "Hulk slam", "The Hulk's double-fist ground slam: low punch hits + dull explosion (qubodup) + mech stomp at tape x0.9, low layer -6 dB at original pitch, rock breaking (rubberduck) x1.5 and tabletop pebbles.", 3, -13)
+def _(v):
+    y = slam_body(0.9, -6, v)
+    rk = foley(L(BFH, f"bfh1_rock_breaking_0{v + 1}"), 1.5, 200)
+    return CUT(D.mix([(y, 0, 0), (rk, 0.01, -8), (gravel_bits(8, 0.7), 0.05, -2)]), 1.3, 0.4)
+
+
+@recipe("giant_slam_behemoth", "Giants", "Behemoth slam", "Both fists of a 10.5 m beast slam down: two slam cores 40 ms apart at tape x0.8, chunky explosion body (joth) x0.9, low layer -4 dB at original pitch, rock breaking + debris rain (x1.7) + pebbles.", 3, -12)
+def _(v):
+    y1 = slam_body(0.8, -4, v); y2 = slam_body(0.82, -5, v + 3)
+    ch = thump(L("chunky-explosion", ""), 0.9, -6, 40, 1.0)
+    rk = foley(L(BFH, f"bfh1_rock_breaking_0{(v + 1) % 3 + 1}"), 1.4, 200)
+    return CUT(D.mix([(y1, 0, 0), (y2, 0.04, -1), (ch, 0.01, -5), (rk, 0.03, -7), (debris(1.4, 14), 0.12, -6),
+                      (gravel_bits(10, 1.0), 0.06, -3)]), 2.0, 0.6)
+
+
+@recipe("giant_slam_colossus", "Giants", "Colossus stomp", "The Colossus sumo stomp: slam core at tape x0.7, muffled explosion sub (original pitch), chunky explosion body x0.85, low layer -2 dB, earthquake shake tail (mieki256), debris rain + pebbles.", 3, -11)
+def _(v):
+    y = slam_body(0.7, -2, v)
+    ch = thump(L("chunky-explosion", ""), 0.85, -4, 35, 1.4)
+    sub = D.fadeout(LOW(D.autotrim(L("muffled-distant", "")), 90, -1)[:int(2.2 * SR)].copy(), 1.4)
+    sh = D.fadeout(D.fadein(HP(L("earthquake", "shake", 0.2 + 1.0 * v, 2.6), 50), 0.08), 1.6)
+    return CUT(D.mix([(y, 0, 0), (ch, 0.01, -3), (sub, 0, 0), (sh, 0.05, -8), (debris(2.2, 20), 0.15, -5),
+                      (gravel_bits(14, 1.6), 0.08, -3)]), 3.0, 1.0)
+
+
+@recipe("giant_sac_burst", "Giants", "Sac burst", "A uranium sac pops: wet impact splat (qubodup) + slime squelches (rubberduck / starninjas) at tape x1.1, a splash of ichor (rubberduck) x1.2, then a sizzling hiss (steam release, bart) + crackle (fuse, themightyglider) fading over ~1 s; small low layer -12 dB.", 4, -15)
+def _(v):
+    sp = foley(L("8-wet", f"impactsplat0{[1, 3, 5, 7][v]}"), 1.1, 80, 0.06, 0.12)
+    sl = foley(L("40-cc0-water", f"slime_{[4, 9, 10, 13][v]:02d}"), 1.15, 120)
+    sw = foley(L("10-slime", f"slime.{[3, 5, 7, 9][v]}."), 1.1, 150)
+    spl = foley(L("40-cc0-water", f"splash_{[4, 9, 10, 2][v]:02d}"), 1.2, 150)
+    hiss = D.fadeout(D.fadein(crackle(1.3, 1.0, v), 0.04), 0.9)
+    lo = D.fadeout(LOW(D.autotrim(L("8-wet", f"impactsplat0{[1, 3, 5, 7][v]}")), 140, -12)[:int(0.4 * SR)].copy(), 0.25)
+    return CUT(D.mix([(sp, 0, 0), (sl, 0.0, -3), (sw, 0.02, -5), (spl, 0.05, -6), (hiss, 0.08, -9), (lo, 0, 0)]), 1.5, 0.6)
+
+
+@recipe("giant_drip", "Giants", "Sac drip", "A glowing drop lands and sizzles: a water drop (ceoxblackj) x1.3 + a tiny steam hiss / crackle puff (bart / themightyglider) x1.2, 0.4 s; very quiet in game.", 4, -27)
+def _(v):
+    d = CUT(D.autotrim(ev("water-drops", "water", [3, 6, 9, 12][v], thresh=-24)), 0.18, 0.06)
+    d = HP(T(d, 1.3 * jit(0.08)), 300)
+    h = D.fadeout(D.fadein(crackle(0.3, 1.2, v), 0.02), 0.22)
+    return CUT(ROOM(D.mix([(d, 0, 0), (h, 0.03, -10)]), 0.05, 0.1), 0.4, 0.15)
+
+
+@recipe("giant_hit", "Giants", "Round hits a giant", "A meaty thwack on giant flesh: punch hit (qubodup) x1.15 + wet splat (qubodup) x1.3, 0.3 s; quieter than the gun shot (impact_flesh is too small and wet for a 400-6000 hp body).", 4, -18)
+def _(v):
+    h = foley(L(HITS, ["hit12", "hit14", "hit17", "hit26"][v]), 1.15, 90, 0.05, 0.1)
+    s = foley(L("8-wet", f"impactsplat0{[2, 4, 6, 8][v]}"), 1.3, 150)
+    return CUT(D.mix([(h, 0, 0), (s, 0.005, -6)]), 0.3, 0.12)
+
+
+@recipe("giant_fall_hulk", "Giants", "Hulk death fall", "A 5.25 m body lands on its face: the knees (low punch x0.9), then the torso (slam core x0.85: punch + dull explosion + mech stomp) with the low layer at original pitch -6 dB, tree-fall thud (kheetor) and settling pebbles.", 2, -13)
+def _(v):
+    kn = thump(L(*STOMPS[v]), 0.9, -8, 45, 0.4)
+    bd = slam_body(0.85, -6, v + 2)
+    tf = thump(L("tree-chop", "chop-tree-fall", 1.6, 1.0), 0.9, -10, 50, 0.8)
+    return CUT(D.mix([(kn, 0, -4), (bd, 0.35, 0), (tf, 0.36, -7), (gravel_bits(10, 1.0), 0.4, -3)]), 1.9, 0.6)
+
+
+@recipe("giant_fall_behemoth", "Giants", "Behemoth death fall", "A 10.5 m body buckles and rolls onto its side: front thump (slam core x0.85), then the big roll-over landing (slam core x0.75 + chunky explosion body x0.8), low layer -3 dB at original pitch, debris rain + pebbles.", 2, -12)
+def _(v):
+    a = slam_body(0.85, -6, v)
+    b = slam_body(0.75, -3, v + 3)
+    ch = thump(L("chunky-explosion", ""), 0.8, -5, 35, 1.2)
+    return CUT(D.mix([(a, 0, -5), (b, 0.45, 0), (ch, 0.46, -4), (debris(1.8, 16), 0.55, -6), (gravel_bits(12, 1.4), 0.5, -3)]), 2.8, 0.8)
+
+
+@recipe("giant_fall_colossus", "Giants", "Colossus death fall", "A 21 m body crashes face down: slam core x0.65, chunky explosion body x0.8, muffled explosion sub at original pitch, low layer -1 dB, earthquake rumble tail (mieki256), the heaviest debris rain; the biggest landing in the game.", 2, -10)
+def _(v):
+    b = slam_body(0.65, -1, v)
+    ch = thump(L("chunky-explosion", ""), 0.8, -3, 30, 1.6)
+    sub = D.fadeout(LOW(D.autotrim(L("muffled-distant", "")), 85, 0)[:int(2.8 * SR)].copy(), 1.8)
+    sh = D.fadeout(D.fadein(HP(L("earthquake", "shake", 0.5 + 1.2 * v, 3.2), 45), 0.1), 2.0)
+    return CUT(D.mix([(b, 0, 0), (ch, 0.01, -2), (sub, 0, 0), (sh, 0.05, -6), (debris(2.8, 26), 0.15, -4),
+                      (gravel_bits(18, 2.2), 0.1, -2)]), 3.8, 1.2)
+
+
+@recipe("giant_core_burst", "Giants", "Colossus core burst", "The Colossus' uranium core bursts: explosion crack x1.2 (tinyworlds / war-on-water) + ship-hit body (thimras) x1.1, a deep wet splash (rubberduck splash x0.8 + qubodup splat x0.85 + lo-fi squelch), muffled sub (+3 dB) + low layer at original pitch 0 dB (bigger than bomb_blast through the low end, not louder at peak), then a crackling radioactive hiss (steam release + fuse + fireplace crackle) fading over 2.5 s.", 2, -9)
+def _(v):
+    a = boom(L(*[("explosion-0", "explosion"), ("war-on-water", "shipexplode")][v]), 1.2, 0, 2.6)
+    b = boom(L("battle-at-sea", ["ship_destroyed_short", "cannon_hit_ship_short"][v]), 1.1, -4, 2.6)
+    wet = D.mix([(thump(L("40-cc0-water", "splash_04"), 0.8, -6, 60, 0.9), 0, 0), (foley(L("8-wet", "impactsplat05"), 0.85, 60), 0.02, -3),
+                 (foley(L("lo-fi-squelch", "squelch noise."), 0.9, 80), 0.05, -9)])
+    sub = D.fadeout(LOW(D.autotrim(L("muffled-distant", "")), 85, 0)[:int(3.2 * SR)].copy(), 2.0)
+    hiss = D.fadeout(D.mix([(crackle(3.0, 1.0, v), 0, 0), (fire(3.0, 1.15, 6 + 3 * v), 0, -5)], 3.0), 2.2)
+    return CUT(D.mix([(a, 0, 0), (b, 0.01, -3), (wet, 0.02, -4), (sub, 0, 3), (hiss, 0.25, -7), (debris(2.0, 16), 0.3, -8)]), 3.6, 1.0)
+
+
+@recipe("giant_pool", "Giants", "Radiation pool (loop)", "A glowing radiation pool sizzling and bubbling: bubble loop (bmaczero) x0.9 band-limited 160 Hz-3 kHz + small bubbles (rubberduck) x1.1 + a soft steam hiss / crackle (bart / themightyglider) with a slow tremolo; quiet.", 1, -27, "int")
+def _(v):
+    dur = 6.0
+    b = D.stretch_loop(HP(LPm(T(L("bubble-sound", "bubbles-loop1-amp"), 0.9), 3000), 160), dur)   # no rumble: a sizzle
+    s = D.stretch_loop(amb(L("40-cc0-water", "loop_bubbles_02"), 1.1, 200), dur)
+    h = D.tremolo(crackle(dur, 1.0, 2), 0.7, 0.4)
+    return D.loopify(D.mix([(b, 0, 0), (s, 0, -6), (h, 0, -12)], dur), 0.5)

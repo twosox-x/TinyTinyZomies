@@ -1221,6 +1221,194 @@
    "files": [
     "assets/audio/sfx/abilities/fire_pool_0.ogg"
    ]
+  },
+  "giant_step_hulk": {
+   "title": "Hulk footfall",
+   "category": "Giants",
+   "processing": "Heavy bare-foot thud of a 5.25 m brute: mech stomp (hc) x0.95 + a low punch hit (qubodup) x0.9 + jump landing (qubodup), low layer at original pitch -8 dB, a pinch of tabletop gravel.",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_step_hulk_0.ogg",
+    "assets/audio/sfx/giants/giant_step_hulk_1.ogg",
+    "assets/audio/sfx/giants/giant_step_hulk_2.ogg",
+    "assets/audio/sfx/giants/giant_step_hulk_3.ogg"
+   ]
+  },
+  "giant_step_behemoth": {
+   "title": "Behemoth footfall",
+   "category": "Giants",
+   "processing": "A 10.5 m knuckle-walker's step: the knuckles land (mud slap, rubberduck + low punch, qubodup, x0.9) then the foot thump 90 ms later (mech stomp x0.85 + low punch x0.8), low layer at original pitch -5 dB, gravel settling.",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_step_behemoth_0.ogg",
+    "assets/audio/sfx/giants/giant_step_behemoth_1.ogg",
+    "assets/audio/sfx/giants/giant_step_behemoth_2.ogg",
+    "assets/audio/sfx/giants/giant_step_behemoth_3.ogg"
+   ]
+  },
+  "giant_step_colossus": {
+   "title": "Colossus footfall",
+   "category": "Giants",
+   "processing": "A 21 m walking reactor's footfall: an earth-shaking boom - mech stomp x0.75 + low punch x0.72 + muffled distant explosion (nenadsimic) sub at original pitch, low layer -2 dB, a short ground shake (mieki256 earthquake) and a pebble / debris rattle (rubberduck, x1.7).",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_step_colossus_0.ogg",
+    "assets/audio/sfx/giants/giant_step_colossus_1.ogg",
+    "assets/audio/sfx/giants/giant_step_colossus_2.ogg",
+    "assets/audio/sfx/giants/giant_step_colossus_3.ogg"
+   ]
+  },
+  "giant_roar_hulk": {
+   "title": "Hulk roar",
+   "category": "Giants",
+   "processing": "Troll roars (darsycho) at rubberband pitch x0.92 + a zombie growl (zombies sound pack) x0.85 underneath, faint irradiated crackle (steam hiss + fuse), ~1.3 s. Deeper than any small zombie (those are x1.3 up).",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_roar_hulk_0.ogg",
+    "assets/audio/sfx/giants/giant_roar_hulk_1.ogg",
+    "assets/audio/sfx/giants/giant_roar_hulk_2.ogg",
+    "assets/audio/sfx/giants/giant_roar_hulk_3.ogg"
+   ]
+  },
+  "giant_roar_behemoth": {
+   "title": "Behemoth roar",
+   "category": "Giants",
+   "processing": "Beast / demon growls (pauliuw) pitched down x0.78 (rubberband), a bear growl (antumdeluge, US FWS recording) x0.8 and a troll roar (darsycho) x0.72 layered, low layer at original pitch -6 dB, irradiated crackle, ~2.4 s.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/giants/giant_roar_behemoth_0.ogg",
+    "assets/audio/sfx/giants/giant_roar_behemoth_1.ogg",
+    "assets/audio/sfx/giants/giant_roar_behemoth_2.ogg"
+   ]
+  },
+  "giant_roar_colossus": {
+   "title": "Colossus roar",
+   "category": "Giants",
+   "processing": "The deep monster roar (trazzz123) / t-rex calls (caveboytup, made from CC0 alligator / lion / elk) pitched down x0.68 (rubberband), a troll roar x0.6 and a bear growl x0.65 layered, low layer at original pitch -3 dB, the hiss-crackle of the open reactor core, ~3.4 s.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/giants/giant_roar_colossus_0.ogg",
+    "assets/audio/sfx/giants/giant_roar_colossus_1.ogg",
+    "assets/audio/sfx/giants/giant_roar_colossus_2.ogg"
+   ]
+  },
+  "giant_slam_hulk": {
+   "title": "Hulk slam",
+   "category": "Giants",
+   "processing": "The Hulk's double-fist ground slam: low punch hits + dull explosion (qubodup) + mech stomp at tape x0.9, low layer -6 dB at original pitch, rock breaking (rubberduck) x1.5 and tabletop pebbles.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/giants/giant_slam_hulk_0.ogg",
+    "assets/audio/sfx/giants/giant_slam_hulk_1.ogg",
+    "assets/audio/sfx/giants/giant_slam_hulk_2.ogg"
+   ]
+  },
+  "giant_slam_behemoth": {
+   "title": "Behemoth slam",
+   "category": "Giants",
+   "processing": "Both fists of a 10.5 m beast slam down: two slam cores 40 ms apart at tape x0.8, chunky explosion body (joth) x0.9, low layer -4 dB at original pitch, rock breaking + debris rain (x1.7) + pebbles.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/giants/giant_slam_behemoth_0.ogg",
+    "assets/audio/sfx/giants/giant_slam_behemoth_1.ogg",
+    "assets/audio/sfx/giants/giant_slam_behemoth_2.ogg"
+   ]
+  },
+  "giant_slam_colossus": {
+   "title": "Colossus stomp",
+   "category": "Giants",
+   "processing": "The Colossus sumo stomp: slam core at tape x0.7, muffled explosion sub (original pitch), chunky explosion body x0.85, low layer -2 dB, earthquake shake tail (mieki256), debris rain + pebbles.",
+   "variations": 3,
+   "files": [
+    "assets/audio/sfx/giants/giant_slam_colossus_0.ogg",
+    "assets/audio/sfx/giants/giant_slam_colossus_1.ogg",
+    "assets/audio/sfx/giants/giant_slam_colossus_2.ogg"
+   ]
+  },
+  "giant_sac_burst": {
+   "title": "Sac burst",
+   "category": "Giants",
+   "processing": "A uranium sac pops: wet impact splat (qubodup) + slime squelches (rubberduck / starninjas) at tape x1.1, a splash of ichor (rubberduck) x1.2, then a sizzling hiss (steam release, bart) + crackle (fuse, themightyglider) fading over ~1 s; small low layer -12 dB.",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_sac_burst_0.ogg",
+    "assets/audio/sfx/giants/giant_sac_burst_1.ogg",
+    "assets/audio/sfx/giants/giant_sac_burst_2.ogg",
+    "assets/audio/sfx/giants/giant_sac_burst_3.ogg"
+   ]
+  },
+  "giant_drip": {
+   "title": "Sac drip",
+   "category": "Giants",
+   "processing": "A glowing drop lands and sizzles: a water drop (ceoxblackj) x1.3 + a tiny steam hiss / crackle puff (bart / themightyglider) x1.2, 0.4 s; very quiet in game.",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_drip_0.ogg",
+    "assets/audio/sfx/giants/giant_drip_1.ogg",
+    "assets/audio/sfx/giants/giant_drip_2.ogg",
+    "assets/audio/sfx/giants/giant_drip_3.ogg"
+   ]
+  },
+  "giant_hit": {
+   "title": "Round hits a giant",
+   "category": "Giants",
+   "processing": "A meaty thwack on giant flesh: punch hit (qubodup) x1.15 + wet splat (qubodup) x1.3, 0.3 s; quieter than the gun shot (impact_flesh is too small and wet for a 400-6000 hp body).",
+   "variations": 4,
+   "files": [
+    "assets/audio/sfx/giants/giant_hit_0.ogg",
+    "assets/audio/sfx/giants/giant_hit_1.ogg",
+    "assets/audio/sfx/giants/giant_hit_2.ogg",
+    "assets/audio/sfx/giants/giant_hit_3.ogg"
+   ]
+  },
+  "giant_fall_hulk": {
+   "title": "Hulk death fall",
+   "category": "Giants",
+   "processing": "A 5.25 m body lands on its face: the knees (low punch x0.9), then the torso (slam core x0.85: punch + dull explosion + mech stomp) with the low layer at original pitch -6 dB, tree-fall thud (kheetor) and settling pebbles.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/giants/giant_fall_hulk_0.ogg",
+    "assets/audio/sfx/giants/giant_fall_hulk_1.ogg"
+   ]
+  },
+  "giant_fall_behemoth": {
+   "title": "Behemoth death fall",
+   "category": "Giants",
+   "processing": "A 10.5 m body buckles and rolls onto its side: front thump (slam core x0.85), then the big roll-over landing (slam core x0.75 + chunky explosion body x0.8), low layer -3 dB at original pitch, debris rain + pebbles.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/giants/giant_fall_behemoth_0.ogg",
+    "assets/audio/sfx/giants/giant_fall_behemoth_1.ogg"
+   ]
+  },
+  "giant_fall_colossus": {
+   "title": "Colossus death fall",
+   "category": "Giants",
+   "processing": "A 21 m body crashes face down: slam core x0.65, chunky explosion body x0.8, muffled explosion sub at original pitch, low layer -1 dB, earthquake rumble tail (mieki256), the heaviest debris rain; the biggest landing in the game.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/giants/giant_fall_colossus_0.ogg",
+    "assets/audio/sfx/giants/giant_fall_colossus_1.ogg"
+   ]
+  },
+  "giant_core_burst": {
+   "title": "Colossus core burst",
+   "category": "Giants",
+   "processing": "The Colossus' uranium core bursts: explosion crack x1.2 (tinyworlds / war-on-water) + ship-hit body (thimras) x1.1, a deep wet splash (rubberduck splash x0.8 + qubodup splat x0.85 + lo-fi squelch), muffled sub (+3 dB) + low layer at original pitch 0 dB (bigger than bomb_blast through the low end, not louder at peak), then a crackling radioactive hiss (steam release + fuse + fireplace crackle) fading over 2.5 s.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/giants/giant_core_burst_0.ogg",
+    "assets/audio/sfx/giants/giant_core_burst_1.ogg"
+   ]
+  },
+  "giant_pool": {
+   "title": "Radiation pool (loop)",
+   "category": "Giants",
+   "processing": "A glowing radiation pool sizzling and bubbling: bubble loop (bmaczero) x0.9 band-limited 160 Hz-3 kHz + small bubbles (rubberduck) x1.1 + a soft steam hiss / crackle (bart / themightyglider) with a slow tremolo; quiet.",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/giants/giant_pool_0.ogg"
+   ]
   }
  },
  "sources": {
@@ -1363,7 +1551,8 @@
     ],
     "x/Ships/shipexplode.ogg": [
      "car_explosion",
-     "chain_explosion"
+     "chain_explosion",
+     "giant_core_burst"
     ],
     "x/Radio/radiomsg1.ogg": [
      "radio_chirp"
@@ -1417,29 +1606,40 @@
    "files": {
     "x/impsplat/impactsplat01.mp3.flac": [
      "impact_flesh",
-     "roof_fall"
+     "roof_fall",
+     "giant_sac_burst"
     ],
     "x/impsplat/impactsplat02.mp3.flac": [
-     "impact_flesh"
+     "impact_flesh",
+     "giant_hit"
     ],
     "x/impsplat/impactsplat03.mp3.flac": [
      "impact_flesh",
-     "roof_fall"
+     "roof_fall",
+     "giant_sac_burst"
     ],
     "x/impsplat/impactsplat04.mp3.flac": [
-     "zattack_flesh"
+     "zattack_flesh",
+     "giant_hit"
     ],
     "x/impsplat/impactsplat05.mp3.flac": [
      "zattack_flesh",
-     "gore_splat"
+     "gore_splat",
+     "giant_sac_burst",
+     "giant_core_burst"
     ],
     "x/impsplat/impactsplat06.mp3.flac": [
      "zattack_flesh",
      "roof_fall",
-     "gore_splat"
+     "gore_splat",
+     "giant_hit"
     ],
     "x/impsplat/impactsplat07.mp3.flac": [
-     "gore_splat"
+     "gore_splat",
+     "giant_sac_burst"
+    ],
+    "x/impsplat/impactsplat08.mp3.flac": [
+     "giant_hit"
     ]
    }
   },
@@ -1486,7 +1686,12 @@
      "chain_explosion",
      "debris_rain",
      "container_land",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_behemoth",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ],
     "x/cast iron clangs - Marker #15.wav": [
      "zattack_metal"
@@ -1526,7 +1731,17 @@
      "shovel",
      "gabion_place",
      "gabion_done",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ],
     "x/leaves01.ogg": [
      "steps_grass"
@@ -1567,7 +1782,12 @@
      "debris_rain",
      "zattack_wood",
      "container_land",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_behemoth",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ],
     "x/wood_impact/impactwood13.mp3.flac": [
      "zattack_wood"
@@ -1662,7 +1882,8 @@
      "burning_puddle",
      "fire_whoosh",
      "incendiary_whoosh",
-     "fire_pool"
+     "fire_pool",
+     "giant_core_burst"
     ]
    }
   },
@@ -1679,14 +1900,39 @@
    "files": {
     "x/steam hisses - Marker #1.wav": [
      "flame_stop",
-     "gas_hiss"
+     "gas_hiss",
+     "giant_roar_hulk",
+     "giant_sac_burst",
+     "giant_drip",
+     "giant_core_burst"
     ],
     "x/steam hisses - Marker #2.wav": [
      "flame_stop",
-     "gas_hiss"
+     "gas_hiss",
+     "giant_roar_hulk",
+     "giant_roar_behemoth",
+     "giant_sac_burst",
+     "giant_drip",
+     "giant_core_burst"
     ],
     "x/steam hisses - Marker #4.wav": [
-     "gas_hiss"
+     "gas_hiss",
+     "giant_roar_hulk",
+     "giant_roar_behemoth",
+     "giant_roar_colossus",
+     "giant_sac_burst",
+     "giant_drip"
+    ],
+    "x/steam hisses - Marker #3.wav": [
+     "giant_roar_hulk",
+     "giant_roar_behemoth",
+     "giant_roar_colossus",
+     "giant_sac_burst",
+     "giant_drip",
+     "giant_pool"
+    ],
+    "x/steam hisses - Marker #5.wav": [
+     "giant_roar_colossus"
     ]
    }
   },
@@ -1730,13 +1976,37 @@
      "zombie_reanimate"
     ],
     "x/slime_04.ogg": [
-     "zombie_reanimate"
+     "zombie_reanimate",
+     "giant_sac_burst"
     ],
     "x/loop_bubbles_02.ogg": [
-     "fuel_siphon"
+     "fuel_siphon",
+     "giant_pool"
     ],
     "x/loop_water_02.ogg": [
      "fuel_siphon"
+    ],
+    "x/slime_09.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/slime_10.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/slime_13.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/splash_02.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/splash_04.ogg": [
+     "giant_sac_burst",
+     "giant_core_burst"
+    ],
+    "x/splash_09.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/splash_10.ogg": [
+     "giant_sac_burst"
     ]
    }
   },
@@ -1798,7 +2068,8 @@
      "car_explosion",
      "chain_explosion",
      "bomb_blast",
-     "incendiary_whoosh"
+     "incendiary_whoosh",
+     "giant_core_burst"
     ]
    }
   },
@@ -1825,13 +2096,15 @@
    "files": {
     "ship_destroyed_short.ogg": [
      "chain_explosion",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_core_burst"
     ],
     "cannon_hit_1.ogg": [
      "bomb_blast"
     ],
     "cannon_hit_ship_short.ogg": [
-     "bomb_blast"
+     "bomb_blast",
+     "giant_core_burst"
     ]
    }
   },
@@ -1850,13 +2123,23 @@
      "chain_explosion",
      "debris_rain",
      "container_land",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_behemoth",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ],
     "x/wood_falling_02.ogg": [
      "chain_explosion",
      "debris_rain",
      "container_land",
-     "bomb_blast"
+     "bomb_blast",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_behemoth",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ],
     "x/wood_squeak_01.ogg": [
      "zombie_reanimate",
@@ -2047,12 +2330,14 @@
     "x/zombies/zombie-6.wav": [
      "horde_small",
      "horde_medium",
-     "horde_large"
+     "horde_large",
+     "giant_roar_hulk"
     ],
     "x/zombies/zombie-9.wav": [
      "horde_small",
      "horde_medium",
-     "horde_large"
+     "horde_large",
+     "giant_roar_hulk"
     ],
     "x/zombies/zombie-11.wav": [
      "horde_medium",
@@ -2069,7 +2354,8 @@
     ],
     "x/zombies/zombie-15.wav": [
      "horde_medium",
-     "horde_large"
+     "horde_large",
+     "giant_roar_hulk"
     ],
     "x/zombies/zombie-17.wav": [
      "horde_medium",
@@ -2087,7 +2373,8 @@
     "x/zombies/zombie-23.wav": [
      "horde_medium",
      "horde_large",
-     "amb_night"
+     "amb_night",
+     "giant_roar_hulk"
     ],
     "x/zombies/zombie-24.wav": [
      "horde_medium",
@@ -2750,7 +3037,8 @@
    ],
    "files": {
     "chop-tree-fall.ogg": [
-     "crate_thud"
+     "crate_thud",
+     "giant_fall_hulk"
     ]
    }
   },
@@ -2769,7 +3057,11 @@
      "container_land"
     ],
     "NenadSimic - Muffled Distant Explosion.wav": [
-     "bomb_blast"
+     "bomb_blast",
+     "giant_step_colossus",
+     "giant_slam_colossus",
+     "giant_fall_colossus",
+     "giant_core_burst"
     ]
    }
   },
@@ -3483,6 +3775,454 @@
    "files": {
     "105016__julien-matthey__jm-fx-fireball-01.wav": [
      "incendiary_whoosh"
+    ]
+   }
+  },
+  "mech-stomp-step-sound": {
+   "pack": "Mech Stomp / Step Sound",
+   "url": "https://opengameart.org/content/mech-stomp-step-sound",
+   "author": "hc",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/stomp.flac"
+   ],
+   "files": {
+    "stomp.flac": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ]
+   }
+  },
+  "37-hitspunches": {
+   "pack": "37 hits/punches",
+   "url": "https://opengameart.org/content/37-hitspunches",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/independent_nu_ljudbank-hits_and_punches.7z"
+   ],
+   "files": {
+    "x/hits/hit02.mp3.flac": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ],
+    "x/hits/hit07.mp3.flac": [
+     "giant_step_hulk",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ],
+    "x/hits/hit08.mp3.flac": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk"
+    ],
+    "x/hits/hit33.mp3.flac": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_behemoth",
+     "giant_fall_hulk",
+     "giant_fall_behemoth"
+    ],
+    "x/hits/hit21.mp3.flac": [
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_behemoth",
+     "giant_fall_behemoth"
+    ],
+    "x/hits/hit22.mp3.flac": [
+     "giant_step_behemoth",
+     "giant_slam_behemoth"
+    ],
+    "x/hits/hit12.mp3.flac": [
+     "giant_hit"
+    ],
+    "x/hits/hit14.mp3.flac": [
+     "giant_hit"
+    ],
+    "x/hits/hit17.mp3.flac": [
+     "giant_hit"
+    ],
+    "x/hits/hit26.mp3.flac": [
+     "giant_hit"
+    ]
+   }
+  },
+  "jump-landing-sound": {
+   "pack": "Jump Landing Sound",
+   "url": "https://opengameart.org/content/jump-landing-sound",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/jumpland.wav",
+    "https://opengameart.org/sites/default/files/jumpland44100.mp3",
+    "https://opengameart.org/sites/default/files/jumpland48000.mp3"
+   ],
+   "files": {
+    "jumpland.wav": [
+     "giant_step_hulk"
+    ]
+   }
+  },
+  "75-cc0-breaking-falling-hit-sfx": {
+   "pack": "75 CC0 breaking / falling / hit sfx",
+   "url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+   "author": "rubberduck",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/sfx_breaking_and_falling.zip"
+   ],
+   "files": {
+    "x/bfh1_rock_falling_02.ogg": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ],
+    "x/bfh1_rock_falling_04.ogg": [
+     "giant_step_hulk",
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ],
+    "x/bfh1_rock_falling_08.ogg": [
+     "giant_step_behemoth",
+     "giant_step_colossus",
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ],
+    "x/bfh1_rock_breaking_01.ogg": [
+     "giant_slam_hulk",
+     "giant_slam_behemoth"
+    ],
+    "x/bfh1_rock_breaking_02.ogg": [
+     "giant_slam_hulk",
+     "giant_slam_behemoth"
+    ],
+    "x/bfh1_rock_breaking_03.ogg": [
+     "giant_slam_hulk",
+     "giant_slam_behemoth"
+    ]
+   }
+  },
+  "25-cc0-mud-sfx": {
+   "pack": "25 CC0 mud sfx",
+   "url": "https://opengameart.org/content/25-cc0-mud-sfx",
+   "author": "rubberduck",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/25-CC0-mud-sfx.zip"
+   ],
+   "files": {
+    "x/mud_03.ogg": [
+     "giant_step_behemoth"
+    ],
+    "x/mud_05.ogg": [
+     "giant_step_behemoth"
+    ],
+    "x/mud_13.ogg": [
+     "giant_step_behemoth"
+    ],
+    "x/mud_19.ogg": [
+     "giant_step_behemoth"
+    ]
+   }
+  },
+  "earthquake-and-open-sesame": {
+   "pack": "Earthquake and Open sesame",
+   "url": "https://opengameart.org/content/earthquake-and-open-sesame",
+   "author": "mieki256",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/shake.flac"
+   ],
+   "files": {
+    "shake.flac": [
+     "giant_step_colossus",
+     "giant_slam_colossus",
+     "giant_fall_colossus"
+    ]
+   }
+  },
+  "big-scary-troll-sounds": {
+   "pack": "Big scary troll sounds",
+   "url": "https://opengameart.org/content/big-scary-troll-sounds",
+   "author": "darsycho",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/scrapped-troll-sounds.ogg",
+    "https://opengameart.org/sites/default/files/troll-idle-noises_0.ogg",
+    "https://opengameart.org/sites/default/files/troll-roars_0.ogg"
+   ],
+   "files": {
+    "troll-roars_0.ogg": [
+     "giant_roar_hulk",
+     "giant_roar_behemoth",
+     "giant_roar_colossus"
+    ]
+   }
+  },
+  "simple-fuse-sound": {
+   "pack": "Simple Fuse Sound",
+   "url": "https://opengameart.org/content/simple-fuse-sound",
+   "author": "themightyglider",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/fuse_0.ogg"
+   ],
+   "files": {
+    "fuse_0.ogg": [
+     "giant_roar_hulk",
+     "giant_roar_behemoth",
+     "giant_roar_colossus",
+     "giant_sac_burst",
+     "giant_drip",
+     "giant_core_burst",
+     "giant_pool"
+    ]
+   }
+  },
+  "monster-or-beast-sounds": {
+   "pack": "Monster or beast sounds",
+   "url": "https://opengameart.org/content/monster-or-beast-sounds",
+   "author": "pauliuw",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/monsters_or_beasts.7z"
+   ],
+   "files": {
+    "x/Monsters or Beasts/Beast Growl 2.wav": [
+     "giant_roar_behemoth"
+    ],
+    "x/Monsters or Beasts/Beast Growl 3.wav": [
+     "giant_roar_behemoth"
+    ],
+    "x/Monsters or Beasts/Demon Growl.wav": [
+     "giant_roar_behemoth"
+    ]
+   }
+  },
+  "bear-growls": {
+   "pack": "Bear Growls",
+   "url": "https://opengameart.org/content/bear-growls",
+   "author": "antumdeluge",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/bear.zip"
+   ],
+   "files": {
+    "x/flac/bear_01.flac": [
+     "giant_roar_behemoth",
+     "giant_roar_colossus"
+    ],
+    "x/flac/bear_02.flac": [
+     "giant_roar_behemoth",
+     "giant_roar_colossus"
+    ]
+   }
+  },
+  "cc0-deep-monster-roar": {
+   "pack": "CC0 Deep Monster Roar",
+   "url": "https://opengameart.org/content/cc0-deep-monster-roar",
+   "author": "trazzz123",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/monster_roar.wav"
+   ],
+   "files": {
+    "monster_roar.wav": [
+     "giant_roar_colossus"
+    ]
+   }
+  },
+  "t-rex-calls": {
+   "pack": "T-rex Calls",
+   "url": "https://opengameart.org/content/t-rex-calls",
+   "author": "caveboytup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/t-rex_calls.mp3"
+   ],
+   "files": {
+    "t-rex_calls.mp3": [
+     "giant_roar_colossus"
+    ]
+   }
+  },
+  "dull-explosion": {
+   "pack": "Dull explosion",
+   "url": "https://opengameart.org/content/dull-explosion",
+   "author": "qubodup",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/explosion_dull.flac"
+   ],
+   "files": {
+    "explosion_dull.flac": [
+     "giant_slam_hulk",
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_hulk",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ]
+   }
+  },
+  "chunky-explosion": {
+   "pack": "Chunky Explosion",
+   "url": "https://opengameart.org/content/chunky-explosion",
+   "author": "joth",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/Chunky%20Explosion.mp3"
+   ],
+   "files": {
+    "Chunky Explosion.mp3": [
+     "giant_slam_behemoth",
+     "giant_slam_colossus",
+     "giant_fall_behemoth",
+     "giant_fall_colossus"
+    ]
+   }
+  },
+  "10-slimewater-monsterwater": {
+   "pack": "10 Slime/Water Monster/Water",
+   "url": "https://opengameart.org/content/10-slimewater-monsterwater",
+   "author": "starninjas",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/slime_-_starninjas.zip"
+   ],
+   "files": {
+    "x/slime.3.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/slime.5.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/slime.7.ogg": [
+     "giant_sac_burst"
+    ],
+    "x/slime.9.ogg": [
+     "giant_sac_burst"
+    ]
+   }
+  },
+  "water-drops": {
+   "pack": "Water Drops",
+   "url": "https://opengameart.org/content/water-drops",
+   "author": "ceoxblackj",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/water%20drops.mp3"
+   ],
+   "files": {
+    "water%20drops.mp3": [
+     "giant_drip"
+    ]
+   }
+  },
+  "lo-fi-squelching-noise": {
+   "pack": "Lo Fi Squelching noise",
+   "url": "https://opengameart.org/content/lo-fi-squelching-noise",
+   "author": "some-weirdo",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/squelch_noise.zip"
+   ],
+   "files": {
+    "x/squelch noise.wav": [
+     "giant_core_burst"
+    ]
+   }
+  },
+  "bubble-sound-effects": {
+   "pack": "Bubble Sound Effects",
+   "url": "https://opengameart.org/content/bubble-sound-effects",
+   "author": "bmaczero",
+   "license": [
+    "CC0"
+   ],
+   "download": [
+    "https://opengameart.org/sites/default/files/bubbles-loop1-amp.wav",
+    "https://opengameart.org/sites/default/files/bubbles-loop2-amp.wav",
+    "https://opengameart.org/sites/default/files/bubbles-single1.wav",
+    "https://opengameart.org/sites/default/files/bubbles-single2.wav",
+    "https://opengameart.org/sites/default/files/bubbles-single3.wav"
+   ],
+   "files": {
+    "bubbles-loop1-amp.wav": [
+     "giant_pool"
     ]
    }
   }

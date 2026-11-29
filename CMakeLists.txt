@@ -107,6 +107,7 @@ set(TTZ_GAME_CORE
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
   src/game/LotCars.cpp
+  src/audio/GiantAudio.cpp   # [SOUND HOOK] giants: GiantFxEvent -> AudioCues (game side only, no audio engine dependency)
   src/lab/MilitaryAssets.cpp)
 add_executable(ttz
   src/main.cpp

@@ -3,6 +3,8 @@
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
+#include "audio/GiantAudio.h"   // [SOUND HOOK] giantfx TEST HOOK
+#include "game/Giants.h"
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
 #include "game/HordeInterface.h"
@@ -461,16 +463,42 @@ bool GameScript::tick(GameWorld& world, double time) {
                 {"TurretShot", AudioCueKind::TurretShot}, {"RunnerShriek", AudioCueKind::RunnerShriek},
                 {"RunnerFootfall", AudioCueKind::RunnerFootfall}, {"BomberFlyover", AudioCueKind::BomberFlyover},
                 {"BombWhistle", AudioCueKind::BombWhistle}, {"BombBlast", AudioCueKind::BombBlast},
-                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool}};
+                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool},
+                {"RunnerBite", AudioCueKind::RunnerBite},
+                // giants (docs/AUDIO.md "Giants")
+                {"GiantStepHulk", AudioCueKind::GiantStepHulk}, {"GiantStepBehemoth", AudioCueKind::GiantStepBehemoth},
+                {"GiantStepColossus", AudioCueKind::GiantStepColossus}, {"GiantRoarHulk", AudioCueKind::GiantRoarHulk},
+                {"GiantRoarBehemoth", AudioCueKind::GiantRoarBehemoth}, {"GiantRoarColossus", AudioCueKind::GiantRoarColossus},
+                {"GiantSlamHulk", AudioCueKind::GiantSlamHulk}, {"GiantSlamBehemoth", AudioCueKind::GiantSlamBehemoth},
+                {"GiantSlamColossus", AudioCueKind::GiantSlamColossus}, {"GiantFallHulk", AudioCueKind::GiantFallHulk},
+                {"GiantFallBehemoth", AudioCueKind::GiantFallBehemoth}, {"GiantFallColossus", AudioCueKind::GiantFallColossus},
+                {"GiantSacBurst", AudioCueKind::GiantSacBurst}, {"GiantDrip", AudioCueKind::GiantDrip},
+                {"GiantHit", AudioCueKind::GiantHit}, {"GiantCoreBurst", AudioCueKind::GiantCoreBurst},
+                {"GiantPool", AudioCueKind::GiantPool}};
             const AudioCueKind* kind = nullptr;
             for (const auto& [n, k] : kR20Cues) if (!a.empty() && a[0] == n) kind = &k;
-            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 cue kinds)"); continue; }
+            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 / giant cue kinds)"); continue; }
             const float x = f(a, 1), z = f(a, 2);
             float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
             if (*kind == AudioCueKind::BomberFlyover) y += 22.f;
             AudioCue c{*kind, {x, y, z}, f(a, 3, 1.f)};
             c.vel = {f(a, 4), 0.f, f(a, 5)}; c.seconds = f(a, 6);
             world.context().events->cues.push_back(c);
+        } else if (L.verb == "giantfx") {   // [SOUND HOOK] TEST HOOK (giants): giantfx KIND TIER X Z [SCALE] -> audio::giantAudio
+            static const std::pair<const char*, GiantFxKind> kGiantFx[] = {
+                {"Footfall", GiantFxKind::Footfall}, {"Stomp", GiantFxKind::Stomp}, {"Drip", GiantFxKind::Drip},
+                {"SacBurst", GiantFxKind::SacBurst}, {"Roar", GiantFxKind::Roar}, {"Hit", GiantFxKind::Hit},
+                {"DeathFall", GiantFxKind::DeathFall}, {"CoreBurst", GiantFxKind::CoreBurst}};
+            const GiantFxKind* kind = nullptr;
+            for (const auto& [n, k] : kGiantFx) if (!a.empty() && a[0] == n) kind = &k;
+            const int tier = a.size() > 1 ? std::atoi(a[1].c_str()) : 0;
+            if (!kind || a.size() < 4 || tier < 1 || tier > 3 || !world.context().events) { bad("giantfx KIND TIER(1-3) X Z [SCALE]"); continue; }
+            GiantFxEvent e;
+            e.kind = *kind; e.tier = (GiantTier)tier;
+            const float x = f(a, 2), z = f(a, 3);
+            e.pos = {x, world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f, z};
+            e.scale = f(a, 4, 1.f);
+            audio::giantAudio(e, *world.context().events);
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }
