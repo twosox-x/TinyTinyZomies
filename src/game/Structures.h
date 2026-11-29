@@ -105,6 +105,17 @@ public:
     void jobs(const GameContext& ctx, std::vector<EngineerAI::ExternalJob>& out) const;
     float work(GameContext& ctx, const EngineerAI::ExternalJob& j, float add);
     static float maxHealth(const GameContext& ctx, StructureKind k);   // hp of a new structure
+    // owner R19 #6: engineers dismantle what they built: a finished wall / gate piece (Walls) or structure. An external
+    // job (owner 4) of kDismantleTime x the build time; when done the thing is removed (no rubble, no breach memory: never
+    // re-sealed; tower occupants released first) and kDismantleRefund x its price is refunded (LedgerKind::Refund).
+    // Containers (Logistics supply points) are not dismantled: they never leave the world (Fortify, GAME_DESIGN 14c).
+    static constexpr float kDismantleTime = 0.4f;     // x build time (UNAPPROVED)
+    static constexpr float kDismantleRefund = 0.5f;   // x price (UNAPPROVED)
+    struct DismantleOrder { bool wall = false; uint32_t index = 0; float progress = 0.f; bool done = false; };
+    bool orderDismantle(GameContext& ctx, V3 pos, std::string& msg);   // the piece / structure at pos; msg: why / what
+    const std::vector<DismantleOrder>& dismantles() const { return dismantle_; }
+    uint32_t dismantled() const { return dismantled_; }
+    double dismantleRefunds() const { return dismantleRefunds_; }
 
     // fuel stock (all fuel stores)
     float fuelStock() const;
@@ -126,6 +137,11 @@ public:
 private:
     void finish(GameContext& ctx, int s);
     void collapse(GameContext& ctx, int t);
+    std::vector<DismantleOrder> dismantle_;
+    uint32_t dismantled_ = 0;
+    double dismantleRefunds_ = 0;
+    bool dismantleValid(const GameContext& ctx, const DismantleOrder& o) const;
+    float dismantleWork(GameContext& ctx, uint32_t order, float add);
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
     void notice(const std::string& t, bool bad, V3 p) { notices_.push_back({t, bad, p}); }
     std::vector<Structure> list_;

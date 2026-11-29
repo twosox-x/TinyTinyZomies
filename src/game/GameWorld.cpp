@@ -16,6 +16,7 @@ namespace ttz::game {
 void installStructures(GameWorld& w, AppState& app);
 void installStructureHover(GameWorld& w);
 bool structureCommand(GameWorld& w, AppState& app, const Command& c);
+uint32_t fuelCarAt(GameWorld& w, AppState& app, float x, float z, float r, Obb& box);   // R19 #7 (StructuresGame.cpp)
 void drawStructures(MilitaryRenderer& mil, GameWorld& w, float frameDt);
 // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp)
 void installVehicles(GameWorld& w, AppState& app);
@@ -176,7 +177,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
     render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); };
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
-    syncBuildings(app, buildings_, fort_.navHeights(app), cfg_);
+    syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
     installBuildingUI(ui_, buildings_);
     ai_.medicalSeek = [this](GameContext& c, uint32_t i) { return buildings_.medicalSeek(c, i); };
     render_.droppedWeapons = &reanim_.weapons();
@@ -247,11 +248,12 @@ void GameWorld::applyCommands(AppState& app) {
         }
         case CommandType::ShootCar:     // owner r16 #15: right-click a car -> "Shoot to destroy" / "Take fuel"
         case CommandType::TakeFuel: {
-            const uint32_t v = app.vehicles.parkedAt(c.pos.x, c.pos.z, 3.f);
+            Obb box;
+            const uint32_t v = c.type == CommandType::TakeFuel ? fuelCarAt(*this, app, c.pos.x, c.pos.z, 3.f, box)   // R19 #7: lot cars too
+                                                               : app.vehicles.parkedAt(c.pos.x, c.pos.z, 3.f);
             if (v == UINT32_MAX) { ui_.notify("No car there", true, ctx_.time); break; }
-            float cx, cz, hx, hz, yaw;
-            app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
-            const V3 car{cx, c.pos.y, cz};
+            if (c.type == CommandType::ShootCar) app.vehicles.groundBox(v, box.cx, box.cz, box.hx, box.hz, box.yaw);
+            const V3 car{box.cx, c.pos.y, box.cz};
             for (const SquadId& id : c.squads) {
                 Squad* s = squads_.get(id);
                 if (!s) continue;
@@ -338,6 +340,7 @@ void GameWorld::applyCommands(AppState& app) {
         case CommandType::AimStructure:
         case CommandType::OccupyTower:
         case CommandType::SiphonCar:
+        case CommandType::Dismantle:   // owner R19 #6
             if (!structureCommand(*this, app, c)) ++refused_;   // 14e (StructuresGame.cpp)
             break;
         case CommandType::BuyVehicle:   // [VEHICLES HOOK] 14f
@@ -481,7 +484,7 @@ void GameWorld::preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt)
     events_.fx.clear();                                        // FX of every tick of this frame reach the renderer
     // navigation follows the window (moved) and vehicle changes (rows uploaded), at most once per second
     const Sandbox& sb = app.sandbox;
-    if (sb.originX != navOx_ || sb.originZ != navOz_) { fort_.windowMoved(app); rebuildNav(app); syncBuildings(app, buildings_, fort_.navHeights(app), cfg_); }
+    if (sb.originX != navOx_ || sb.originZ != navOz_) { fort_.windowMoved(app); rebuildNav(app); syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); }); }
     else fort_.patchNav(app, nav_);   // rows the vehicles / walls changed: local NavGrid patches (B2: no global rebuilds)
     if (!app.paused) {
         accumulator_ += frameDt * app.simSpeed;

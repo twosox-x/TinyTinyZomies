@@ -12,6 +12,7 @@
 //   No fuel store: siphoning is refused ("no fuel store"); a disassembled car's fuel is lost (notice).
 #include "game/EngineerAI.h"
 #include "game/GameContext.h"
+#include "game/LotCars.h"
 
 #include <functional>
 #include <string>
@@ -27,6 +28,7 @@ public:
     // App hooks (StructuresGame.cpp)
     std::function<int(uint32_t vehicle)> carCondition;   // 0 intact / damaged (fuel), 1 burning / wrecked / removed (none)
     std::function<void(uint32_t vehicle)> drain;         // CityVehicles::setDrained
+    LotCars lots;                                        // owner R19 #7: parking-lot cars (ids LotCars::kIdBit | k)
 
     bool orderSiphon(const GameContext& ctx, const Structures& st, uint32_t vehicle, const Obb& box, const char** why);
     bool siphonOrdered(uint32_t vehicle) const;

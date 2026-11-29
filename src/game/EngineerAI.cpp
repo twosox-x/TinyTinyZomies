@@ -484,7 +484,7 @@ void EngineerAI::tick(GameContext& ctx) {
             const Job& j = jobs_[(size_t)pick];
             const char* what = j.kind == JobKind::Repair ? (ctx.walls && ctx.walls->pieces()[j.index].gate ? "auto: repairing gate" : "auto: repairing wall")
                              : j.kind == JobKind::External ? (ext_[j.index].owner == 3 ? (ext_[j.index].repair ? "auto: repairing vehicle" : "repairing vehicle")
-                                                              : ext_[j.index].repair ? "auto: repairing structure" : ext_[j.index].owner == 2 ? "siphoning fuel" : "building structure")
+                                                              : ext_[j.index].repair ? "auto: repairing structure" : ext_[j.index].owner == 2 ? "siphoning fuel" : ext_[j.index].owner == 4 ? "dismantling" : "building structure")
                              : j.kind == JobKind::Car ? "clearing car" : j.kind == JobKind::GateConvert ? "building gate" : "building wall";
             status_[si] = what;
             if (workerIdx >= 0 && avail.size() > 1) status_[si] += " (covered)";

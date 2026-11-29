@@ -693,6 +693,19 @@ bool Walls::destroy(uint32_t i) {
     return true;
 }
 
+bool Walls::dismantle(uint32_t i) {
+    if (i >= pieces_.size() || !pieces_[i].alive) return false;
+    WallPiece& p = pieces_[i];
+    const bool wasSolid = p.solid();
+    p.alive = false;
+    p.hp = 0;
+    p.toGate = false;
+    detach(p.a, wasSolid);
+    detach(p.b, wasSolid);
+    changed_ = true;
+    return true;
+}
+
 int Walls::reseal(size_t k) {
     if (k >= breaches_.size()) return -1;
     const Breach br = breaches_[k];

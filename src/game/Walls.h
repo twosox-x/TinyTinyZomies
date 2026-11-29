@@ -183,6 +183,9 @@ public:
     void addPressure(uint32_t piece, float zombies, float dt);       // pressure damage (FortConfig rate / threshold)
     void damage(uint32_t piece, float hp);                           // direct damage (tests, explosions)
     bool destroy(uint32_t piece);                                    // breach: piece removed, rubble left
+    // owner R19 #6: engineers took the piece down: removed like destroy() (obstacle / territory / nav follow) but no
+    // rubble, no breach memory (never re-sealed), no "breached" notice
+    bool dismantle(uint32_t piece);
     void tick(float dt, const std::function<bool(float, float, float)>& soldierNear);   // ages, gate leaves, rubble
     // Destroyed since the last call (piece index, centre): GameWorld unstamps them, FX, notices, territory.
     struct Destroyed { uint32_t piece; float x, y, z; Obb box; };

@@ -24,6 +24,21 @@ float hudScale();   // HudBar.cpp
 // the owner approves; a missing authored prop falls back to its placeholder either way.
 constexpr bool kStructureAssetsApproved = true;   // owner wants the reviewed models in game (2026-11-28)
 
+// Owner R19 #7: the car to take fuel from at (x, z): a street vehicle (CityVehicles index), else a parking-lot car baked
+// into the tile mesh (LotCars::kIdBit | k, see LotCars.h). UINT32_MAX: none. box: its ground box (top 2 m).
+uint32_t fuelCarAt(GameWorld& w, AppState& app, float x, float z, float r, Obb& box) {
+    const uint32_t v = app.vehicles.parkedAt(x, z, r);
+    if (v != UINT32_MAX) { app.vehicles.groundBox(v, box.cx, box.cz, box.hx, box.hz, box.yaw); box.top = 2.f; return v; }
+    const int k = w.fuel().lots.at(x, z, r);
+    if (k < 0) return UINT32_MAX;
+    const LotCars::Car& c = w.fuel().lots.car(k);
+    const NavGrid* nav = w.context().nav;   // reachable on foot: walk cells beside it at its wheels' level (not a garage deck)
+    V3 o;
+    if (nav && nav->ready() && !nav->nearestWalkableLevel({c.cx, c.y, c.cz}, std::max(c.hx, c.hz) + 1.5f, c.y, 0.6f, o)) return UINT32_MAX;
+    box = Obb{c.cx, c.cz, c.hx, c.hz, 0.f, 2.f};
+    return LotCars::kIdBit | (uint32_t)k;
+}
+
 namespace {
 float fa(const std::vector<std::string>& a, size_t k, float def = 0.f) { return k < a.size() ? (float)std::atof(a[k].c_str()) : def; }
 const Squad* squadNo(const GameContext& ctx, int n) {
@@ -223,12 +238,16 @@ void installStructures(GameWorld& w, AppState& app) {
     };
     st.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
     st.blockedAt = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
-    fuel.carCondition = [&app](uint32_t v) {
+    fuel.carCondition = [&app, &fuel](uint32_t v) {
+        if (LotCars::isLot(v)) { const int k = LotCars::index(v); return k < fuel.lots.size() && !fuel.lots.car(k).drained ? 0 : 1; }   // R19 #7
         if (v >= app.vehicles.count()) return 1;
         const Vehicle& c = app.vehicles.vehicle(v);
         return (c.removed || c.drained || c.state == VehState::Burning || c.state == VehState::Wrecked) ? 1 : 0;
     };
-    fuel.drain = [&app](uint32_t v) { app.vehicles.setDrained(v); };
+    fuel.drain = [&app, &fuel](uint32_t v) {
+        if (LotCars::isLot(v)) { if (LotCars::index(v) < fuel.lots.size()) fuel.lots.car(LotCars::index(v)).drained = true; return; }
+        app.vehicles.setDrained(v);
+    };
     eng.externalJobs = [&w](const GameContext& ctx, std::vector<EngineerAI::ExternalJob>& out) {
         w.structures().jobs(ctx, out);
         w.fuel().jobs(ctx, out);
@@ -339,19 +358,21 @@ void installStructureHover(GameWorld& w) {
     w.ui().registerHoverProvider("car.squad", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
         const auto& sel = u.ui.selectionConst().squads;
         if (sel.empty() || !u.ctx.cfg) return false;
-        const uint32_t v = u.app.vehicles.parkedAt(g.x, g.z, u.ctx.cfg->engineer.carSearch);
+        Obb box;
+        const uint32_t v = fuelCarAt(w, u.app, g.x, g.z, u.ctx.cfg->engineer.carSearch, box);   // R19 #7: lot cars too
         if (v == UINT32_MAX) return false;
         const uint64_t key = 0x100000000ull | v;
         if (m.key && m.key != key) return false;   // another object owns the menu
-        float cx, cz, hx, hz, yaw;
-        u.app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
+        const float cx = box.cx, cz = box.cz;
         if (!m.key) { m.title = "Parked vehicle"; m.anchor = {cx, g.y + 1.6f, cz}; m.key = key; }
         const V3 at{cx, g.y, cz};
         const float litres = w.fuel().litresLeft(u.ctx, v);
-        UiHoverEntry s;
-        s.label = "Shoot to destroy"; s.icon = UiIcon::ShootCar;
-        s.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::ShootCar; c.pos = at; c.squads = x.ui.selectionConst().squads; x.out.push(c); };
-        m.entries.push_back(s);
+        if (!LotCars::isLot(v)) {   // lot cars are scenery: fuel only
+            UiHoverEntry s;
+            s.label = "Shoot to destroy"; s.icon = UiIcon::ShootCar;
+            s.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::ShootCar; c.pos = at; c.squads = x.ui.selectionConst().squads; x.out.push(c); };
+            m.entries.push_back(s);
+        }
         UiHoverEntry f;
         f.label = "Take fuel (one jerrycan per squad)"; f.icon = UiIcon::TakeFuel;
         f.enabled = litres > 0.f && w.structures().storeFor(at) >= 0;
@@ -415,10 +436,10 @@ void installStructureHover(GameWorld& w) {
     });
     w.ui().registerHoverProvider("car.clear", [&w](const UiCtx& u, V3 g, float, float, UiHoverMenu& m) {
         if (!hasType(u, SquadType::Engineer) || !u.ctx.cfg) return false;
-        const uint32_t v = u.app.vehicles.parkedAt(g.x, g.z, u.ctx.cfg->engineer.carSearch);
+        Obb box;
+        const uint32_t v = fuelCarAt(w, u.app, g.x, g.z, u.ctx.cfg->engineer.carSearch, box);   // R19 #7: lot cars too
         if (v == UINT32_MAX) return false;
-        float cx, cz, hx, hz, yaw;
-        u.app.vehicles.groundBox(v, cx, cz, hx, hz, yaw);
+        const float cx = box.cx, cz = box.cz;
         if (!m.key) { m.title = "Parked vehicle"; m.anchor = {cx, g.y + 1.6f, cz}; m.key = 0x100000000ull | v; }
         const float litres = w.fuel().litresLeft(u.ctx, v);
         const bool inRange = !u.ctx.engineers || u.ctx.engineers->inRange(u.ctx, cx, cz);
@@ -431,6 +452,7 @@ void installStructureHover(GameWorld& w) {
         s.why = litres <= 0.f ? "No fuel left" : !inRange ? "Engineers too far away" : w.fuel().siphonOrdered(v) ? "Already being siphoned" : "Needs a fuel store";
         s.onClick = [at](const UiCtx& x) { Command c; c.type = CommandType::SiphonCar; c.pos = at; x.out.push(c); };
         m.entries.push_back(s);
+        if (LotCars::isLot(v)) return true;   // lot cars: siphon only (no clearing)
         UiHoverEntry d;
         d.label = litres > 0.f ? "Disassemble · + fuel" : "Disassemble"; d.icon = UiIcon::Disassemble; d.cost = u.ctx.cfg->engineer.carPrice;
         d.enabled = !(u.ctx.engineers && u.ctx.engineers->carOrdered(v)) && inRange;
@@ -472,10 +494,15 @@ bool structureCommand(GameWorld& w, AppState& app, const Command& c) {
         ui.notify(msg, !any, ctx.time);
         return any;
     }
+    case CommandType::Dismantle: {   // owner R19 #6 (UI button: session E)
+        std::string msg;
+        const bool ok = st.orderDismantle(ctx, c.pos, msg);
+        ui.notify(ok ? msg : "Can't dismantle: " + msg, !ok, ctx.time);
+        return ok;
+    }
     case CommandType::SiphonCar: {
-        const uint32_t v = app.vehicles.parkedAt(c.pos.x, c.pos.z, cfg.engineer.carSearch);
         Obb b;
-        if (v != UINT32_MAX) { app.vehicles.groundBox(v, b.cx, b.cz, b.hx, b.hz, b.yaw); b.top = 2.f; }
+        const uint32_t v = fuelCarAt(w, app, c.pos.x, c.pos.z, cfg.engineer.carSearch, b);   // street or parking-lot car (R19 #7)
         const char* why = v == UINT32_MAX ? "No parked car there" : nullptr;
         if (!why && !w.fuel().orderSiphon(ctx, st, v, b, &why)) {}
         else if (!why && cfg.structures.siphonPrice > 0 && !w.economyMut().spend(cfg.structures.siphonPrice, "siphon", ctx.time)) why = "Not enough funding";
@@ -575,6 +602,26 @@ bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.commands().push(c);
         return true;
     }
+    if (L.verb == "lotcars") {   // debug (R19 #7): parking-lot cars (LotCars) within R of X Z
+        const LotCars& lc = w.fuel().lots;
+        const float x = fa(a, 0), z = fa(a, 1), r = fa(a, 2, 40.f);
+        int n = 0;
+        for (int k = 0; k < lc.size(); ++k) {
+            const LotCars::Car& c = lc.car(k);
+            if (std::hypot(c.cx - x, c.cz - z) > r) continue;
+            if (++n <= 40) std::printf("  lot car %d at (%.1f %.1f) half %.1f x %.1f y %.2f top %.2f%s street car %s\n", k, c.cx, c.cz, c.hx, c.hz, c.y, c.top,
+                                       c.drained ? " drained" : "", w.app() && w.app()->vehicles.parkedAt(c.cx, c.cz, 1.f) != UINT32_MAX ? "overlaps" : "none");
+        }
+        std::printf("  lotcars: %d within %.0f m of (%.1f %.1f), %d known\n", n, r, x, z, lc.size());
+        std::fflush(stdout);
+        return true;
+    }
+    if (L.verb == "dismantle") {   // dismantle X Z (owner R19 #6)
+        if (a.size() < 2) { err = "dismantle X Z"; return true; }
+        Command c; c.type = CommandType::Dismantle; c.pos = ground(w, fa(a, 0), fa(a, 1));
+        w.commands().push(c);
+        return true;
+    }
     if (L.verb == "lights") {   // lights on|auto (forced on by day / time of day)
         st.forceLights = !a.empty() && a[0] == "on";
         return true;
@@ -637,6 +684,18 @@ bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::
         ++k;
         return true;
     };
+    if (m == "lot_car_at" || m == "lot_drained") {   // R19 #7: a parking-lot car within 1 m of X Z (drained)
+        if (k + 1 >= a.size()) { err = m + " X Z"; return true; }
+        const int c = fl.lots.at((float)std::atof(a[k].c_str()), (float)std::atof(a[k + 1].c_str()), 1.f);
+        k += 2;
+        out = c < 0 ? 0.0 : m == "lot_car_at" ? 1.0 : (fl.lots.car(c).drained ? 1.0 : 0.0);
+        return true;
+    }
+    if (m == "refunded") { out = w.economy().totalByKind(LedgerKind::Refund); return true; }   // Economy ledger: refunds so far
+    if (m == "dismantled") { out = st.dismantled(); return true; }                  // owner R19 #6
+    if (m == "dismantle_refunds") { out = st.dismantleRefunds(); return true; }
+    if (m == "dismantle_orders") { out = (double)st.dismantles().size(); return true; }
+    if (m == "breaches") { out = ctx.walls ? (double)ctx.walls->breaches().size() : 0.0; return true; }   // remembered breaches (re-seal candidates)
     if (m == "structures_built" || m == "structures_placed" || m == "structures_alive") {
         StructureKind kind;
         if (!kindArg(kind)) return true;
