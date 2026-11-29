@@ -322,7 +322,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::Dummy(ImVec2(innerW, h));
         ImGui::PushFont(hudFont(), 11.f * S);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + innerW);
-        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? "Clear the zombies inside to capture it" : "Send a squad to an entrance to capture it");
+        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? "Clear the zombies inside\nto capture this building" : "Send a squad to an entrance\nto capture this building");   // balanced two lines, no orphan word
         ImGui::PopTextWrapPos();
         ImGui::PopFont();
         finish();
