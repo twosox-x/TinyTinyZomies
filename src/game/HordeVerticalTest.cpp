@@ -233,7 +233,14 @@ int selfTestHordeVertical(GpuContext& gpu, const SimParams& base) {
         int elev = 0;
         for (int f = 0; f < 30 * 30; ++f) {
             r.frame(2);
-            if ((f % 30) == 0) { r.read(); elev = std::max(elev, r.elevated(4.5f) + r.onRoof()); }
+            if ((f % 30) == 0) {
+                r.read();
+                elev = std::max(elev, r.elevated(4.5f) + r.onRoof());
+                if (std::getenv("TTZ_VDEBUG"))
+                    for (const GpuAgent& a : r.agents)
+                        if ((a.info.x & 0xFF) < ST_DEAD && a.pos.y > 4.5f)
+                            std::printf("    elevated f %d pos %.2f %.2f %.2f vel %.2f %.2f %.2f st %u\n", f, a.pos.x, a.pos.y, a.pos.z, a.vel.x, a.vel.y, a.vel.z, a.info.x & 0xFF);
+            }
         }
         const auto& s = r.vert.stats();
         check(s.captured == 0 && s.activeBuildings == 0 && elev == 0, "unbarricaded building with no soldiers: zombies at its door do not go in",
