@@ -448,7 +448,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     // EXPERIMENTAL, off by default (TTZ_FORT_POCKET_PREVENT=1): on the B3a house it refuses most of the lawn / porch
     // pieces (L3 32 -> 20 pieces, the blast wall gone), see the R18 report; the walk-out in fortNav is the live net.
     static const bool kPreventPockets = std::getenv("TTZ_FORT_POCKET_PREVENT") != nullptr;
-    if (kPreventPockets && ctx.nav && ctx.nav->ready()) {
+    if (ctx.nav && ctx.nav->ready()) {
         const NavGrid& N = *ctx.nav;
         V3 st;
         if (laneStart(ctx, B, st)) {
@@ -486,6 +486,51 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             }
         }
     }
+    // the door cell reachable from the edge of the local area with `extra` also blocked (the way in, every level)
+    // cells of soldiers near the lot (standing, home / formation slot, move goal; not those inside a building): a piece
+    // must not seal any of them off either
+    std::vector<uint32_t> unitCells;
+    if (lc.si >= 0 && ctx.soldiers) {
+        const SoldierPool& P = *ctx.soldiers;
+        const float cell = ctx.nav->cell();
+        for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+            if (!P.used[i] || !P.alive(i) || postedIn(P.post[i])) continue;
+            for (const V3& q : {P.pos[i], P.home[i], P.goal[i]}) {
+                const int a = (int)std::floor((q.x - ctx.nav->originX()) / cell) - lc.i0, b = (int)std::floor((q.z - ctx.nav->originZ()) / cell) - lc.j0;
+                if (a < 0 || b < 0 || a >= lc.W || b >= lc.H || std::fabs(q.y - B.y0) > 3.f) continue;
+                if (lc.base[(size_t)b * lc.W + a]) unitCells.push_back((uint32_t)b * lc.W + a);
+            }
+        }
+        std::sort(unitCells.begin(), unitCells.end());
+        unitCells.erase(std::unique(unitCells.begin(), unitCells.end()), unitCells.end());
+    }
+    // the door cell (and unit cells) reachable from the edge of the local area with `extra` also blocked: bit 0 door,
+    // bit 1 every unit cell that is reachable without `extra` (`want`) still is
+    auto doorReached = [&](const std::vector<uint8_t>& extra) {
+        const size_t n = lc.base.size();
+        std::vector<uint8_t> seen(n, 0);
+        std::vector<uint32_t> q;
+        auto open = [&](size_t k) { return lc.base[k] && !lc.blk[k] && !extra[k]; };
+        auto push = [&](int i, int j) { const size_t k = (size_t)j * lc.W + i; if (!seen[k] && open(k)) { seen[k] = 1; q.push_back((uint32_t)k); } };
+        for (int i = 0; i < lc.W; ++i) { push(i, 0); push(i, lc.H - 1); }
+        for (int j = 0; j < lc.H; ++j) { push(0, j); push(lc.W - 1, j); }
+        const int d4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        const size_t door = (size_t)lc.sj * lc.W + lc.si;
+        for (size_t h = 0; h < q.size(); ++h) {
+            const int i = (int)(q[h] % lc.W), j = (int)(q[h] / lc.W);
+            for (auto& d : d4) {
+                const int a = i + d[0], b = j + d[1];
+                if (a < 0 || b < 0 || a >= lc.W || b >= lc.H) continue;
+                const size_t k0 = (size_t)j * lc.W + i, k1 = (size_t)b * lc.W + a;
+                if (lc.under[k0] || lc.under[k1] || std::fabs(lc.h[k0] - lc.h[k1]) <= 0.5f) push(a, b);
+            }
+        }
+        (void)door;
+        return seen;
+    };
+    int doorOk = -1;   // the door reachable before the next piece (-1: not computed yet)
+    std::vector<uint8_t> unitReach;   // per unit cell: reachable before the next piece
+    int laneRejects = 0;
     // pocket cells (in groups >= kPocketMin) with `extra` also blocked. Smaller nooks (a corner position against the
     // facade) are left to fortNav's walk-out: refusing every 4-cell nook strips most of a house's position.
     constexpr int kPocketMin = 10;
@@ -523,7 +568,14 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     // true: the piece may go (and its cells are marked); false: it would seal a pocket
     auto pocketOk = [&](const Building::FortPiece& p) {
         if (lc.si < 0) return true;
-        if (pocketsNow < 0) pocketsNow = pocketCells(std::vector<uint8_t>(lc.base.size(), 0));
+        const size_t door = (size_t)lc.sj * lc.W + lc.si;
+        if (doorOk < 0) {
+            const std::vector<uint8_t> r0 = doorReached(std::vector<uint8_t>(lc.base.size(), 0));
+            doorOk = r0[door] ? 1 : 0;
+            unitReach.resize(unitCells.size());
+            for (size_t u = 0; u < unitCells.size(); ++u) unitReach[u] = r0[unitCells[u]];
+        }
+        if (kPreventPockets && pocketsNow < 0) pocketsNow = pocketCells(std::vector<uint8_t>(lc.base.size(), 0));
         std::vector<uint8_t> extra(lc.base.size(), 0);
         const Box b = boxOf(p);
         {
@@ -536,10 +588,18 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                     if (ci >= 0 && cj >= 0 && ci < lc.W && cj < lc.H) extra[(size_t)cj * lc.W + ci] = 1;
                 }
         }
-        const int pk = pocketCells(extra);
-        if (pk > pocketsNow) { ++pocketRejects; return false; }
+        // always: never seal the way in, nor a soldier / his slot (such a piece is dropped; the run moves on / tries a
+        // shorter segment, which opens the chicane / gate there)
+        const std::vector<uint8_t> r1 = doorReached(extra);
+        bool sealsUnit = false;   // a unit cell the piece itself covers is not sealed: he steps aside (deferral / walk-out)
+        for (size_t u = 0; u < unitCells.size() && !sealsUnit; ++u) sealsUnit = unitReach[u] && !extra[unitCells[u]] && !r1[unitCells[u]];
+        if ((doorOk == 1 && !r1[door]) || sealsUnit) { ++laneRejects; return false; }
+        if (kPreventPockets) {
+            const int pk = pocketCells(extra);
+            if (pk > pocketsNow) { ++pocketRejects; return false; }
+            pocketsNow = pk;
+        }
         for (size_t k = 0; k < extra.size(); ++k) lc.blk[k] |= extra[k];
-        pocketsNow = pk;
         return true;
     };
     // one sandbag segment: back (defender) face centred on `c`, enemy face towards f, n x 0.3 m long
@@ -753,7 +813,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     if (std::getenv("TTZ_FORT_DEBUG"))
         std::printf("fort L%d: %zu pieces; rejected nav %d building %d doorway %d furniture %d piece %d car %d top %d\n", (int)B.defence, B.fortPieces.size(),
                     why[0], why[1], why[2], why[3], why[4], why[5], why[6]);
-    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort L%d: %d pieces refused (would seal a pocket off the way in)\n", (int)B.defence, pocketRejects);
+    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort L%d: %d pieces refused (would seal the way in), %d (a pocket)\n", (int)B.defence, laneRejects, pocketRejects);
     if (std::getenv("TTZ_FORT_POCKET") && lc.si >= 0) {   // debug: the local model (# piece cells, . base, o door cell)
         for (int j = lc.H - 1; j >= 0; --j) {
             for (int i = 0; i < lc.W; ++i) { const size_t k = (size_t)j * lc.W + i; std::putchar(i == lc.si && j == lc.sj ? 'o' : lc.blk[k] ? '#' : lc.base[k] ? '.' : ' '); }

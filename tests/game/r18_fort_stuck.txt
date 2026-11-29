@@ -2,7 +2,8 @@
 # second squad stands in formation right in front of the kept door (where the L1 blast wall goes), then fortified
 # L1 -> L2 -> L3 around them. Checks: nobody ever stands inside a fort piece's footprint (fort_inside_max, sampled every
 # tick; soldiers caught under a new piece are walked out), the kept door stays reachable on the soldier NavGrid from
-# outside the perimeter (building fortlane), and both squads still get in and out of the fortified house.
+# outside the perimeter (building fortlane), and both squads still get in and out of the fortified house. Then the
+# mid-rise and the 39-floor tower are fortified L1 -> L3 and the way in checked at every level.
 # Daylight for the review shots: --time 12 --tod-paused (the checks do not depend on it).
 # City seed1, the B3a house (-252.5 453). Run headless:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --time 12 --tod-paused --game-script tests/game/r18_fort_stuck.txt
@@ -61,4 +62,29 @@ at 186  expect fort_inside_max == 0
 at 186  expect fort_stuck == 0
 at 186  expect fort_pushed >= 1                     # squad 2 stepped aside for the blast wall
 at 186  expect fort_repaths >= 0                    # info
-at 187  end
+# ---- the way in stays open on every building type and level (NavGrid flood from the street to the kept door)
+at 187  camera 25 97 0.7 0.6 55                    # downtown: the window follows the camera
+at 191  bselect 24 93.2                            # 9-floor mid-rise
+at 191  bcapture
+at 192  bfortify free
+at 194  expect building fortpending == 0
+at 194  expect building fortlane == 1
+at 195  bfortify free
+at 197  expect building fortlane == 1
+at 198  bfortify free
+at 200  expect building defence == 3
+at 200  expect building fortlane == 1
+at 200  expect building fortpockets >= 0           # info
+at 201  camera 6 82 -2.6 0.6 60
+at 203  bselect 8.2 95.1                           # 39-floor tower
+at 203  bcapture
+at 204  bfortify free
+at 206  expect building fortpending == 0
+at 206  expect building fortlane == 1
+at 207  bfortify free
+at 209  expect building fortlane == 1
+at 210  bfortify free
+at 212  expect building defence == 3
+at 212  expect building fortlane == 1
+at 212  expect building fortpockets >= 0           # info
+at 213  end
