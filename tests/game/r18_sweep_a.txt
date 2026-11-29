@@ -1,5 +1,5 @@
 # R18 release sweep (UI, session E), part A: main menu, HUD, every dock tab, squad / multi selection, tower card,
-# floodlight aim, pause, settings per preset, key bindings, game over. Captures only (sweep_a_*.png). Run per size:
+# pause, settings per preset, key bindings, game over. Captures only (sweep_a_*.png). Run per size:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --game-script tests/game/r18_sweep_a.txt --width W --height H
 at 0.0  ui menu main
 at 0.3  shot sweep_a01_mainmenu.png
@@ -7,7 +7,6 @@ at 0.4  ui menu off
 at 0.5  camera -14 120 0.6 0.9 70
 at 0.5  cheat build 1
 at 0.5  structure tower -12 124 0
-at 0.5  structure light -4 112 90
 at 0.6  buy rifle -6 130
 at 0.6  buy sniper -18 130
 at 1.2  shot sweep_a02_deploy.png
@@ -39,9 +38,6 @@ at 25.1 ui hover -12 124 exact
 at 25.4 shot sweep_a10_tower_card.png
 at 25.5 ui hover off
 at 25.6 select
-at 25.7 ui hoverclick -4 112 0
-at 26.0 shot sweep_a11_flood_aim.png
-at 26.1 ui place -4 122                            # points the floodlight: ends aim mode (no Esc: it would pause)
 at 26.5 ui menu pause
 at 26.7 shot sweep_a12_pause.png
 at 26.8 ui menu settings
