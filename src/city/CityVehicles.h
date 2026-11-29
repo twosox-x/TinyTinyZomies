@@ -178,6 +178,8 @@ private:
     float rand01();
 
     std::vector<VehicleModel> models_;
+    std::vector<uint8_t> sirenModel_;      // per model: kind is police / ambulance (sirenCapable without string compares)
+    std::vector<uint32_t> sirenKind_;      // vehicles of a siren model, ascending (sirenCars scans these, not all_)
     std::vector<Vehicle> all_;
     std::unordered_map<int, std::pair<uint32_t, uint32_t>> tiles_;   // key -> (first, count)
     std::vector<uint32_t> custom_, window_, explodeQueue_;
