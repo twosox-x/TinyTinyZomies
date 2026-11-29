@@ -110,6 +110,18 @@ public:
     bool onObstacle(float x, float z) const;         // the cell at (x, z) is a gameplay obstacle (bit 0)
     bool reserved(float x, float z) const;           // the cell at (x, z) is reserved for a blueprint (bit 1)
 
+    // ---- Vaulting (owner round 18 #8: "units jump over low walls"). A vault link joins two walkable cells on one axis
+    // across a strip of at most kVaultSpan raised cells (garden wall, fence, hedge, low ledge) whose top is more than
+    // stepUp and at most kVaultHeight above the take-off cell, when the landing cell is within stepUp of the take-off.
+    // Strip cells that are gameplay obstacles (mask bit 0: cars, player walls, posts, containers) are never vaulted.
+    // Links join islands and are A* edges (cost: the cells crossed + kVaultCost); string pulling keeps the take-off and
+    // landing cell centres as consecutive waypoints, and SoldierAI plays a short hop over that leg (vaultLeg).
+    static constexpr float kVaultHeight = 1.1f;   // m (UNAPPROVED)
+    static constexpr int kVaultSpan = 2;          // raised cells (0.75 m each, UNAPPROVED)
+    static constexpr float kVaultCost = 2.f;      // extra A* cost in cells of walking (UNAPPROVED)
+    // The leg a -> b is a vault link (a's cell is the take-off, b's the landing); top = highest strip cell.
+    bool vaultLeg(V3 a, V3 b, float& top) const;
+
     // Asynchronous-style queries served in budgeted slices from tick(): returns a request id (> 0).
     uint32_t requestPath(V3 from, V3 to);
     bool poll(uint32_t request, std::vector<V3>& out, bool& failed);   // true when finished (out valid unless failed)
@@ -160,6 +172,7 @@ private:
     void computeWalk(int z0, int z1);
     void computeIslands();
     bool edge(int i, int j, int di, int dj) const;   // passable step from cell (i, j) to (i + di, j + dj)
+    int vaultSpan(int i, int j, int di, int dj) const;   // raised cells of a vault link from (i, j) along (di, dj); 0: none
     bool cellOf(float x, float z, int& i, int& j) const;
     V3 centre(int i, int j) const;
     bool startQuery(Query& q);

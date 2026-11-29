@@ -83,6 +83,38 @@ bool NavGrid::edge(int i, int j, int di, int dj) const {
     return true;
 }
 
+int NavGrid::vaultSpan(int i, int j, int di, int dj) const {
+    if (i < 0 || j < 0 || i >= gw_ || j >= gh_) return 0;
+    const size_t a = (size_t)j * gw_ + i;
+    if (!walk_[a]) return 0;
+    const float ha = h_[a];
+    const bool masked = mask_.size() == h_.size();
+    float top = -1e9f, low = 1e9f;
+    for (int s = 1; s <= kVaultSpan + 1; ++s) {
+        const int x = i + di * s, z = j + dj * s;
+        if (x < 0 || z < 0 || x >= gw_ || z >= gh_) return 0;
+        const size_t c = (size_t)z * gw_ + x;
+        const float rise = h_[c] - ha;
+        if (s > 1 && walk_[c] && std::fabs(rise) <= stepUp_)   // landing (same tests from its side: links are symmetric)
+            return top - h_[c] <= kVaultHeight && low - h_[c] > stepUp_ ? s - 1 : 0;
+        if (s > kVaultSpan || rise <= stepUp_ || rise > kVaultHeight || (masked && (mask_[c] & 1u))) return 0;
+        top = std::max(top, h_[c]); low = std::min(low, h_[c]);
+    }
+    return 0;
+}
+
+bool NavGrid::vaultLeg(V3 a, V3 b, float& top) const {
+    int ai, aj, bi, bj;
+    if (!ready() || !cellOf(a.x, a.z, ai, aj) || !cellOf(b.x, b.z, bi, bj)) return false;
+    const int di = bi - ai, dj = bj - aj;
+    if ((di != 0) == (dj != 0)) return false;   // one axis only
+    const int n = std::abs(di + dj), si = di ? (di > 0 ? 1 : -1) : 0, sj = dj ? (dj > 0 ? 1 : -1) : 0;
+    if (n < 2 || vaultSpan(ai, aj, si, sj) != n - 1) return false;
+    top = -1e9f;
+    for (int s = 1; s < n; ++s) top = std::max(top, h_[(size_t)(aj + sj * s) * gw_ + ai + si * s]);
+    return true;
+}
+
 void NavGrid::computeIslands() {
     std::fill(island_.begin(), island_.end(), 0u);
     computeMin5();
@@ -101,11 +133,13 @@ void NavGrid::computeIslands() {
                 members.push_back(c);
                 const int ci = (int)(c % gw_), cj = (int)(c / gw_);
                 const int d[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-                for (auto& o : d)
-                    if (edge(ci, cj, o[0], o[1])) {
-                        const size_t n = (size_t)(cj + o[1]) * gw_ + (ci + o[0]);
+                for (auto& o : d) {
+                    int s = 0;
+                    if (edge(ci, cj, o[0], o[1]) || (s = vaultSpan(ci, cj, o[0], o[1])) > 0) {   // step or vault link
+                        const size_t n = (size_t)(cj + o[1] * (s + 1)) * gw_ + (ci + o[0] * (s + 1));
                         if (!island_[n]) { island_[n] = next; stack.push_back((uint32_t)n); }
                     }
+                }
             }
             if ((int)members.size() < kMinIslandCells) {
                 for (uint32_t c : members) { walk_[c] = 0; island_[c] = 0; }
@@ -511,6 +545,21 @@ bool NavGrid::expand(Query& q, int& budget) {
                 open_.push_back({g + heur(ci + di, cj + dj), n});
                 std::push_heap(open_.begin(), open_.end(), cmp);
             }
+        for (int k = 0; k < 4; ++k) {   // vault links over low walls / fences (4 axes)
+            const int di = k == 0 ? 1 : k == 1 ? -1 : 0, dj = k == 2 ? 1 : k == 3 ? -1 : 0;
+            const int s = vaultSpan(ci, cj, di, dj);
+            if (!s) continue;
+            const int ni = ci + di * (s + 1), nj = cj + dj * (s + 1);
+            const uint32_t n = (uint32_t)(nj * gw_ + ni);
+            if (closed_[n] == searchStamp_) continue;
+            float g = g_[o.c] + (float)(s + 1) + kVaultCost;
+            if (mask_.size() == h_.size() && (mask_[n] & 2u)) g += kReserveCost;
+            g += roofPenalty(n);
+            if (stamp_[n] == searchStamp_ && g >= g_[n]) continue;
+            stamp_[n] = searchStamp_; g_[n] = g; parent_[n] = o.c;
+            open_.push_back({g + heur(ni, nj), n});
+            std::push_heap(open_.begin(), open_.end(), cmp);
+        }
     }
     return false;
 }

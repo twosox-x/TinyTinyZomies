@@ -84,6 +84,49 @@ bool fortVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         std::fflush(stdout);
         return true;
     }
+    if (L.verb == "navmap") {   // debug: soldier walk grid of a rectangle per 0.75 m cell: 'v' obstacle (mask bit 0),
+        // '.' walkable, ',' walkable but > 0.3 m above the lowest cell within 1.5 m, 'x' vault take-off, else the height
+        // above that: 'o' <= 1.1 m, 'H' <= 3 m, '#' higher. With BLOCK: vault take-off counts per block (overview).
+        const NavGrid* nav = w.context().nav;
+        if (!nav || !nav->ready() || a.size() < 4) { err = "navmap X0 Z0 X1 Z1 [BLOCK [MINRISE]]"; return true; }
+        const float x0 = fa(a, 0), z0 = fa(a, 1), x1 = fa(a, 2), z1 = fa(a, 3), st = nav->cell(), blk = fa(a, 4, 0.f);
+        const float c = nav->cell(), minRise = fa(a, 5, 0.f);
+        auto takeOff = [&](float x, float z) {   // a vault link (strip >= MINRISE above) starts at this cell (NavGrid::vaultLeg)
+            float top;
+            const float h = nav->surface(x, z) + minRise;
+            for (int s = 2; s <= NavGrid::kVaultSpan + 1; ++s)
+                if ((nav->vaultLeg({x, 0, z}, {x + s * c, 0, z}, top) && top >= h) || (nav->vaultLeg({x, 0, z}, {x - s * c, 0, z}, top) && top >= h) ||
+                    (nav->vaultLeg({x, 0, z}, {x, 0, z + s * c}, top) && top >= h) || (nav->vaultLeg({x, 0, z}, {x, 0, z - s * c}, top) && top >= h)) return true;
+            return false;
+        };
+        if (blk > st) {   // overview: vault take-off cells per BLOCK x BLOCK m ('.' none, digits, '*' 10+)
+            std::printf("  navmap vault take-offs x %.0f..%.0f z %.0f..%.0f per %.0f m block\n", x0, x1, z0, z1, blk);
+            for (float z = z0; z < z1; z += blk) {
+                std::string row;
+                for (float x = x0; x < x1; x += blk) {
+                    int n = 0;
+                    for (float zz = z; zz < z + blk; zz += c) for (float xx = x; xx < x + blk; xx += c) n += takeOff(xx, zz) ? 1 : 0;
+                    row += n == 0 ? '.' : n < 10 ? (char)('0' + n) : '*';
+                }
+                std::printf("  %7.1f %s\n", z, row.c_str());
+            }
+            std::fflush(stdout);
+            return true;
+        }
+        std::printf("  navmap x %.1f..%.1f (columns, step %.2f), z %.1f..%.1f (rows)\n", x0, x1, st, z0, z1);
+        for (float z = z0; z <= z1; z += st) {
+            std::string row;
+            for (float x = x0; x <= x1; x += st) {
+                float lo = 1e9f;
+                for (int dz = -2; dz <= 2; ++dz) for (int dx = -2; dx <= 2; ++dx) lo = std::min(lo, nav->surface(x + dx * st, z + dz * st));
+                const float h = nav->surface(x, z) - lo;
+                row += nav->onObstacle(x, z) ? 'v' : nav->walkable(x, z) ? (takeOff(x, z) ? 'x' : h > 0.3f ? ',' : '.') : h <= 1.1f ? 'o' : h <= 3.f ? 'H' : '#';
+            }
+            std::printf("  %7.1f %s\n", z, row.c_str());
+        }
+        std::fflush(stdout);
+        return true;
+    }
     // ---- 14d engineers
     if (L.verb == "cheat") {   // DEBUG: cheat build 0|1 (instant construction anywhere, no engineers)
         if (a.size() < 2 || a[0] != "build") { err = "cheat build 0|1"; return true; }
@@ -324,6 +367,13 @@ bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
         k += 2;
         return true;
     }
+    if (m == "nav_surface") {   // soldier walk-grid surface height at X Z
+        if (k + 1 >= a.size()) { err = "nav_surface X Z"; return true; }
+        out = nav ? nav->surface(fa(a, k), fa(a, k + 1)) : 0.0;
+        k += 2;
+        return true;
+    }
+    if (m == "vaults") { out = (double)w.ai().vaults(); return true; }   // owner r18 #8: hops over low walls so far
     if (m == "same_island") {
         if (k + 3 >= a.size()) { err = "same_island X0 Z0 X1 Z1"; return true; }
         const uint32_t i0 = nav ? nav->island(fa(a, k), fa(a, k + 1)) : 0, i1 = nav ? nav->island(fa(a, k + 2), fa(a, k + 3)) : 0;
