@@ -94,16 +94,6 @@ std::vector<P2> dpClosed(const std::vector<P2>& p, float eps) {
     for (size_t k = 0; k < n; ++k) if (keep[k]) o.push_back(p[k]);
     return o;
 }
-std::vector<P2> chaikin(const std::vector<P2>& p) {
-    std::vector<P2> o;
-    o.reserve(p.size() * 2);
-    for (size_t k = 0; k < p.size(); ++k) {
-        const P2& a = p[k]; const P2& b = p[(k + 1) % p.size()];
-        o.push_back({0.75f * a.first + 0.25f * b.first, 0.75f * a.second + 0.25f * b.second});
-        o.push_back({0.25f * a.first + 0.75f * b.first, 0.25f * a.second + 0.75f * b.second});
-    }
-    return o;
-}
 float loopArea(const std::vector<P2>& p) {
     float a = 0;
     for (size_t k = 0; k < p.size(); ++k) { const P2& u = p[k]; const P2& v = p[(k + 1) % p.size()]; a += u.first * v.second - v.first * u.second; }
@@ -634,10 +624,31 @@ void GameUI::drawTerritory(AppState& app, const GameContext& ctx) {
             // simplify + smooth; outer = largest loop
             size_t outer = 0; float best = 0;
             std::vector<std::vector<P2>> sm;
+            // A R19: hug the walls. Raster corners near a solid wall piece snap onto a line parallel to it, 0.4 m inside
+            // its inner face, so wall-bounded sides come out as straight lines with sharp corners (no Chaikin rounding)
+            auto snapToWalls = [&](P2 p) {
+                if (!ctx.walls) return p;
+                const auto& N = ctx.walls->nodes();
+                float bestD = 2.2f; P2 r = p;
+                for (const WallPiece& w : ctx.walls->pieces()) {
+                    if (!w.solid()) continue;
+                    const WallNode &A = N[w.a], &B = N[w.b];
+                    const float ex = B.x - A.x, ez = B.z - A.z, l2 = ex * ex + ez * ez;
+                    if (l2 < 1e-4f) continue;
+                    const float t = std::clamp(((p.first - A.x) * ex + (p.second - A.z) * ez) / l2, 0.f, 1.f);
+                    const float qx = A.x + ex * t, qz = A.z + ez * t, dx = p.first - qx, dz = p.second - qz, d = std::sqrt(dx * dx + dz * dz);
+                    if (d >= bestD || d < 1e-3f) continue;
+                    // the side of the wall the region is on: the normal toward p
+                    const float l = std::sqrt(l2), nx = -ez / l, nz = ex / l, side = (dx * nx + dz * nz) >= 0.f ? 1.f : -1.f;
+                    const float off = Walls::width(w.type) * 0.5f + 0.4f;
+                    bestD = d; r = {qx + nx * side * off, qz + nz * side * off};
+                }
+                return r;
+            };
             for (auto& L : loops) {
-                std::vector<P2> q = dpClosed(L, 0.8f * c);
+                for (P2& v : L) v = snapToWalls(v);
+                std::vector<P2> q = dpClosed(L, 0.45f * c);
                 if (q.size() < 3) continue;
-                q = chaikin(chaikin(q));
                 const float ar = std::fabs(loopArea(q));
                 if (ar < 2.f) continue;
                 if (ar > best) { best = ar; outer = sm.size(); }
