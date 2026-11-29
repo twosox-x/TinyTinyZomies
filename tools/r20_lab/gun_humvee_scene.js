@@ -17,15 +17,19 @@ function ghVehicle(dmg) {
   if (GHS.v) { GHS.v.outer.parent && GHS.v.outer.parent.remove(GHS.v.outer); }
   GHS.damage = dmg;
   const v = makeVehicleInst("gun_humvee_" + dmg); GHS.v = v;
-  if (GHS.gunner && GHS.gunner.inTurret) ghSeatGunner();
+  if (v.G.crew) v.G.crew.visible = !GHS.gunner || GHS.gunner.inTurret !== false;
   return v;
 }
-function ghSeatGunner() {   // the MG soldier stands on the turret platform, upper body out of the ring; turns with the turret
-  const a = GHS.gunner, T = GHS.v.G.turret, f = GHS.v.model.turret.gunnerFeet;
-  if (a.outer.parent) a.outer.parent.remove(a.outer);
-  T.add(a.outer); a.outer.position.set(f[0], f[1], f[2]); a.outer.rotation.set(0, 0, 0); a.inTurret = true;
+function ghSeatGunner() {   // owner R20: aboard, the gunner is the turret's own crew figure (no soldier actor, no second weapon)
+  const a = GHS.gunner;
+  if (a && a.outer.parent) a.outer.parent.remove(a.outer);
+  if (a) a.inTurret = true;
+  if (GHS.v && GHS.v.G.crew) GHS.v.G.crew.visible = true;
 }
-function ghUnseat(a, x, z, h) { if (a.outer.parent) a.outer.parent.remove(a.outer); scene.add(a.outer); a.outer.position.set(x, 0, z); a.outer.rotation.set(0, h || 0, 0); a.inTurret = false; }
+function ghUnseat(a, x, z, h) {
+  if (a.outer.parent) a.outer.parent.remove(a.outer); scene.add(a.outer); a.outer.position.set(x, 0, z); a.outer.rotation.set(0, h || 0, 0);
+  if (a === GHS.gunner) { a.inTurret = false; if (GHS.v && GHS.v.G.crew) GHS.v.G.crew.visible = false; }
+}
 function ghZombies(spots) {
   for (const z of GHS.zombies) { if (z.a.outer.parent) z.a.outer.parent.remove(z.a.outer); const i = actors.indexOf(z.a); if (i >= 0) actors.splice(i, 1); }
   GHS.zombies = spots.map(([x, z, h], k) => { const a = ownActor(makeActor(k % 2 ? "zombie_drone" : "zombie_walker", x, z, h)); return { a, x, z, hp: 3, dead: 0, fall: 0 }; });
@@ -98,7 +102,7 @@ function ghEnter() {
   const mode = R20.opt.ghMode;
   ghLight = own(new THREE.PointLight(0xffc070, 0, 9, 2));
   GHS.zombies = []; GHS.tracers = []; GHS.flashes = []; GHS.smoke = []; GHS.aim = 0; GHS.aimPitch = 0; GHS.repair = 0; GHS.crewT = 0; GHS.wreckT = 0; GHS.burst = 0; GHS.fireT = 0.5;
-  GHS.v = null;
+  GHS.v = null; GHS.gunner = null; GHS.driver = null;
   const dmg = mode === "crew" ? 1 : mode === "wreck" ? 0 : 0;
   const v = ghVehicle(dmg);
   GHS.gunner = ownActor(makeActor("mg_a", 0, 0, 0)); ghSeatGunner();
@@ -132,7 +136,7 @@ function ghEnter() {
 function ghExit() { for (const t of GHS.tracers) scene.remove(t.m); for (const f of GHS.flashes) scene.remove(f.m); for (const s of GHS.smoke) scene.remove(s.m); GHS.tracers = []; GHS.flashes = []; GHS.smoke = []; if (GHS.v) GHS.v.outer.parent && GHS.v.outer.parent.remove(GHS.v.outer); GHS.v = null; $("labels").innerHTML = ""; }
 function ghPoseGunner(dt, firing) {
   const a = GHS.gunner; if (!a) return;
-  const clip = a.inTurret ? (firing ? CLIP["mg/fire"] : CLIP["mg/aim"]) : null;
+  const clip = null;   // in the turret the crew figure is part of the model; out of it, the scene poses the soldier
   if (clip) poseActor(a, clip, R20.t, dt);
 }
 function ghUpdate(dt) {
@@ -226,7 +230,7 @@ R20.scene({
   },
   notes: [
     ["Shield", "3-sided tan armour shield with a vision block, ammo can on the left. Keep it, or a lower open ring mount?"],
-    ["Gunner", "The approved MG soldier stands in the turret, upper body out, and turns with it. OK, or a seated gunner with only the head showing?"],
+    ["Gunner", "In the turret the gunner is part of the vehicle model (soldier voxel size, hands on the MG grips), not the full soldier with his own weapon; he becomes the MG soldier again when the crew bails out."],
     ["Repair", "The driver (engineer) repairs with the hammer clip at the front wheel; damaged → clean after ~6 s here (in game: the repair rate)."],
     ["Destroyed", "The wreck burns, the crew bails out as a 2-man hybrid squad (MG + engineer) and keeps fighting. Should the hybrid squad be able to board a new Humvee?"],
   ],
