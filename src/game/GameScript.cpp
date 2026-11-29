@@ -515,6 +515,17 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "follow" && a.size() >= 2) {   // ui follow N: as a double-click on squad N (R19 #12)
                 if (const Squad* q = squadN(world, std::atoi(a[1].c_str()))) ui.followSquad(*q);
             } else if (a[0] == "r20stub" && a.size() >= 2) { ui.r20Stub = a[1] == "on";   // R20 HUD preview stub data (captures)
+            } else if (a[0] == "giant" && a.size() >= 2 && a[1] == "off") { ui.giantStub.clear();   // giants HUD preview stubs
+            } else if (a[0] == "giant" && a.size() >= 7) {   // ui giant ID TIER X Z HPFRAC SACS: add / update a preview giant (HUD captures)
+                UiGiant g; g.id = std::atoi(a[1].c_str()); g.tier = std::clamp(std::atoi(a[2].c_str()), 1, 3);
+                static const char* kN[] = {"Hulk", "Behemoth", "Colossus"}; static const float kH[] = {5.25f, 10.5f, 21.f}, kHp[] = {400.f, 1500.f, 6000.f}; static const int kS[] = {7, 12, 19};
+                g.name = kN[g.tier - 1]; g.height = kH[g.tier - 1]; g.hpMax = kHp[g.tier - 1];
+                g.pos = {(float)std::atof(a[3].c_str()), 0.f, (float)std::atof(a[4].c_str())};
+                if (const NavGrid* nv = world.context().nav; nv && nv->ready()) g.pos.y = nv->surface(g.pos.x, g.pos.z);
+                g.hp = g.hpMax * std::clamp((float)std::atof(a[5].c_str()), 0.f, 1.f); g.sacsMax = kS[g.tier - 1]; g.sacs = std::clamp(std::atoi(a[6].c_str()), 0, g.sacsMax);
+                g.dying = a.size() >= 8 && a[7] == "dying";
+                bool found = false; for (UiGiant& x : ui.giantStub) if (x.id == g.id) { x = g; found = true; }
+                if (!found) ui.giantStub.push_back(g);
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3

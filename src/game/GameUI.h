@@ -18,6 +18,7 @@
 #include "game/GameContext.h"
 #include "game/UiActions.h"
 #include "game/UiR20.h"
+#include "game/UiGiants.h"
 
 #include <functional>
 #include <set>
@@ -138,6 +139,10 @@ public:
     struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
     bool r20Stub = false;   // GameScript 'ui r20stub on': abilities / gun Humvee / runner stub data (captures before C/D/B land)
     bool abilityTargeting() const { return !abilityTarget_.empty() && tool_ == Tool::Target; }
+    // ---- giants HUD (docs/GIANTS_APPROVED.md 6): gameplay fills the hook; giantStub = preview giants (GameScript 'ui giant')
+    UiGiantHooks giants;
+    std::vector<UiGiant> giantStub;
+    static bool projectAny(const AppState& app, V3 p, float& sx, float& sy);   // screen point even off-screen / behind (arrows)
     // R20 (A / D): the gun Humvee's hybrid crew squad: 0 no, 1 aboard (or boarding) a gun Humvee, 2 on foot after bailing out
     int gunCrewState(const GameContext& ctx, const Squad& s) const;
     std::string squadLabel(const GameContext& ctx, const Squad& s) const;   // "Rifle squad 1", "Gun crew 1", "Gun crew 1 (on foot)"
@@ -188,6 +193,9 @@ private:
     bool abilityStatus(const GameContext& ctx, UiRunStatus& out);
     bool gunView(const GameContext& ctx, int vehicleId, UiGunVehicle& out);
     mutable std::set<uint32_t> gunCrews_;   // squads that crewed a gun Humvee (packed ids): "(on foot)" after a bail-out
+    struct GiantSeen { int id = 0; float lag = 1.f; float shownHp = 1.f; double alertT = -1e9; double hitT = -1e9; };
+    std::vector<GiantSeen> giantSeen_;
+    void drawGiants(AppState& app, const GameContext& ctx);
     const GameContext* r20Ctx_ = nullptr;   // for the targeting preview (AppState-only callback)
     int followKind_ = 0;            // 0 none, 1 squad, 2 vehicle
     SquadId followSquad_{};
