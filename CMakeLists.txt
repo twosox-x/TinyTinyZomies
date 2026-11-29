@@ -102,6 +102,7 @@ set(TTZ_GAME_CORE
   src/game/VehicleSim.cpp
   src/game/VehicleSimTest.cpp
   src/game/Vehicles.cpp
+  src/game/VehiclesTurret.cpp
   src/game/FlameAI.cpp
   src/game/Structures.cpp
   src/game/FuelLogistics.cpp
@@ -164,6 +165,8 @@ add_executable(ttz
   src/game/RoofScript.cpp
   src/game/SoakScript.cpp   # QA soak
   src/game/SoldierZombieScript.cpp   # R19 #2
+  src/game/Runners.cpp               # R20 runner zombies
+  src/game/RunnerScript.cpp          # R20 runner test verbs / metrics
   src/game/BuildingHorde.cpp
   src/game/CorpseGasRender.cpp
   src/game/TerritoryGpu.cpp)

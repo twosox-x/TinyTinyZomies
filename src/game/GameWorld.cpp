@@ -1,5 +1,6 @@
 // GameWorld: integration of the gameplay modules (WS-D owns this file). Tick order: see GameWorld.h.
 #include "game/GameWorld.h"
+#include "game/Runners.h"   // R20 HUD adapter (runnersClosing)
 #include "audio/GameAudioBridge.h"   // [SOUND HOOK]
 #include "audio/Audio.h"             // [SOUND HOOK] sirens
 
@@ -20,6 +21,7 @@ uint32_t fuelCarAt(GameWorld& w, AppState& app, float x, float z, float r, Obb& 
 void drawStructures(MilitaryRenderer& mil, GameWorld& w, float frameDt);
 // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp)
 void installVehicles(GameWorld& w, AppState& app);
+bool vehicleInsidePose(GameWorld& w, uint32_t soldier, float alpha, V3& pos, float& yaw);   // [VEHICLES HOOK] R20
 bool vehicleCommand(GameWorld& w, AppState& app, const Command& c);
 void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float frameDt);
 
@@ -63,6 +65,11 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         const ReanimationConfig& rc = cfg_.reanimation;
         app.sim.setSoldierZombie(std::clamp(rc.armour, 0.05f, 1.f), std::clamp(rc.critChance, 0.f, 1.f), std::clamp(rc.helmetDeflect, 0.f, 1.f),
                                  std::clamp(rc.speedMul, 0.25f, 3.f));
+    }
+    {   // R20 runner zombies (sim_spawn share, sim_predict sprint / hearing, attack reach; balance.json "runner")
+        const RunnerConfig& rn = cfg_.runner;
+        app.sim.setRunner(rn.enabled && rn.rarity >= 1.f ? 1.f / rn.rarity : 0.f, std::clamp(rn.sprint, 0.5f, 12.f),
+                          std::clamp(rn.hearingMul, 1.f, 5.f), std::clamp(rn.attackReach, 0.1f, 3.f));
     }
     if (vertical_.init(app.gpu, app.sim, horde_)) {   // B3b: building-local zombie navigation (GAME_DESIGN 7)
         horde_.setVertical(true);
@@ -169,6 +176,8 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     installVehicles(*this, app);                               // [VEHICLES HOOK] 14f
     abilities_.init(*this);                                    // R20 abilities + the HUD hooks (UiR20.h)
     installAbilityHooks(*this);
+    // R20 HUD (src/game/UiR20.h): runners closing on a squad (B: game/Runners.h runnersClosing, harvested runner list)
+    ui_.r20.runners.closing = [](const GameContext& c, UiRunnerAlert& o) { RunnerAlert a; if (!runnersClosing(c, a)) return false; o.count = a.count; o.nearest = a.nearest; o.distance = a.distance; return true; };
     ctx_.events = &events_;
     ctx_.animEvents = &animEvents_;
     if (!opt.script.empty()) {
@@ -177,6 +186,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     }
     if (!render_.init(app)) SDL_Log("game: soldier renderer unavailable");
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
+    render_.insidePose = [this](uint32_t i, float al, V3& pos, float& yaw) { return vehicleInsidePose(*this, i, al, pos, yaw); };   // [VEHICLES HOOK] R20 gunner
     render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); drawAbilities(mil, *this, fdt); };
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
@@ -293,7 +303,7 @@ void GameWorld::applyCommands(AppState& app) {
                 squadStarts_[id.index].ammo = ammo;
                 char t[96];
                 std::snprintf(t, sizeof(t), "%s %u inbound%s", c.squadType == SquadType::Rifle ? "Rifle squad" : c.squadType == SquadType::MachineGun ? "MG squad"
-                              : c.squadType == SquadType::Flamethrower ? "Flamethrower squad" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
+                              : c.squadType == SquadType::Flamethrower ? "Flamethrowers" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
                               s->number, plan.rooftop ? " (rooftop drop)" : "");
                 ui_.notify(t, false, ctx_.time);
             }
@@ -440,6 +450,7 @@ void GameWorld::tick(AppState& app) {
     buildings_.preCombat(ctx_);
     abilities_.tick();                                         // R20 bomber runs, falling bombs, impacts (blasts reach Combat now)
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
+    runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
     // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)
     for (const NoiseEvent& n : events_.noise) if (n.intensity >= kWakeNoise) bhorde_.noise(n);

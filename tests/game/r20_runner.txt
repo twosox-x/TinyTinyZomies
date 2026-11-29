@@ -1,0 +1,82 @@
+# R20 runner zombies (docs/R20_APPROVED.md 2, balance.json "runner" UNAPPROVED): the GPU horde variant (common.glsl isRunner;
+# own meshes from tools/r20_lab/runner_model.js via tools/convert_characters.mjs, 4 skins, red eyes; R20 Lab clips
+# runner/sprint / attack / death / idle_twitch played by char_pose.comp), sprint 4.8 m/s, hearing x1.8, 1 in 40 spawns,
+# one bite per 1.0 s attack at 0.5 s, AudioCueKind::RunnerShriek once per target acquisition, RunnerFootfall per sprint step.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_runner.txt
+# Phase A (hearing, walker speed): a runner and a walker 60 m (path cost ~80 m) from a 60 m noise (walker reach 60 m, runner 108 m);
+#   4 walkers 35 m from it pursue it (walker speed unchanged). Phase B (sprint, attack, bite, death, shriek, HUD query):
+#   a rifle squad without ammo at (-11, 117); a runner spawned 45 m east sprints at it, bites, then is shot (test rounds).
+# Phase C (rarity): 4000 zombies from the normal spawn path; the runner share of the living agents ~ 1/40.
+at 0.0  camera 60 117 0.6 0.9 60
+at 0.2  rclips on
+at 0.5  rspawn runner 90 117 0
+at 0.5  rspawn walker 90 119.5
+at 0.6  rspawn walker 115 117
+at 0.7  rspawn walker 115 119
+at 0.8  rspawn walker 114 115
+at 0.9  rspawn walker 116 121
+at 2.5  expect runners == 1
+at 2.5  expect ralert runner 90 117 6 == 0
+at 2.5  expect ralert walker 90 119.5 3 == 0
+at 3.5  expect navdist 90 117 > 60                 # nav path cost to the noise (gate 60 m): beyond the walker's reach
+at 3.5  expect navdist 90 117 < 100                # ... within the runner's 1.8 x 60 = 108 m
+at 3.0  rprobe on
+at 3.0  noise 150 117 60 10
+at 5.0  expect ralert runner 90 117 15 == 15       # the runner hears it (path cost ~80 m < 1.8 x 60 m)
+at 5.0  expect ralert walker 90 119.5 3 == 0       # the walker does not (> 60 m)
+at 5.0  expect ralert walker 115 118 8 == 15       # walkers within 60 m do
+at 5.0  expect shrieks >= 1                        # the runner's acquisition
+at 12   expect rnear runner 90 117 15 == 0         # gone toward the noise
+at 12   expect rnear runner 150 117 40 == 1        # ... running to it
+at 12   expect rnear walker 90 119.5 8 == 1        # still there (wandering)
+at 12   rprobe off
+at 12   rlog
+at 12   expect walker_samples >= 100
+at 12   expect walker_speed_ratio >= 0.85          # walkers unchanged: baseSpeed x (0.7 + 0.6 vary)
+at 12   expect walker_speed_ratio <= 1.1
+at 12.5 camera -11 117 0.6 0.9 50
+at 13   buy rifle -11 117
+at 39   expect squad 1 alive == 5
+at 39   setammo 1 0 0                              # nobody shoots: the runner reaches the squad
+at 40   rspawn runner 34 117 2
+at 40.5 rprobe on
+at 43   expect closing == 1                        # HUD query: runners sprinting at the squad
+at 43   expect closing_count >= 1
+at 43   expect closing_dist > 2
+at 43   expect closing_dist < 60
+at 47   rprobe off
+at 47   expect runner_samples >= 30
+at 47   expect runner_speed >= 4.4                 # sprint 4.8 m/s
+at 47   expect runner_speed <= 5.2
+at 47   rlog
+at 47   expect footfalls >= 20                    # RunnerFootfall: ~3.7 per s while sprinting
+at 54   rlog
+at 54   expect rbites >= 2
+at 54   expect runner_bites >= 1                   # [SOUND HOOK] R20 (D): RunnerBite cue per attack
+at 54   expect rbite_delay >= 0.35                 # the bite lands at 0.5 s of the attack
+at 54   expect rbite_delay <= 0.7
+at 54   expect rbite_damage >= 24                 # 12 hp per bite (balance.json runner.biteDamage)
+at 54   expect closing_count >= 1
+at 54   rkill -11 117
+at 58   rlog
+at 58   expect runner_kills == 1
+at 58   expect rclip_sprint_attack >= 1            # clips: sprint -> attack -> death
+at 58   expect rclip_attack_death >= 1
+at 58   expect rclip_idle >= 1                     # idle_twitch when idle (the phase A runner wandering)
+at 58   expect rclip_unknown == 0
+at 58   expect shrieks >= 2
+at 58   expect shriek_max_per_acq == 1             # one shriek per acquisition
+at 58   expect runner_nan == 0
+at 58   expect agent_nan == 0
+at 58   expect kills >= 1
+at 58   expect funding_reward_matches_kills
+at 58   expect no_duplicate_rewards
+at 58   expect dupes == 0
+at 59   spawn 4000 -11 60 40
+at 66   expect zombie_gpu >= 3500
+at 66   expect runner_share >= 0.0175              # 1 in 40 (+- 3 sigma for 4000)
+at 66   expect runner_share <= 0.0325
+at 66   expect runners_live >= 70
+at 66   expect agent_nan == 0
+at 66   expect runner_nan == 0
+at 67   end

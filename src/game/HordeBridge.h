@@ -66,11 +66,15 @@ public:
     bool spawnZombie(V3 pos, float yaw, float health, uint32_t lookX, uint32_t lookY) override;
     const ZombieField& field() const override { return field_; }
     const std::vector<SoldierContact>& contacts() const override { return contacts_; }
+    uint64_t contactsFrame() const override { return field_.frame; }
     void takeKills(std::vector<KillEvent>& out) override { out.insert(out.end(), kills_.begin(), kills_.end()); kills_.clear(); }
     uint64_t killsOverflowed() const override { return killsOverflowed_; }
     bool simulated(float x, float z) const override;
     const std::vector<TrackedZombie>* soldierZombies() const override { return &szombies_; }
     const std::vector<TrackedCorpse>* soldierZombieCorpses() const override { return &szCorpses_; }
+    const std::vector<TrackedRunner>* runners() const override { return &runners_; }
+    uint32_t runnersLive() const override { return runnersLive_; }
+    uint64_t runnersFrame() const { return runFrame_; }   // GPU frame of runners()
     static constexpr uint32_t kTestShooter = 0x7FFFFFF1u;   // R19 #2 script test rounds (SoldierZombieScript firetest)
     uint64_t soldierZombiesFrame() const { return szFrame_; }   // GPU frame of soldierZombies()
     uint32_t soldierZombiesLag() const override { return szLag_; }
@@ -105,7 +109,8 @@ public:
 
     struct Stats {
         uint32_t hitsQueued = 0, hitsResolved = 0, killsHarvested = 0, latencyFrames = 0;
-        uint64_t soldierZombieKills = 0, soldierZombieNaN = 0, hitsByTestShooter = 0;   // R19 #2 (hitsByTestShooter: kTestShooter rounds on zombies)
+        uint64_t soldierZombieKills = 0, soldierZombieNaN = 0, hitsByTestShooter = 0;
+        uint64_t runnerKills = 0, runnerNaN = 0, runnerBites = 0;   // R20 (runnerBites: harvested bite counts)   // R19 #2 (hitsByTestShooter: kTestShooter rounds on zombies)
         uint64_t hitsTotal = 0, hitsOnZombies = 0, hitsOnStatic = 0, killsTotal = 0, duplicatesDropped = 0, slotsSkipped = 0;
         double cpuMs = 0;
     };
@@ -125,6 +130,10 @@ private:
     std::vector<SoldierContact> contacts_;
     std::vector<TrackedZombie> szombies_;
     std::vector<TrackedCorpse> szCorpses_;
+    std::vector<TrackedRunner> runners_;   // R20 (game_field)
+    uint32_t runnersLive_ = 0;
+    uint64_t runFrame_ = 0;
+    double lastContactsSimTime_ = -1.0;    // R20: bite window of game_contacts (sim time since its last pass)
     uint64_t szFrame_ = 0;
     uint32_t szLag_ = 0;
     std::vector<KillEvent> kills_;

@@ -101,6 +101,12 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
     if (r.has("enabled")) reanimation.enabled = r["enabled"].n(1.0) != 0.0;
     num(r, "delayMin", reanimation.delayMin); num(r, "delayMax", reanimation.delayMax);
     num(r, "riseTime", reanimation.riseTime); num(r, "healthMul", reanimation.healthMul);
+    {   // R20 runner zombies
+        const json::Value& rn = root["runner"];
+        if (rn.has("enabled")) runner.enabled = rn["enabled"].n(1.0) != 0.0;
+        num(rn, "rarity", runner.rarity); num(rn, "sprint", runner.sprint); num(rn, "hearingMul", runner.hearingMul);
+        num(rn, "biteDamage", runner.biteDamage); num(rn, "attackReach", runner.attackReach);
+    }
     num(r, "armour", reanimation.armour); num(r, "critChance", reanimation.critChance);
     num(r, "helmetDeflect", reanimation.helmetDeflect); num(r, "speedMul", reanimation.speedMul);
     const json::Value& st = root["stamina"];

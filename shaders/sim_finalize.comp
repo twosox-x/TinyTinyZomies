@@ -12,6 +12,8 @@ layout(std430, set = 0, binding = 0) readonly buffer AgentsB    { Agent agentsB[
 layout(std430, set = 0, binding = 1) readonly buffer PosFinal   { vec4 posFinal[]; };
 layout(std430, set = 0, binding = 2) readonly buffer ContactAux { vec4 contactAux[]; };
 layout(std430, set = 0, binding = 3) readonly buffer StaticH    { float staticH[]; };
+// R20 runners: soldier capsules (game mode, GAME_SOLDIERS; layout as sim_solve: 8 uints per soldier, then 2 cell layers)
+layout(std430, set = 0, binding = 4) readonly buffer GameSolid  { uint gameSolid[]; };
 layout(std430, set = 1, binding = 0) buffer AgentsA  { Agent agentsA[]; };
 layout(std430, set = 1, binding = 1) buffer Corpses  { Corpse corpses[]; };
 layout(std430, set = 1, binding = 2) buffer CorpseH  { int corpseH[]; };
@@ -30,6 +32,29 @@ float lerpAngle(float a, float b, float t) {
     return a + d * t;
 }
 
+// R20: a soldier capsule within the runner attack reach (runnerP.w) of the body at x (height h), from the soldier cell
+// layers that sim_solve uses (GAME_SOLDIERS)
+bool runnerSoldierNear(vec3 x, float h) {
+    if ((gameFlags() & GAME_SOLDIERS) == 0u) return false;
+    ivec2 cs = cellCoord(x.xz);
+    float reach = runnerP.w + agentP.x;
+    for (int dy = -2; dy <= 2; ++dy)                  // 0.75 m cells: soldiers are stamped in their own cell only
+    for (int dx = -2; dx <= 2; ++dx) {
+        ivec2 cc = cs + ivec2(dx, dy);
+        if (cc.x < 0 || cc.y < 0 || cc.x >= int(grid.x) || cc.y >= int(grid.y)) continue;
+        uint cid = cellIndex(cc);
+        for (uint layer = 0u; layer < 2u; ++layer) {
+            uint sIdx = gameSolid[GAME_CELL_BASE + layer * grid.z + cid];
+            if (sIdx == 0u) continue;
+            uint w = (sIdx - 1u) * 8u;
+            vec4 sp = uintBitsToFloat(uvec4(gameSolid[w], gameSolid[w + 1u], gameSolid[w + 2u], gameSolid[w + 3u]));
+            float sh = uintBitsToFloat(gameSolid[w + 4u]);
+            if (x.y > sp.y + sh + 0.3 || x.y + h < sp.y - 0.3) continue;
+            if (distance(x.xz, sp.xz) - sp.w <= reach) return true;
+        }
+    }
+    return false;
+}
 void main() {
     uint i = gl_GlobalInvocationID.x;
     if (i >= counters[C_LIVE]) return;
@@ -40,7 +65,9 @@ void main() {
     uint st = agentState(a);
     // Constraint projections must not become launch velocities ("popcorn" in dense jams):
     // only ballistic bodies (explosions) keep large velocities.
+    const bool runner = isRunner(a.info.y);   // R20 runner zombie: sprint speed, attack clock (common.glsl)
     float vmax = (st == ST_FALL || st == ST_DYING) ? extraP.x : max(agentP.w * 2.0, moveP.z * 1.5);
+    if (runner && st == ST_WALK) vmax = max(vmax, runnerP.y * 1.15);
     float sp = length(v);
     if (sp > vmax) v *= vmax / sp;
     // ... and for ballistic bodies the constraint projection may not launch them either: upward speed beyond their own
@@ -80,6 +107,15 @@ void main() {
             st = ST_CLIMB;
             timer = 0.0;
             climbTarget = aux.x + 0.05;
+        }
+        // R20 runner attack clock (common.glsl): starts when a soldier is within reach, plays the 1.0 s attack through
+        // (the bite at RUNNER_BITE_T is counted by game_contacts), repeats while one is still in reach
+        if (runner && st == ST_WALK) {
+            bool near = runnerSoldierNear(x, standH);
+            if (timer > 0.0 || near) {
+                timer += dt;
+                if (timer >= RUNNER_ATTACK_T) timer = near ? max(timer - RUNNER_ATTACK_T, 1e-4) : 0.0;
+            }
         }
     } else if (st == ST_CLIMB) {
         timer += dt;
@@ -181,7 +217,7 @@ void main() {
     if (st == ST_CLIMB || (elev > 0.45 && supported)) proneTarget = 1.0;
     if ((sevNow & 0x3C0u) != 0u) proneTarget = 1.0;
     // roaming crawlers lie in the street while calm and get up when they notice something
-    if (roamP.x > 0.5 && st == ST_WALK && agentRoamKind(a.info.y) == 2u && agentAlert(a.info.z) < 6u) proneTarget = 1.0;
+    if (roamP.x > 0.5 && st == ST_WALK && !runner && agentRoamKind(a.info.y) == 2u && agentAlert(a.info.z) < 6u) proneTarget = 1.0;
     if (st == ST_FALL) proneTarget = 0.6;
     if (st == ST_DYING) proneTarget = 1.0;
     float prone = mix(a.pos.w, proneTarget, 1.0 - exp(-dt * extraP.z));

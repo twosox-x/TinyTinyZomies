@@ -95,9 +95,10 @@ bool Vehicles::canDrop(const GameContext& ctx, V3 p, const char** why) const {
     return no("not enough open ground for a vehicle");
 }
 
-int Vehicles::airdrop(GameContext& ctx, V3 p, float yaw) {
+int Vehicles::airdrop(GameContext& ctx, V3 p, float yaw, uint8_t kind) {
     GameVehicle v;
     v.id = list_.empty() ? 1 : list_.back().id + 1;
+    v.kind = kind;
     v.hp = cfg.hp; v.maxHp = cfg.hp;
     v.dropAt = p;
     if (ctx.nav && ctx.nav->ready()) {
@@ -112,6 +113,21 @@ int Vehicles::airdrop(GameContext& ctx, V3 p, float yaw) {
     v.pos = v.dropAt;
     v.sim.init({def.wheelBase, def.track, def.wheelRadius, 2400.f, 0.9f});
     v.drop = humveeAirdrop(0.f, 62.f, (uint32_t)v.id);
+    if (kind == 1 && spawnGunCrew && ctx.soldiers) {   // R20: the gun Humvee comes with its crew aboard (engineer + MG gunner)
+        std::vector<SoldierId> crew;
+        const SquadId sq = spawnGunCrew(v.dropAt, crew);
+        SoldierPool& P = *ctx.soldiers;
+        for (const SoldierId& s : crew) {
+            if (!P.valid(s)) continue;
+            const uint32_t i = s.index;
+            P.post[i] = POST_INSIDE; P.building[i] = kVehiclePost | (uint32_t)v.id;
+            P.path[i] = PathFollow{}; P.setState(i, SoldierState::Idle); P.target[i].active = false;
+            if (P.cls[i] == SoldierClass::MachineGunner) v.gunner = s; else v.driver = s;
+        }
+        if (v.driver.valid()) v.crew.push_back(v.driver);   // the driver first (crew.front() drives / steps out for jobs)
+        if (v.gunner.valid()) v.crew.push_back(v.gunner);
+        v.squad = sq;
+    }
     list_.push_back(v);
     ++stats_.dropped;
     if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::PlaneFlyover, p, 1.f}); ctx.events->cues.push_back({AudioCueKind::ChuteDeploy, p, 1.f}); }
@@ -279,7 +295,7 @@ bool Vehicles::board(GameContext& ctx, SquadId squad, int id, std::string& msg) 
     Squad* sq = ctx.squads->get(squad);
     if (!sq) return false;
     SoldierPool& P = *ctx.soldiers;
-    int room = cfg.capacity - (int)v->crew.size() - (int)v->boarding.size(), sent = 0;
+    int room = capacityOf(*v) - (int)v->crew.size() - (int)v->boarding.size(), sent = 0;
     for (const SoldierId& m : sq->members) {
         if (room <= 0) break;
         if (!P.valid(m) || !P.alive(m.index) || P.state[m.index] == SoldierState::Descending || vehiclePost(P.building[m.index])) continue;
@@ -299,6 +315,7 @@ bool Vehicles::board(GameContext& ctx, SquadId squad, int id, std::string& msg) 
         --room; ++sent;
     }
     if (!sent) { msg = room <= 0 ? "The vehicle is full" : "Nobody can board"; return false; }
+    if (v->kind == 1 && v->crew.empty() && v->repairing.empty()) ++stats_.recrews;   // R20: a crew mans an empty gun Humvee
     v->squad = squad;
     char t[96];
     std::snprintf(t, sizeof(t), "%d soldier%s boarding the Humvee", sent, sent == 1 ? "" : "s");
@@ -425,7 +442,8 @@ void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* wh
     // destroyed: explodes, everyone inside dies (owner 14f), the burnt wreck stays as an obstacle
     v.hp = 0.f; v.phase = VehiclePhase::Wreck; v.driving = false; v.path.clear(); v.sim.setSpeed(0.f);
     ++stats_.destroyed;
-    if (ctx.soldiers) {
+    if (v.kind == 1) bailOut(ctx, v);   // R20: the gun Humvee crew survives (hybrid squad next to the burning wreck)
+    else if (ctx.soldiers) {
         SoldierPool& P = *ctx.soldiers;
         int k = 0;
         auto kill = [&](const SoldierId& s) {
@@ -446,7 +464,7 @@ void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* wh
     if (ctx.events) ctx.events->cues.push_back({AudioCueKind::AlertCasualty, v.pos, 1.f});
     NoiseEvent n; n.pos = v.pos; n.intensity = 2.f; n.radius = 120.f; n.duration = 6.f;
     noise_.push_back(n);
-    notice(std::string("Humvee destroyed") + (why ? std::string(" (") + why + ")" : std::string()), true, v.pos);
+    notice(std::string(v.kind == 1 ? "Gun Humvee destroyed" : "Humvee destroyed") + (why ? std::string(" (") + why + ")" : std::string()) + (v.kind == 1 ? ": the crew bailed out" : ""), true, v.pos);
 }
 
 bool Vehicles::driveStraight(GameContext&, int id, V3 goal) {   // TEST HOOK
@@ -540,6 +558,7 @@ bool Vehicles::clearCar(GameContext& ctx, int id, std::string& msg) {
 
 void Vehicles::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& caps, std::vector<HitRequest>& hits) const {
     hits.clear();
+    hits.insert(hits.end(), turretHits_.begin(), turretHits_.end());   // R20 turret rounds of this tick
     for (const GameVehicle& v : list_) {
         if (v.phase != VehiclePhase::Ready) continue;
         const float hl = 0.5f * def.length, hw = 0.5f * def.width;
@@ -551,6 +570,7 @@ void Vehicles::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& caps
             // a crewed Humvee is prey (the people inside); empty it is only an obstacle (engine noise draws them too)
             h.attraction = v.crew.empty() || !ctx.cfg ? 0.f : 0.7f * ctx.cfg->threat.soldierAttraction;
             h.packedId = kCapsuleIndex | ((uint32_t)(v.id * kCapsules + k) << 16);
+            if (k == 1 && v.kind == 1 && v.lockActive) { h.hasLock = true; h.lockPos = v.lockPos; }   // R20 turret: exact zombie at the lock
             caps.push_back(h);
         }
         // owner 14f run-over: Fast mode at speed kills zombies in front of the bumper (rays at knee height)
@@ -579,6 +599,7 @@ void Vehicles::tick(GameContext& ctx) {
     const float dt = ctx.dt;
     SoldierPool* P = ctx.soldiers;
     // ---- 2b: zombies on the Humvee (latest contacts of the body capsules) and run-over kills (this tick's kills)
+    turretHits_.clear();
     for (GameVehicle& v : list_) v.attackers = 0;
     if (ctx.horde)
         for (const SoldierContact& c : ctx.horde->contacts()) {
@@ -587,6 +608,8 @@ void Vehicles::tick(GameContext& ctx) {
         }
     if (ctx.events)
         for (const KillEvent& k : ctx.events->kills) {
+            for (GameVehicle& g : list_)   // R20: kills by a gun Humvee turret (rounds carry the gunner's id)
+                if (g.kind == 1 && g.gunner.valid() && k.shooterPacked == g.gunner.packed()) { ++g.turretKills; ++stats_.turretKills; }
             if ((k.shooterPacked & 0xFFFFu) != kRunOverIndex) continue;
             GameVehicle* v = get((int)(k.shooterPacked >> 16));
             if (!v || v->phase != VehiclePhase::Ready) continue;
@@ -657,6 +680,7 @@ void Vehicles::tick(GameContext& ctx) {
             continue;
         }
         if (v.phase == VehiclePhase::Wreck) { v.prev = v.cur; continue; }
+        if (v.kind == 1) { turretTick(ctx, v); driverJobs(ctx, v); }   // R20 gun Humvee (VehiclesTurret.cpp)
         // ---- 2c: the driver out dismantling the car in front, then back in
         if (P) {
             for (size_t k = 0; k < v.clearing.size();) {
@@ -718,6 +742,11 @@ void Vehicles::tick(GameContext& ctx) {
                         P->path[i] = PathFollow{}; P->setState(i, SoldierState::Idle);
                         P->target[i].active = false;
                         v.crew.push_back(b.s);
+                        if (v.kind == 1) {   // R20 roles: the MG soldier mans the turret, the other one drives (driver first)
+                            if (P->cls[i] == SoldierClass::MachineGunner && !v.gunner.valid()) v.gunner = b.s;
+                            else if (!v.driver.valid()) v.driver = b.s;
+                            if (v.driver.valid() && v.crew.front() != v.driver) { auto it = std::find(v.crew.begin(), v.crew.end(), v.driver); if (it != v.crew.end()) std::iter_swap(v.crew.begin(), it); }
+                        }
                         ++stats_.boarded;
                         v.boarding.erase(v.boarding.begin() + (long)k);
                         bool more = false;
@@ -848,7 +877,7 @@ void Vehicles::tick(GameContext& ctx) {
                     v.lastRamCar = car; v.sinceRam = 0.f; ++v.rams; ++stats_.rams; stats_.ramDamage += dmg;
                     v.sim.setSpeed(sp * cfg.ramKeepSpeed);
                     v.sim.impulse(-0.6f, -0.08f * sp / 10.f, 0.f);   // the nose kicks down, then the body rocks back
-                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, std::min(2.f, sp / 6.f)}); ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(2.f, sp / 6.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
+                    if (ctx.events) { ctx.events->cues.push_back({AudioCueKind::VehicleRam, hit, std::min(1.2f, sp / 8.f)}); ctx.events->cues.push_back({AudioCueKind::ImpactMetal, hit, std::min(1.2f, sp / 8.f)}); ctx.events->fx.push_back({FxKind::Impact, SoldierId{}, hit, {dx, 0.3f, dz}}); }
                     NoiseEvent n; n.pos = hit; n.intensity = 1.2f; n.radius = 70.f; n.duration = 3.f;
                     noise_.push_back(n);
                     damage(ctx, v, dmg, "rammed too many cars");
@@ -912,8 +941,11 @@ void Vehicles::tick(GameContext& ctx) {
         // just ahead of the bumper where the gas readback sees corpses) with a squelch
         v.pileT += dt;
         if (fling && ctx.gas && v.mode == DriveMode::Fast && v.sim.speed > 3.f && v.pileT >= cfg.pileInterval) {
-            const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f});
-            const int n = ctx.gas->corpsesNear(front, cfg.pileRadius);
+            // look ahead with the speed: at 12 m/s the pile is crossed in ~0.3 s and the gas readback is async (lags
+            // under load): see it earlier and over more probes (release sweep: 1 of 2 runs saw no pile)
+            const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f + 0.2f * v.sim.speed});
+            const int n = ctx.gas->corpsesNear(front, cfg.pileRadius + 0.15f * v.sim.speed);
+            if (getenv("TTZ_VDBG")) SDL_Log("vehicles: pile probe t=%.2f at %.1f %.1f corpses %d (window %u, ready %d)", ctx.time, front.x, front.z, n, ctx.gas->stats().corpses, (int)ctx.gas->ready());
             if (n > 0) {
                 v.pileT = 0.f; ++stats_.pilePushes;
                 fling({front.x, v.pos.y + 0.1f, front.z}, cfg.pileRadius, cfg.pileStrength + 0.4f * v.sim.speed, 0.2f);

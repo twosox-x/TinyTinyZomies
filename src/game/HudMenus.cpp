@@ -364,6 +364,56 @@ void GameUI::drawMenus(AppState& app) {
     const float smallT = pausePage_ == 1 ? 1.f : 0.f;   // words shrink beside settings (headless: at rest)
     const float small = windowed ? hs::tween(ImGui::GetID("##menu_small"), smallT, 14.f) : smallT;
 
+    if (pausePage_ == 3) {   // ---- how to play: the essentials on one page (release) ---------------------------------------
+        shade(dl, 0.5f, {{0.f, 0.5f}, {1.f, 0.5f}}, appear);
+        const float hy = std::round(D.y * 0.085f);
+        condText(dl, mFB, left, hy, hs::kBone, 30.f, "How to play", 0.94f);
+        {   // Esc back, top right
+            const char* bk = "back";
+            const float bw = msize(mF, 13.f, bk).x;
+            float kx = D.x - left - bw - 8 * mS - msize(mFB, 12.f, "Esc").x - 12 * mS;
+            const float ky = hy + 6 * mS;
+            keycap(dl, kx, ky, "Esc");
+            if (link(dl, "##howto_back", bk, kx + 4 * mS, ky + 3 * mS, hs::kDim, 13.f)) { audio::ui("ui_select"); pausePage_ = 0; }
+        }
+        struct Sec { const char* icon; const char* title; const char* body; };
+        static const Sec kSec[8] = {
+            {"moon", "Survive", "Hold the city as long as you can. Every night a horde gathers where you made the most noise, and it grows night after night. The run ends when every squad is down and there is no money for another."},
+            {"airdrop", "Deploy", "Pick a squad in the bar at the bottom (1\xE2\x80\x93" "7) and click a street or a flat roof: it parachutes in. Rifle squads, MG squads, snipers, flamethrowers and engineers each do one job well."},
+            {"target", "Command", "Click a squad's marker to select it (Ctrl+1\xE2\x80\x93" "9, or drag a box for several). Right-click the ground to move; P switches the pace. Squads open fire on their own; H halts them."},
+            {"ammo", "Supply", "Inside the supply zone kills pay in full and squads resupply. Drop ammo crates or place ammo containers (Supplies) so soldiers can fetch rounds."},
+            {"wall", "Build and earn", "Engineers build walls, towers, generators and floodlights (Structures) and clear cars (Engineering). A walled, cleared area pays income every minute."},
+            {"vehicle", "Vehicles and buildings", "Board a Humvee to move fast; the gun Humvee's turret fires on its own. Garrison a building (G) and barricade its doors and windows."},
+            {"bomber", "Abilities", "Call a bombardment from the Abilities tab: click to mark the strip and turn the run with the mouse wheel. Keep your own soldiers clear."},
+            {"biohazard", "Threats", "Runners sprint and shriek. Corpses rot into poison gas: burn the piles with flamethrowers. Giants smash walls and cars; their uranium sacs burst as they are shot."},
+        };
+        const int cols = D.x / std::max(1.f, mS) < 1100.f ? 2 : 4;
+        const float gap = 28 * mS, colW = (D.x - 2 * left - (cols - 1) * gap) / cols, px = 13.5f * mS;
+        float rowY = hy + 64 * mS;
+        for (int r = 0; r < 8 / cols; ++r) {
+            float rowH = 0.f;
+            for (int c = 0; c < cols; ++c) {
+                const Sec& q = kSec[r * cols + c];
+                const float gx = left + c * (colW + gap);
+                hs::icon(dl, q.icon, ImVec2(gx + 9 * mS, rowY + 10 * mS), 17 * mS, hs::kGold, true);
+                mtext(dl, mFB, gx + 25 * mS, rowY, hs::kBone, 17.f, q.title);
+                const float by = rowY + 30 * mS;
+                dl->AddText(mF, px, ImVec2(gx + mS, by + mS), IM_COL32(0, 0, 0, 160), q.body, nullptr, colW);
+                dl->AddText(mF, px, ImVec2(gx, by), alphaOf(hs::kBone, 0.86f), q.body, nullptr, colW);
+                rowH = std::max(rowH, 30 * mS + mF->CalcTextSizeA(px, FLT_MAX, colW, q.body).y);
+            }
+            rowY += rowH + 30 * mS;
+        }
+        {   // footer: the keys worth knowing first
+            float fx = left, fy = rowY;
+            keycap(dl, fx, fy, "Space"); mtext(dl, mF, fx + 4 * mS, fy + 3 * mS, hs::kDim, 13.f, "pause"); fx += msize(mF, 13.f, "pause").x + 22 * mS;
+            keycap(dl, fx, fy, "F1"); mtext(dl, mF, fx + 4 * mS, fy + 3 * mS, hs::kDim, 13.f, "hide the interface"); fx += msize(mF, 13.f, "hide the interface").x + 22 * mS;
+            if (link(dl, "##howto_keys", "All key bindings", fx, fy + 3 * mS, hs::kBone, 13.f)) { audio::ui("ui_select"); pausePage_ = 2; }
+        }
+        ImGui::End();
+        return;
+    }
+
     if (pausePage_ == 2) {   // ---- key bindings: a full reference page over the dimmed world ----------------------------
         shade(dl, 0.5f, {{0.f, 0.45f}, {1.f, 0.45f}}, appear);
         const float hy = std::round(D.y * 0.085f);
@@ -415,7 +465,7 @@ void GameUI::drawMenus(AppState& app) {
                                        : std::initializer_list<std::pair<float, float>>{{0.f, 0.93f}, {0.22f, 0.82f}, {0.4f, 0.35f}, {0.55f, 0.f}}, appear);
     }
 
-    // ---- the words (pause: Resume / Settings / Key bindings / Quit; main: New game / Settings / Key bindings / Quit) ----
+    // ---- the words (pause: Resume / Settings / How to play / Key bindings / Quit; main: New game or Continue / ...) ----
     float y;
     if (mainMenu_ && pausePage_ == 0) {   // title: "Tiny" + small "tiny", big condensed "Zombies" with a figure, tagline
         const float ty = std::round(D.y * 0.17f);
@@ -435,8 +485,9 @@ void GameUI::drawMenus(AppState& app) {
         }
         y = top + (mainMenu_ ? 0.f : 27 * mS);
     }
-    const char* pItems[4] = {"Resume", "Settings", "Key bindings", windowed ? "Quit to menu" : "Quit"};
-    const char* mItems[4] = {gameRunning_ ? "Continue" : "New game", "Settings", "Key bindings", "Quit"};
+    const char* pItems[5] = {"Resume", "Settings", "How to play", "Key bindings", windowed ? "Quit to menu" : "Quit"};
+    const char* mItems[5] = {gameRunning_ ? "Continue" : "New game", "Settings", "How to play", "Key bindings", "Quit"};
+    static const int kPageOf[5] = {0, 1, 3, 2, 0};   // the page each word opens (0: none)
     const char* const* items = mainMenu_ ? mItems : pItems;
     char cont[48] = "";
     if (mainMenu_ && gameRunning_) {   // Continue shows where the running game is (in-game clock)
@@ -446,9 +497,9 @@ void GameUI::drawMenus(AppState& app) {
     const float big = mainMenu_ ? 26.f : 32.f;
     const float px = big + (15.f - big) * small;
     const float step = (mainMenu_ ? 37.f + (22.f - 37.f) * small : 48.f + (22.f - 48.f) * small) * mS;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         char id[32]; std::snprintf(id, sizeof(id), mainMenu_ ? "##mm_%d" : "##pm_%d", i);
-        const bool on = (i == 1 && pausePage_ == 1) || (i == 2 && pausePage_ == 2) || (i == 3 && menuConfirm_) ||
+        const bool on = (kPageOf[i] && pausePage_ == kPageOf[i]) || (i == 4 && menuConfirm_) ||
                         (mainMenu_ && i == 0 && !pausePage_ && !menuConfirm_);   // main menu: the first entry is the gold default
         const bool dim = (pausePage_ || menuConfirm_) && !on;
         if (word(dl, id, items[i], left, y, px, on, dim, mainMenu_ ? hs::kGold : IM_COL32(255, 255, 255, 255))) {
@@ -456,12 +507,12 @@ void GameUI::drawMenus(AppState& app) {
             if (i == 0) {
                 if (mainMenu_) { mainMenu_ = false; menuForced_ = false; menuConfirm_ = 0; pausePage_ = 0; pauseMenu_ = false; pauseWasOpen_ = false; app.paused = false; app.menuDrift = false; }
                 else { pauseMenu_ = false; app.paused = false; }   // the close sound plays on the transition
-            } else if (i == 3) { menuConfirm_ = !menuConfirm_; pausePage_ = 0; }
-            else { pausePage_ = pausePage_ == i ? 0 : i; menuConfirm_ = 0; }
+            } else if (i == 4) { menuConfirm_ = !menuConfirm_; pausePage_ = 0; }
+            else { pausePage_ = pausePage_ == kPageOf[i] ? 0 : kPageOf[i]; menuConfirm_ = 0; }
         }
         y += step;
         if (i == 0 && cont[0]) { mtext(dl, mF, left + 2 * mS, y - step * 0.32f, hs::kDim, 12.f, cont); y += 10 * mS; }
-        if (i == 3 && menuConfirm_) {   // inline confirm, in place under the word
+        if (i == 4 && menuConfirm_) {   // inline confirm, in place under the word
             const char* q = mainMenu_ ? "Quit to desktop?" : windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?";
             const float qpx = 13.f * mS, qw = 220 * mS;
             const ImVec2 qs = mF->CalcTextSizeA(qpx, FLT_MAX, qw, q);

@@ -53,6 +53,11 @@ public:
     void setSoldierZombie(float armour, float critChance, float helmetDeflect, float speedMul) {
         szParams_[0] = armour; szParams_[1] = critChance; szParams_[2] = helmetDeflect; szParams_[3] = speedMul;
     }
+    // R20 runner zombies (common.glsl isRunner): share of generated spawn looks that become runners (0 = none; the
+    // game sets balance.json "runner"), sprint speed m/s, hearing multiplier (x the walker's awareness reach), attack reach m
+    void setRunner(float share, float sprint, float hearingMul, float reach) {
+        runnerP_[0] = share; runnerP_[1] = sprint; runnerP_[2] = hearingMul; runnerP_[3] = reach;
+    }
     // One agent per point {x, z, jitter radius, 0} (ambient population, CityAmbient): each point is tried, then up to 7
     // positions within the jitter radius, never inside static geometry. Uploaded now (synchronous: init / window moves).
     void requestSpawnPoints(const std::vector<Vec4>& pts);
@@ -156,6 +161,7 @@ public:
 private:
     SimUniforms baseUniforms() const;
     float szParams_[4] = {1.f, 0.f, 0.f, 1.f};   // setSoldierZombie
+    float runnerP_[4] = {0.f, 4.8f, 1.8f, 0.9f};  // setRunner (share 0: no runners outside the game)
     bool createPipelines();
 
     GpuContext* gpu_ = nullptr;

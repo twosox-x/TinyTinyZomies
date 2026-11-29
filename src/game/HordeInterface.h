@@ -71,6 +71,7 @@ struct SoldierContact {
     uint32_t packedId = 0;
     uint16_t attackers = 0;   // live walkers / climbers within ThreatConfig.attackReach of the capsule
     uint16_t nearby = 0;      // within 8 m (threat response)
+    uint16_t bites = 0;       // R20: runner bites (attack clock past RUNNER_BITE_T within reach) since the last contacts pass
     float nearestDist = 1e9f;
     // Exact nearest live zombies within the threat radius (HordeBridge::setThreatRadius), any height, nearest first,
     // positions / velocities of the frame the contact was produced (targeting: aim at real zombies, lead by velocity).
@@ -108,6 +109,23 @@ constexpr uint32_t kMaxTrackedCorpses = 512;   // beyond it a soldier zombie cor
 inline bool lookIsSoldierZombie(uint32_t lookY) { return ((lookY >> 25) & 3u) == 3u; }
 inline int lookInfantry(uint32_t lookY) { return (int)(((lookY >> 10) & 7u) | (((lookY >> 30) & 1u) << 3)); }
 
+// R20 runner zombie as the GPU last reported it (HordeBridge readback of game_field, 2-3 frames late; capped list).
+// Gameplay stays on the GPU; the CPU uses the list for the shriek trigger (RunnerSystem), the HUD alert and tests.
+struct TrackedRunner {
+    V3 pos, vel;
+    float heading = 0.f, timer = 0.f, prone = 0.f, phase = 0.f, health = 0.f;
+    uint32_t state = 0, lookX = 0, lookY = 0, alert = 0, variant = 0;
+    bool aware() const { return alert >= 15u; }              // pursuing an attractor this step (sim_predict)
+    bool attacking() const { return state == 0u && timer > 0.f; }   // attack clock running (common.glsl)
+    uint64_t key() const { return ((uint64_t)lookX << 32) | lookY; }   // stable identity (look bits)
+};
+constexpr uint32_t kMaxTrackedRunners = 512;
+// look bits of a runner (common.glsl isRunner / runnerLook): hat == 7, skin variant 0..3 in bits 10..11
+inline bool lookIsRunner(uint32_t lookY) { return ((lookY >> 27) & 7u) == 7u; }
+inline uint32_t runnerLookY(uint32_t lookY, uint32_t variant) {
+    return (lookY & ~(0x3FFu | (7u << 10) | (3u << 25) | (7u << 27))) | ((variant & 3u) << 10) | (7u << 27);
+}
+
 // Horde attractor (zombies' flow field source): soldiers, noise. Bounded list (kMaxAttractors; HordeBridge keeps the
 // strongest). Zombies whose path distance to it is within awareness x strength steer towards it; zombies beyond the
 // reach of every attractor get no flow and wander. radius: footprint seeded around pos (0.75..8 m).
@@ -129,9 +147,12 @@ public:
     // ---- outputs, newest harvested data (never blocks) ------------------------------------------------------------
     virtual const std::vector<TrackedZombie>* soldierZombies() const { return nullptr; }   // R19 #2 (null: not supported)
     virtual uint32_t soldierZombiesLag() const { return 0; }
-    virtual const std::vector<TrackedCorpse>* soldierZombieCorpses() const { return nullptr; }   // frames since the GPU produced soldierZombies()
+    virtual const std::vector<TrackedCorpse>* soldierZombieCorpses() const { return nullptr; }
+    virtual const std::vector<TrackedRunner>* runners() const { return nullptr; }   // R20 (null: not supported)
+    virtual uint32_t runnersLive() const { return 0; }   // living runners in the window (uncapped count of the same frame)   // frames since the GPU produced soldierZombies()
     virtual const ZombieField& field() const = 0;
     virtual const std::vector<SoldierContact>& contacts() const = 0;
+    virtual uint64_t contactsFrame() const { return 0; }   // GPU frame of contacts() (R20: runner bites applied once per frame)
     // Kill events harvested since the last call, already deduplicated by seq.
     virtual void takeKills(std::vector<KillEvent>& out) = 0;
     virtual uint64_t killsOverflowed() const = 0;   // total kills the ring could not hold (rewarded anonymously)

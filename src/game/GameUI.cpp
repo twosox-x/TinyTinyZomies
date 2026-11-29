@@ -76,7 +76,7 @@ void groundCircle(ImDrawList* dl, const AppState& app, V3 c, float r, ImU32 col,
 ImU32 withAlpha(ImU32 c, float a) { return (c & 0x00FFFFFFu) | ((ImU32)(std::clamp(a, 0.f, 1.f) * ((c >> 24) & 0xFF)) << 24); }
 
 const char* squadName(SquadType t) {
-    return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Flamethrower ? "Flamethrower squad"
+    return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Flamethrower ? "Flamethrowers"
          : t == SquadType::Engineer ? "Engineers" : "Sniper";
 }
 SquadType buyType(Tool t) {
@@ -152,6 +152,16 @@ bool GameUI::pickGround(const AppState& app, const GameContext& ctx, float sx, f
     return true;
 }
 
+bool GameUI::projectAny(const AppState& app, V3 p, float& sx, float& sy) {   // true: in front of the camera
+    float w, h;
+    viewSize(app, w, h);
+    const M4 vp = mul(app.camera.proj(w / std::max(1.f, h)), app.camera.view());
+    float c[4];
+    for (int i = 0; i < 4; ++i) c[i] = vp(i, 0) * p.x + vp(i, 1) * p.y + vp(i, 2) * p.z + vp(i, 3);
+    const float ww = std::fabs(c[3]) < 1e-4f ? 1e-4f : std::fabs(c[3]), flip = c[3] < 0 ? -1.f : 1.f;   // behind: mirror
+    sx = (flip * c[0] / ww * 0.5f + 0.5f) * w; sy = (0.5f - flip * c[1] / ww * 0.5f) * h;
+    return c[3] > 0.05f;
+}
 bool GameUI::worldToScreen(const AppState& app, V3 p, float& sx, float& sy) {
     ImVec2 v;
     if (!project(app, p, v)) return false;
@@ -428,6 +438,24 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     }
 }
 
+int GameUI::gunCrewState(const GameContext& ctx, const Squad& s) const {
+    if (!ctx.vehicles) return 0;
+    const int vid = ctx.vehicles->vehicleOf(s.id);
+    bool aboard = false;
+    for (const GameVehicle& g : ctx.vehicles->all()) {
+        if (g.kind != 1) continue;
+        if (g.id == vid) aboard = true;
+        if (g.id == vid || g.squad == s.id) gunCrews_.insert(s.id.packed());
+    }
+    return aboard ? 1 : gunCrews_.count(s.id.packed()) ? 2 : 0;
+}
+std::string GameUI::squadLabel(const GameContext& ctx, const Squad& s) const {
+    const int gc = gunCrewState(ctx, s);
+    char nm[64];
+    if (gc) std::snprintf(nm, sizeof(nm), "Gun crew %u%s", s.number, gc == 2 ? " (on foot)" : "");
+    else std::snprintf(nm, sizeof(nm), "%s %u", squadName(s.type), s.number);
+    return nm;
+}
 void GameUI::followSquad(const Squad& q) {
     followKind_ = 1; followSquad_ = q.id;
     char nm[48]; std::snprintf(nm, sizeof(nm), "%s %u", squadName(q.type), q.number);
@@ -478,6 +506,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
     if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
     if (over_ && (app.window || endEnabled_)) { drawEndgame(app, ctx); st = saved; return; }   // [UI ENDGAME] the run summary only
+    if (loadingForce >= 0.f) { drawLoadingScreen(loadingForce, "Casting moonlight over the streets"); st = saved; return; }   // capture: the loading screen alone, as players see it
     drawSupplyZone(app, ctx);   // owner R18: the supply zone, under everything else
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
@@ -486,16 +515,16 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     r20Ctx_ = &ctx;
     drawAbilityBanner(app, ctx);   // R20: bomber inbound / cooldown
     drawRunnerAlerts(app, ctx);    // R20: runners closing in
+    drawGiants(app, ctx);          // giants: bars, approach alert + arrow, boss bar
     drawBuildBar(app, ctx, out);         // before the selection panel: it places itself against the bar
     drawSelection(app, ctx, out);
-    drawNotices(app, ctx);
+    if (!pauseMenu_) drawNotices(app, ctx);   // release: no notices over the pause / settings / key pages
     drawPlacementBanner(app, ctx, out);
     drawHoverMenu(app, ctx, out);
     if (buildingDraw) buildingDraw(app, ctx);   // B3a: building markers / panel (BuildingGame.cpp)
     drawSquadPins(app);      // after the HUD panels registered their rects, before the labels are placed
     flushWorldLabels(app);  // after every world label of the frame (markers, previews, buildings)
     if (aiDebug) drawAiDebug(app, ctx);
-    if (loadingForce >= 0.f) drawLoadingScreen(loadingForce, "Casting moonlight over the streets");   // capture only
     drawEndgame(app, ctx);   // [UI ENDGAME] the loss rule (the screen takes over from the next frame)
     drawPauseMenu(app);
     if (boxing_) {
@@ -581,9 +610,7 @@ void GameUI::drawMarkers(AppState& app, const GameContext& ctx) {
             pin.noSupply = !ctx.logistics->findNearest(ctx, c, ammoOf(cls), ctx.cfg->soldier[(size_t)cls].resupplySearchRadius).valid();
         }
         if (pin.sel && dist < 160.f) {
-            char lab[48];
-            std::snprintf(lab, sizeof(lab), "%s %u", squadName(s.type), s.number);
-            pin.name = lab;
+            pin.name = squadLabel(ctx, s);
         }
         pins_.push_back(std::move(pin));
     }

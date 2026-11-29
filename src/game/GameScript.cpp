@@ -31,6 +31,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 void roofWatchTick(GameWorld& w);
+void runnerTick(GameWorld& w); bool runnerVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool runnerMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R20 runners (RunnerScript.cpp)
 void soldierZombieTick(GameWorld& w); bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soldierZombieMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R19 #2 (SoldierZombieScript.cpp)
 void soakTick(GameWorld& w); bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soakMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // QA soak (SoakScript.cpp)
 // R16 #13 infested buildings (BuildingHorde.cpp): declared in BuildingHorde.h
@@ -309,7 +310,8 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (verticalMetric(w, m, a, k, out, err)) return err.empty();   // B3b metrics (VerticalScript.cpp)
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
     if (soakMetric(w, m, a, k, out, err)) return err.empty();        // QA soak (SoakScript.cpp)
-    if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
+    if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();
+    if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
     if (abilityMetric(w, m, a, k, out, err)) return err.empty();     // R20 abilities (Abilities.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
@@ -394,6 +396,7 @@ bool GameScript::tick(GameWorld& world, double time) {
     soakTick(world);        // QA soak: per-day CPU columns (SoakScript.cpp)
     roofWatchTick(world);   // 14e: idle rooftop soldiers vs the roof edge (after `roofwatch`)
     soldierZombieTick(world);   // R19 #2: firetest / szprobe
+    runnerTick(world);          // R20: rprobe / rclips / rkill
     while (!ended_ && next_ < lines_.size() && lines_[next_].at <= time + 1e-9) {
         const ScriptLine& L = lines_[next_++];
         const std::vector<std::string>& a = L.args;
@@ -453,6 +456,21 @@ bool GameScript::tick(GameWorld& world, double time) {
             const V3 p{f(a, 0), world.context().nav && world.context().nav->ready() ? world.context().nav->surface(f(a, 0), f(a, 1)) : 0.f, f(a, 1)};
             if (world.context().horde) world.context().horde->requestExplosion(p, f(a, 2, 1.f));
             world.combat().addBlast(p, f(a, 2, 1.f));
+        } else if (L.verb == "cue") {   // [SOUND HOOK] TEST HOOK (R20 sounds): cue KIND X Z [INTENSITY] [VX VZ] [SECONDS]
+            static const std::pair<const char*, AudioCueKind> kR20Cues[] = {   // pushes one AudioCue (BomberFlyover: 22 m up)
+                {"TurretShot", AudioCueKind::TurretShot}, {"RunnerShriek", AudioCueKind::RunnerShriek},
+                {"RunnerFootfall", AudioCueKind::RunnerFootfall}, {"BomberFlyover", AudioCueKind::BomberFlyover},
+                {"BombWhistle", AudioCueKind::BombWhistle}, {"BombBlast", AudioCueKind::BombBlast},
+                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool}};
+            const AudioCueKind* kind = nullptr;
+            for (const auto& [n, k] : kR20Cues) if (!a.empty() && a[0] == n) kind = &k;
+            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 cue kinds)"); continue; }
+            const float x = f(a, 1), z = f(a, 2);
+            float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
+            if (*kind == AudioCueKind::BomberFlyover) y += 22.f;
+            AudioCue c{*kind, {x, y, z}, f(a, 3, 1.f)};
+            c.vel = {f(a, 4), 0.f, f(a, 5)}; c.seconds = f(a, 6);
+            world.context().events->cues.push_back(c);
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }
@@ -498,12 +516,24 @@ bool GameScript::tick(GameWorld& world, double time) {
             else if (a[0] == "follow" && a.size() >= 2) {   // ui follow N: as a double-click on squad N (R19 #12)
                 if (const Squad* q = squadN(world, std::atoi(a[1].c_str()))) ui.followSquad(*q);
             } else if (a[0] == "r20stub" && a.size() >= 2) { ui.r20Stub = a[1] == "on";   // R20 HUD preview stub data (captures)
+            } else if (a[0] == "giant" && a.size() >= 2 && a[1] == "off") { ui.giantStub.clear();   // giants HUD preview stubs
+            } else if (a[0] == "giant" && a.size() >= 7) {   // ui giant ID TIER X Z HPFRAC SACS: add / update a preview giant (HUD captures)
+                UiGiant g; g.id = std::atoi(a[1].c_str()); g.tier = std::clamp(std::atoi(a[2].c_str()), 1, 3);
+                static const char* kN[] = {"Hulk", "Behemoth", "Colossus"}; static const float kH[] = {5.25f, 10.5f, 21.f}, kHp[] = {400.f, 1500.f, 6000.f}; static const int kS[] = {7, 12, 19};
+                g.name = kN[g.tier - 1]; g.height = kH[g.tier - 1]; g.hpMax = kHp[g.tier - 1];
+                g.pos = {(float)std::atof(a[3].c_str()), 0.f, (float)std::atof(a[4].c_str())};
+                if (const NavGrid* nv = world.context().nav; nv && nv->ready()) g.pos.y = nv->surface(g.pos.x, g.pos.z);
+                g.hp = g.hpMax * std::clamp((float)std::atof(a[5].c_str()), 0.f, 1.f); g.sacsMax = kS[g.tier - 1]; g.sacs = std::clamp(std::atoi(a[6].c_str()), 0, g.sacsMax);
+                g.dying = a.size() >= 8 && a[7] == "dying";
+                bool found = false; for (UiGiant& x : ui.giantStub) if (x.id == g.id) { x = g; found = true; }
+                if (!found) ui.giantStub.push_back(g);
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
+                else if (a[1] == "howto") ui.openMenu(3);   // the How to play page
                 else ui.openMenu(a[1] == "pause" ? 0 : a[1] == "settings" ? 1 : a[1] == "keys" ? 2 : -1);
             } else if (a[0] == "hover" && a.size() >= 2) {
                 if (a[1] == "off") { ui.forceHover = false; ui.clearForcedPreview(); continue; }
@@ -796,6 +826,8 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
             if (!zerr.empty()) bad(zerr.c_str());
+        } else if (std::string nerr; runnerVerb(world, L, nerr)) {   // R20 runner zombies (RunnerScript.cpp)
+            if (!nerr.empty()) bad(nerr.c_str());
         } else if (std::string rerr; roofVerb(world, L, rerr)) {      // 14e rooftop verbs (RoofScript.cpp)
             if (!rerr.empty()) bad(rerr.c_str());
         } else if (std::string herr; buildingHordeVerb(world, L, herr)) {   // R16 #13 infested buildings (BuildingHorde.cpp)

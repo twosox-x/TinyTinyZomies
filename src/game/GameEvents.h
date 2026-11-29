@@ -15,6 +15,7 @@ struct ShotEvent {
     V3 origin, dir;                  // muzzle (world), unit direction after spread
     float maxDist = 0.f, damage = 0.f;
     bool headshot = false;           // rolled on the CPU (deterministic stream), applied on the GPU if the ray hits
+    bool turret = false;             // [VEHICLES HOOK] R20 gun Humvee round (its own sound: AudioCueKind::TurretShot)
 };
 
 // A zombie died. Read back from the GPU kill ring (HordeBridge); `seq` is strictly increasing over the whole session,
@@ -25,6 +26,7 @@ struct KillEvent {
     uint32_t shooterPacked = 0;      // Handle::packed() of the shooter (cause Soldier), else 0
     V3 pos;
     bool soldierZombie = false;      // R19 #2: the kill was a risen soldier (paid like any zombie, once)
+    bool runner = false;             // R20: the kill was a runner zombie (paid like any zombie, once)
 };
 
 // Spatial noise (GAME_DESIGN 8): gunfire, explosions, landings. Converted to horde attractors by HordeBridge.
@@ -56,7 +58,8 @@ enum class AudioCueKind : uint8_t {
     BombWhistle,       // C: per bomb, 1.6 s before impact (pos = impact point); the clip ends at the impact
     BombBlast,         // C: per HE bomb at impact (pos = impact point)
     IncendiaryBlast,   // C: per incendiary bomb at impact (pos = impact point)
-    FirePool           // C: a fire pool starts (pos = centre, intensity = radius / 3.4 m, seconds = burn time, 0 = 15 s)
+    FirePool,          // C: a fire pool starts (pos = centre, intensity = radius / 3.4 m, seconds = burn time, 0 = 15 s)
+    RunnerBite         // B: a runner's attack (lunge + bite), once per attack; pos = runner
 };
 struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; V3 vel{}; float seconds = 0.f; };   // [SOUND HOOK] R20: vel / seconds
 

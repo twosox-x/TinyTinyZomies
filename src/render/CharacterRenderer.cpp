@@ -61,6 +61,9 @@ bool CharacterRenderer::loadAsset(const std::string& path) {
         uint32_t base = w[16 + s * 4], next = s + 1 < slots ? w[16 + (s + 1) * 4] : meshCount_;
         for (uint32_t m = base; m < next && m < meshCount_; ++m) meshFamily_[m] = w[16 + s * 4 + 3];
     }
+    // R20 runner zombies: one mesh per slot after the approved ones (header words 11 first, 12 count), slot order
+    static const uint32_t kSlotFamily[10] = {0, 1, 2, 3, 2, 3, 4, 5, 4, 5};   // zombie_parts.glsl ZP_SLOT_FAMILY
+    for (uint32_t k = 0; k < w[12] && w[11] + k < meshCount_; ++k) meshFamily_[w[11] + k] = kSlotFamily[k % 10];
     const uint32_t* blob = voxTable + meshCount_ * 4;
     uint64_t total = (uint64_t)w[5] + w[6] + w[7] + w[8];
     if ((const uint8_t*)(blob + total + w[10]) > (const uint8_t*)data + size) { SDL_Log("character asset truncated"); SDL_free(data); return false; }
@@ -202,7 +205,31 @@ bool CharacterRenderer::init(GpuContext& gpu, const SimParams& p, const std::str
     visList_ = gpu.createBuffer(rw, capacity_ * 4, "charVisList");
     segLocal_ = gpu.createBuffer(rw, capacity_ * 10 * 4, "charSegLocal");
     segInsts_ = gpu.createBuffer(rw, capacity_ * 10 * 32, "charSegInsts");
-    poseLib_ = gpu.createBuffer(rw, kCorpsePoses * 10 * 32, "corpsePoseLib");
+    // corpse pose library, then the R20 runner clips (char_pose.comp RCLIP_LIB_BASE): 12 vec4 per frame
+    std::vector<float> runnerFrames;
+    {
+        std::string rp = assetPath;
+        const size_t sl = rp.find_last_of("/\\");
+        rp = (sl == std::string::npos ? std::string() : rp.substr(0, sl + 1)) + "runner_anims.bin";
+        size_t sz = 0;
+        if (void* d = SDL_LoadFile(rp.c_str(), &sz)) {
+            const uint32_t* h = (const uint32_t*)d;
+            if (sz >= 32 && h[0] == 0x525a5454u && h[1] == 1u && h[4] == 44u && sz >= 32 + h[2] * 16 + (size_t)h[5] * 44 * 4) {
+                const float* fr = (const float*)((const uint8_t*)d + 32 + h[2] * 16);
+                runnerFrames.assign((size_t)h[5] * 48, 0.f);
+                for (uint32_t f = 0; f < h[5]; ++f) {
+                    const float* src = fr + (size_t)f * 44;
+                    float* dst = runnerFrames.data() + (size_t)f * 48;
+                    for (int s = 0; s < 10; ++s) { dst[s * 4] = src[s * 3]; dst[s * 4 + 1] = src[s * 3 + 1]; dst[s * 4 + 2] = src[s * 3 + 2]; }
+                    for (int k = 0; k < 3; ++k) { dst[40 + k] = src[30 + k]; dst[44 + k] = src[33 + k]; }
+                }
+                runnerClipFrames_ = h[5];
+            } else SDL_Log("runner clips %s: bad header (re-run tools/convert_characters.mjs)", rp.c_str());
+            SDL_free(d);
+        } else SDL_Log("runner clips %s not found: runners stand in their rest pose", rp.c_str());
+    }
+    poseLib_ = gpu.createBuffer(rw, (uint32_t)(kCorpsePoses * 10 * 32 + runnerFrames.size() * 4), "corpsePoseLib");
+    if (!runnerFrames.empty()) gpu.uploadNow(poseLib_, runnerFrames.data(), (uint32_t)(runnerFrames.size() * 4), kCorpsePoses * 10 * 32);
     std::vector<uint32_t> z(std::max(kCounterWords, kArgWords), 0);
     gpu.uploadNow(counters_, z.data(), kCounterWords * 4);
     gpu.uploadNow(args_, z.data(), kArgWords * 4);

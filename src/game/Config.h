@@ -86,6 +86,16 @@ struct ReanimationConfig {          // GAME_DESIGN 14c (APPROVED rule): dead sol
     float speedMul = 1.2f;           // walk / pursuit speed x a normal zombie's
 };
 
+// R20 runner zombies (docs/R20_APPROVED.md 2, owner-approved R20 Lab; values UNAPPROVED / proposal, balance.json "runner")
+struct RunnerConfig {
+    bool enabled = true;
+    float rarity = 40.f;             // 1 in `rarity` generated zombies is a runner (spawn share 1 / rarity)
+    float sprint = 4.8f;             // m/s pursuit speed (walker baseSpeed 1.6, soldier run 3.8)
+    float hearingMul = 1.8f;         // x the walker's awareness reach
+    float biteDamage = 12.f;         // hp per bite (one bite per 1.0 s attack, at 0.5 s; walkers: threat.damagePerSecond)
+    float attackReach = 0.9f;        // m from the soldier capsule surface to the runner's body edge that starts an attack
+};
+
 struct StaminaConfig {               // soldiers run by default when they can; stamina limits sprinting
     float max = 100.f;
     float drainRun = 5.f;            // per s while running (100 -> 0 in 20 s)
@@ -358,6 +368,7 @@ struct BalanceConfig {
     ZombieThreatConfig threat;
     FortConfig fort;
     ReanimationConfig reanimation;
+    RunnerConfig runner;             // R20
     StaminaConfig stamina;
     BuildingConfig buildings;
     VerticalConfig vertical;             // B3b

@@ -314,6 +314,7 @@ SimUniforms CrowdSim::baseUniforms() const {
     u.roamP = {p_.roamEnabled ? 1.f : 0.f, p_.roamSpeed, p_.roamPause, p_.roamMemory};
     u.roamQ = {p_.roamSeparation, p_.roamLurkers, p_.roamCrawlers, p_.roamWavelength};
     std::memcpy(&u.forcedLook, szParams_, sizeof(szParams_));   // R19 #2 soldier zombie tuning (common.glsl)
+    u.runnerP = {runnerP_[0], runnerP_[1], runnerP_[2], runnerP_[3]};   // R20 runner zombies
     return u;
 }
 
@@ -410,7 +411,7 @@ void CrowdSim::step(SDL_GPUCommandBuffer* cmd) {
     SDL_GPUBuffer* posFinal = in;
 
     // 5. finalize (velocities, states, corpses) -> agentsA stays sorted
-    dispatchIndirect(D(pFinalize_, {agentsB_, posFinal, contactAux_, staticH_},
+    dispatchIndirect(D(pFinalize_, {agentsB_, posFinal, contactAux_, staticH_, gameSolid_},
                        {agentsA_, corpses_, corpseH_, counters_, particles_, gore_, decals_}),
                      indirect_, I_AGENT_DISPATCH * 4);
 

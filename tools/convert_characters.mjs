@@ -57,7 +57,9 @@ const lab = vm.runInContext(labCode + `
 // ------------------------------------------------------------------ conversion parameters
 const TAGS = ["skin", "skinDark", "cloth", "clothDark", "top2", "top2Dark", "pants", "pantsDark", "pantsLight", "hair", "tie",
               "hat", "hatDark", "shoe", "sleeve", "sleeveDark", "blood", "bloodDark", "gore", "bone", "boneDark", "meat",
-              "meatDark", "mouth", "belt", "eye"];
+              "meatDark", "mouth", "belt", "eye",
+              // R20 runner zombies (appended: the approved zombies' tag ids are unchanged)
+              "runnerBruise", "runnerWound", "runnerTorn"];
 const TAG_ID = Object.fromEntries(TAGS.map((t, i) => [t, i]));
 const FAMILIES = ["head", "torso", "upperArm", "forearm", "thigh", "shin"];
 // Zombie Lab's decomposition is continuous; it is baked at 4 levels (Street Walker 0.55 and Rotter 0.9 are exact).
@@ -304,6 +306,56 @@ function designTris(name, tier, decayBucket) {
 }
 stats.designs = { drone: designTris("drone", 0, 0), walker: designTris("walker", 1, 1), rotter: designTris("rotter", 2, 3) };
 
+// ------------------------------------------------------------------ R20 runner zombies (owner-approved R20 Lab)
+// Source of truth: tools/r20_lab/runner_model.js (RUNNER_VARIANTS, runnerSets, buildRunnerClips), evaluated in the
+// approved Military Lab library scope exactly as the R20 Lab page does (same Zombie Lab v3 18-voxel template, V_M).
+// The 4 skin variants share one geometry (checked); their colours are per-variant palettes in the shader (runner look
+// bits, common.glsl isRunner). 10 meshes (one per slot) are appended AFTER every approved zombie mesh, meshed with this
+// file's own Zombie Lab mesher and verified lossless (greedy == culled). Level 3 (voxel-material) of a runner mesh is its
+// greedy mesh with explicit tags (the legs mix z lattices, so no per-voxel lookup grid). Header word 11 = first runner
+// mesh, word 12 = runner mesh count. Clips (44-float lab frames, 30 Hz) -> assets/characters/runner_anims.bin + .json.
+const RUNNER_SRC = path.join(ROOT, "tools/r20_lab/runner_model.js"), MIL_SRC = path.join(ROOT, "tools/military_lab/military_lab_v1.html");
+const runnerLab = (() => {
+  const mh = fs.readFileSync(MIL_SRC, "utf8");
+  const A = "/* === MILITARY LIBRARY BEGIN === */", B = "/* === MILITARY LIBRARY END === */";
+  if (mh.indexOf(A) < 0 || mh.indexOf(B) < 0) throw new Error("Military Lab library markers missing");
+  const sb = { console, Math };
+  vm.createContext(sb);
+  return vm.runInContext(mh.slice(mh.indexOf(A), mh.indexOf(B)) + "\n" + fs.readFileSync(RUNNER_SRC, "utf8") +
+    "\n;({ RUNNER_MODELS, RUNNER_VARIANTS, RUNNER_SPEC, buildRunnerClips, PALETTE, PAL, SLOTS, PIVOT, V_M, ANIM_HZ, BODY_STRIDE })", sb, { filename: "runner_model.js" });
+})();
+const RUNNER_TAG = { skin: "skin", shade: "skinDark", bruise: "runnerBruise", wound: "runnerWound", torn: "runnerTorn", hair: "hair", mouth: "mouth", eye: "eye" };
+const runnerBase = meshes.length;
+{
+  const geo = m => m.parts.map(p => [...p.set.map.values()].map(c => `${c.x},${c.y},${c.z},${c.m.replace(/^z_runner_._/, "")}`).sort().join(";")).join("|");
+  const g0 = geo(runnerLab.RUNNER_MODELS[0]);
+  for (const m of runnerLab.RUNNER_MODELS) if (geo(m) !== g0) throw new Error(`${m.name}: runner variants differ in geometry / material layout`);
+  if (Math.abs(runnerLab.V_M - 1.7 / 18) > 1e-9) throw new Error("runner voxel size differs from the Zombie Lab v3 template");
+  const model = runnerLab.RUNNER_MODELS[0];
+  for (let si = 0; si < lab.SLOTS.length; si++) {
+    const slot = lab.SLOTS[si], part = model.parts.find(p => p.slot === slot);
+    if (!part) throw new Error(`runner: slot ${slot} missing`);
+    if (part.pivot.some((x, k) => Math.abs(x - lab.PIVOT[slot][k]) > 1e-9)) throw new Error(`runner ${slot}: pivot differs from the template`);
+    const map = new Map();
+    const key = (x, y, z) => Math.round(x * 4) + "," + Math.round(y * 4) + "," + Math.round(z * 4);
+    for (const c of part.set.map.values()) {
+      const k = c.m.replace(/^z_runner_._/, "");
+      if (!(k in RUNNER_TAG)) throw new Error(`runner ${slot}: unknown material ${c.m}`);
+      map.set(key(c.x, c.y, c.z), { x: c.x, y: c.y, z: c.z, tag: RUNNER_TAG[k] });
+    }
+    const v = { map, has: (x, y, z) => map.has(key(x, y, z)) };
+    const pivot = lab.PIVOT[slot];
+    const naive = meshPerFace(exposedFaces(v, true), pivot);
+    const culledFaces = exposedFaces(v, false);
+    const culled = meshPerFace(culledFaces, pivot);
+    const greedy = meshGreedy(culledFaces, pivot);
+    const grid = { min: [0, 0, 0], dims: [0, 0, 0], bytes: [] };
+    verifyLossless(culled, greedy, pivot, `runner/${slot}`, grid);
+    meshes.push({ slot, module: "runner", stump: 0, deco: 0, voxels: map.size, grid, levels: [naive, culled, greedy, greedy], runner: true });
+  }
+}
+const runnerCount = meshes.length - runnerBase;
+
 // ------------------------------------------------------------------ write binary asset
 // header (16 uint32): magic 'TTZC', version, meshCount, levelCount (4), decoCount, words of level 0..3 [5..8],
 //                     slotCount [9], tag blob words [10], reserved
@@ -314,7 +366,7 @@ stats.designs = { drone: designTris("drone", 0, 0), walker: designTris("walker",
 const words = [];
 const header = new Uint32Array(16);
 header[0] = 0x435a5454; header[1] = ASSET_VERSION; header[2] = meshes.length; header[3] = 4; header[4] = DECO_COUNT;
-header[9] = lab.SLOTS.length;
+header[9] = lab.SLOTS.length; header[11] = runnerBase; header[12] = runnerCount;
 const slotTable = new Uint32Array(lab.SLOTS.length * 4);
 slotInfo.forEach((s, i) => { slotTable.set([s.base, s.modules, s.stumpStates, FAMILIES.indexOf(s.family)], i * 4); });
 const meshTable = new Uint32Array(meshes.length * 4 * 2);
@@ -354,8 +406,44 @@ const manifest = {
   families: Object.fromEntries(FAMILIES.map(f => [f, lab.MODULES[f].map((m, i) => ({ index: i, id: m.id, name: m.name, decay: m.decay, sleeve: m.sleeve }))])),
   tags: TAGS, decayBuckets: DECAY_BUCKETS, seeds: SEEDS, decorationVariants: DECO_COUNT,
   stats,
+  runner: { source: path.relative(ROOT, RUNNER_SRC), firstMesh: runnerBase, meshes: runnerCount, slots: lab.SLOTS,
+            voxels: meshes.slice(runnerBase).reduce((n, m) => n + m.voxels, 0),
+            triangles: Object.fromEntries(LEVELS.map((l, i) => [l, meshes.slice(runnerBase).reduce((n, m) => n + m.levels[i].length / 3, 0)])),
+            variants: runnerLab.RUNNER_VARIANTS.map(v => ({ id: "zombie_runner_" + v.id, label: v.label, skin: v.skin, shade: v.shade, bruise: v.bruise })),
+            materials: RUNNER_TAG, clips: "assets/characters/runner_anims.json" },
 };
 fs.writeFileSync(path.join(outDir, "zombie_parts.json"), JSON.stringify(manifest, null, 1) + "\n");
+
+// ------------------------------------------------------------------ R20 runner clips (TTZR)
+// header (8 uint32): magic 'TTZR', version 1, clip count, sample rate (Hz), floats per frame (44), total frames, 0, 0
+// clip table (count x 4 uint32): first frame, frame count, duration (float bits), loop
+// frames: 44 floats each (the lab body frame: 10 slot Euler XYZ, root pos (m) [30..32], root rot [33..35], flags [43])
+const RUNNER_CLIP_ORDER = ["sprint", "attack", "death", "idle_twitch"];   // runner clip ids 0..3 (common.glsl RCLIP_*)
+const runnerClips = (() => {
+  const C = runnerLab.buildRunnerClips(runnerLab.RUNNER_MODELS[0], runnerLab.RUNNER_MODELS[0]);
+  const list = RUNNER_CLIP_ORDER.map(k => C[k]);
+  const head = new Uint32Array(8), table = new Uint32Array(list.length * 4), floats = [];
+  head[0] = 0x525a5454; head[1] = 1; head[2] = list.length; head[3] = runnerLab.ANIM_HZ; head[4] = runnerLab.BODY_STRIDE;
+  let frame = 0;
+  list.forEach((c, i) => {
+    if (c.body.length !== c.frames) throw new Error(`${c.name}: frame count`);
+    const dur = new Float32Array([c.duration]);
+    table.set([frame, c.frames, new Uint32Array(dur.buffer)[0], c.loop ? 1 : 0], i * 4);
+    for (const fr of c.body) { if (fr.length !== runnerLab.BODY_STRIDE) throw new Error(`${c.name}: stride`); for (const x of fr) { if (!Number.isFinite(x)) throw new Error(`${c.name}: non-finite`); floats.push(x); } }
+    frame += c.frames;
+  });
+  head[5] = frame;
+  const buf = Buffer.concat([head, table, Float32Array.from(floats)].map(x => Buffer.from(x.buffer, x.byteOffset, x.byteLength)));
+  fs.writeFileSync(path.join(outDir, "runner_anims.bin"), buf);
+  const f6 = x => Math.round(x * 1e6) / 1e6;
+  fs.writeFileSync(path.join(outDir, "runner_anims.json"), JSON.stringify({ format: "TTZR", version: 1, source: path.relative(ROOT, RUNNER_SRC),
+    note: "R20 runner zombie clips (owner-approved R20 Lab), lab body frames (44 floats, docs/MILITARY_ANIMS.md layout); played on the GPU by char_pose.comp",
+    sampleRate: runnerLab.ANIM_HZ, floatsPerFrame: runnerLab.BODY_STRIDE, spec: runnerLab.RUNNER_SPEC,
+    clips: list.map((c, i) => ({ id: i, name: c.name, duration: c.duration, frames: c.frames, loop: !!c.loop,
+      ...(c.rootMotion ? { rootMotion: c.rootMotion } : {}), ...(c.speed ? { speed: c.speed } : {}),
+      events: (c.events || []).map(e => Object.assign({}, e, { t: f6(e.t) })) })) }, null, 1) + "\n");
+  return { list, bytes: buf.length };
+})();
 
 // ------------------------------------------------------------------ generated GLSL constants
 const hex = h => { const n = parseInt(h.slice(1), 16); return `vec3(${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map(c => (c / 255).toFixed(6)).join(", ")})`; };
@@ -401,6 +489,20 @@ ${arr("vec3", "ZP_FIXED", ["blood", "bloodDark", "gore", "bone", "boneDark", "me
 // material tags
 ${TAGS.map((t, i) => `#define TAG_${t.replace(/[A-Z]/g, c => "_" + c).toUpperCase()} ${i}u`).join("\n")}
 ${arr("uint", "ZP_SEEDS", SEEDS.map(s => s + "u"))}
+// R20 runner zombies (${path.relative(ROOT, RUNNER_SRC)}): meshes after the approved ones, 4 skin variants, fixed colours
+#define ZP_RUNNER_BASE ${runnerBase}u
+${arr("vec3", "ZP_RUNNER_SKIN", runnerLab.RUNNER_VARIANTS.map(v => hex(v.skin)))}
+${arr("vec3", "ZP_RUNNER_SHADE", runnerLab.RUNNER_VARIANTS.map(v => hex(v.shade)))}
+${arr("vec3", "ZP_RUNNER_BRUISE", runnerLab.RUNNER_VARIANTS.map(v => hex(v.bruise)))}
+// runner fixed materials: wound, torn, hair, mouth, eye (emissive)
+${arr("vec3", "ZP_RUNNER_FIXED", ["wound", "torn", "hair", "mouth", "eye"].map(k => hex(runnerLab.PALETTE[runnerLab.PAL["z_runner_a_" + k]].rgb)))}
+// runner clips (assets/characters/runner_anims.bin): ids, frame counts, durations
+${RUNNER_CLIP_ORDER.map((k, i) => `#define RCLIP_${k.toUpperCase()} ${i}u`).join("\n")}
+#define RCLIP_COUNT ${RUNNER_CLIP_ORDER.length}u
+#define RCLIP_HZ ${runnerLab.ANIM_HZ}.0
+${arr("uint", "RCLIP_FIRST", runnerClips.list.map((c, i) => runnerClips.list.slice(0, i).reduce((n, x) => n + x.frames, 0) + "u"))}
+${arr("uint", "RCLIP_FRAMES", runnerClips.list.map(c => c.frames + "u"))}
+${arr("float", "RCLIP_DURATION", runnerClips.list.map(c => c.duration.toFixed(4)))}
 #endif
 `;
 fs.writeFileSync(path.join(ROOT, "shaders/include/zombie_parts.glsl"), g);
@@ -414,4 +516,5 @@ for (const l of LEVELS) {
 }
 console.log("  triangles per character (naive / culled / greedy / voxel):");
 for (const [k, v] of Object.entries(stats.designs)) console.log(`    ${k.padEnd(7)} ${v.naive} / ${v.culled} / ${v.greedy} / ${v.voxel}`);
+console.log(`runner: ${runnerCount} meshes from ${path.relative(ROOT, RUNNER_SRC)} (mesh ${runnerBase}+), clips ${runnerClips.list.map(c => c.name).join(", ")} (${runnerClips.bytes} bytes)`);
 console.log(`wrote assets/characters/zombie_parts.ttzc (${buf.length} bytes), zombie_parts.json, shaders/include/zombie_parts.glsl`);

@@ -63,5 +63,25 @@ const vec3 ZP_FIXED[9] = vec3[9](vec3(0.431373, 0.078431, 0.078431), vec3(0.2470
 #define TAG_MOUTH 23u
 #define TAG_BELT 24u
 #define TAG_EYE 25u
+#define TAG_RUNNER_BRUISE 26u
+#define TAG_RUNNER_WOUND 27u
+#define TAG_RUNNER_TORN 28u
 const uint ZP_SEEDS[4] = uint[4](101u, 202u, 303u, 404u);
+// R20 runner zombies (tools/r20_lab/runner_model.js): meshes after the approved ones, 4 skin variants, fixed colours
+#define ZP_RUNNER_BASE 2277u
+const vec3 ZP_RUNNER_SKIN[4] = vec3[4](vec3(0.701961, 0.662745, 0.600000), vec3(0.760784, 0.713725, 0.643137), vec3(0.639216, 0.588235, 0.517647), vec3(0.741176, 0.717647, 0.682353));
+const vec3 ZP_RUNNER_SHADE[4] = vec3[4](vec3(0.560784, 0.521569, 0.462745), vec3(0.615686, 0.564706, 0.490196), vec3(0.501961, 0.450980, 0.380392), vec3(0.588235, 0.564706, 0.541176));
+const vec3 ZP_RUNNER_BRUISE[4] = vec3[4](vec3(0.490196, 0.415686, 0.407843), vec3(0.541176, 0.435294, 0.411765), vec3(0.435294, 0.360784, 0.352941), vec3(0.486275, 0.435294, 0.447059));
+// runner fixed materials: wound, torn, hair, mouth, eye (emissive)
+const vec3 ZP_RUNNER_FIXED[5] = vec3[5](vec3(0.431373, 0.133333, 0.117647), vec3(0.580392, 0.313725, 0.290196), vec3(0.164706, 0.141176, 0.121569), vec3(0.101961, 0.047059, 0.054902), vec3(1.000000, 0.227451, 0.149020));
+// runner clips (assets/characters/runner_anims.bin): ids, frame counts, durations
+#define RCLIP_SPRINT 0u
+#define RCLIP_ATTACK 1u
+#define RCLIP_DEATH 2u
+#define RCLIP_IDLE_TWITCH 3u
+#define RCLIP_COUNT 4u
+#define RCLIP_HZ 30.0
+const uint RCLIP_FIRST[4] = uint[4](0u, 16u, 47u, 90u);
+const uint RCLIP_FRAMES[4] = uint[4](16u, 31u, 43u, 72u);
+const float RCLIP_DURATION[4] = float[4](0.5400, 1.0000, 1.4000, 2.4000);
 #endif

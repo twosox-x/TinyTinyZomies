@@ -354,7 +354,7 @@ bool GameUI::actionHotkey(AppState& app, const GameContext& ctx, const SDL_Event
     if (key == SDLK_TAB) {
         const int nCat = (int)UiCategory::Count;
         const bool back = ((e.key.mod | SDL_GetModState()) & SDL_KMOD_SHIFT) != 0;
-        tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat);
+        for (int k = 0; k < nCat; ++k) { tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat); if (tabShown(tab_)) break; }   // skip hidden tabs
         audio::ui("ui_tab");   // [SOUND HOOK]
         tabAnim_ = 0.f; barScroll_ = barScrollGoal_ = 0.f;
         return true;
@@ -422,8 +422,8 @@ void GameUI::registerBuiltinActions() {
                     const size_t k = (size_t)d.cls;
                     const WeaponStats& w = c.weapon[k];
                     char b[240];
-                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
-                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
+                    std::snprintf(b, sizeof(b), "\n\n%d %s  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
+                                  d.size, d.size == 1 ? "soldier" : "soldiers", c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
                     if (d.upkeepPerMin > 0) {   // upkeep is off (0) in the current balance: no line then
                         const size_t n = std::strlen(b);
                         std::snprintf(b + n, sizeof(b) - n, "\nUpkeep %s/min while deployed", money((int)std::lround(d.upkeepPerMin)).c_str());
@@ -997,7 +997,9 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
     int counts[8] = {};
     for (const UiAction& a : actions_) counts[(int)a.category]++;
     float tabW[8] = {}, tabsW = 0;
+    if (!tabShown(tab_)) tab_ = UiCategory::Units;
     for (int c = 0; c < nCat && c < 8; ++c) {
+        if (!tabShown((UiCategory)c)) continue;   // hidden: no width, not drawn
         tabW[c] = 16 * S + 16 * S + ((UiCategory)c == tab_ ? 5 * S + tsize(12.f, kTabNm[c]).x : 0.f);
         tabsW += tabW[c] + (c ? 2 * S : 0.f);
     }
@@ -1033,6 +1035,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
         float tx = a.x + (barW - tabsW) * 0.5f;
         for (int k = 0; k < nCat && k < 8; ++k) {
             const UiCategory cat = (UiCategory)k;
+            if (!tabShown(cat)) continue;
             const ImVec2 ta(tx, a.y), tb(tx + tabW[k], a.y + tabH);
             char id[16]; std::snprintf(id, sizeof(id), "##tab%d", k);
             bool hov = false;
@@ -1208,7 +1211,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     };
     auto nameOf = [](SquadType t) {
         return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Sniper ? "Sniper"
-             : t == SquadType::Flamethrower ? "Flamers" : "Engineers";
+             : t == SquadType::Flamethrower ? "Flamethrowers" : "Engineers";
     };
     auto glyphOf = [](const Squad& s) {   // state glyph (preview TTZ.STATE)
         const uint32_t f = s.flags;
@@ -1262,8 +1265,8 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             hs::Tok ht; ht.size = 52; ht.round = true; ht.ring = alive ? ahp : 0.f; ht.num = t;
             const ImVec2 hc(a.x + 26 * S, a.y + 26 * S);
             hs::token(dl, hc, ht, hs::iconName(icon(s.type)), S);
-            char nm[64];
-            std::snprintf(nm, sizeof(nm), "%s %u", nameOf(s.type), s.number);
+            const std::string nmS = squadLabel(ctx, s);
+            const char* nm = nmS.c_str();
             const float nx = a.x + 62 * S;
             hs::textShadow(dl, FB, 14.f * S, ImVec2(nx, a.y + 2 * S), kSand, nm);
             const float sx = nx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, nm).x + 16 * S;   // R16: clear gap between name and state
@@ -1274,7 +1277,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
             // GAME_DESIGN 2a: out of the supply zone -> "Out of supply" (the token's red badge says no ammo in reach); inside
             // the zone, low ammo with nothing in reach says so instead of "Low ammo"
-            const bool far = outOfSupply(ctx, s), dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
+            const bool far = outOfSupply(ctx, s) && gunCrewState(ctx, s) != 1, dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
             const bool sayNoAmmo = dryNoSupply && !far;
             const char* ammoWord = sa.state == 3 && !sayNoAmmo ? "Out of ammo" : sa.state == 2 && !sayNoAmmo ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
             if (ammoWord) {
@@ -1429,7 +1432,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 if (hov) {
                     tipBegin();
                     ImGui::PushFont(FB, hs::fontPx(14.f, S));
-                    ImGui::TextColored(v4(kSand), "%s %u", nameOf(s.type), s.number);
+                    ImGui::TextColored(v4(kSand), "%s", squadLabel(ctx, s).c_str());
                     ImGui::PopFont();
                     ImGui::SameLine();
                     ImGui::TextColored(v4(sc), "%s", wordOf(st).c_str());
@@ -2174,7 +2177,7 @@ void GameUI::drawFollowChip(AppState& app) {
 // R20 HUD (docs/R20_APPROVED.md): Abilities tab + targeting + banners, gun Humvee panel, runner alerts. Gameplay data
 // comes from the hooks in UiR20.h (C abilities, D gun Humvee, B runners); r20Stub fills them with preview data.
 // =====================================================================================================================
-static const char* kRunHint = "LMB: mark the target \xC2\xB7 wheel: turn the run \xC2\xB7 Esc: cancel";   // approved wording
+static const char* kRunHint = "LMB: mark the target  |  wheel: turn the run (Shift: 15°)  |  Esc: cancel";   // approved wording
 static std::string mmss(float s) { const int t = std::max(0, (int)std::ceil(s)); char b[16]; std::snprintf(b, sizeof(b), "%d:%02d", t / 60, t % 60); return b; }
 
 bool GameUI::abilityList(const GameContext& ctx, std::vector<UiAbility>& out) {
@@ -2386,6 +2389,119 @@ void GameUI::drawRunnerAlerts(AppState& app, const GameContext& ctx) {
         bg->AddCircleFilled(ImVec2(sx, sy), 10.f * S, IM_COL32(21, 23, 15, 220), 20);
         bg->AddCircle(ImVec2(sx, sy), (10.f + 3.f * pulse) * S, withA(kBad, 0.5f + 0.5f * pulse), 20, 2.f * S);
         hs::icon(bg, "runner", ImVec2(sx, sy), 13.f * S, kBad);
+    }
+}
+
+
+// ---- giants (docs/GIANTS_APPROVED.md 6): a health bar over each giant (name, HP with a trailing damage chunk, sac pips),
+// "Giant approaching" once per giant when it comes within 120 m of a squad (clickable notice) + an off-screen edge arrow
+// while it is out of view, and a boss bar at the top while one is within 60 m of your units (the biggest / nearest)
+void GameUI::drawGiants(AppState& app, const GameContext& ctx) {
+    std::vector<UiGiant> gs;
+    if (giants.list) giants.list(ctx, gs);
+    for (const UiGiant& g : giantStub) gs.push_back(g);
+    if (gs.empty()) { giantSeen_.clear(); return; }
+    // nearest squad (centre) per giant
+    std::vector<V3> sqc;
+    if (ctx.squads && ctx.soldiers) for (const Squad& q : ctx.squads->squads) { V3 c; if (!q.deploying && squadCentre(q, *ctx.soldiers, c)) sqc.push_back(c); }
+    const float dt = std::min(0.1f, ImGui::GetIO().DeltaTime);
+    const float W = ImGui::GetIO().DisplaySize.x, H = ImGui::GetIO().DisplaySize.y;
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    ImFont* FBd = hudFontBold() ? hudFontBold() : F;
+    static const ImU32 kRad = IM_COL32(200, 245, 60, 255);
+    const UiGiant* boss = nullptr; float bossD = 1e9f; GiantSeen* bossSeen = nullptr;
+    std::vector<GiantSeen> keep;
+    for (const UiGiant& g : gs) {
+        GiantSeen* sp = nullptr;
+        for (GiantSeen& x : giantSeen_) if (x.id == g.id) sp = &x;
+        const float frac = std::clamp(g.hp / std::max(1.f, g.hpMax), 0.f, 1.f);
+        GiantSeen gsn = sp ? *sp : GiantSeen{g.id, frac, frac};   // first sight: no damage chunk
+        if (frac < gsn.shownHp - 1e-4f) gsn.hitT = ctx.time;
+        gsn.shownHp = frac;
+        gsn.lag = frac >= gsn.lag ? frac : std::max(frac, gsn.lag - dt * (ctx.time - gsn.hitT > 0.45 ? 0.6f : 0.f));   // the damage chunk drains after 0.45 s
+        float dmin = 1e9f; for (const V3& c : sqc) dmin = std::min(dmin, std::hypot(c.x - g.pos.x, c.z - g.pos.z));
+        if (dmin < 120.f && !g.dying && ctx.time - gsn.alertT > 60.0) {
+            gsn.alertT = ctx.time;
+            char t[96]; std::snprintf(t, sizeof(t), "Giant approaching: %s (%.0f m tall)", g.name.c_str(), g.height);
+            notifyAt(t, true, ctx.time, g.pos);
+        }
+        if (dmin < 60.f && !g.dying && (!boss || g.tier > boss->tier || (g.tier == boss->tier && dmin < bossD))) { boss = &g; bossD = dmin; }
+        keep.push_back(gsn);
+        // ---- the bar over the giant
+        float sx, sy;
+        const bool front = projectAny(app, g.pos + V3{0, g.height * 1.06f + 0.6f, 0}, sx, sy);
+        const bool onScreen = front && sx > 0 && sy > 0 && sx < W && sy < H;
+        if (onScreen) {
+            const float a = g.dying ? 0.4f : 1.f;
+            const float bw = (g.tier == 3 ? 190.f : g.tier == 2 ? 140.f : 100.f) * S, bh = (g.tier == 3 ? 9.f : 7.f) * S;
+            const ImVec2 p0(std::round(sx - bw * 0.5f), std::round(sy)), p1(p0.x + bw, p0.y + bh);
+            const char* nm = g.name.c_str();
+            const ImVec2 ts = FBd->CalcTextSizeA(12.f * S, FLT_MAX, 0.f, nm);
+            hs::icon(bg, "biohazard", ImVec2(p0.x + 6.f * S, p0.y - 9.f * S), 12.f * S, withA(kRad, a));
+            bg->AddText(FBd, 12.f * S, ImVec2(p0.x + 15.f * S + S, p0.y - 16.f * S + S), withA(kShadow, 0.8f * a), nm);
+            bg->AddText(FBd, 12.f * S, ImVec2(p0.x + 15.f * S, p0.y - 16.f * S), withA(hs::kBone, a), nm);
+            char hp[32]; std::snprintf(hp, sizeof(hp), "%.0f", std::ceil(g.hp));
+            const ImVec2 hs_ = F->CalcTextSizeA(11.f * S, FLT_MAX, 0.f, hp);
+            bg->AddText(F, 11.f * S, ImVec2(p1.x - hs_.x, p0.y - 15.f * S), withA(kDim, a), hp);
+            (void)ts;
+            bg->AddRectFilled(ImVec2(p0.x - S, p0.y - S), ImVec2(p1.x + S, p1.y + S), withA(IM_COL32(12, 13, 10, 255), 0.85f * a), 2.f * S);
+            bg->AddRectFilled(p0, ImVec2(p0.x + bw * gsn.lag, p1.y), withA(IM_COL32(255, 236, 200, 255), 0.85f * a), 1.f * S);   // damage chunk
+            const ImU32 fc = frac > 0.5f ? kRad : frac > 0.2f ? kAmber : kBad;
+            bg->AddRectFilled(p0, ImVec2(p0.x + bw * frac, p1.y), withA(fc, a), 1.f * S);
+            if (ctx.time - gsn.hitT < 0.12) bg->AddRect(ImVec2(p0.x - 2 * S, p0.y - 2 * S), ImVec2(p1.x + 2 * S, p1.y + 2 * S), withA(IM_COL32(255, 255, 255, 255), 0.7f), 2.f * S, 0, 1.2f * S);
+            // sac pips: glowing = intact (up to 20)
+            const int n = std::min(g.sacsMax, 20);
+            if (n > 0) {
+                const float pw = std::min(6.f * S, (bw - 2 * S) / n - S), y = p1.y + 3.f * S;
+                for (int k = 0; k < n; ++k) {
+                    const ImVec2 q0(p0.x + k * (pw + S), y);
+                    bg->AddRectFilled(q0, ImVec2(q0.x + pw, y + 3.f * S), k < g.sacs ? withA(kRad, a) : withA(IM_COL32(60, 64, 40, 255), 0.8f * a), 1.f);
+                }
+            }
+        } else if (!g.dying && dmin < 180.f) {
+            // ---- off-screen arrow on the screen edge, pointing at the giant: icon + tier name + distance
+            const float cx = W * 0.5f, cy = H * 0.5f, dx = sx - cx, dy = sy - cy, L = std::max(1.f, std::hypot(dx, dy));
+            const float ux = dx / L, uy = dy / L, mx = W * 0.5f - 46.f * S, my = H * 0.5f - 56.f * S;
+            const float k = std::min(std::fabs(ux) > 1e-4f ? mx / std::fabs(ux) : 1e9f, std::fabs(uy) > 1e-4f ? my / std::fabs(uy) : 1e9f);
+            const ImVec2 c(cx + ux * k, cy + uy * k);
+            const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 5.f);
+            ImDrawList* fg = ImGui::GetForegroundDrawList();
+            fg->AddCircleFilled(c, 17.f * S, IM_COL32(21, 23, 15, 225), 24);
+            fg->AddCircle(c, (17.f + 3.f * pulse) * S, withA(kBad, 0.45f + 0.45f * pulse), 24, 2.f * S);
+            hs::icon(fg, "biohazard", c, 18.f * S, kRad);
+            const ImVec2 tip(c.x + ux * 27.f * S, c.y + uy * 27.f * S), b1(c.x + ux * 19.f * S - uy * 7.f * S, c.y + uy * 19.f * S + ux * 7.f * S), b2(c.x + ux * 19.f * S + uy * 7.f * S, c.y + uy * 19.f * S - ux * 7.f * S);
+            fg->AddTriangleFilled(tip, b1, b2, kBad);
+            char t[48]; std::snprintf(t, sizeof(t), "%s %.0f m", g.name.c_str(), dmin < 1e8f ? dmin : 0.f);
+            const ImVec2 ts = FBd->CalcTextSizeA(11.f * S, FLT_MAX, 0.f, t);
+            const ImVec2 tp(std::clamp(c.x - ts.x * 0.5f, 4.f * S, W - ts.x - 4.f * S), c.y + (uy > 0.5f ? -36.f : 22.f) * S);
+            fg->AddText(FBd, 11.f * S, ImVec2(tp.x + S, tp.y + S), withA(kShadow, 0.9f), t);
+            fg->AddText(FBd, 11.f * S, tp, hs::kBone, t);
+        }
+    }
+    giantSeen_ = keep;
+    for (GiantSeen& x : giantSeen_) if (boss && x.id == boss->id) bossSeen = &x;
+    // ---- boss bar (top centre, under the run banner's slot)
+    if (boss && bossSeen) {
+        ImDrawList* fg = ImGui::GetForegroundDrawList();
+        const float bw = std::min(560.f * S, W * 0.5f), bh = 12.f * S, y = 82.f * S;
+        const ImVec2 p0(std::round(W * 0.5f - bw * 0.5f), y), p1(p0.x + bw, y + bh);
+        const float frac = std::clamp(boss->hp / std::max(1.f, boss->hpMax), 0.f, 1.f);
+        char t[96]; std::snprintf(t, sizeof(t), "%s", boss->name.c_str());
+        const char* sub = boss->tier == 3 ? "12x zombie" : boss->tier == 2 ? "6x zombie" : "3x zombie";
+        const ImVec2 ts = FBd->CalcTextSizeA(15.f * S, FLT_MAX, 0.f, t);
+        fg->AddRectFilled(ImVec2(p0.x - 10 * S, p0.y - 26 * S), ImVec2(p1.x + 10 * S, p1.y + 10 * S), IM_COL32(14, 15, 11, 215), 6.f * S);
+        fg->AddRect(ImVec2(p0.x - 10 * S, p0.y - 26 * S), ImVec2(p1.x + 10 * S, p1.y + 10 * S), withA(kRad, 0.35f), 6.f * S, 0, 1.f * S);
+        hs::icon(fg, "biohazard", ImVec2(p0.x + 8 * S, p0.y - 13 * S), 16.f * S, kRad);
+        fg->AddText(FBd, 15.f * S, ImVec2(p0.x + 22 * S, p0.y - 22 * S), hs::kBone, t);
+        fg->AddText(F, 11.f * S, ImVec2(p0.x + 30 * S + ts.x, p0.y - 19 * S), kDim, sub);
+        char hp[48]; std::snprintf(hp, sizeof(hp), "%.0f / %.0f  \xC2\xB7  sacs %d/%d", std::ceil(boss->hp), boss->hpMax, boss->sacs, boss->sacsMax);
+        const ImVec2 hs_ = F->CalcTextSizeA(11.f * S, FLT_MAX, 0.f, hp);
+        fg->AddText(F, 11.f * S, ImVec2(p1.x - hs_.x, p0.y - 19 * S), kDim, hp);
+        fg->AddRectFilled(p0, p1, IM_COL32(32, 34, 26, 255), 2.f * S);
+        fg->AddRectFilled(p0, ImVec2(p0.x + bw * bossSeen->lag, p1.y), IM_COL32(255, 236, 200, 230), 2.f * S);
+        fg->AddRectFilled(p0, ImVec2(p0.x + bw * frac, p1.y), frac > 0.5f ? kRad : frac > 0.2f ? kAmber : kBad, 2.f * S);
+        for (int k = 1; k < 10; ++k) fg->AddLine(ImVec2(p0.x + bw * k / 10.f, p0.y), ImVec2(p0.x + bw * k / 10.f, p1.y), IM_COL32(14, 15, 11, 150), 1.f);
+        if (ctx.time - bossSeen->hitT < 0.12) fg->AddRect(ImVec2(p0.x - 2 * S, p0.y - 2 * S), ImVec2(p1.x + 2 * S, p1.y + 2 * S), IM_COL32(255, 255, 255, 180), 2.f * S, 0, 1.5f * S);
     }
 }
 

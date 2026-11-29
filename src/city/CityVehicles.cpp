@@ -298,6 +298,7 @@ void CityVehicles::clearBakedFootprint(const Vehicle& v) {
     // is thrown away (seed1: car 34's corner left a 2.3 m pillar at -9.1 141.4). So every cell overlapping the box
     // grown by kBakeMargin (0.1 m + slack for the bake's own box) is cleared too (same height rule).
     constexpr float kBakeMargin = 0.15f;
+    const float carTop = v.bp[1] + M.bmax[1];
     const F3 ax = rot(v.bq, {1, 0, 0}), az = rot(v.bq, {0, 0, 1});
     float ux = ax.x, uz = ax.z, wx = az.x, wz = az.z;
     const float ul = std::hypot(ux, uz), wl = std::hypot(wx, wz);
@@ -315,7 +316,9 @@ void CityVehicles::clearBakedFootprint(const Vehicle& v) {
             if (std::fabs(dx * ux + dz * uz) > hx + hc * (std::fabs(ux) + std::fabs(uz))) continue;
             if (std::fabs(dx * wx + dz * wz) > hz + hc * (std::fabs(wx) + std::fabs(wz))) continue;
             float& b = base_[(size_t)z * gw_ + x];
-            if (b <= top) b = std::min(b, ground);
+            // only the car's own leftover stamp (its baked top height): a street prop / low wall cell next to the car
+            // keeps blocking (R20 sweep: b8_props_knock, a lamp 0.1 m from car 115's box stopped blocking)
+            if (std::fabs(b - carTop) < 0.12f) b = std::min(b, ground);
         }
 }
 

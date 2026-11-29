@@ -33,6 +33,7 @@ struct SegInst {
 
 // mesh id of a slot for a character's look (see LOOK LAYOUT in common.glsl, converter mesh order)
 uint slotModule(uint lx, uint ly, uint slot) {
+    if (isRunner(ly)) return 0u;   // R20: runners have their own meshes (info.x module bits are identity only)
     if (slot == 0u) return lookBits(lx, 8u, 3u);
     if (slot == 1u) return lookBits(lx, 11u, 3u);
     if (slot == 2u) return lookBits(lx, 14u, 3u);
@@ -47,6 +48,7 @@ uint slotModule(uint lx, uint ly, uint slot) {
 uint lookSeedVar(uint lx, uint ly) { return pcgHash((lx >> 8) ^ (ly * 2246822519u)) & 3u; }
 // severed: segments blown off (AGENT Z mask); an upper arm whose forearm is gone shows Zombie Lab's gore stump
 uint meshIdForSev(uint lx, uint ly, uint slot, uint severed) {
+    if (isRunner(ly)) return ZP_RUNNER_BASE + slot;   // R20 runner zombie: one mesh per slot (skins: character.frag)
     uint m = slotModule(lx, ly, slot);
     uint stump = 0u;
     if (slot == 2u) stump = (slotModule(lx, ly, 3u) == ZP_FOREARM_MISSING || (severed & 8u) != 0u) ? 1u : 0u;

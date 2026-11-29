@@ -19,7 +19,10 @@ void main() {
     vec2 dir = vec2(0.0);
     // awareness gate (game mode): sources are offset so that d0 > gate means "farther than this source's awareness
     // radius" for every source: those zombies get no flow and wander instead of crossing the city
-    if (d0 < BIG * 0.5 && !(goreQ.z > 0.0 && d0 > goreQ.z)) {
+    // R20: with roaming on, sim_predict lets runners pursue up to runnerP.z x the gate (walkers stay gated there), so the
+    // flow extends that far
+    float gate = roamP.x > 0.5 && runnerP.x > 0.0 ? goreQ.z * max(runnerP.z, 1.0) : goreQ.z;
+    if (d0 < BIG * 0.5 && !(goreQ.z > 0.0 && d0 > gate)) {
         if (d0 <= 0.0) {
             // inside a goal: arrived, stop and mill (a sink direction would crush arrivals into a mound)
             dir = vec2(0.0);
