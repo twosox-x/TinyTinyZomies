@@ -1,7 +1,8 @@
 #pragma once
-// Military funding (WS-D). GAME_DESIGN 2: one currency; income = base passive + territory passive (B2) + kill
-// bonuses; one-time purchases, no upkeep. All values from BalanceConfig (UNAPPROVED).
+// Military funding (WS-D). GAME_DESIGN 2 / 2a: one currency; income = base passive + territory passive (B2) + kill
+// bounties (diminishing returns per minute, reduced far from supply) - squad upkeep. All values from BalanceConfig (UNAPPROVED).
 // Every change goes through the ledger (tests and the UI's income rate read it).
+#include "game/Config.h"
 #include "game/GameContext.h"
 #include "game/GameEvents.h"
 
@@ -11,13 +12,18 @@
 
 namespace ttz::game {
 
-enum class LedgerKind : uint8_t { Start, PassiveIncome, TerritoryIncome, KillReward, Purchase, Refund };
+enum class LedgerKind : uint8_t { Start, PassiveIncome, TerritoryIncome, KillReward, Purchase, Refund, Upkeep };
 
 // Owner R16 #9: where the money comes from, $ per minute (read-only, for the HUD's income tooltip / breakdown).
 // base: passive base income; territory: controlled hectares x fort.incomePerHectarePerMin (0 while threatened);
-// kills: kill rewards credited over the last 60 s (or the time elapsed); total = base + territory + kills
-// (== incomePerMinute()). killsLastMinute: kills counted in the same window.
-struct IncomeBreakdown { double basePerMin = 0, territoryPerMin = 0, killsPerMin = 0, totalPerMin = 0; uint64_t killsLastMinute = 0; };
+// kills: kill rewards credited over the last 60 s (or the time elapsed); upkeep: squad upkeep rate (>= 0, a cost);
+// total = base + territory + kills - upkeep (== incomePerMinute()). killsLastMinute: kills counted in the same window;
+// bountyFactor: what the next kill in the supply zone pays, as a share of the full bounty (diminishing returns).
+struct IncomeBreakdown {
+    double basePerMin = 0, territoryPerMin = 0, killsPerMin = 0, upkeepPerMin = 0, totalPerMin = 0;
+    uint64_t killsLastMinute = 0;
+    double bountyFactor = 1;
+};
 
 struct LedgerEntry { double time; LedgerKind kind; double amount; std::string what; };
 
@@ -29,11 +35,17 @@ public:
     bool spend(double price, const char* what, double time);   // false (and nothing changes) when unaffordable
     void refund(double amount, const char* what, double time);
     // Kill reward with dedupe: a KillEvent whose seq <= the last credited seq is ignored (returns false).
+    // Pays killReward[cause] x bountyFactor(kills of the last 60 s) x (1 inside the supply zone, else remoteKillFactor).
     bool creditKill(const KillEvent& k, double time);
+    // GAME_DESIGN 2a (pure): share of the bounty a kill pays with `recentKills` kills in the last 60 s.
+    static double bountyFactor(const EconomyConfig& e, double recentKills, bool inSupplyZone);
+    bool inSupplyZone(float x, float z) const;       // within supplyZoneRadius of an anchor (territory, garrison, container)
+    size_t supplyAnchors() const { return anchors_.size(); }
     // Kills the GPU ring could not hold (HordeInterface::killsOverflowed delta): counted and paid at the soldier rate
     // (anonymous, no seq), so rewards never silently drop.
     void creditAnonymousKills(uint64_t n, double time);
-    void tick(GameContext& ctx);                     // passive income (continuous, credited per tick)
+    void tick(GameContext& ctx);                     // passive income and upkeep (continuous, credited per tick), anchors
+    double upkeepPerMinute() const { return upkeepRate_; }
     double incomePerMinute() const;                  // passive + kill income averaged over the last 60 s
     double passivePerMinute() const;                 // base (+ territory in B2) rate
     IncomeBreakdown incomeBreakdown() const;         // owner R16 #9: base / territory / kills $ per minute
@@ -42,7 +54,7 @@ public:
     uint64_t kills() const { return kills_; }
     uint64_t killsByCause(KillCause c) const { return killsByCause_[(size_t)c]; }
     uint64_t duplicatesDropped() const { return dupes_; }
-    double pendingPassive() const { return passiveAcc_ + territoryAcc_; }   // passive income of the current second (not yet a ledger entry)
+    double pendingPassive() const { return passiveAcc_ + territoryAcc_ - upkeepAcc_; }   // passive income of the current second (not yet a ledger entry)
     // B2: territory income rate (controlled area x rate, Territory::incomePerMin), credited per tick like base income
     // with its own ledger kind (one entry per second).
     void setTerritoryRate(double perMin) { territoryRate_ = perMin > 0 ? perMin : 0.0; }
@@ -54,10 +66,16 @@ private:
     double funding_ = 0;
     uint64_t lastKillSeq_ = 0, kills_ = 0, dupes_ = 0;
     uint64_t killsByCause_[3] = {0, 0, 0};
-    std::array<double, 6> byKind_{};
+    std::array<double, 7> byKind_{};
     std::vector<LedgerEntry> ledger_;   // passive income is aggregated into one entry per second
     double passiveAcc_ = 0, passiveAccT_ = 0, now_ = 0;
     double territoryRate_ = 0, territoryAcc_ = 0;
+    double upkeepRate_ = 0, upkeepAcc_ = 0;          // $ / min (squads deployed), upkeep charged in the current second
+    struct Anchor { float x0, z0, x1, z1; };         // supply-zone anchors (boxes), refreshed every second
+    std::vector<Anchor> anchors_;
+    double anchorsT_ = -1e9;
+    void refreshAnchors(const GameContext& ctx);
+    uint32_t recentKills() const;
     // income-rate window: 60 one-second buckets of (passive + kill) income
     std::array<double, 60> bucket_{}, killBucket_{};
     std::array<uint32_t, 60> killCount_{};

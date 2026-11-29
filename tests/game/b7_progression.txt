@@ -13,6 +13,11 @@ at 0.1  expect prog_size_at 10 < 1000
 at 0.1  expect prog_hordes_at 10 == 3
 at 0.1  expect prog_size_at 50 >= 1000
 at 0.1  expect prog_hordes_at 50 == 11
+# GAME_DESIGN 2a deployment pressure: smooth, capped, grows with the soldiers deployed together
+at 0.1  expect prog_pressure_at 0 == 0
+at 0.1  expect prog_pressure_at 3 > 20
+at 0.1  expect prog_pressure_at 15 > prog_pressure_at 5
+at 0.1  expect prog_pressure_at 1000 <= 200
 # economy breakdown
 at 0.2  expect eco_base == 300
 at 0.2  expect eco_territory == 0
@@ -27,7 +32,15 @@ at 45   expect prog_hot_x > -60
 at 45   expect prog_hot_x < 40
 at 45   expect eco_kills > 0               # kills pay (kill reward x kills of the last minute)
 at 45   expect eco_kills_min > 0
-at 45   expect eco_total > 300
+at 45   expect eco_total > eco_base - eco_upkeep   # GAME_DESIGN 2a: kills pay on top of base income minus squad upkeep
+at 45   expect eco_upkeep == 30                # one rifle squad deployed (squads.rifle.upkeepPerMin, UNAPPROVED)
+at 45   expect eco_total == eco_base + eco_territory + eco_kills - eco_upkeep   # the HUD tooltip adds up
+at 45   expect eco_bounty < 1                  # diminishing returns: the kills of the last minute lower the next bounty
+at 45   expect eco_in_zone -11 117 == 0        # no territory / garrison / container: kills pay the remote rate
+# deployment pressure is live once the director runs
+at 45   expect prog_pressure_groups == 1
+at 45   expect prog_pressure_rate > 30           # 5 riflemen: ~36 zombies / min
+at 45   expect prog_pressure_spawned > 0
 at 45   expect prog_speed_mul == 1         # day
 # first night: one horde of 189 forms 100 m from the hot spot (inside the window here) and materializes
 at 46   director dist 100

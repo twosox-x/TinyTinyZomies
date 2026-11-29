@@ -380,9 +380,10 @@ void GameUI::registerBuiltinActions() {
                     const SquadDef& d = c.squad[(size_t)t];
                     const size_t k = (size_t)d.cls;
                     const WeaponStats& w = c.weapon[k];
-                    char b[200];
-                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
-                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
+                    char b[240];
+                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d\nUpkeep %s/min while deployed",
+                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve,
+                                  money((int)std::lround(d.upkeepPerMin)).c_str());
                     return base(u) + b;
                 };
             }
@@ -588,12 +589,15 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
             ImGui::TextColored(v4(br.territoryPerMin > 0 ? kOk : kDim), "Territory %s (%.1f ha held)", signedRate(br.territoryPerMin).c_str(), heldHa);
             ImGui::TextColored(v4(br.killsPerMin > 0 ? kOk : kDim), "Kills %s (%llu in the last minute)", signedRate(br.killsPerMin).c_str(),
                                (unsigned long long)br.killsLastMinute);
+            if (br.upkeepPerMin > 0) ImGui::TextColored(v4(kAmber), "Upkeep %s (squads deployed)", signedRate(-br.upkeepPerMin).c_str());
             ImGui::Spacing();
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300 * S);
             ImGui::TextColored(v4(kDim), "How to earn more: wall off an area (walls, gates, containers, buildings) and clear it of zombies to hold "
-                                         "territory; every zombie killed pays a bounty.");
-            ImGui::TextColored(v4(kFaint), "Held ground pays %s per hectare per minute. Each kill pays %s.", money((int)cfgIncomeHa).c_str(),
-                               money((int)cfgBounty).c_str());
+                                         "territory. Kills pay a bounty, in full only near your territory, garrisons and containers, and "
+                                         "less the more you kill per minute. Every deployed squad costs upkeep.");
+            ImGui::TextColored(v4(kFaint), "Held ground pays %s per hectare per minute. A kill pays up to %s (now %.0f %% near supply, %.0f %% far out).",
+                               money((int)cfgIncomeHa).c_str(), money((int)cfgBounty).c_str(), 100.0 * br.bountyFactor,
+                               100.0 * br.bountyFactor * (ctx.cfg ? ctx.cfg->economy.remoteKillFactor : 1.0));
             ImGui::PopTextWrapPos();
         } else if (kind == 1) {
             ImGui::TextColored(v4(kSand), "Troops alive: %d", alive);
@@ -610,7 +614,8 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
                                money((int)cfgIncomeHa).c_str());
         } else {
             ImGui::TextColored(v4(kSand), "Zombies killed: %s", group((long long)eco.kills()).c_str());
-            ImGui::TextColored(v4(kDim), "Each kill pays %s (%s right now).", money((int)cfgBounty).c_str(), signedRate(br.killsPerMin).c_str());
+            ImGui::TextColored(v4(kDim), "A kill pays up to %s, in full only near your territory, garrisons and containers (%s right now).",
+                               money((int)cfgBounty).c_str(), signedRate(br.killsPerMin).c_str());
         }
     };
     bg->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(520 * S, 70 * S), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tl

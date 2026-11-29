@@ -551,7 +551,9 @@ void testGameCore() {
     k.cause = KillCause::Soldier;
     int credited = 0;
     for (uint64_t seq : {1ull, 2ull, 2ull, 3ull, 1ull, 3ull, 4ull}) { k.seq = seq; credited += eco.creditKill(k, 0.0) ? 1 : 0; }
-    check(credited == 4 && eco.kills() == 4 && std::fabs(eco.funding() - (f0 + 4 * cfg.economy.killReward[0])) < 1e-6,
+    double paid4 = 0;   // GAME_DESIGN 2a: bounty x diminishing-returns factor (no supply anchor: remote rate)
+    for (int i = 0; i < 4; ++i) paid4 += cfg.economy.killReward[0] * Economy::bountyFactor(cfg.economy, (double)i, false);
+    check(credited == 4 && eco.kills() == 4 && std::fabs(eco.funding() - (f0 + paid4)) < 1e-6,
           "kill rewards deduplicated by sequence number", fmt("credited %.0f of 7 records, funding +%.0f", credited, eco.funding() - f0));
     const double f1 = eco.funding();
     check(!eco.spend(f1 + 1, "too much", 0) && eco.funding() == f1 && eco.spend(100, "squad", 0) && eco.funding() == f1 - 100,

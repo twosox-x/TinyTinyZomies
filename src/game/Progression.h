@@ -15,6 +15,9 @@
 // get a crowd of sirenCrowd zombies (one crowd every sirenInterval s, at most sirenMaxCrowds alive) and keep a
 // persistent attractor (sirenAwareness m) while the siren runs; blowing the car up stops both.
 //
+// Deployment pressure (GAME_DESIGN 2a): every group of deployed soldiers draws extra zombies, more the more soldiers
+// stand together (pressureRateFor: linear for a few, smoothly capped), spawned on a ring off the group and pulled in.
+//
 // Active only for the density-populated game (--count not given) or after the script verb `director on`, so the
 // exact-count test scenarios are unchanged.
 #include "game/Config.h"
@@ -49,6 +52,9 @@ struct ProgressionStats {
     float speedMul = 1, awarenessMul = 1, damageMul = 1;
     uint32_t sirenCars = 0, sirenCrowds = 0, sirenAttractors = 0;
     uint64_t sirenSpawned = 0;
+    uint64_t pressureSpawned = 0;     // GAME_DESIGN 2a: zombies drawn by deployed soldiers (cumulative)
+    float pressureRate = 0;           // zombies / min, all groups, now
+    uint32_t pressureGroups = 0;      // squads drawing pressure now
 };
 
 class Progression {
@@ -70,11 +76,16 @@ public:
     // pure: horde size / hordes per night after n nights (documented numbers, unit tests)
     static int hordeSizeFor(const ProgressionConfig& c, int nights);
     static int hordesFor(const ProgressionConfig& c, int nights);
+    // GAME_DESIGN 2a: zombies / min drawn by a group of n soldiers (smooth, capped at pressureMaxPerMin)
+    static float pressureRateFor(const ProgressionConfig& c, float soldiers);
 
 private:
     void startNight(AppState& app, double time);
     void updateHotSpot(double time);
     void sirens(AppState& app, GameContext& ctx, HordeBridge& horde, std::vector<Attractor>& attr);
+    void pressure(AppState& app, GameContext& ctx, HordeBridge& horde, std::vector<Attractor>& attr);
+    std::vector<float> pressureAcc_;   // per squad slot: zombies owed (fractional)
+    double lastPressure_ = -1e9;
     ProgressionConfig c_;
     ProgressionStats st_;
     bool enabled_ = false, prevNight_ = false, forceNight_ = false, baseCaptured_ = false;

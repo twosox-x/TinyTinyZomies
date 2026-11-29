@@ -288,12 +288,16 @@ void GameScript::expect(GameWorld& w, const ScriptLine& L) {
     std::string text;
     for (const std::string& s : L.args) text += s + " ";
     if (!L.args.empty() && L.args[0] == "funding_reward_matches_kills") {
-        double exp = 0;
+        // GAME_DESIGN 2a: a kill pays killReward x a factor in (0, 1] (diminishing returns, supply zone), so the rewards
+        // lie between kills x reward x the lowest possible factor and kills x reward, and are paid whenever kills are
+        double exp = 0, low = 0;
+        const double n = (double)eco.kills();
         for (int c = 0; c < 3; ++c) exp += (double)eco.killsByCause((KillCause)c) * cfg.economy.killReward[(size_t)c];
+        low = exp * Economy::bountyFactor(cfg.economy, n, false);
         const double got = eco.totalByKind(LedgerKind::KillReward);
-        char b[160];
-        std::snprintf(b, sizeof(b), "%s(rewards %.1f == kills %llu x reward = %.1f)", text.c_str(), got, (unsigned long long)eco.kills(), exp);
-        report(std::fabs(got - exp) < 1e-6, b);
+        char b[200];
+        std::snprintf(b, sizeof(b), "%s(rewards %.1f within kills %llu x reward x factor: %.1f .. %.1f)", text.c_str(), got, (unsigned long long)eco.kills(), low, exp);
+        report(got <= exp + 1e-6 && got >= low - 1e-6 && (exp <= 0 || got > 0), b);
         return;
     }
     if (!L.args.empty() && L.args[0] == "ledger_balanced") {

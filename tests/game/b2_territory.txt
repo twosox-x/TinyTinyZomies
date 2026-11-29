@@ -31,6 +31,8 @@ at 48   expect region -14 129 state == 2               # controlled
 at 48   expect territory_income > 0
 at 50   expect territory_total > 0                     # income credited through the ledger
 at 50   expect ledger_balanced
+at 50   expect eco_in_zone -14 129 == 1                # GAME_DESIGN 2a: held ground is a supply zone (full kill bounty)
+at 50   expect eco_in_zone 150 300 == 0
 at 50   shot b2_controlled.png
 at 51   spawn 90 2 128.5 1.5                           # a crowd east of the tip, drawn by the squad inside
 at 64   territory
