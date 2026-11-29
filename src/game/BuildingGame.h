@@ -45,7 +45,7 @@ void shutdownBuildingRender(AppState& app);
 //   bcapture                         TEST HOOK: the selected building is captured
 //   bdamage HP                       TEST HOOK: damage the first barricaded door of the selected building
 //   bzombies N                       TEST HOOK: zombies inside (what B3b reports) for the selected building
-// Metrics: building capture|progress|role|garrison|posted|patients|capacity|positions|supported|barricades|nests|ammo
+// Metrics: building capture|progress|blocked|role|garrison|posted|patients|capacity|positions|supported|barricades|nests|ammo
 //            |doors|windows|roofpos|floors|inside|covers|covered|defence|doorart|dooradded|facades|cover_on_firing|cover_low
 //          bstat captured|entered|posted|admitted|discharged|healed|barricades|breached|nests|released|ammo
 //          buildings | buildings_supported | buildings_prepared | posted_rounds | posted_min_y | posted_roof | posted_window

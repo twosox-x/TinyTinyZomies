@@ -107,6 +107,7 @@ bool BalanceConfig::load(const std::string& path, std::string* error) {
         num(bo, "dischargeFraction", b.dischargeFraction); num(bo, "maxFloors", b.maxFloors); num(bo, "windowFloors", b.windowFloors);
         num(bo, "windowSpacing", b.windowSpacing); num(bo, "roofSpacing", b.roofSpacing); num(bo, "maxPositions", b.maxPositions);
         num(bo, "breachDps", b.breachDps); num(bo, "nestPrice", b.nestPrice); num(bo, "nestDamageScale", b.nestDamageScale);
+        num(bo, "captureAdjacent", b.captureAdjacent);
         static const char* bk[3] = {"planks", "plate", "sandbags"};
         for (int k = 0; k < 3; ++k) {
             if (bo.has("barricadePrice")) num(bo["barricadePrice"], bk[k], b.barricadePrice[(size_t)k]);

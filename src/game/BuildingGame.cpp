@@ -335,7 +335,11 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         ImGui::Dummy(ImVec2(innerW, h));
         ImGui::PushFont(hudFont(), hs::fontPx(11.f, S));
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + innerW);
-        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? "Clear the zombies inside\nto capture this building" : "Send a squad to an entrance\nto capture this building");   // balanced two lines, no orphan word
+        // R18 #12: the reason capture does not progress (balanced two lines, no orphan word)
+        const int why = bp.captureBlock(bp.selected);
+        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? (why == 2 ? "Clear the zombies at the entrance\nto capture this building" : "Clear the zombies inside\nto capture this building")
+                                  : B.capture == CaptureState::Capturing ? "Hold a squad next to it\nto finish the capture"
+                                  : "Move any squad next to the building\nto capture it");
         ImGui::PopTextWrapPos();
         ImGui::PopFont();
         finish();
@@ -1032,6 +1036,7 @@ bool buildingMetric(GameWorld& w, const std::string& m, const std::vector<std::s
         out = 0;
         if (f == "capture") out = (double)B->capture;
         else if (f == "progress") out = B->captureProgress;
+        else if (f == "blocked") out = bp.captureBlock(bp.selected);   // R18 #12: 0 none, 1 zombies inside, 2 at the entrance
         else if (f == "role") out = (double)B->role;
         else if (f == "garrison") out = (double)B->garrison.size();
         else if (f == "patients") out = (double)B->patients.size();
