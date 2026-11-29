@@ -776,13 +776,28 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
     static const float kDoorW[3] = {1.7f, 1.4f, 1.4f}, kDoorH = 2.65f, kWinW[3] = {1.6f, 1.3f, 1.3f}, kWinH = 2.05f, kSteelW = 1.3f, kSteelH = 2.0f;
     if (app) updateRooms(*app, ctx, bp, mil);
     const BuildingRegistry& reg = bp.registry();
+    // barricaded openings per building (ascending), rebuilt when the registry changes: every write to an opening
+    // (prepare, setBarricade, a barricade breaking in damageBarricade) bumps BuildingRegistry::version(); damage that
+    // leaves a barricade standing does not change open(). Saves walking every window opening of the city each frame.
+    static struct { const BuildingRegistry* reg = nullptr; uint64_t version = ~0ull; size_t n = 0; std::vector<uint32_t> first; std::vector<uint16_t> ops; } C;
+    if (C.reg != &reg || C.version != reg.version() || C.n != reg.size()) {
+        C.reg = &reg; C.version = reg.version(); C.n = reg.size();
+        C.first.assign(reg.size() + 1, 0); C.ops.clear();
+        for (uint32_t b = 0; b < (uint32_t)reg.size(); ++b) {
+            C.first[b] = (uint32_t)C.ops.size();
+            const Building& B = *reg.get(BuildingId{b});
+            for (size_t k = 0; k < B.openings.size(); ++k)
+                if (!B.openings[k].open() && B.openings[k].type != OpeningType::RoofHatch) C.ops.push_back((uint16_t)k);
+        }
+        C.first[reg.size()] = (uint32_t)C.ops.size();
+    }
     for (uint32_t b = 0; b < (uint32_t)reg.size(); ++b) {
         const Building& B = *reg.get(BuildingId{b});
         if (!B.prepared) continue;
         // barricades: door barricades scaled into the door opening (the door leaf of the facade art: its plane, width and
         // height), flush 1 cm in front of the leaf; window barricades on the window openings the same way
-        for (const Opening& o : B.openings) {
-            if (o.open() || o.type == OpeningType::RoofHatch) continue;
+        for (uint32_t q = C.first[b]; q < C.first[b + 1]; ++q) {
+            const Opening& o = B.openings[C.ops[q]];
             const int t = (int)o.barricade - 1;
             const float yaw = std::atan2(o.nx, o.nz);
             const bool door = o.type == OpeningType::Door;
@@ -869,6 +884,9 @@ void drawBuildingProps(MilitaryRenderer& mil, const GameContext& ctx, const Buil
         // nests stand on the room floor behind the reveal (front course against the wall, the soldier inside the U);
         // roof posts are set back from the edge (Buildings.cpp): the ring around him / the U position in front of him
         for (const FiringPosition& f : B.firing) {
+            // nothing to draw at this post (no nest, nobody posted, below L2): skip before the trigonometry (most posts
+            // of the city, every frame)
+            if (!f.nest && !f.occupant.valid() && B.defence < 2) continue;
             const float c = std::sin(f.yaw), s = std::cos(f.yaw);
             if (f.kind == FiringKind::Window) {
                 // sandbag sills only where a soldier is posted; an unmanned firing window gets a plate (L2+) instead
