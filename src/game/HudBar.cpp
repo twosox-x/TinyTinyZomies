@@ -1224,10 +1224,6 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
         return t == SquadType::Rifle ? UiIcon::Rifle : t == SquadType::MachineGun ? UiIcon::MachineGun : t == SquadType::Sniper ? UiIcon::Sniper
              : t == SquadType::Flamethrower ? UiIcon::Flamethrower : UiIcon::Engineer;
     };
-    auto nameOf = [](SquadType t) {
-        return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Sniper ? "Sniper"
-             : t == SquadType::Flamethrower ? "Flamethrowers" : "Engineers";
-    };
     auto glyphOf = [](const Squad& s) {   // state glyph (preview TTZ.STATE)
         const uint32_t f = s.flags;
         return s.deploying ? "airdrop" : (f & SQ_UNDER_ATTACK) ? "alert" : (f & SQ_ENGAGED) ? "target" : (f & SQ_RESUPPLYING) ? "ammo"
