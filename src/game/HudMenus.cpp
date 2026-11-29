@@ -225,7 +225,7 @@ std::string GameUI::settingsText(const AppState& app) const {
     for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << busVol_[k];
     o << "],\n  \"mute\": [";
     for (int k = 0; k < 6; ++k) o << (k ? ", " : "") << (busMute_[k] ? 1 : 0);
-    o << "],\n  \"uiScale\": " << uiScaleUser_ << ",\n  \"dof\": " << (app.renderSettings.tiltShift ? 1 : 0)
+    o << "],\n  \"uiScale\": " << uiScaleUser_
       << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0)
       << ",\n  \"gfx\": " << gfxPreset_
       << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
@@ -235,8 +235,8 @@ std::string GameUI::settingsText(const AppState& app) const {
 namespace {
 struct GfxP { float scale; int mapSize; bool single; int every; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights, msaa; };
 const GfxP kGfx[4] = {
-    {0.6f, 1024, true, 3, false, false, true, true, 4, 4, 1},     // Low (B's GPU survey): 60 % 3D resolution, 1024 single-layer
-                                                                  // shadow map every 3rd frame, no DOF / clouds, no MSAA
+    {0.6f, 0, true, 3, true, false, true, true, 4, 4, 1},         // Low (owner R18 #18): shadows OFF, 60 % 3D resolution, no
+                                                                  // clouds, no MSAA (DOF is part of the look on every preset)
     {0.8f, 1024, false, 1, true, true, true, true, 2, 6, 2},      // Medium: 80 %, 1024 shadows, MSAA 2x
     {1.0f, 2048, false, 1, true, true, true, true, 2, 8, 4},      // High (default: the engine defaults), MSAA 4x
     {1.0f, 4096, false, 1, true, true, false, false, 2, 12, 4},   // Ultra: full-res gas / explosions, 4096 shadow map
@@ -245,9 +245,10 @@ const GfxP kGfx[4] = {
 static void applyGfx(RenderSettings& rs, int q) {
     if (q < 0 || q > 3) return;
     const GfxP& p = kGfx[q];
-    rs.renderScale = p.scale; rs.shadows = true; rs.shadowMap = true; rs.shadowMapSize = p.mapSize;
+    rs.renderScale = p.scale; rs.shadows = p.mapSize > 0; rs.shadowMap = p.mapSize > 0; rs.shadowMapSize = std::max(p.mapSize, 1024);
     rs.shadowSingle = p.single; rs.shadowEvery = p.every;
-    rs.tiltShift = p.dof; rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
+    rs.tiltShift = true;   // owner R18 #18: DOF is the game's look, never a setting (--perf-off dof stays for tests)
+    (void)p.dof; rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
     rs.maxFireLights = p.lights;
 }
 int gfxMsaa(int preset) { return preset >= 0 && preset <= 3 ? kGfx[preset].msaa : 4; }
@@ -286,7 +287,6 @@ void GameUI::loadSettings(AppState& app) {
     if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
     gfxPreset_ = std::clamp((int)std::lround(num("gfx", 2.f)), -1, 3);
     if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
-    app.renderSettings.tiltShift = num("dof", app.renderSettings.tiltShift ? 1.f : 0.f) > 0.5f;
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
     tipsOff_ = num("tips", 1.f) < 0.5f;
     tipsSeen_ = (uint32_t)std::max(0.f, num("tipsSeen", 0.f));
@@ -532,9 +532,6 @@ void GameUI::drawMenus(AppState& app) {
             }
         }
         head("Graphics");
-        label("Depth of field");
-        if (toggle(dl, "##set_dof", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.tiltShift)) { app.renderSettings.tiltShift = !app.renderSettings.tiltShift; gfxPreset_ = -1; audio::ui("ui_select"); }
-        sy += rowH;
         label("Cloud shadows");
         if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; gfxPreset_ = -1; audio::ui("ui_select"); }
         sy += rowH;
