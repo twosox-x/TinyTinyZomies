@@ -803,7 +803,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         for (int k = 0; k < 8; ++k) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }
     if (tipCur_ < 0) return;
     const int tipIdx = tipCur_;
-    const float tipA = std::clamp((float)(nowT - tipShownAt_) / 0.35f, 0.f, 1.f);   // fade in
+    const float tipA = app.window ? std::clamp((float)(nowT - tipShownAt_) / 0.35f, 0.f, 1.f) : 1.f;   // fade in (headless captures: at rest)
     const float alertX0 = W - 12 * S - std::min(hudsz::noticeW * S, W * 0.42f) - 8 * S;
     const float stripH = 26 * S, padX = 10 * S, icW = 18 * S, closeW = 20 * S;
     float tpx = 12.5f;
