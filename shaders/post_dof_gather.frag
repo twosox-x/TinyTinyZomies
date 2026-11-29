@@ -13,7 +13,6 @@ layout(set = 2, binding = 1) uniform sampler2D tiles;   // dilated tile max: r n
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 outBg;   // far field: rgb colour, a = centre CoC
 layout(location = 1) out vec4 outFg;   // near field: rgb colour, a = coverage
-const int RINGS = 3;
 const float PI = 3.14159265;
 float apertureScale(float ang) {   // 1 = circle; hexagon (circumradius 1) blended in by d1.y
     float seg = PI / 3.0;
@@ -26,10 +25,11 @@ void main() {
     float nearMax = texture(tiles, vUv).r;
     float R = min(max(abs(coc0), nearMax), d0.x);
     if (R < 0.5) { outBg = c0; outFg = vec4(c0.rgb, 0.0); return; }
+    int RINGS = int(d2.z + 0.5);   // 3 (49 taps) or 2 (25 taps), RenderSettings::dofQuality
     vec2 texel = vec2(d0.y, d0.z);
     float spacing = R / float(RINGS);
     float m = spacing * 0.5 + 0.5;   // coverage edge softness (px)
-    float N = 1.0 + 4.0 * float(RINGS * (RINGS + 1));   // 49 taps
+    float N = 1.0 + 4.0 * float(RINGS * (RINGS + 1));   // 49 / 25 taps
     float areaK = R * R / N;          // sample footprint (px^2) / pi
 
     vec4 bg = vec4(c0.rgb, 1.0);

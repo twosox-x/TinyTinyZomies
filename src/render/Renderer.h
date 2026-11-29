@@ -65,6 +65,10 @@ struct RenderSettings {
     // discs, see Renderer::postProcess / shaders/post_dof_*.frag), plus a small saturation / contrast boost
     bool tiltShift = true;           // miniature depth of field on / off (name kept for the lab's "+notilt")
     float dofStrength = 1.0f;        // 0..1 blend of the bokeh layers
+    // [UI GFX HOOK] DOF cost (the look stays on every preset): 2 = half-res layers, 49-tap gather (High / Ultra);
+    // 1 = half-res, 25-tap gather (Medium: ~half the gather + fill cost); 0 = quarter-res layers, 25-tap gather
+    // (Low: ~1/8 of the gather cost). The blur radius, focus and composite are the same at every level.
+    int dofQuality = 2;
     float dofAperture = 0.836f;       // CoC = aperture * (d - focus) / d, in units of the max blur radius (thin lens)
     float dofFocusOffset = 0.0f;     // focus distance = pivot distance * (1 + offset)
     float dofMaxBlur = 0.015f;       // max CoC radius, fraction of the screen height
@@ -189,9 +193,10 @@ public:
     bool saveScreenshot(const std::string& path);
     SDL_GPUTexture* finalTexture() const { return final_; }   // the image saveScreenshot reads (headless HUD overlays draw into it)
     int msaaSamples() const;
+    SDL_GPUSampleCount sampleCount() const { return samples_; }   // the scene pass's: every scene-pass pipeline must match
 
 private:
-    void ensureTargets(uint32_t w, uint32_t h);
+    void ensureTargets(uint32_t w, uint32_t h, uint32_t dofDiv = 2);
     SDL_GPUGraphicsPipeline* makePipeline(const char* vs, const char* fs, bool modelVertex, bool cubeVertex, bool cull, bool cullFront = false,
                                           SDL_GPUGraphicsPipeline** shadowOut = nullptr);
 
@@ -263,6 +268,7 @@ private:
     uint32_t fxW_ = 0, fxH_ = 0;
     void ensureFxTargets(uint32_t w, uint32_t h);
     float dofMaxBlurEff_ = 0.015f;   // this frame's max blur (zoom-adaptive)
+    uint32_t dofDiv_ = 2;            // DOF layer resolution divisor (RenderSettings::dofQuality: 2 half, 4 quarter)
     float focusDist_ = -1.f;          // smoothed auto-focus distance (m), < 0 = not yet measured
     double focusTime_ = 0.0;
     V3 focusEye_{};

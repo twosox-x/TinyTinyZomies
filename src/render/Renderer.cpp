@@ -334,8 +334,9 @@ void Renderer::shutdown() {
     gpu_ = nullptr;
 }
 
-void Renderer::ensureTargets(uint32_t w, uint32_t h) {
-    if (w == targetW_ && h == targetH_ && resolved_) return;
+void Renderer::ensureTargets(uint32_t w, uint32_t h, uint32_t dofDiv) {
+    if (w == targetW_ && h == targetH_ && resolved_ && dofDiv == dofDiv_) return;
+    dofDiv_ = dofDiv;
     SDL_GPUDevice* d = gpu_->device();
     for (auto t : {colorMS_, depth_, resolved_, dofPre_, dofBgA_, dofFgA_, dofBgB_, dofFgB_, dofTile_, dofTileD_, final_})
         if (t) SDL_ReleaseGPUTexture(d, t);
@@ -351,8 +352,8 @@ void Renderer::ensureTargets(uint32_t w, uint32_t h) {
     resolved_ = SDL_CreateGPUTexture(d, &ci);
     final_ = SDL_CreateGPUTexture(d, &ci);
     ci.format = kDofFormat;
-    ci.width = std::max(1u, w / 2);
-    ci.height = std::max(1u, h / 2);
+    ci.width = std::max(1u, w / dofDiv);
+    ci.height = std::max(1u, h / dofDiv);
     for (SDL_GPUTexture** t : {&dofPre_, &dofBgA_, &dofFgA_, &dofBgB_, &dofFgB_}) *t = SDL_CreateGPUTexture(d, &ci);
     ci.width = (ci.width + kDofTile - 1) / kDofTile;
     ci.height = (ci.height + kDofTile - 1) / kDofTile;
@@ -670,7 +671,7 @@ void Renderer::removeExtension(int id) {
 void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_t w, uint32_t h, const Camera& cam,
                       const CrowdSim& sim, double time, const RenderSettings& rs, CharacterRenderer* chars, uint32_t outW,
                       uint32_t outH) {
-    ensureTargets(w, h);
+    ensureTargets(w, h, rs.dofQuality <= 0 ? 4u : 2u);
     ensureShadowMap((uint32_t)rs.shadowMapSize);
     const bool modular = chars && rs.characterModel == 1;
     if (modular && !skipCharacterPrepare_) prepareCharacters(cmd, w, h, cam, sim, time, rs, chars);
@@ -1149,10 +1150,14 @@ void Renderer::postProcess(SDL_GPUCommandBuffer* cmd, uint32_t w, uint32_t h, co
     // max CoC radius in half-res px (the scene alpha encodes CoC / max CoC); the tile dilation must reach that far
     const float maxCoc = std::clamp(dofMaxBlurEff_ * (float)h * 0.5f, 1.f, 48.f);   // zoom-adaptive (RenderSettings::dofAt)
     if (dof) {
-        const float dilate = std::ceil(maxCoc / (float)kDofTile);
+        // CoC stays in half-res px at every quality; quarter-res layers (dofQuality 0) cover 2 half px per texel, so
+        // their tiles span 2 x kDofTile half px (dilation in those tiles) and the prefilter averages 4 x 4 full-res px
+        const float q = dofDiv_ > 2 ? 2.f : 1.f;
+        const float dilate = std::ceil(maxCoc / ((float)kDofTile * q));
+        const float rings = rs.dofQuality >= 2 ? 3.f : 2.f;
         float u[12] = {maxCoc, 1.f / (float)hw, 1.f / (float)hh, rs.dofHighlightGain,
                        rs.dofHighlightThreshold, rs.dofHexAperture, (float)kDofTile, dilate,
-                       0.26f, 0, 0, 0};
+                       0.26f, 0.25f * q, rings, 0};
         SDL_GPUTextureSamplerBinding t0{resolved_, linear_};
         fullscreen(dofPre_, nullptr, pDofPre_, &t0, 1, u, sizeof(u));
         SDL_GPUTextureSamplerBinding t1{dofPre_, linear_};

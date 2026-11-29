@@ -14,7 +14,7 @@ vec3 boost(vec3 c) {
 }
 float flick(vec3 c) { return 1.0 / (1.0 + 0.5 * max(c.r, max(c.g, c.b))); }   // display colour: damps lone bright texels
 void main() {
-    vec2 t = vec2(d0.y, d0.z) * 0.25;   // a quarter half-res texel = half a full-res texel
+    vec2 t = vec2(d0.y, d0.z) * d2.y;   // half a full-res texel (half-res layers) / one (quarter-res: 4 x 4 px)
     vec4 s0 = texture(src, vUv + vec2(-t.x, -t.y));
     vec4 s1 = texture(src, vUv + vec2( t.x, -t.y));
     vec4 s2 = texture(src, vUv + vec2(-t.x,  t.y));
