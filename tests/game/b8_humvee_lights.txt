@@ -1,0 +1,20 @@
+# Owner round 18 #3: the Humvee's head and tail lights light the street at night (renderer point lights, the same path
+# as the floodlights / burning cars: forward beam pools ahead, a small dim red glow behind). On while the crew is
+# aboard and not wrecked. Night, Humvee at (-11 125) as in b8_humvee_drive. Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_lights.txt
+at 0.0  tod 22 0
+at 0.0  camera -11 134 0.6 0.95 38
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 24   expect vehicles_landed == 1
+at 24   expect vehicle 1 phase == 1
+at 24   expect vehicle_lights == 0                 # nobody aboard: lights off
+at 24   shot docs/review/ws-d/r18_humvee_lights_off.png
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45   expect vehicle_lights == 1                 # crew aboard: head / tail lights on
+at 46   shot docs/review/ws-d/r18_humvee_lights.png
+at 47   unload 1
+at 56   expect squad_aboard 1 == 0
+at 56   expect vehicle_lights == 0                 # crew out: lights off again
+at 57   end

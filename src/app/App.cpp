@@ -626,6 +626,7 @@ void App::frame(double dt) {
         // (maxFireLights): burning cars no longer crowd out a puddle's light while it still burns
         if (s.game) s.game->flameLights(s.sim.simTime(), lamps);
         if (s.game) s.game->structureLights(s, lamps);            // GAME_DESIGN 14e: floodlights powered by generators
+        if (s.game) s.game->vehicleLights(s, lamps);              // [VEHICLES HOOK] r18 #3: crewed Humvees: head / tail lights
         s.vehicles.fireLights(p.x, p.z, s.renderTime, 16, lamps);
         s.vehicles.sirenLights(p.x, p.z, s.renderTime, 6, lamps);   // owner R16 #15: siren cars flash red / blue
         if (s.lab) s.lab->injectLights(lamps);
