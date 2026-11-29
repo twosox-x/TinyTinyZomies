@@ -233,22 +233,26 @@ std::string GameUI::settingsText(const AppState& app) const {
 }
 // graphics quality presets (Settings > Graphics), wired to the existing RenderSettings; applied live (MSAA: at launch)
 namespace {
-struct GfxP { float scale; int mapSize; bool single; int every; bool dof, clouds, gasHalf, fxHalf; int fxDiv, lights, msaa; };
+struct GfxP { float scale; int mapSize; bool single; int every; int dofQ; bool clouds, gasHalf, fxHalf; int fxDiv, lights, msaa; };
 const GfxP kGfx[4] = {
-    {0.6f, 0, true, 3, true, false, true, true, 4, 4, 1},         // Low (owner R18 #18): shadows OFF, 60 % 3D resolution, no
-                                                                  // clouds, no MSAA (DOF is part of the look on every preset)
-    {0.8f, 1024, false, 1, true, true, true, true, 2, 6, 2},      // Medium: 80 %, 1024 shadows, MSAA 2x
-    {1.0f, 2048, false, 1, true, true, true, true, 2, 8, 4},      // High (default: the engine defaults), MSAA 4x
-    {1.0f, 4096, false, 1, true, true, false, false, 2, 12, 4},   // Ultra: full-res gas / explosions, 4096 shadow map
+    {0.6f, 0, true, 3, 0, false, true, true, 4, 4, 1},         // Low (owner R18 #18): shadows OFF, 60 % 3D resolution, no
+                                                                  // clouds, no MSAA, DOF at quarter res (DOF is ON on every preset)
+    {0.8f, 1024, false, 1, 1, true, true, true, 2, 6, 2},      // Medium: 80 %, 1024 shadows, MSAA 2x
+    {1.0f, 2048, false, 1, 2, true, true, true, 2, 8, 4},      // High (default: the engine defaults), MSAA 4x
+    {1.0f, 4096, false, 1, 2, true, false, false, 2, 12, 4},   // Ultra: full-res gas / explosions, 4096 shadow map
 };
 }
-static void applyGfx(RenderSettings& rs, int q) {
+static void applyGfx(AppState& app, int q) {
     if (q < 0 || q > 3) return;
+    RenderSettings& rs = app.renderSettings;
+    // GPU survey: Low draws the city's LOD1 from 120 m (engine default 210)
+    app.cityRenderer.settings.lod1Dist = q == 0 ? 120.f : 210.f;
     const GfxP& p = kGfx[q];
     rs.renderScale = p.scale; rs.shadows = p.mapSize > 0; rs.shadowMap = p.mapSize > 0; rs.shadowMapSize = std::max(p.mapSize, 1024);
     rs.shadowSingle = p.single; rs.shadowEvery = p.every;
     rs.tiltShift = true;   // owner R18 #18: DOF is the game's look, never a setting (--perf-off dof stays for tests)
-    (void)p.dof; rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
+    rs.dofQuality = p.dofQ;   // GPU survey: 0 quarter-res / 25 taps (Low), 1 half-res (Medium), 2 full (High / Ultra)
+    rs.clouds = p.clouds; rs.gasHalfRes = p.gasHalf; rs.fxHalfRes = p.fxHalf; rs.fxResDiv = p.fxDiv;
     rs.maxFireLights = p.lights;
 }
 int gfxMsaa(int preset) { return preset >= 0 && preset <= 3 ? kGfx[preset].msaa : 4; }
@@ -265,7 +269,7 @@ void GameUI::loadSettings(AppState& app) {
     std::ifstream f(path);
     // the command line's render options (--render-scale, --perf-off, --gas/fx-full-res) win over the preset
     const bool cliGfx = app.opt.renderScale != 1.f || !app.opt.perfOff.empty() || app.opt.gasFullRes || app.opt.fxFullRes;
-    if (!f.good()) { if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_); settingsSnap_ = settingsText(app); return; }
+    if (!f.good()) { if (!cliGfx) applyGfx(app, gfxPreset_); settingsSnap_ = settingsText(app); return; }
     std::stringstream ss; ss << f.rdbuf(); const std::string j = ss.str();
     auto arr = [&](const char* key, float* out, int n) {   // tiny reader for this file's own format
         const size_t p = j.find(std::string("\"") + key + "\"");
@@ -286,7 +290,7 @@ void GameUI::loadSettings(AppState& app) {
     uiScaleUser_ = std::clamp(num("uiScale", 0.f), 0.f, 2.f);
     if (uiScaleUser_ >= 0.75f) ImGui::GetStyle().FontScaleMain = uiScaleUser_;
     gfxPreset_ = std::clamp((int)std::lround(num("gfx", 2.f)), -1, 3);
-    if (!cliGfx) applyGfx(app.renderSettings, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
+    if (!cliGfx) applyGfx(app, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
     tipsOff_ = num("tips", 1.f) < 0.5f;
     tipsSeen_ = (uint32_t)std::max(0.f, num("tipsSeen", 0.f));
@@ -305,11 +309,11 @@ void GameUI::saveSettings(AppState& app) {
 void GameUI::drawMenus(AppState& app) {
     if (!settingsLoaded_ && app.window) loadSettings(app);
     if (gfxForce_ >= 0 && gfxForce_ <= 3) {
-        gfxPreset_ = gfxForce_; applyGfx(app.renderSettings, gfxPreset_);
+        gfxPreset_ = gfxForce_; applyGfx(app, gfxPreset_);
         const RenderSettings& r = app.renderSettings;
-        std::printf("settings: graphics preset %d (scale %.2f, shadow map %d/%d, dof %d, clouds %d, gas half %d, fx half %d/%d, lights %d)\n",
+        std::printf("settings: graphics preset %d (scale %.2f, shadow map %d/%d, dof %d, clouds %d, gas half %d, fx half %d/%d, lights %d, dof q%d, lod1 %.0f m)\n",
                     gfxPreset_, r.renderScale, r.shadowMap ? 1 : 0, r.shadowMapSize, r.tiltShift ? 1 : 0, r.clouds ? 1 : 0,
-                    r.gasHalfRes ? 1 : 0, r.fxHalfRes ? 1 : 0, r.fxResDiv, r.maxFireLights);
+                    r.gasHalfRes ? 1 : 0, r.fxHalfRes ? 1 : 0, r.fxResDiv, r.maxFireLights, r.dofQuality, app.cityRenderer.settings.lod1Dist);
     }
     gfxForce_ = -2;
     if (app.window && settingsLoaded_ && (pauseMenu_ || mainMenu_) && pausePage_ == 1 && !ImGui::IsMouseDown(0)) saveSettings(app);   // on change, after the drag
@@ -526,7 +530,7 @@ void GameUI::drawMenus(AppState& app) {
             for (int q = 0; q < 4; ++q) {
                 char id[24]; std::snprintf(id, sizeof(id), "##set_gfx%d", q);
                 if (word(dl, id, kQ[q], qx, sy + 3 * mS, 13.f, gfxPreset_ == q, false)) {
-                    gfxPreset_ = q; applyGfx(app.renderSettings, q); audio::ui("ui_select");
+                    gfxPreset_ = q; applyGfx(app, q); audio::ui("ui_select");
                 }
                 qx += msize(mFB, 13.f, kQ[q]).x + 16 * mS;
             }
