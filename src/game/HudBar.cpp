@@ -354,7 +354,7 @@ bool GameUI::actionHotkey(AppState& app, const GameContext& ctx, const SDL_Event
     if (key == SDLK_TAB) {
         const int nCat = (int)UiCategory::Count;
         const bool back = ((e.key.mod | SDL_GetModState()) & SDL_KMOD_SHIFT) != 0;
-        tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat);
+        for (int k = 0; k < nCat; ++k) { tab_ = (UiCategory)(((int)tab_ + (back ? nCat - 1 : 1)) % nCat); if (tabShown(tab_)) break; }   // skip hidden tabs
         audio::ui("ui_tab");   // [SOUND HOOK]
         tabAnim_ = 0.f; barScroll_ = barScrollGoal_ = 0.f;
         return true;
@@ -422,8 +422,8 @@ void GameUI::registerBuiltinActions() {
                     const size_t k = (size_t)d.cls;
                     const WeaponStats& w = c.weapon[k];
                     char b[240];
-                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
-                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
+                    std::snprintf(b, sizeof(b), "\n\n%d %s  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
+                                  d.size, d.size == 1 ? "soldier" : "soldiers", c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
                     if (d.upkeepPerMin > 0) {   // upkeep is off (0) in the current balance: no line then
                         const size_t n = std::strlen(b);
                         std::snprintf(b + n, sizeof(b) - n, "\nUpkeep %s/min while deployed", money((int)std::lround(d.upkeepPerMin)).c_str());
@@ -997,7 +997,9 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
     int counts[8] = {};
     for (const UiAction& a : actions_) counts[(int)a.category]++;
     float tabW[8] = {}, tabsW = 0;
+    if (!tabShown(tab_)) tab_ = UiCategory::Units;
     for (int c = 0; c < nCat && c < 8; ++c) {
+        if (!tabShown((UiCategory)c)) continue;   // hidden: no width, not drawn
         tabW[c] = 16 * S + 16 * S + ((UiCategory)c == tab_ ? 5 * S + tsize(12.f, kTabNm[c]).x : 0.f);
         tabsW += tabW[c] + (c ? 2 * S : 0.f);
     }
@@ -1033,6 +1035,7 @@ void GameUI::drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& o
         float tx = a.x + (barW - tabsW) * 0.5f;
         for (int k = 0; k < nCat && k < 8; ++k) {
             const UiCategory cat = (UiCategory)k;
+            if (!tabShown(cat)) continue;
             const ImVec2 ta(tx, a.y), tb(tx + tabW[k], a.y + tabH);
             char id[16]; std::snprintf(id, sizeof(id), "##tab%d", k);
             bool hov = false;
@@ -1208,7 +1211,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     };
     auto nameOf = [](SquadType t) {
         return t == SquadType::Rifle ? "Rifle squad" : t == SquadType::MachineGun ? "MG squad" : t == SquadType::Sniper ? "Sniper"
-             : t == SquadType::Flamethrower ? "Flamers" : "Engineers";
+             : t == SquadType::Flamethrower ? "Flamethrowers" : "Engineers";
     };
     auto glyphOf = [](const Squad& s) {   // state glyph (preview TTZ.STATE)
         const uint32_t f = s.flags;

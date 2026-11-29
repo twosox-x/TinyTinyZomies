@@ -301,7 +301,7 @@ void GameWorld::applyCommands(AppState& app) {
                 squadStarts_[id.index].ammo = ammo;
                 char t[96];
                 std::snprintf(t, sizeof(t), "%s %u inbound%s", c.squadType == SquadType::Rifle ? "Rifle squad" : c.squadType == SquadType::MachineGun ? "MG squad"
-                              : c.squadType == SquadType::Flamethrower ? "Flamethrower squad" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
+                              : c.squadType == SquadType::Flamethrower ? "Flamethrowers" : c.squadType == SquadType::Engineer ? "Engineers" : "Sniper",
                               s->number, plan.rooftop ? " (rooftop drop)" : "");
                 ui_.notify(t, false, ctx_.time);
             }
