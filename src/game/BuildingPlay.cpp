@@ -892,7 +892,7 @@ void BuildingPlay::tick(GameContext& ctx) {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Fort pieces vs soldiers (owner round 18 item 13)
-bool BuildingPlay::inPiece(V3 p, float m, const Building** of) const {
+bool BuildingPlay::inPiece(V3 p, float m, const Building** of, bool planned) const {
     auto near = [&](const Building& B) {
         const V3 c = B.centre();
         const float R = 0.5f * std::hypot(B.w, B.d) + 20.f;
@@ -905,6 +905,7 @@ bool BuildingPlay::inPiece(V3 p, float m, const Building** of) const {
             if (q.obstacle != ~0u && q.obstacle != kToStamp && inFBox(fortBox(q), p.x, p.z, m)) { if (of) *of = B; return true; }
     }
     for (const FortWait& f : fortWait_) {   // planned pieces of a placement waiting for soldiers to step aside
+        if (!planned) break;
         const Building* B = reg_.get(BuildingId{f.b});
         if (!B || f.plan.empty() || !near(*B)) continue;
         for (const Building::FortPiece& q : f.plan)
@@ -913,18 +914,22 @@ bool BuildingPlay::inPiece(V3 p, float m, const Building** of) const {
     return false;
 }
 
-// Nearest walkable spot on the same level (|surface - y| < 0.6 m) at least 1 m clear of every stamped / planned piece
+// Nearest walkable spot on the same level and island (|surface - y| < 0.35 m) at least 1 m clear of every stamped / planned piece
 // (0.6 m when there is none: narrow lanes), reached in a straight line that does not cut through another piece (rings
 // of 0.25 m up to 6 m, 24 directions). 1 m: a soldier stops up to ~0.5 m short of his goal, and the cells next to a
 // piece are not walkable once it is stamped.
 bool BuildingPlay::freeSpot(const GameContext& ctx, V3 p, V3& out) const {
     if (!ctx.nav || !ctx.nav->ready()) return false;
     const NavGrid& N = *ctx.nav;
+    // r18 #13: on his own island (a low garden wall / kerb top 0.6 m up is walkable too but a separate island: a soldier
+    // sent there could never path back to the street)
+    uint32_t isl = N.walkable(p.x, p.z) ? N.island(p.x, p.z) : 0u;
+    if (!isl) { V3 w; if (N.nearestWalkableLevel(p, 1.5f, p.y, 0.35f, w)) isl = N.island(w.x, w.z); }
     for (float clr : {1.0f, 0.6f})
         for (float r = 0.25f; r <= 6.01f; r += 0.25f)
             for (int k = 0; k < 24; ++k) {
                 const float a = (float)k * 0.2617994f, x = p.x + std::cos(a) * r, z = p.z + std::sin(a) * r;
-                if (!N.walkable(x, z) || std::fabs(N.surface(x, z) - p.y) > 0.6f || inPiece({x, p.y, z}, clr)) continue;
+                if (!N.walkable(x, z) || std::fabs(N.surface(x, z) - p.y) > 0.35f || (isl && N.island(x, z) != isl) || inPiece({x, p.y, z}, clr)) continue;
                 bool cut = false;   // samples past the first 0.8 m (stepping out of the piece he stands in) must be clear
                 for (float t = 0.8f; t < r && !cut; t += 0.15f) cut = inPiece({p.x + std::cos(a) * t, p.y, p.z + std::sin(a) * t}, 0.f);
                 if (cut) continue;
@@ -934,7 +939,7 @@ bool BuildingPlay::freeSpot(const GameContext& ctx, V3 p, V3& out) const {
     return false;
 }
 
-// Every tick, soldiers near stamped pieces (not inside the building / at a window):
+// Every tick, soldiers near stamped pieces (not inside the building / at a window; a deferred plan only moves homes / goals):
 //   - inside a piece (+0.15 m), or on a cell the NavGrid does not let him leave (its clearance band, within 0.8 m of a
 //     piece): walked out to freeSpot at walking pace (no teleport), his idle home moved there if it lay on a piece
 //   - home / move goal on a piece: moved to freeSpot (the leash never pulls him back into the wall)
@@ -951,12 +956,39 @@ void BuildingPlay::fortNav(GameContext& ctx) {
         const V3 p = P.pos[i];
         const Building* of = nullptr;
         if (!inPiece(p, 0.8f, &of)) { pushTo_[i].x = NAN; continue; }   // nowhere near a piece
-        const bool in = inPiece(p, 0.15f);
+        const bool in = inPiece(p, 0.15f, nullptr, false);   // stamped pieces (a deferred plan is not there yet)
         inside += in ? 1 : 0;
         if (in && std::getenv("TTZ_FORT_DEBUG"))
             std::printf("fort: t %.2f soldier %u inside a piece: state %d post %u pos %.2f %.2f goal %.2f %.2f walk %d path %zu/%u\n", ctx.time, i, (int)P.state[i],
                         (unsigned)P.post[i], p.x, p.z, P.goal[i].x, P.goal[i].z, N ? (int)N->walkable(p.x, p.z) : -1, P.path[i].points.size(), P.path[i].next);
-        if (in || (N && !N->walkable(p.x, p.z))) {
+        // trapped: on a walkable pocket next to the pieces that is not the island of the way in (a strip / low wall top
+        // the new pieces cut off: paths from there fail and he would stand there for good)
+        bool trapped = false;
+        if (!in && N && of && N->walkable(p.x, p.z)) {
+            V3 ls;
+            trapped = laneStart(ctx, *of, ls) && N->island(p.x, p.z) != N->island(ls.x, ls.z);
+            if (trapped && std::isnan(pushTo_[i].x)) {
+                const uint32_t li = N->island(ls.x, ls.z);
+                bool found = false;
+                for (float r = 0.375f; r <= 4.01f && !found; r += 0.375f)
+                    for (int k = 0; k < 24 && !found; ++k) {
+                        const float a = (float)k * 0.2617994f, x = p.x + std::cos(a) * r, z = p.z + std::sin(a) * r;
+                        if (!N->walkable(x, z) || N->island(x, z) != li || std::fabs(N->surface(x, z) - p.y) > 1.0f || inPiece({x, p.y, z}, 0.6f)) continue;
+                        bool cut = false;
+                        for (float t = 0.15f; t < r && !cut; t += 0.15f) cut = inPiece({p.x + std::cos(a) * t, p.y, p.z + std::sin(a) * t}, 0.05f, nullptr, false);
+                        if (cut) continue;
+                        pushTo_[i] = {x, N->surface(x, z), z};
+                        found = true;
+                    }
+                if (!found) trapped = false;
+                else {
+                    ++fortPushed_;
+                    if (N->island(P.home[i].x, P.home[i].z) != li) P.home[i] = pushTo_[i];
+                    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort: t %.2f soldier %u trapped on island %u at %.2f %.2f -> %.2f %.2f\n", ctx.time, i, N->island(p.x, p.z), p.x, p.z, pushTo_[i].x, pushTo_[i].z);
+                }
+            }
+        }
+        if (in || trapped || (N && !N->walkable(p.x, p.z) && inPiece(p, 0.8f, nullptr, false))) {
             V3 t = pushTo_[i];
             if (std::isnan(t.x) || inPiece(t, 0.4f)) {
                 if (!freeSpot(ctx, p, t)) continue;
@@ -965,7 +997,12 @@ void BuildingPlay::fortNav(GameContext& ctx) {
                 if (inPiece(P.home[i], 0.3f)) P.home[i] = t;
             }
             const float d = d2D(p, t), v = std::min(1.6f * ctx.dt, d);
-            if (d < 0.05f) { pushTo_[i].x = NAN; continue; }
+            if (d < 0.05f) {   // out: an interrupted approach / move goes on from here
+                pushTo_[i].x = NAN;
+                if (P.post[i] == POST_APPROACH) walkTo(ctx, i, P.goal[i]);
+                else if (P.state[i] == SoldierState::Moving && N) { PathFollow& pf = P.path[i]; if (pf.request) N->cancel(pf.request); pf = PathFollow{}; pf.request = N->requestPath(P.pos[i], P.goal[i]); }
+                continue;
+            }
             V3 n{p.x + (t.x - p.x) * v / d, p.y, p.z + (t.z - p.z) * v / d};
             if (N) n.y = N->surface(n.x, n.z);
             P.vel[i] = V3{(n.x - p.x) / ctx.dt, 0, (n.z - p.z) / ctx.dt};
@@ -982,7 +1019,7 @@ void BuildingPlay::fortNav(GameContext& ctx) {
         for (uint32_t k = pf.next; !cuts && k < pf.points.size() && k < pf.next + 2; ++k) {
             const V3 a = k == pf.next ? p : pf.points[k - 1], b = pf.points[k];
             const float L = d2D(a, b);
-            for (float t = 0.3f; t < L && !cuts; t += 0.25f) cuts = inPiece({a.x + (b.x - a.x) * t / L, a.y, a.z + (b.z - a.z) * t / L}, 0.05f);
+            for (float t = 0.3f; t < L && !cuts; t += 0.25f) cuts = inPiece({a.x + (b.x - a.x) * t / L, a.y, a.z + (b.z - a.z) * t / L}, 0.05f, nullptr, false);
         }
         if (!cuts) continue;
         if (pf.request) N->cancel(pf.request);
@@ -999,7 +1036,7 @@ int BuildingPlay::fortInside(const GameContext& ctx) const {
     const SoldierPool& P = *ctx.soldiers;
     int n = 0;
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
-        if (P.used[i] && P.alive(i) && !postedIn(P.post[i]) && inPiece(P.pos[i], 0.15f)) ++n;
+        if (P.used[i] && P.alive(i) && !postedIn(P.post[i]) && inPiece(P.pos[i], 0.15f, nullptr, false)) ++n;
     return n;
 }
 
@@ -1014,24 +1051,28 @@ int BuildingPlay::fortStuck(const GameContext& ctx) const {
                             (int)inPiece(P.pos[i], 0.15f), P.path[i].points.size(), P.path[i].next, P.path[i].request, (int)P.path[i].failed);
     int n = 0;
     for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
-        if (P.used[i] && P.alive(i) && !postedIn(P.post[i]) && !ctx.nav->walkable(P.pos[i].x, P.pos[i].z) && inPiece(P.pos[i], 0.8f)) ++n;
+        if (P.used[i] && P.alive(i) && !postedIn(P.post[i]) && !ctx.nav->walkable(P.pos[i].x, P.pos[i].z) && inPiece(P.pos[i], 0.8f, nullptr, false)) ++n;
     return n;
 }
 
-bool BuildingPlay::fortLane(const GameContext& ctx, const Building& B) const {
+// The kept door's street point 0.6 m out of the footprint rect, snapped to the NavGrid at street level (recessed porch
+// doors: the exit point lies under the eave, where the grid has the roof). Its island is the way in.
+bool BuildingPlay::laneStart(const GameContext& ctx, const Building& B, V3& s) const {
     const int kd = keptDoor(B);
     if (kd < 0 || !ctx.nav || !ctx.nav->ready()) return false;
-    const NavGrid& N = *ctx.nav;
-    V3 s;
-    // start: the kept door's street point 0.6 m out of the footprint rect (recessed porch doors: the exit point lies
-    // under the eave, where the grid has the roof)
     const Opening& o = B.openings[(size_t)kd];
     float u, v;
     B.toLocal(o.pos.x, o.pos.z, u, v);
     const float on1 = o.nx * B.e1x + o.nz * B.e1z, on2 = o.nx * B.e2x + o.nz * B.e2z;
     if (std::fabs(on2) >= std::fabs(on1)) v = on2 < 0.f ? -0.6f : B.d + 0.6f; else u = on1 > 0.f ? B.w + 0.6f : -0.6f;
-    const V3 de = B.toWorld(u, v, B.y0);
-    if (!N.nearestWalkableLevel(de, 2.5f, B.y0, 0.8f, s)) { if (std::getenv("TTZ_FORT_LANE")) std::printf("lane: no start near (%.1f %.1f)\n", de.x, de.z); return false; }
+    return ctx.nav->nearestWalkableLevel(B.toWorld(u, v, B.y0), 2.5f, B.y0, 0.8f, s);
+}
+
+bool BuildingPlay::fortLane(const GameContext& ctx, const Building& B) const {
+    if (!ctx.nav || !ctx.nav->ready()) return false;
+    const NavGrid& N = *ctx.nav;
+    V3 s;
+    if (!laneStart(ctx, B, s)) { if (std::getenv("TTZ_FORT_LANE")) std::printf("lane: no start\n"); return false; }
     const V3 c = B.centre();
     float R = 0.5f * std::hypot(B.w, B.d);
     for (const Building::FortPiece& p : B.fortPieces) R = std::max(R, std::hypot(p.pos.x - c.x, p.pos.z - c.z) + std::max(p.hx, p.hz));

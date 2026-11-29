@@ -110,7 +110,8 @@ private:
     void walkTo(GameContext& ctx, uint32_t i, V3 goal);
     void fortNav(GameContext& ctx);   // soldiers vs fort pieces: walk out, homes / goals moved off pieces, re-plans
     bool freeSpot(const GameContext& ctx, V3 p, V3& out) const;   // nearest walkable point clear of every piece
-    bool inPiece(V3 p, float margin, const Building** of = nullptr) const;   // inside a stamped / planned piece box
+    bool laneStart(const GameContext& ctx, const Building& B, V3& s) const;   // kept door's street point (NavGrid)
+    bool inPiece(V3 p, float margin, const Building** of = nullptr, bool planned = true) const;   // inside a stamped (/ planned) piece box
     void notice(const std::string& t, bool bad) { notices_.push_back({t, bad}); }
     int firingSlotOf(const Building& B, uint32_t soldier, const SoldierPool& P) const;
     int pickSlot(const GameContext& ctx, const Building& B) const;

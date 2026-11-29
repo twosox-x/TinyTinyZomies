@@ -876,7 +876,7 @@ level's pieces and obstacles are taken down first).
 - *Placement:* each level is planned into an empty list and stamped only when final (the previous level comes down at
   that moment, not before). Soldiers standing in the new footprint (+0.25 m; not those inside the building, entering,
   on their way to the door or passing through to a goal outside it) first step aside to `BuildingPlay::freeSpot` (nearest
-  walkable spot on their level >= 1 m (else 0.6 m) clear of every stamped / planned piece, reached without cutting through one);
+  walkable spot on their level and NavGrid island >= 1 m (else 0.6 m) clear of every stamped / planned piece, reached without cutting through one);
   the placement waits for them at most 4 s (`kFortWait`), then is stamped anyway. Pending placements (lot not streamed /
   soldiers in the way) are kept in a list and retried at most every 0.25 s (no per-tick loop over every building).
 - *Every tick (`BuildingPlay::fortNav`):* a soldier inside a stamped piece (+0.15 m), or on a NavGrid cell he cannot leave
