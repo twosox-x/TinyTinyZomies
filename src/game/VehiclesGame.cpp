@@ -181,7 +181,7 @@ bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
     }
     case CommandType::UnloadVehicle: {
         bool ok = false;
-        for (const SquadId& s : c.squads) { const int v = vs.vehicleOf(s); std::string msg; if (v >= 0) ok = vs.unload(ctx, v, msg) || ok; }
+        for (const SquadId& s : c.squads) { const int v = vs.vehicleOf(s); std::string msg; if (v >= 0) ok = vs.unload(ctx, v, c.soldiers, msg) || ok; }
         return ok;
     }
     case CommandType::VehicleMode:
@@ -273,6 +273,10 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (!s) { err = L.verb + " SQUAD"; return true; }
         Command c; c.type = L.verb == "unload" ? CommandType::UnloadVehicle : CommandType::VehicleMode; c.squads = {s->id};
         c.count = (a.size() > 1 && a[1] == "quiet") ? 1 : 0;
+        if (L.verb == "unload") for (size_t k = 1; k < a.size(); ++k) {   // unload N [MEMBER ...]: only these squad members (1-based)
+            const int m = std::atoi(a[k].c_str());
+            if (m >= 1 && m <= (int)s->members.size()) c.soldiers.push_back(s->members[(size_t)m - 1]);
+        }
         w.commands().push(c);
         return true;
     }

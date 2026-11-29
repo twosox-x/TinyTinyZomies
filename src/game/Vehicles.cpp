@@ -283,19 +283,27 @@ void Vehicles::stepOut(GameContext& ctx, GameVehicle& v, uint32_t i, int door) {
     ++stats_.unloaded;
 }
 
-bool Vehicles::unload(GameContext& ctx, int id, std::string& msg) {
+bool Vehicles::unload(GameContext& ctx, int id, std::string& msg) { return unload(ctx, id, {}, msg); }
+
+bool Vehicles::unload(GameContext& ctx, int id, const std::vector<SoldierId>& who, std::string& msg) {
     GameVehicle* v = get(id);
     if (!v || v->crew.empty()) { msg = "Nobody aboard"; return false; }
+    std::vector<SoldierId> out, stay;
+    for (const SoldierId& s : v->crew) {
+        const bool pick = who.empty() || std::find(who.begin(), who.end(), s) != who.end();
+        (pick ? out : stay).push_back(s);
+    }
+    if (out.empty()) { msg = "None of them is aboard"; return false; }
     if (std::fabs(v->sim.speed) > 0.5f) { v->driving = false; v->path.clear(); }   // stop first, then everyone out
     int k = 0;
-    for (const SoldierId& s : v->crew) {
+    for (const SoldierId& s : out) {
         int door = k % 4;
         for (int t = 0; t < 4 && (def.doors[(size_t)door].jammed || def.doors[(size_t)door].missing); ++t) door = (door + 1) % 4;
         v->leaving.push_back({s, door, -0.35f * (float)(k / 4) - 0.12f * (float)(k % 4)});
         ++k;
     }
-    v->crew.clear();
-    msg = "Unloading";
+    v->crew = stay;
+    msg = stay.empty() ? "Unloading" : "Unloading " + std::to_string(out.size());
     return true;
 }
 

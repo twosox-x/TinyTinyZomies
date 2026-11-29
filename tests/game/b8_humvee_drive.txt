@@ -20,8 +20,12 @@ at 75   expect vehicles_arrived >= 1
 at 75   expect squad_aboard 1 == 5
 at 76   drivemode 1 quiet
 at 77   expect vehicle 1 mode == 1
-at 78   unload 1
-at 86   expect squad_aboard 1 == 0
-at 86   expect vehicles_unloaded == 5
-at 86   log
-at 87   expect vehicle 1 aboard == 0
+at 78   unload 1 1 2                                # unload picker: only squad members 1 and 2 get out
+at 83   expect squad_aboard 1 == 3
+at 83   expect vehicles_unloaded == 2
+at 84   unload 1                                    # the rest
+at 92   expect squad_aboard 1 == 0
+at 92   expect vehicles_unloaded == 5
+at 92   expect vehicle 1 aboard == 0
+at 92   log
+at 93   end
