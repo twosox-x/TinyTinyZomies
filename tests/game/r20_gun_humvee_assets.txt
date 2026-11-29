@@ -4,7 +4,7 @@
 # (metric `gunmuzzle K x|y|z|dx|dy|dz|ok|kind`). City seed1. Run headless:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r20_gun_humvee_assets.txt
 at 0.1  humvee -11 125 0
-at 0.2  gunhumvee -11 112 0
+at 0.2  gunhumveebare -11 112 0
 at 0.3  expect vehicles == 2
 at 0.3  expect gunmuzzle 1 kind == 0
 at 0.3  expect gunmuzzle 2 kind == 1

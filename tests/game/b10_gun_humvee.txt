@@ -12,6 +12,8 @@ at 0.3  expect vehicle 1 driver == 1
 at 0.3  expect squads == 1                            # the crew squad (MG + engineer)
 at 24   expect vehicle 1 phase == 1
 at 26   spawn 10 -11 142 3                            # zombies up the street (~17 m)
+at 37   camera -11 128 0.6 0.85 14
+at 38   shot docs/review/ws-d/r20_gun_humvee_firing.png    # turret on target, the gunner on the turret
 at 40   log
 at 40   expect turret_bursts >= 1
 at 40   expect turret_rounds >= 6

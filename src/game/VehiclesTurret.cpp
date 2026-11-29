@@ -35,19 +35,23 @@ namespace {
 constexpr float kPi = 3.14159265f;
 float wrapA(float a) { while (a > kPi) a -= 2.f * kPi; while (a < -kPi) a += 2.f * kPi; return a; }
 float d2(V3 a, V3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
-// approved model metadata (tools/r20_lab/gun_humvee_model.js), vehicle space: the ring centre on the roof, the trunnion
-// above it, the muzzle along the barrel. Defaults until MilitaryAssets exposes the converted values.
-constexpr V3 kRing{0.f, 1.95f, -0.30f};
-constexpr float kTrunnionUp = 0.45f, kMuzzleOut = 1.30f;
+// approved model metadata (converted vehicles.json "humvee_gun".turret, GunHumvee.h): the ring centre on the roof
+// (vehicle model space), the trunnion in the turret frame, the muzzle in the gun frame (bore +Z)
+constexpr V3 kRing{0.f, 1.85f, -0.2f};
+constexpr V3 kTrunnion{0.f, 0.45f, 0.35f};
+constexpr V3 kMuzzle{0.f, -0.025f, 1.45f};
+constexpr float kTrunnionUp = 0.45f;
 }
 
 bool Vehicles::turretMuzzle(const GameVehicle& v, V3& pos, V3& dir) const {
     const float yaw = v.yaw + v.turretYaw;
     const float cp = std::cos(v.gunPitch);
     dir = {std::sin(yaw) * cp, -std::sin(v.gunPitch), std::cos(yaw) * cp};   // gunPitch < 0: barrel up
-    V3 trunnion = toWorld(v, kRing);
-    trunnion.y = v.pos.y + kRing.y + kTrunnionUp;
-    pos = trunnion + dir * (kMuzzleOut - v.recoil);
+    V3 ring = toWorld(v, kRing);
+    ring.y = v.pos.y + kRing.y;
+    const float cy = std::cos(yaw), sy = std::sin(yaw);   // turret frame -> world (yaw only; body pitch / roll ignored)
+    const V3 trunnion{ring.x + kTrunnion.x * cy + kTrunnion.z * sy, ring.y + kTrunnion.y, ring.z - kTrunnion.x * sy + kTrunnion.z * cy};
+    pos = trunnion + dir * (kMuzzle.z - v.recoil) + V3{0.f, kMuzzle.y, 0.f};
     return true;
 }
 
