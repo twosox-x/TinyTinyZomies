@@ -221,6 +221,10 @@ void CrowdSim::requestExplosion(float x, float y, float z, float scale) {
     if (explosionLog_.size() < 256) explosionLog_.push_back({x, y, z, scale});
 }
 
+void CrowdSim::requestPush(float x, float y, float z, float radius, float strength, float lethality, float upBias) {
+    if (pendingPushes_.size() < 16) pendingPushes_.push_back({x, y, z, radius, strength, lethality, upBias});
+}
+
 void CrowdSim::requestFire(float x, float y, float z, float size) {
     if (pendingFires_.size() < 64) pendingFires_.push_back({x, y, z, size});
 }
@@ -328,6 +332,14 @@ void CrowdSim::step(SDL_GPUCommandBuffer* cmd) {
         u.exploP[e] = {p_.explosionStrength * std::min(x[3], 1.6f), p_.explosionLethality * std::min(x[3], 1.6f), p_.explosionUpBias, x[3]};
     }
     pendingExplosions_.clear();
+    // silent pushes (negative effect size: the gore pass only takes the ember branch, no debris / scorch)
+    uint32_t np = 0;
+    for (; np < pendingPushes_.size() && ne < (uint32_t)kMaxExplosions; ++np, ++ne) {
+        auto& q = pendingPushes_[np];
+        u.explo[ne] = {q[0], q[1], q[2], q[3]};
+        u.exploP[ne] = {q[4], q[5], q[6], -0.02f};
+    }
+    pendingPushes_.erase(pendingPushes_.begin(), pendingPushes_.begin() + np);
     // fire emitters in the free slots (radius 0: no blast; gore mode 4 only spawns flames and smoke)
     uint32_t nf = 0;
     for (; nf < pendingFires_.size() && ne < (uint32_t)kMaxExplosions; ++nf, ++ne) {

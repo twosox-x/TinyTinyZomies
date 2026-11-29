@@ -136,7 +136,7 @@ void installVehicles(GameWorld& w, AppState& app) {
     vs.propAt = [&app](float x, float z, float r) { const uint32_t p = app.cityProps.propAt(x, z, r); return p == UINT32_MAX ? ~0u : p; };   // R18 #1
     vs.knockProp = [&app](uint32_t p, float dx, float dz, float sp) { return app.cityProps.knock(p, dx, dz, sp); };
     vs.propMaterial = [&app](uint32_t p) { return (int)app.cityProps.material(p); };
-    vs.fling = [&app](V3 at, float scale) { app.sim.requestExplosion(at.x, at.y, at.z, scale); };   // R18 #2 run-over
+    vs.fling = [&app](V3 at, float r, float str, float leth) { app.sim.requestPush(at.x, at.y, at.z, r, str, leth); };   // R18 #2 run-over, piles
     vs.exploded = [&app](const GameVehicle& v) {   // the existing blast path: zombies, nearby cars (chain), FX, sound
         app.sim.requestExplosion(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
         app.renderer.addBlast(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
@@ -516,7 +516,8 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
     if (m == "vehicles_reverses") { out = st.reverses; return true; }          // backing out of a tight spot
     if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
-    if (m == "vehicles_props") { out = st.propsKnocked; return true; }         // R18: street props knocked down
+    if (m == "vehicles_props") { out = st.propsKnocked; return true; }
+    if (m == "vehicles_pile_pushes") { out = st.pilePushes; return true; }    // R18: corpse piles pushed out of the path         // R18: street props knocked down
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
     if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
     // [VEHICLES HOOK] r18 street props: props_down | prop_down X Z (a knocked prop within 2 m) | walkable X Z (soldier NavGrid)
