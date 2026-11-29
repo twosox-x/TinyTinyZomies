@@ -16,7 +16,7 @@ at 105 spawn 80 140 140 8
 at 115 spawn 80 140 140 8
 at 55   log
 at 55   expect eco_in_zone 110 117 == 0
-at 55   expect eco_upkeep == 45
+at 55   expect eco_upkeep == 0                 # upkeep off by default (§2)
 at 55   expect eco_total == eco_base + eco_territory + eco_kills - eco_upkeep
 at 85   log
 at 115  log

@@ -33,7 +33,7 @@ at 45   expect prog_hot_x < 40
 at 45   expect eco_kills > 0               # kills pay (kill reward x kills of the last minute)
 at 45   expect eco_kills_min > 0
 at 45   expect eco_total > eco_base - eco_upkeep   # GAME_DESIGN 2a: kills pay on top of base income minus squad upkeep
-at 45   expect eco_upkeep == 30                # one rifle squad deployed (squads.rifle.upkeepPerMin, UNAPPROVED)
+at 45   expect eco_upkeep == 0                 # upkeep off by default (GAME_DESIGN §2 approved: no upkeep; squads.*.upkeepPerMin = 0)
 at 45   expect eco_total == eco_base + eco_territory + eco_kills - eco_upkeep   # the HUD tooltip adds up
 at 45   expect eco_bounty < 1                  # diminishing returns: the kills of the last minute lower the next bounty
 at 45   expect eco_in_zone -11 117 == 0        # no territory / garrison / container: kills pay the remote rate
