@@ -335,7 +335,7 @@ void EngineerAI::tick(GameContext& ctx) {
         j.box = ctx.walls->pieceBox(i);
         j.progress = p.toGate ? 0.f : p.build;
         const float len = 2.f * j.box.hx;
-        j.time = p.gate || p.toGate ? std::max(0.5f, E.gateTime) : std::max(0.5f, E.pieceTime * std::clamp(len / 4.f, 0.3f, 1.2f));
+        j.time = p.gate || p.toGate ? std::max(0.5f, p.wide ? E.wideGateTime : E.gateTime) : std::max(0.5f, E.pieceTime * std::clamp(len / 4.f, 0.3f, 1.2f));   // [GATE HOOK] wide
         for (const CarOrder& c : cars_)
             for (int s = -2; s <= 2 && !j.blocked; ++s) { float x, z; j.box.at(j.box.hx * 0.45f * (float)s, 0.f, x, z); j.blocked = c.box.contains(x, z, -0.5f); }
         jobs_.push_back(j);
@@ -369,7 +369,7 @@ void EngineerAI::tick(GameContext& ctx) {
             Job j;
             j.kind = JobKind::Repair; j.index = i; j.box = W.pieceBox(i); j.progress = frac;
             const float len = 2.f * j.box.hx;
-            j.time = p.gate ? std::max(0.5f, E.gateTime) : std::max(0.5f, E.pieceTime * std::clamp(len / 4.f, 0.3f, 1.2f));
+            j.time = p.gate ? std::max(0.5f, p.wide ? E.wideGateTime : E.gateTime) : std::max(0.5f, E.pieceTime * std::clamp(len / 4.f, 0.3f, 1.2f));
             j.autonomous = true;
             j.urgency = (1.f - frac) + std::min(p.pressure, 10.f) * 0.2f + (p.damageRate > 0.f ? 1.f : 0.f);
             jobs_.push_back(j);
@@ -439,7 +439,7 @@ void EngineerAI::tick(GameContext& ctx) {
                 for (size_t b = 0; b < W.breaches().size(); ++b) {
                     const Walls::Breach& br = W.breaches()[b];
                     if (std::hypot((br.ax + br.bx) * 0.5f - zs[zi].c.x, (br.az + br.bz) * 0.5f - zs[zi].c.z) > autoLeash) continue;
-                    const int price = W.piecePrice(br.type, br.gate, std::hypot(br.bx - br.ax, br.bz - br.az));
+                    const int price = W.piecePrice(br.type, br.gate, std::hypot(br.bx - br.ax, br.bz - br.az), br.wide);   // [GATE HOOK] wide
                     if (ctx.economy && !ctx.economy->spend(price, "re-seal breach", ctx.time)) continue;
                     if (W.reseal(b) >= 0) { ++reseals_; status_[si] = "auto: re-sealing breach"; }
                     break;

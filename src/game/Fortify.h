@@ -80,6 +80,7 @@ public:
     bool gpuReady() const { return gpuOk_; }
     uint64_t gpuPasses() const { return gpu_.passes(); }
     int piecePressure(uint32_t piece) const { return piece + 1 < pressure_.size() ? (int)pressure_[piece + 1] : 0; }
+    uint32_t gateVehiclePasses() const { return gateVehiclePasses_; }   // [GATE HOOK] R19 #11: vehicles driven through a vehicle gate
 
 private:
     void syncObstacles(AppState& app, GameContext& ctx);
@@ -99,6 +100,9 @@ private:
     bool reserveDirty_ = true;
     uint64_t navSerial_ = 0, navPatches_ = 0, navRows_ = 0;
     bool masksDirty_ = true;
+    std::vector<std::pair<uint64_t, int8_t>> gateSide_;   // [GATE HOOK] (piece << 32 | vehicle id) -> side of the gate line
+    uint32_t gateVehiclePasses_ = 0;
+    int gateRowsZ0_ = INT32_MAX, gateRowsZ1_ = 0;          // [GATE HOOK] window rows whose gate cells changed (patchNav)
     uint64_t idsSerial_ = 0, idsTerritory_ = 0;
     float idsX0_ = 0, idsZ0_ = 0, idsX1_ = 0, idsZ1_ = 0;   // window the id grid covers (regions outside keep their state)
     std::vector<uint32_t> pressure_;              // latest wall counts (index piece + 1)

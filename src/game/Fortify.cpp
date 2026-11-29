@@ -11,6 +11,7 @@
 #include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/Soldiers.h"
+#include "game/Vehicles.h"   // [VEHICLES HOOK] R19 #11 vehicle gates
 #include "lab/MilitaryRenderer.h"
 
 #include <SDL3/SDL.h>
@@ -121,17 +122,17 @@ bool Fortifications::containerAllowed(const GameContext& ctx, V3 pos, const char
 bool Fortifications::build(AppState& app, GameContext& ctx, const Command& c, Economy& eco, std::string& msg) {
     std::vector<V3> pts = c.path;
     const WallEnv env = makeWallEnv(app, ctx);
-    const WallPlan plan = c.type == CommandType::BuildGate ? walls_.planGate(c.pos, c.facing, (WallType)std::min<uint8_t>(c.wallType, 1), env)
+    const WallPlan plan = c.type == CommandType::BuildGate ? walls_.planGate(c.pos, c.facing, (WallType)std::min<uint8_t>(c.wallType, 1), env, c.wide)
                                                            : walls_.plan(pts, (WallType)std::min<uint8_t>(c.wallType, 1), c.gate, env);
     if (!plan.valid) { msg = plan.reason; return false; }
     const bool gate = plan.gate;
-    const char* what = gate ? "gate" : c.wallType ? "reinforced wall" : "wall";
+    const char* what = plan.wide ? "vehicle gate" : gate ? "gate" : c.wallType ? "reinforced wall" : "wall";
     if (!eco.spend(plan.price, what, ctx.time)) { msg = "Not enough funding"; return false; }
     const bool instant = !ctx.engineers || ctx.engineers->instantBuild;
     const std::vector<uint32_t> added = walls_.commit(plan, instant);
     syncObstacles(app, ctx);
     char t[128];
-    std::snprintf(t, sizeof(t), "%s %s: %.0f m, %zu piece%s ($%d)", gate ? "Gate" : c.wallType ? "Reinforced wall" : "Wall",
+    std::snprintf(t, sizeof(t), "%s %s: %.0f m, %zu piece%s ($%d)", plan.wide ? "Vehicle gate" : gate ? "Gate" : c.wallType ? "Reinforced wall" : "Wall",
                   instant ? "built" : "ordered (engineers build it)", plan.length, added.size(), added.size() == 1 ? "" : "s", plan.price);
     msg = t;
     return true;
@@ -147,7 +148,7 @@ bool Fortifications::undo(GameContext& ctx, Economy& eco, std::string& msg) {
     for (uint32_t i = 0; i < walls_.pieces().size(); ++i) {
         const WallPiece p = walls_.pieces()[i];
         if (!p.alive || p.batch != batch) continue;
-        if (p.toGate) { if (walls_.cancel(i)) { refund += walls_.piecePrice(p.type, true); ++n; } }
+        if (p.toGate) { if (walls_.cancel(i)) { refund += walls_.gatePrice(p.type, p.wide); ++n; } }   // [GATE HOOK] wide
         else if (!p.solid() && walls_.cancel(i)) { refund += p.price; ++n; }
     }
     if (refund > 0) eco.refund(refund, "construction undone", ctx.time);
@@ -206,6 +207,8 @@ void Fortifications::rebuildMasks(const AppState& app) {
     const Sandbox& sb = app.sandbox;
     const int gw = sb.gridW, gh = sb.gridH;
     const float ox = sb.originX, oz = sb.originZ, cs = sb.cellSize;
+    std::vector<uint8_t> oldGate;
+    oldGate.swap(gateMask_);
     gateMask_.assign((size_t)gw * gh, 0);
     const auto& P = walls_.pieces();
     for (uint32_t i = 0; i < P.size(); ++i)
@@ -214,6 +217,13 @@ void Fortifications::rebuildMasks(const AppState& app) {
         if (P[i].solid() && !P[i].gate) forEachObbCell(walls_.pieceBox(i), ox, oz, cs, gw, gh, [&](int x, int z) { gateMask_[(size_t)z * gw + x] = 0; });
     for (uint32_t n = 0; n < walls_.nodes().size(); ++n)
         if (walls_.nodes()[n].alive && walls_.nodes()[n].solidDeg) forEachObbCell(walls_.postBox(n), ox, oz, cs, gw, gh, [&](int x, int z) { gateMask_[(size_t)z * gw + x] = 0; });
+    // [GATE HOOK] R19 #11: rows whose gate cells changed are re-patched into the NavGrid by patchNav (a gate fitted into a
+    // standing wall, or committed after this tick's city upload, changes no obstacle rows: its cells stayed blocked for
+    // soldiers and the vehicle planner)
+    if (oldGate.size() == gateMask_.size())
+        for (int z = 0; z < gh; ++z)
+            for (int x = 0; x < gw; ++x)
+                if (oldGate[(size_t)z * gw + x] != gateMask_[(size_t)z * gw + x]) { gateRowsZ0_ = std::min(gateRowsZ0_, z); gateRowsZ1_ = std::max(gateRowsZ1_, z + 1); break; }
     if (!gpuOk_) return;
     // GPU id grid: region slot + 1 (bits 0..11) | wall piece + 1 within one cell of its footprint (bits 12..31)
     std::vector<uint32_t> ids((size_t)gw * gh, 0u);
@@ -314,6 +324,17 @@ const std::vector<float>& Fortifications::navHeights(const AppState& app) {
 void Fortifications::patchNav(AppState& app, NavGrid& nav) {
     const CityVehicles& V = app.vehicles;
     if (reserveDirty_ && nav.ready() && navMask_.size() == nav.mask().size()) { reserveBlueprints(app); nav.setMask(navMask_); }
+    if (gateRowsZ1_ > gateRowsZ0_ && nav.ready() && navH_.size() == V.simHeights().size()) {   // [GATE HOOK] gate cells changed
+        const int z0 = std::max(0, gateRowsZ0_), z1 = std::min(app.sandbox.gridH, gateRowsZ1_);
+        gateRowsZ0_ = INT32_MAX; gateRowsZ1_ = 0;
+        if (z1 > z0) {
+            navRows(app, z0, z1);
+            nav.setMask(navMask_);
+            nav.updateRows(navH_, z0, z1 - z0);
+            nav.updateShotRows(V.simHeights(), z0, z1 - z0);
+            ++navPatches_;
+        }
+    }
     if (V.updateSerial() == navSerial_) return;
     navSerial_ = V.updateSerial();
     const auto& runs = V.uploadedRuns();
@@ -341,7 +362,39 @@ void Fortifications::tick(AppState& app, GameContext& ctx) {
         for (uint32_t i = 0; i < (uint32_t)S->capacity(); ++i)
             if (S->used[i] && S->alive(i) && (S->pos[i].x - x) * (S->pos[i].x - x) + (S->pos[i].z - z) * (S->pos[i].z - z) < r * r) return true;
         return false;
+    }, [VH = ctx.vehicles](float x, float z, float r) {   // [VEHICLES HOOK] R19 #11: vehicle gates open for a crewed vehicle
+        if (!VH) return false;
+        for (const GameVehicle& v : VH->all()) {
+            if (v.phase != VehiclePhase::Ready || v.crew.empty()) continue;
+            const float dx = x - v.pos.x, dz = z - v.pos.z, d = std::hypot(dx, dz);
+            if (d < 0.75f * r) return true;   // in the passage (or just through it): stays open
+            // approaching: the gate lies ahead (or behind when reversing) within r + the ~1.2 s the leaves take at its
+            // speed, and within a corridor of about the gate's half width + 1.5 m of its heading
+            const float sp = v.sim.speed, reach = r + std::fabs(sp) * 1.2f;
+            const float along = (dx * std::sin(v.yaw) + dz * std::cos(v.yaw)) * (sp < 0.f ? -1.f : 1.f);
+            const float lateral = std::fabs(dx * std::cos(v.yaw) - dz * std::sin(v.yaw));
+            if (std::fabs(sp) > 0.3f && along > 0.f && along < reach && lateral < 0.5f * r + 1.5f) return true;
+        }
+        return false;
     });
+    // [GATE HOOK] R19 #11: crewed vehicles crossing a vehicle gate's line within its span (tests / stats)
+    if (ctx.vehicles)
+        for (uint32_t i = 0; i < walls_.pieces().size(); ++i) {
+            const WallPiece& p = walls_.pieces()[i];
+            if (!p.solid() || !p.gate || !p.wide) continue;
+            const Obb b = walls_.pieceBox(i);
+            const float ux = std::cos(b.yaw), uz = -std::sin(b.yaw);   // along the gate
+            for (const GameVehicle& v : ctx.vehicles->all()) {
+                if (v.phase != VehiclePhase::Ready) continue;
+                const float rx = v.pos.x - b.cx, rz = v.pos.z - b.cz, u = rx * ux + rz * uz, n = rx * uz - rz * ux;
+                const uint64_t key = ((uint64_t)i << 32) | (uint32_t)v.id;
+                auto it = std::find_if(gateSide_.begin(), gateSide_.end(), [&](const auto& e) { return e.first == key; });
+                if (std::fabs(u) > b.hx + 1.f || std::fabs(n) > 8.f) { if (it != gateSide_.end()) gateSide_.erase(it); continue; }
+                const int8_t side = n >= 0.f ? 1 : -1;
+                if (it == gateSide_.end()) gateSide_.push_back({key, side});
+                else if (it->second != side) { it->second = side; ++gateVehiclePasses_; }
+            }
+        }
     // pressure damage from the latest GPU counts (made against the current id grid)
     for (uint32_t i = 0; i < walls_.pieces().size() && i + 1 < pressure_.size(); ++i)
         if (walls_.pieces()[i].solid()) {
