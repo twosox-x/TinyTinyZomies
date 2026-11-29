@@ -1,10 +1,14 @@
 // R20 Lab content module 3 (preview only, PENDING OWNER REVIEW): Abilities tab -> Bombardment / Flame bombardment.
-// A city block mock (street canyon), the target-marking UI, the bomber's run along the street, HE and incendiary FX.
+// A city block mock, the target-marking UI, the bomber's run over the block, HE and incendiary FX. The FX are JS ports
+// of the engine's own: the blast / burning-wreck density fields of shaders/include/fx_volume.glsl + fx_volume_frag.glsl
+// and the flamer's ground-fire pools (poolDensity), sampled at the centres of a world-aligned 0.25 m voxel grid.
 // Everything in the run is a pure function of the run time T (scrub-safe: window.__bomb.setT(t)).
 {
 registerVehicleModel("bomber", buildBomber()); registerVehicleModel("bomb_he", buildBomb("he")); registerVehicleModel("bomb_incendiary", buildBomb("incendiary"));
-const BM = { V: 30, Z0: -130, K: 0.8, G: 9.8, N: 12, STRIP: [-16, 16], STRIP_W: 9, CEIL: 28, CLEAR: 3.5, HALF: BOMBER.SPAN / 2 + 1, CANYON: 18,
-             COST: { he: 600, fire: 750 }, COOL: { he: 120, fire: 150 }, RUN_END: 9 };
+if (!ALL.bmb_humvee) registerVehicleModel("bmb_humvee", ALL.gun_humvee_0 ? Object.assign({}, ALL.gun_humvee_0) : buildHumvee({ damage: 0 }));
+const BM = { V: 32, Z0: -150, K: 0.8, G: 9.8, N: 10, STRIP: [-18, 18], STRIP_W: 9, CEIL: 30, CLEAR: 3.5, HALF: BOMBER.SPAN / 2 + 1, CANYON: 19,
+             BELLY: -BOMBER.BELLY, COST: { he: 600, fire: 750 }, COOL: { he: 120, fire: 150 }, RUN_END: 10, S_HE: 1.6, S_INC: 0.8, POOL_R: 3.4,
+             APRON: [0, -108] };
 // city block: [x0, x1, z0, z1, height, facade]; the avenue runs N-S (along Z), kerb-to-kerb 12 m, facade-to-facade 19 m
 const BLD = [
   [-21, -9.5, -48, -30, 10.5, "#8c7f6e"], [-19, -9.5, -28, -12, 16.5, "#6f7378"], [-20, -9.5, -10, 8, 7.5, "#9a8b78"], [-22, -9.5, 10, 26, 13.5, "#7a6a5c"], [-18, -9.5, 28, 46, 9, "#858a80"],
@@ -14,63 +18,230 @@ const BLD = [
 const hh = (i, j) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s); };
 const sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const CC = hex => new THREE.Color(hex).convertSRGBToLinear();
-const COL = Object.fromEntries(Object.entries({ white: "#fff6d8", yel: "#ffd25a", amb: "#ffa53a", ora: "#ff7a22", red: "#c8451c", dred: "#7a2a14",
-  smk0: "#2b2826", smk1: "#45413c", smk2: "#67625b", asph: "#2f2f2d", conc: "#8d8a80", scorch: "#1d1b19", scorch2: "#2a2622", ash: "#6a655c", ash2: "#8a857b",
-  ember: "#ffb347", ember2: "#ff6a1a", gib: "#5d2a22", gib2: "#7d8a45" }).map(([k, v]) => [k, CC(v)]));
 const softp = (u, w) => w * Math.log(1 + Math.exp(u / w));
 
-function runCheck(heading) {   // straight run, constant altitude over the whole level segment; refuse if above the ceiling
+function runCheck(heading) {   // straight run over the block at one altitude: roofline in the corridor + clearance; refuse above the ceiling
   let maxH = 0, lim = -1;
   BLD.forEach((b, i) => {
     const hit = heading === "ns" ? (b[0] < BM.HALF && b[1] > -BM.HALF && b[3] > -70 && b[2] < 60) : (b[2] < BM.HALF && b[3] > -BM.HALF && b[1] > -70 && b[0] < 60);
     if (hit && b[4] > maxH) { maxH = b[4]; lim = i; }
   });
-  const alt = maxH + BM.CLEAR + 0.5;
+  const alt = maxH + BM.CLEAR + BM.BELLY;   // altitude of the wing centre; the belly clears the roofline by CLEAR
   return { maxH, lim, alt, ok: alt <= BM.CEIL };
 }
-const S = { T: -2.5, running: false, plan: null, he: [], inc: [] };
+const S = { T: -2.5, running: false, plan: null };
 const yOf = z => S.plan.alt + 0.25 * softp(-60 - z, 6) + 0.35 * softp(z - 45, 6);
 function planRun() {   // release points from the drop ballistics (gravity + horizontal drag) so the stick lands on the strip
-  const A = runCheck("ns").alt, P = { alt: A, bombs: [] };
+  const A = runCheck("ns").alt, P = { alt: A, bombs: [] }, dy = BOMBER.BAY_DROP[0][1];
   S.plan = P;
   for (let i = 0; i < BM.N; i++) {
-    const side = i % 2 ? 1 : -1, lz = BM.STRIP[0] + (BM.STRIP[1] - BM.STRIP[0]) * i / (BM.N - 1), lx = side * 2.2 + (hh(i, 3) - 0.5) * 0.8, bx = side * 1.25;
+    const side = i % 2 ? 1 : -1, lz = BM.STRIP[0] + (BM.STRIP[1] - BM.STRIP[0]) * i / (BM.N - 1), lx = side * 2.4 + (hh(i, 3) - 0.5) * 0.8, bx = side * BOMBER.BAY_DROP[0][0];
     let zr = lz - 30, tf = 2, y0 = A;
-    for (let it = 0; it < 4; it++) { y0 = yOf(zr) - 0.7; tf = Math.sqrt(2 * y0 / BM.G); zr = lz - BM.V * (1 - Math.exp(-BM.K * tf)) / BM.K; }
+    for (let it = 0; it < 4; it++) { y0 = yOf(zr) + dy; tf = Math.sqrt(2 * y0 / BM.G); zr = lz - BM.V * (1 - Math.exp(-BM.K * tf)) / BM.K; }
     const tr = (zr - BM.Z0) / BM.V;
     P.bombs.push({ i, bx, y0, zr, tr, tf, tl: tr + tf, lx, lz, vx: (lx - bx) / tf });
   }
-  P.tOpen = P.bombs[0].tr - 1.1; P.tClose = P.bombs[BM.N - 1].tr + 0.7;
+  P.tOpen = P.bombs[0].tr - 1.2; P.tClose = P.bombs[BM.N - 1].tr + 0.8;
 }
-
-// ---- flame sheet cells (0.75 m) and fates
-const CELL = 0.75;
-let cells = [];
-function planFire() {
-  cells = [];
-  for (let x = -BM.STRIP_W / 2 - 0.75; x <= BM.STRIP_W / 2 + 0.76; x += CELL) for (let z = BM.STRIP[0] - 4; z <= BM.STRIP[1] + 4; z += CELL) {
-    let tig = Infinity, str = 0;
-    for (const b of S.plan.bombs) { const d = Math.hypot(x - b.lx, z - b.lz); if (d < 4.6) { tig = Math.min(tig, b.tl + d / 7); str = Math.max(str, 1 - d / 4.6); } }
-    if (tig < Infinity && hh(x * 3.1, z * 1.7) > 0.12) cells.push({ x, z, tig, str: 0.35 + 0.65 * str, life: 9 + 3 * hh(x, z), sd: hh(z, x) * 6.28 });
-  }
-}
-function cellAt(x, z) { let best = null, bd = 1e9; for (const c of cells) { const d = Math.abs(c.x - x) + Math.abs(c.z - z); if (d < bd) { bd = d; best = c; } } return bd < 1.2 ? best : null; }
+// ---- incendiary pools: one per bomb, spreading to POOL_R in ~1.5 s; a point catches fire when its pool reaches it
+const poolR = a => BM.POOL_R * (1 - Math.exp(-Math.max(0, a) / 0.5)) * (1 - sm((a - 12) / 3));
+const poolK = a => 1 - sm((a - 7) / 6);
+function fireTig(x, z) { let t = Infinity; for (const b of S.plan.bombs) { const d = Math.hypot(x - b.lx, z - b.lz); if (d < BM.POOL_R * 0.95) t = Math.min(t, b.tl - 0.5 * Math.log(1 - d / BM.POOL_R)); } return t; }
 
 // ---- scene objects
-let plane, PG, bombs = { he: [], inc: [] }, glow, solid, lightsHE = [], lightsFire = [], zs = [], cars = [], mark, corridor, limiterBox, winMesh, winCols, tags = {}, ui = null;
+let plane, PG, pilots = [], bombs = { he: [], inc: [] }, lightsHE = [], lightsFire = [], cockpitLamp, zs = [], cars = [], mark, corridor, limiterBox, winMesh, winCols, ui = null, parked = null;
 const charMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color("#3a332c"), roughness: 1, flatShading: true });
 const carBurnt = matC("#2a2622", 0.95);
 function hideMarkers(r) { r.userData.markers.forEach(m => m.visible = false); }
 function meshesOf(r) { const out = []; r.traverse(o => { if (o.isMesh) out.push({ o, mat: o.material }); }); return out; }
-function mkPool(mat, cap) { const m = new THREE.InstancedMesh(cubeGeo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.frustumCulled = false; m.count = 0; own(m); return { m, n: 0, cap }; }
-function put(P, x, y, z, sx, sy, sz, c) {
-  if (P.n >= P.cap) return; const a = P.m.instanceMatrix.array, o = P.n * 16;
-  a[o] = sx; a[o + 1] = 0; a[o + 2] = 0; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = sz; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
-  const k = P.n * 3, cc = P.m.instanceColor.array; cc[k] = c.r; cc[k + 1] = c.g; cc[k + 2] = c.b; P.n++;
-}
-function flush(P) { P.m.count = P.n; P.m.instanceMatrix.needsUpdate = true; P.m.instanceColor.needsUpdate = true; P.n = 0; }
-const rampFire = f => f < 0.25 ? COL.yel : f < 0.5 ? COL.amb : f < 0.78 ? COL.ora : COL.red;
 
+// ================= engine FX port: shaders/include/fx_volume.glsl + fx_volume_frag.glsl =================
+const FXV = 0.25, FX_WIND = [0.55, 0, 0.25], FX_AMP = 0.7;
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+const fxLife = s => 5.5 + 2.0 * s;                                   // car ~7.5 s, tanker ~10 s
+const blastThreshold = (s, t) => { const L = fxLife(s); return 0.05 + 1.8 * Math.pow(sstep(0.12 * L, 0.85 * L, t), 1.1); };
+function fxHash(x, y, z) {
+  let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) >>> 0;
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d) >>> 0; h ^= h >>> 15; h = Math.imul(h, 0x846ca68b) >>> 0; h ^= h >>> 16; return h >>> 0;
+}
+const fxH01 = (x, y, z) => (fxHash(x, y, z) & 0xFFFFFF) / 16777216;
+function vnoise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k;
+  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w);
+  const a = mix(fxH01(i, j, k), fxH01(i + 1, j, k), u), b = mix(fxH01(i, j + 1, k), fxH01(i + 1, j + 1, k), u);
+  const c = mix(fxH01(i, j, k + 1), fxH01(i + 1, j, k + 1), u), d = mix(fxH01(i, j + 1, k + 1), fxH01(i + 1, j + 1, k + 1), u);
+  return mix(mix(a, b, v), mix(c, d, v), w);
+}
+const fbm = (x, y, z) => (0.65 * vnoise(x, y, z) + 0.35 * vnoise(x * 2.13 + 17.1, y * 2.13 + 17.1, z * 2.13 + 17.1)) * 2 - 1;
+function firePalette(k) {   // 0 white-hot .. 1 deep red (linear, emissive)
+  const m3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  let c = m3([9.0, 8.0, 5.5], [6.0, 2.6, 0.45], sstep(0, 0.3, k)); c = m3(c, [2.2, 0.38, 0.05], sstep(0.3, 0.65, k)); return m3(c, [0.5, 0.06, 0.01], sstep(0.65, 1.0, k));
+}
+const sh = v => Math.pow(v / 255, 2.2);
+const RAMP = [[255, 251, 230], [255, 240, 154], [255, 210, 74], [255, 168, 42], [255, 132, 24], [240, 86, 26]].map(c => c.map(sh));
+function flameRamp(kk) {   // v4 ramp: white -> pale yellow -> yellow -> yellow-orange -> orange -> red-orange
+  const st = [0, 0.18, 0.36, 0.55, 0.72, 0.9];
+  for (let i = 1; i < st.length; i++) if (kk < st[i] || i === st.length - 1) { const t = Math.max(0, Math.min(1, (kk - st[i - 1]) / (st[i] - st[i - 1]))); return [0, 1, 2].map(c => mix(RAMP[i - 1][c], RAMP[i][c], t)); }
+}
+// HDR -> display (the engine tone-maps its HDR target; ACES fit, exposure 0.55)
+const aces = v => { v *= 0.55; return Math.min(1, (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14)); };
+function blastShape(cx, cy, cz, s, t) {
+  const sb = Math.pow(s, 0.8), ss = Math.sqrt(s), R = 1.9 * sb, grow = 1 - Math.exp(-t / 0.08);
+  const b = { r: R * grow * (1 + 0.22 * t), hc: 0.55 * R + 2.6 * ss * t / (1 + 0.12 * t) };
+  b.drift = FX_WIND.map(w => w * t * 0.6);
+  b.ball = [cx + b.drift[0], cy + b.hc, cz + b.drift[2]];
+  b.flt = s > 1.4 ? sstep(0.4, 2.0, t) : 0.25 * sstep(0.6, 2.5, t);
+  b.stemR = R * (s > 1.4 ? 0.38 : 0.22) * sstep(0.25, 1.2, t);
+  b.ringR = 0.8 + 3.8 * sb * (1 - Math.exp(-t / 0.3)); b.ringT = (0.35 + 0.15 * t) * ss; b.ringK = 1 - sstep(0.6, 2.4, t);
+  return b;
+}
+const MAT = { T: 0, y: 0, z: 0 };
+function blastDensity(qx, qy, qz, c, s, t, seed, b, thr) {
+  MAT.T = 0; MAT.y = 0; MAT.z = 0;
+  const ss = Math.sqrt(s);
+  if (qy < c[1] - 0.55) return -1;
+  let dx = (qx - b.ball[0]) / (1 + 0.55 * b.flt), dy = (qy - b.ball[1]) / (1 - 0.45 * b.flt), dz = (qz - b.ball[2]) / (1 + 0.55 * b.flt);
+  let fb = 1 - Math.hypot(dx, dy, dz) / Math.max(b.r, 1e-3);
+  if (b.flt > 0 && dy < 0) fb -= 0.35 * b.flt * sstep(0, 0.6, -dy / b.r) * (1 - Math.hypot(dx, dz) / b.r);   // rolled-up underside
+  const h = Math.max(0, Math.min(1, (qy - c[1]) / Math.max(b.ball[1] - c[1], 1e-3)));
+  const ax = mix(c[0], b.ball[0], h), az = mix(c[2], b.ball[2], h);
+  const fs = b.stemR > 0.01 && qy < b.ball[1] ? 0.85 * (1 - Math.hypot(qx - ax, qz - az) / (b.stemR * (0.7 + 0.5 * h))) : -1;
+  const rr = Math.hypot(qx - c[0], qz - c[2]) - b.ringR;
+  const fr = b.ringK > 0 ? (1 - Math.hypot(rr, (qy - c[1] + 0.25) * 1.6) / b.ringT) * b.ringK : -1;
+  let base = Math.max(fb, fs); const dust = fr > base; base = Math.max(base, fr);
+  if (base + FX_AMP < thr) return -1;
+  const f = 0.5 / ss, n = fbm(qx * f + seed, qy * f + seed * 0.37 - t * 1.1, qz * f + seed * 1.7);
+  const dens = base + FX_AMP * n - thr;
+  if (dens <= 0) return dens;
+  let T = Math.max(0, Math.min(1, 1 - t / (1.1 * ss)));
+  T *= Math.max(0, Math.min(1, fb * 2.2 + 0.35 + 0.5 * n));
+  if (t < 0.09) T = Math.max(T, fb >= -0.2 ? 1 : 0);   // the 50-100 ms flash: the whole ball white-hot
+  MAT.T = dust ? 0 : T; MAT.y = dust ? 1 : 0; MAT.z = 1 - sstep(0.6, 3.5 * ss, t);
+  return dens;
+}
+const WRECK_H = 13.0;
+function wreckDensity(qx, qy, qz, c, len, t, k, seed, flames) {
+  MAT.T = 0; MAT.y = 0; MAT.z = 0;
+  const y = qy - (c[1] - 0.5); if (y < 0) return -1;
+  if (flames) {   // flames: tongues over the wreck, flickering upward (fast noise scroll)
+    const rf = 0.32 * len + 0.3, ff = 1 - Math.hypot(qx - c[0], qz - c[2]) / rf - y / (0.6 + 1.8 * k);
+    if (ff > -0.6) {
+      const n = fbm(qx * 1.3 + seed, qy * 1.3 + seed - t * 4.0, qz * 1.3 + seed * 0.5), df = ff + 0.6 * n - 0.1;
+      if (df > 0) { MAT.T = Math.max(0, Math.min(1, 0.35 + 0.8 * ff + 0.3 * n)); MAT.z = 1; return df; }
+    }
+  }
+  // smoke column: bends with the wind, widens, rises in puffs, erodes with height
+  if (y < 0.9) return -1;
+  const ax = c[0] + FX_WIND[0] * y * 0.45, az = c[2] + FX_WIND[2] * y * 0.45, rc = (0.7 + 0.16 * y) * (0.6 + 0.4 * k);
+  const fsm = 1 - Math.hypot(qx - ax, qz - az) / rc, thr = 0.15 + 1.2 * Math.pow(y / WRECK_H, 0.8) + 0.6 * (1 - k);
+  if (fsm + 0.7 < thr) return -1;
+  const n2 = fbm(qx * 0.6 + seed * 3, qy * 0.6 + seed - t * 2.4, qz * 0.6 + seed * 2);
+  MAT.z = 1 - sstep(2.0, 10.0, y);
+  return fsm + 0.7 * n2 - thr;
+}
+// ground-fire pool (kind 3, v5: the flamer's puddles): separate licking tongues per ~0.45 m patch, wobbling edge,
+// burning bed; strength k lowers the tongues, the bed turns to embers; thin smoke wisps above
+function poolDensity(qx, qy, qz, c, R, t, k, seed) {
+  MAT.T = 0; MAT.y = 0; MAT.z = 0;
+  const y = qy - (c[1] - 0.03); if (y < 0) return -1;
+  const rx = qx - c[0], rz = qz - c[2];
+  const edge = 0.86 + 0.28 * vnoise(rx * 1.4 + seed, rz * 1.4 + seed, t * 0.35);
+  const dd = Math.hypot(rx, rz) / (R * edge);
+  if (dd > 1 || y > 2.3) return -1;
+  const gx = Math.floor(qx * 2.2 + seed * 0.37), gz = Math.floor(qz * 2.2 + seed * 0.37), tid = fxH01(gx, gz, Math.floor(seed));
+  const flick = 0.62 + 0.38 * Math.sin(t * (8 + 6 * tid) + tid * 40) * Math.sin(t * (3.1 + 2 * tid) + tid * 13);
+  const hMax = (0.3 + 0.8 * k) * (1 - dd * dd) * flick * (0.45 + 0.9 * vnoise(gx * 0.9, gz * 0.9, t * 1.6 + tid * 7)) * Math.max(0.8, Math.min(1.5, R / 0.6));
+  const lick = vnoise(qx * 4.5 + seed, qy * 2.6 - t * 7.5, qz * 4.5 + seed * 0.5);
+  const bed = y < 0.06 + FXV * 0.5 && dd < 0.97 && vnoise(qx * 1.7 + seed, t * 0.9, qz * 1.7) > 0.42 ? 1 : 0;   // (0.25 m grid: the bed is the first voxel row; patchy so the tongues read)
+  const dens = Math.max(bed, (hMax * (0.5 + 0.95 * lick) - y) / Math.max(hMax, 0.05));
+  if (dens > 0) {
+    const hy = Math.max(0, Math.min(1, y / Math.max(hMax * 1.3, 0.05)));
+    const ember = bed > 0.5 && k < 0.5 ? (vnoise(qx * 9, qz * 9, t * 0.8) >= 0.55 + 0.35 * k ? 1 : 0) : 0;
+    MAT.T = Math.min(0.78, (y < FXV ? 0.45 : 0.25) + 0.55 * hy + 0.15 * dd + 0.5 * ember); MAT.y = 2; return dens;
+  }
+  const sx = qx - FX_WIND[0] * Math.min(y, 2) * 0.5, sz = qz - FX_WIND[2] * Math.min(y, 2) * 0.5, sy = y - (0.35 + 0.6 * k);
+  if (sy > 0 && Math.hypot(sx - c[0], sz - c[2]) < R * 0.55) {
+    const n = vnoise(sx * 2.2 + seed, qy * 1.6 - t * 1.3 + seed, sz * 2.2 + seed);
+    if (n > 0.74 - 0.12 * (1 - k) + 0.05 * sy) { MAT.z = Math.max(0, Math.min(1, sy * 0.5)); MAT.y = 3; return 0.5; }
+  }
+  return -1;
+}
+// sample a density field at the 0.25 m voxel centres inside [lo, hi]; keep the surface voxels; shade them like
+// fx_volume_frag.glsl (fire: emissive palette; flamer ramp: emissive, face shaded; smoke / dust / soot: lit albedo)
+let scratch = new Uint8Array(1 << 18), scratchM = new Float32Array(3 << 18);
+function sampleVolume(lo, hi, dens, shade, out) {
+  const i0 = Math.floor(lo[0] / FXV), j0 = Math.max(0, Math.floor(lo[1] / FXV)), k0 = Math.floor(lo[2] / FXV);
+  const nx = Math.floor(hi[0] / FXV) - i0 + 1, ny = Math.floor(hi[1] / FXV) - j0 + 1, nz = Math.floor(hi[2] / FXV) - k0 + 1;
+  if (nx <= 0 || ny <= 0 || nz <= 0) return;
+  const N = nx * ny * nz; if (N > 2.5e6) return;
+  if (scratch.length < N) { scratch = new Uint8Array(N); scratchM = new Float32Array(3 * N); } else scratch.fill(0, 0, N);
+  const at = (a, b, c) => (a * ny + b) * nz + c;
+  for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) for (let c = 0; c < nz; c++) {
+    if (dens(((i0 + a) + 0.5) * FXV, ((j0 + b) + 0.5) * FXV, ((k0 + c) + 0.5) * FXV) > 0) { const id = at(a, b, c); scratch[id] = 1; scratchM[3 * id] = MAT.T; scratchM[3 * id + 1] = MAT.y; scratchM[3 * id + 2] = MAT.z; }
+  }
+  const full = (a, b, c) => b < 0 ? (j0 + b < 0) : (a >= 0 && b < ny && c >= 0 && a < nx && c < nz && scratch[at(a, b, c)] === 1);
+  for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) for (let c = 0; c < nz; c++) {
+    const id = at(a, b, c); if (!scratch[id]) continue;
+    if (full(a + 1, b, c) && full(a - 1, b, c) && full(a, b + 1, c) && full(a, b - 1, c) && full(a, b, c + 1) && full(a, b, c - 1)) continue;   // surface voxels only
+    const I = i0 + a, J = j0 + b, K = k0 + c;
+    shade((I + 0.5) * FXV, (J + 0.5) * FXV, (K + 0.5) * FXV, scratchM[3 * id], scratchM[3 * id + 1], scratchM[3 * id + 2], fxH01(I * 7, J * 7, K * 7), out);
+  }
+}
+function pushV(arr, x, y, z, sx, sy, sz, r, g, b) { arr.push(x, y, z, sx, sy, sz, r, g, b); }
+function shadeFire(x, y, z, T, my, soot, jit, out, o) {   // o: { s, t, red, kind }
+  if (my > 1.5 && my < 2.5) {   // flamer v4 ramp: emissive, face shaded by the geometry, HDR gain 2.6
+    const c = flameRamp(T), g = (1 + 0.35 * (1 - T)) * 2.6 * (0.94 + 0.12 * jit);
+    pushV(out.glow, x, y, z, FXV, FXV, FXV, aces(c[0] * g), aces(c[1] * g), aces(c[2] * g)); return;
+  }
+  if (my < 2.5 && T > 0.06) {
+    const c = firePalette(Math.min(1, Math.max(0, 1 - T + 0.15 * (jit - 0.5) + (o.red || 0)))), g = 0.85 + 0.3 * jit;
+    pushV(out.glow, x, y, z, FXV, FXV, FXV, aces(c[0] * g), aces(c[1] * g), aces(c[2] * g)); return;
+  }
+  let al = my > 2.5 ? [mix(0.24, 0.16, soot), mix(0.22, 0.146, soot), mix(0.20, 0.135, soot)]
+         : my > 0.5 ? [0.12, 0.115, 0.105] : [mix(0.1, 0.022, soot), mix(0.098, 0.02, soot), mix(0.097, 0.019, soot)];
+  const f = (0.82 + 0.36 * jit) * 0.8, warm = [1.06, 1.0, 0.9]; al = al.map((v, i) => v * f * warm[i]);   // engine: alb * 2 into its darker shade(); three's lights are brighter
+  const glow = o.kind === "blast" ? (1 - sstep(0.4, 1.6 * Math.sqrt(o.s), o.t)) * (1 - my) : 0;   // soot still glowing from the fire inside
+  if (glow > 0.25) { const k = glow * 0.3 * (0.5 + jit); pushV(out.glow, x, y, z, FXV, FXV, FXV, aces(al[0] * 0.9 + 1.6 * k), aces(al[1] * 0.9 + 0.35 * k), aces(al[2] * 0.9 + 0.05 * k)); return; }
+  pushV(out.lit, x, y, z, FXV, FXV, FXV, al[0], al[1], al[2]);
+}
+function volBlast(c, s, t, seed, red, out) {
+  const b = blastShape(c[0], c[1], c[2], s, t), thr = blastThreshold(s, t), kb = 1 + FX_AMP - thr, slack = Math.max(FX_AMP - thr, 0);
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], ext = (l, h) => { for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], l[i]); hi[i] = Math.max(hi[i], h[i]); } };
+  if (kb > 0) { const R = [b.r * kb * (1 + 0.55 * b.flt), b.r * kb * (1 - 0.45 * b.flt), b.r * kb * (1 + 0.55 * b.flt)]; ext(b.ball.map((v, i) => v - R[i] - 0.25), b.ball.map((v, i) => v + R[i] + 0.25)); }
+  if (b.stemR > 0.01 && 0.85 + FX_AMP > thr) { const e = Math.max(b.stemR + 0.6, 1.2 * b.stemR * (1 + slack / 0.85) + 0.25); ext([Math.min(c[0], b.ball[0]) - e, c[1] - 0.6, Math.min(c[2], b.ball[2]) - e], [Math.max(c[0], b.ball[0]) + e, b.ball[1] + 0.25, Math.max(c[2], b.ball[2]) + e]); }
+  if (b.ringK > 0 && b.ringK + FX_AMP > thr) { const tube = b.ringT * (1 + slack / b.ringK), E = b.ringR + Math.max(b.ringT * 1.6, tube) + 0.25; ext([c[0] - E, c[1] - 0.6, c[2] - E], [c[0] + E, c[1] - 0.25 + tube / 1.6 + 0.25, c[2] + E]); }
+  if (hi[0] < lo[0]) return;
+  const o = { s, t, red, kind: "blast" };
+  sampleVolume(lo, hi, (x, y, z) => blastDensity(x, y, z, c, s, t, seed, b, thr), (x, y, z, T, my, so, j, ou) => shadeFire(x, y, z, T, my, so, j, ou, o), out);
+}
+function volWreck(c, len, t, k, seed, flames, out) {
+  const rTop = (0.7 + 0.16 * WRECK_H) * 1.7, rf = (0.32 * len + 0.3) * 1.6 + 0.5;
+  const top = [c[0] + FX_WIND[0] * WRECK_H * 0.45, c[1] + WRECK_H, c[2] + FX_WIND[2] * WRECK_H * 0.45];
+  const lo = [Math.min(c[0] - rf, top[0] - rTop), 0, Math.min(c[2] - rf, top[2] - rTop)], hi = [Math.max(c[0] + rf, top[0] + rTop), top[1] + 0.5, Math.max(c[2] + rf, top[2] + rTop)];
+  const o = { kind: "wreck" };
+  sampleVolume(lo, hi, (x, y, z) => wreckDensity(x, y, z, c, len, t, k, seed, flames), (x, y, z, T, my, so, j, ou) => shadeFire(x, y, z, T, my, so, j, ou, o), out);
+}
+function volPool(c, R, t, k, seed, out) {
+  if (R < 0.2) return;
+  const rf = R * 1.3 + 0.3, o = { kind: "pool" };
+  sampleVolume([c[0] - rf, 0, c[2] - rf], [c[0] + rf, 2.4, c[2] + rf], (x, y, z) => poolDensity(x, y, z, c, R, t, k, seed), (x, y, z, T, my, so, j, ou) => shadeFire(x, y, z, T, my, so, j, ou, o), out);
+}
+// ---- volume cache: each volume re-sampled at <= 12 Hz of its own time, a frame budget, stalest first
+const FXQ = 1 / 12, FX_BUDGET_MS = 40, volCache = new Map();
+let fxGlow, fxLit;
+function mkFxMesh(geo, mat, cap) { const m = new THREE.InstancedMesh(geo, mat, cap); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.frustumCulled = false; m.count = 0; own(m); return m; }
+const faceGeo = (() => { const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.normal.array, col = new Float32Array(n.length);   // face shading: top 1.0, sides 0.86 / 0.78, bottom 0.62
+  for (let i = 0; i < n.length; i += 3) { const s = n[i + 1] > 0.5 ? 1.0 : n[i + 1] < -0.5 ? 0.62 : (Math.abs(n[i]) > 0.5 ? 0.86 : 0.78); col[i] = col[i + 1] = col[i + 2] = s; }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); return g; })();
+function writeMesh(m, lists) {
+  const A = m.instanceMatrix.array, Cc = m.instanceColor.array, cap = A.length / 16; let n = 0;
+  for (const L of lists) for (let p = 0; p < L.length && n < cap; p += 9, n++) {
+    const o = n * 16; A.fill(0, o, o + 16); A[o] = L[p + 3]; A[o + 5] = L[p + 4]; A[o + 10] = L[p + 5]; A[o + 12] = L[p]; A[o + 13] = L[p + 1]; A[o + 14] = L[p + 2]; A[o + 15] = 1;
+    Cc[n * 3] = L[p + 6]; Cc[n * 3 + 1] = L[p + 7]; Cc[n * 3 + 2] = L[p + 8];
+  }
+  m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; return n;
+}
 function buildCity() {
   streetSlab(12, 150);
   for (const s of [-1, 1]) boxMesh(s * 27, 0.075, 0, 36, 0.15, 150, matC("#8f8b80"));
@@ -115,15 +286,15 @@ function computeFates() {
   const fire = R20.opt.bombAbility === "fire";
   for (const a of zs) {
     a.gib = Infinity; a.knock = Infinity; a.burn = Infinity;
-    for (const b of S.plan.bombs) {
-      const d = Math.hypot(a.x - b.lx, a.z - b.lz);
-      if (!fire) { if (d < 3.2) a.gib = Math.min(a.gib, b.tl); else if (d < 7) a.knock = Math.min(a.knock, b.tl); }
-    }
-    if (fire) { const c = cellAt(a.x, a.z); if (c) a.burn = c.tig + 0.2; }
+    if (!fire) for (const b of S.plan.bombs) { const d = Math.hypot(a.x - b.lx, a.z - b.lz); if (d < 3.6) a.gib = Math.min(a.gib, b.tl); else if (d < 8) a.knock = Math.min(a.knock, b.tl + 0.05); }
+    if (fire) a.burn = fireTig(a.x, a.z) + 0.2;
   }
-  for (const c of cars) { c.burn = Infinity; for (const b of S.plan.bombs) if (Math.hypot(c.x - b.lx, c.z - b.lz) < (fire ? 4.2 : 5)) c.burn = Math.min(c.burn, b.tl + (fire ? 1.5 : 0.05)); }
+  for (const c of cars) {
+    c.burn = Infinity;
+    for (const b of S.plan.bombs) { const d = Math.hypot(c.x - b.lx, c.z - b.lz); if (!fire && d < 6) c.burn = Math.min(c.burn, b.tl + 0.05); }
+    if (fire) { const t = fireTig(c.x - Math.sign(c.x) * 1.0, c.z); if (t < Infinity) c.burn = t + 1.0; }
+  }
 }
-
 // ---- target-marking UI on the ground + corridor check
 function buildMarker() {
   mark = new THREE.Group(); own(mark);
@@ -153,7 +324,7 @@ function layoutHeading() {
   const h = R20.opt.bombHeading, chk = runCheck(h), C = corridor.userData;
   const ok = chk.ok, col = ok ? 0x8fd46a : 0xff5b47, yc = ok ? chk.alt : BM.CEIL;
   C.fm.color.set(col); C.lm.color.set(col); C.fm.opacity = ok ? 0.07 : 0.14;
-  const len = 130, w = BM.HALF * 2, hgt = 3.2;
+  const len = 130, w = BM.HALF * 2, hgt = 4.2;
   if (h === "ns") { corridor.position.set(0, yc + 0.6, -5); corridor.scale.set(w, hgt, len); } else { corridor.position.set(-5, yc + 0.6, 0); corridor.scale.set(len, hgt, w); }
   mark.rotation.y = h === "ns" ? 0 : -PI / 2;
   const b = BLD[chk.lim];
@@ -247,21 +418,46 @@ function placeLabel(id, p, html, cls) {
   if (cls) el.className = "blab " + cls; setHTML(id, html);
 }
 
+// ---- parked display (close-up): apron, gear legs, scale references (soldier + Humvee)
+function buildParked() {
+  const g = new THREE.Group(); own(g); parked = g;
+  const [ax, az] = BM.APRON;
+  boxMesh(0, -0.5 + 0.015, 0, 70, 1, 44, matC("#8a877e"), g).position.set(ax, -0.485, az);
+  const gearM = matC("#55595e", 0.7), tyre = matC("#1d1f21", 0.9), H = 2.2;
+  for (const [x, z] of BOMBER.GEAR) { boxMesh(ax + x, H / 2 + 0.3, az + z, 0.25, H - 0.6, 0.25, gearM, g); for (const s of (x ? [-0.45, 0.45] : [-0.3, 0.3])) boxMesh(ax + x + s, 0.5, az + z, 0.35, 1.0, 1.0, tyre, g); }
+  const sol = inst("rifleman_a"); hideMarkers(sol); sol.position.set(ax + 3, 0, az + 12.5); sol.rotation.y = PI * 0.9; g.add(sol);
+  const hv = inst("bmb_humvee"); hideMarkers(hv); hv.position.set(ax + 8.5, 0, az + 13); hv.rotation.y = -0.6; g.add(hv);
+  g.userData.refs = { sol, hv };
+}
+function seatPilots() {   // two pilots (soldier model, no rifle) in the seats, hands forward on the controls
+  pilots = BOMBER.SEATS.map(([x, y, z], i) => {
+    const r = inst(i ? "rifleman_b" : "rifleman_a"); hideMarkers(r); const G = r.userData.groups;
+    if (G.weapon) G.weapon.visible = false;
+    G.thighL.rotation.x = G.thighR.rotation.x = -1.5; G.shinL.rotation.x = G.shinR.rotation.x = 1.45;
+    G.upperArmL.rotation.x = G.upperArmR.rotation.x = -0.75; G.forearmL.rotation.x = G.forearmR.rotation.x = -0.7;
+    r.position.set(x, y + 0.1 - PIVOT.thighL[1] * V_M, z); plane.add(r); return r;
+  });
+}
 // ---- per-frame state from T
 function poseAll(T) {
-  const fire = R20.opt.bombAbility === "fire", P = S.plan, flying = S.check.ok && T >= 0 && T <= BM.RUN_END;
-  // plane
-  const z = BM.Z0 + BM.V * Math.max(0, T), y = yOf(z), slope = (yOf(z + 1) - yOf(z - 1)) / 2;
-  plane.visible = flying || R20.opt.bombCam === "close";
-  plane.position.set(0, y, z); plane.rotation.set(-Math.atan(slope), 0, 0);
-  const o = sm((T - P.tOpen) / 0.6) - sm((T - P.tClose) / 0.6);
-  for (const d of ALL.bomber.doors) PG[d.part].rotation.z = d.openAngle * o;
+  const fire = R20.opt.bombAbility === "fire", P = S.plan, close = R20.opt.bombCam === "close", flying = S.check.ok && T >= 0 && T <= BM.RUN_END;
+  parked.visible = close; cockpitLamp.intensity = close ? 1.2 : 0;
+  if (close) {   // parked on the apron, bay doors cycling (5 s), for inspection
+    plane.visible = true; plane.position.set(BM.APRON[0], 2.2 + BM.BELLY, BM.APRON[1]); plane.rotation.set(0, 0, 0);
+    const o = sm(((R20.t % 6) - 1) / 0.8) - sm(((R20.t % 6) - 4) / 0.8);
+    for (const d of ALL.bomber.doors) PG[d.part].rotation.z = d.openAngle * o;
+  } else {
+    const z = BM.Z0 + BM.V * Math.max(0, T), y = yOf(z), slope = (yOf(z + 1) - yOf(z - 1)) / 2;
+    plane.visible = flying; plane.position.set(0, y, z); plane.rotation.set(-Math.atan(slope), 0, 0);
+    const o = sm((T - P.tOpen) / 0.6) - sm((T - P.tClose) / 0.6);
+    for (const d of ALL.bomber.doors) PG[d.part].rotation.z = d.openAngle * o;
+  }
   // bombs
   const list = fire ? bombs.inc : bombs.he, other = fire ? bombs.he : bombs.inc;
   other.forEach(b => b.visible = false);
   P.bombs.forEach((b, i) => {
     const m = list[i], a = T - b.tr;
-    if (!S.check.ok || a < 0 || a >= b.tf) { m.visible = false; return; }
+    if (close || !S.check.ok || a < 0 || a >= b.tf) { m.visible = false; return; }
     const vz = BM.V * Math.exp(-BM.K * a), vy = -BM.G * a;
     m.visible = true; m.position.set(b.bx + b.vx * a, b.y0 - 0.5 * BM.G * a * a, b.zr + BM.V * (1 - Math.exp(-BM.K * a)) / BM.K);
     m.rotation.set(Math.atan2(-vy, vz), 0, 0);
@@ -284,93 +480,87 @@ function poseAll(T) {
     const ch = T >= tChar;
     for (const m of a.ms) m.o.material = ch ? (m.mat === bodyMat ? charMat : m.mat) : m.mat;
   }
-  for (const c of cars) { const b = S.check.ok && T >= c.burn; for (const m of c.ms) m.o.material = b ? carBurnt : m.mat; }
-  // marker fades after the first impact
+  for (const c of cars) { const b = S.check.ok && T >= c.burn + 0.6; for (const m of c.ms) m.o.material = b ? carBurnt : m.mat; }
   const mf = 1 - sm((T - P.bombs[0].tl) / 1.5) * 0.85;
   mark.userData.mats[0].opacity = 0.17 * mf; mark.userData.mats[1].opacity = 0.85 * mf;
 }
-function drawFX(T) {
-  const fire = R20.opt.bombAbility === "fire", night = R20.light === "night", P = S.plan;
-  if (S.check.ok && T >= 0) for (const b of P.bombs) {
+// ---- FX for the frame: cached volumes (blasts, incendiary bursts, pools, burning wrecks) + per-frame specks / decals
+const GORE = ["#4a0d0b", "#5e1410", "#3a0a09", "#6b1a12", "#2c2522"].map(CC), SCORCH = ["#141210", "#1b1815", "#221e1a"].map(CC), SPARK = ["#ffcf6a", "#ff9a3a"].map(CC);
+const ZB = [CC("#8a9b4c"), CC("#556b3a"), CC("#4c5560"), CC("#5e1410")];
+function activeVolumes(T) {
+  const fire = R20.opt.bombAbility === "fire", out = [];
+  if (!S.check.ok || T < 0 || R20.opt.bombCam === "close") return out;
+  for (const b of S.plan.bombs) {
     const a = T - b.tl; if (a < 0) continue;
-    const cx = b.lx, cz = b.lz, i = b.i;
-    // scorch decal (both kinds)
-    for (let j = 0; j < 9; j++) { const r = j ? 0.8 + 1.4 * hh(i, j) : 0, an = j * 0.9 + i; const s = fire ? 1.2 : 1.6 - 0.1 * j; put(solid, cx + Math.cos(an) * r, 0.07, cz + Math.sin(an) * r, s, 0.04, s, j % 3 ? COL.scorch : COL.scorch2); }
-    if (!fire) {
-      if (a < 0.09) put(glow, cx, 2.2, cz, 5.5, 5.5, 5.5, COL.white);
-      if (a < 1.1) for (let j = 0; j < 24; j++) {
-        const th = hh(i, j) * 6.28, ph = 0.1 + hh(j, i) * 1.3, r = 4.2 * (1 - Math.exp(-7 * a)) * (0.45 + 0.55 * hh(i + 9, j));
-        const s = (1.8 + 1.6 * a) * (1 - sm((a - 0.6) / 0.5)) * (0.7 + 0.6 * hh(j, 3));
-        const f = a * 1.25 + hh(i, j + 40) * 0.25;
-        put(glow, cx + Math.cos(th) * Math.cos(ph) * r, 0.8 + Math.sin(ph) * r + 1.6 * a, cz + Math.sin(th) * Math.cos(ph) * r, s, s, s, f < 0.15 ? COL.white : rampFire(f));
+    const c = [b.lx, 0, b.lz], seed = 3.7 + b.i * 1.93;
+    if (!fire) { if (a < fxLife(BM.S_HE)) out.push({ key: "b" + b.i, t: a, fn: o => volBlast(c, BM.S_HE, Math.floor(a / FXQ) * FXQ + 1e-3, seed, 0, o) }); }
+    else {
+      if (a < fxLife(BM.S_INC)) out.push({ key: "i" + b.i, t: a, fn: o => volBlast([c[0], 0, c[2]], BM.S_INC, Math.floor(a / FXQ) * FXQ + 1e-3, seed, 0.22, o) });
+      const R = poolR(a), tq = Math.floor(a / FXQ) * FXQ;
+      if (R > 0.2) out.push({ key: "p" + b.i, t: a, fn: o => volPool(c, poolR(tq), tq + 1e-3, poolK(tq), seed, o) });
+    }
+  }
+  for (const c of cars) { const a = T - c.burn; if (a < 0) continue; const k = (1 - sm((a - 25) / 20)) * sm(a / 1.5), tq = Math.floor(a / FXQ) * FXQ; out.push({ key: "w" + c.x + "," + c.z, t: a, fn: o => volWreck([c.x, 0.5, c.z], 4.75, tq + 1e-3, k, 5.1 + c.z, true, o) }); }
+  return out;
+}
+function drawFX(T) {
+  const fire = R20.opt.bombAbility === "fire", night = R20.light === "night", P = S.plan, close = R20.opt.bombCam === "close";
+  const act = activeVolumes(T), keep = new Set(act.map(v => v.key)), t0 = performance.now();
+  for (const k of [...volCache.keys()]) if (!keep.has(k)) volCache.delete(k);
+  const stale = act.filter(v => { const e = volCache.get(v.key); return !e || e.tq !== Math.floor(v.t / FXQ); }).sort((a, b) => (volCache.has(a.key) ? 1 : 0) - (volCache.has(b.key) ? 1 : 0));
+  for (const v of stale) {
+    if (performance.now() - t0 > FX_BUDGET_MS && volCache.has(v.key)) continue;
+    const o = { glow: [], lit: [] }; v.fn(o); volCache.set(v.key, { tq: Math.floor(v.t / FXQ), o });
+  }
+  const glowL = [], litL = [], spk = { glow: [], lit: [] };
+  for (const v of act) { const e = volCache.get(v.key); if (e) { glowL.push(e.o.glow); litL.push(e.o.lit); } }
+  if (S.check.ok && T >= 0 && !close) for (const b of P.bombs) {
+    const a = T - b.tl; if (a < 0) continue;
+    const i = b.i, cx = b.lx, cz = b.lz;
+    // scorch decal: dark voxel blot on the 0.25 m grid, noisy edge (fire: under the pool, after it has burnt a while)
+    if (!fire || a > 1.2) {
+      const Rs = fire ? BM.POOL_R * 0.95 : 3.0;
+      for (let x = Math.floor((cx - Rs * 1.3) / FXV); x <= Math.floor((cx + Rs * 1.3) / FXV); x++) for (let z = Math.floor((cz - Rs * 1.3) / FXV); z <= Math.floor((cz + Rs * 1.3) / FXV); z++) {
+        const px = (x + 0.5) * FXV, pz = (z + 0.5) * FXV, d = Math.hypot(px - cx, pz - cz) / Rs, e = 0.7 + 0.55 * vnoise(px * 0.9 + i, pz * 0.9, i);
+        if (d > e) continue; const j = fxH01(x, z, i); if (d > e - 0.15 && j < 0.5) continue;
+        pushV(spk.lit, px, 0.075, pz, FXV, 0.03, FXV, SCORCH[Math.floor(j * 3)].r, SCORCH[Math.floor(j * 3)].g, SCORCH[Math.floor(j * 3)].b);
       }
-      if (a > 0.25 && a < 6) for (let j = 0; j < 26; j++) {
-        const s0 = (a - 0.25) / 5.75, th = hh(i, j + 20) * 6.28, r = 1.2 + 2.6 * Math.sqrt(s0);
-        const sz = (0.9 + 1.8 * s0) * (1 - sm((s0 - 0.7) / 0.3)) * (0.7 + 0.5 * hh(j, 21));
-        put(solid, cx + Math.cos(th) * r, 1.6 + 9 * s0 * (0.4 + 0.8 * hh(j, 22)), cz + Math.sin(th) * r + s0 * 1.5, sz, sz, sz, s0 < 0.1 ? COL.dred : j % 3 ? COL.smk1 : COL.smk0);
-      }
-      for (let j = 0; j < 12; j++) {   // debris: ballistic, comes to rest as rubble
-        const th = hh(i, j + 60) * 6.28, up = 7 + 6 * hh(j, 61), out = 3 + 5 * hh(j, 62);
-        let tt = Math.min(a, (up + Math.sqrt(up * up + 2 * BM.G * 0.15)) / BM.G);
-        const y = Math.max(0.15, 0.15 + up * tt - 0.5 * BM.G * tt * tt), s = j % 3 ? 0.3 : 0.45;
-        put(solid, cx + Math.cos(th) * out * tt, y, cz + Math.sin(th) * out * tt, s, s, s, j % 2 ? COL.asph : COL.conc);
-      }
-    } else {
-      if (a < 0.6) for (let j = 0; j < 10; j++) {
-        const th = hh(i, j) * 6.28, r = 2.4 * (1 - Math.exp(-8 * a)), s = (1.0 + a) * (1 - sm((a - 0.35) / 0.25));
-        put(glow, cx + Math.cos(th) * r, 0.5 + hh(j, i) * 1.5 + a * 2, cz + Math.sin(th) * r, s, s, s, a < 0.08 ? COL.white : j % 2 ? COL.amb : COL.ora);
-      }
-      if (a < 0.9) for (let j = 0; j < 10; j++) {   // splashing incendiary blobs
-        const th = hh(i, j + 30) * 6.28, up = 3 + 3 * hh(j, 31), out = 3 + 4 * hh(j, 32), tt = a, y = 0.2 + up * tt - 0.5 * BM.G * tt * tt;
-        if (y > 0.1) put(glow, cx + Math.cos(th) * out * tt, y, cz + Math.sin(th) * out * tt, 0.25, 0.25, 0.25, COL.yel);
+    }
+    if (!fire) {   // gore / debris specks flung outward (they come to rest on the street), sparks for the first second
+      for (let j = 0; j < 160; j++) {
+        const th = fxH01(i, j, 1) * 6.283, sp = 3 + 12 * Math.pow(fxH01(i, j, 2), 1.5), up = 2 + 9 * fxH01(i, j, 3), y0 = 0.6 + 1.2 * fxH01(i, j, 4);
+        const tl = (up + Math.sqrt(up * up + 2 * BM.G * y0)) / BM.G, tt = Math.min(a, tl), drag = (1 - Math.exp(-1.5 * tt)) / 1.5;
+        const x = cx + Math.cos(th) * sp * drag, z = cz + Math.sin(th) * sp * drag, y = tt >= tl ? 0.09 : Math.max(0.09, y0 + up * tt - 0.5 * BM.G * tt * tt);
+        const s = 0.06 + 0.1 * fxH01(i, j, 5), c = GORE[j % 5];
+        pushV(spk.lit, x, y, z, s, tt >= tl ? 0.03 : s, s, c.r, c.g, c.b);
+        if (j < 40 && a < 1.4) { const c2 = SPARK[j % 2], ts = Math.min(a, 1.4), k = 1 - ts / 1.4; pushV(spk.glow, cx + Math.cos(th + 1) * (sp + 4) * drag * 1.2, Math.max(0.1, y0 + (up + 3) * ts - 0.5 * BM.G * ts * ts), cz + Math.sin(th + 1) * (sp + 4) * drag * 1.2, 0.1, 0.1, 0.1, c2.r * k + 0.05, c2.g * k + 0.02, c2.b * k); }
       }
     }
   }
-  // gibs (HE)
-  if (!fire) for (const z of zs) { const a = T - z.gib; if (a < 0 || a > 1.6) continue; for (let j = 0; j < 7; j++) { const th = hh(j, z.x) * 6.28, up = 4 + 4 * hh(z.z, j), out = 4 + 3 * hh(j, 5); let tt = Math.min(a, (2 * up) / BM.G + 0.05); const y = Math.max(0.1, 0.8 + up * tt - 0.5 * BM.G * tt * tt); put(solid, z.x + Math.cos(th) * out * tt, y, z.z + Math.sin(th) * out * tt, 0.18, 0.18, 0.18, j % 3 ? COL.gib : COL.gib2); } }
-  // fire sheet, embers, smoke (incendiary)
-  let burnSum = [0, 0, 0, 0];
-  if (fire && S.check.ok && T >= 0) {
-    for (const c of cells) {
-      const a = T - c.tig; if (a < 0) continue;
-      if (a > 1) put(solid, c.x, 0.065, c.z, CELL, 0.04, CELL, hh(c.x, c.z) > 0.5 ? COL.scorch : COL.scorch2);
-      const I = sm(a / 0.4) * (1 - sm((a - c.life + 3.5) / 3.5)); if (I <= 0.02) continue;
-      const q = Math.floor((c.z - BM.STRIP[0] + 4) / 12); if (q >= 0 && q < 4) burnSum[q] += I;
-      const fl = 0.5 + 0.5 * Math.sin(T * 9 + c.sd) * Math.sin(T * 5.3 + c.sd * 2.1);
-      const n = Math.round(I * c.str * (0.2 + 3.6 * fl + 1.4 * hh(c.x, c.z + 1)));
-      for (let v = 0; v < n; v++) { const s = CELL * (1 - v * 0.17), jx = Math.sin(T * 7 + c.sd + v) * 0.08; put(glow, c.x + jx, 0.32 + v * 0.62, c.z + jx * 0.7, s, 0.66, s, rampFire(v / Math.max(n, 3) + 0.05 * fl)); }
-    }
-    for (let j = 0; j < 110 && cells.length; j++) {   // embers
-      const c = cells[(j * 37) % cells.length], per = 1.8 + hh(j, 1), u = ((T + hh(j, 2) * per) % per) / per, a = T - c.tig;
-      if (a < 0.5 || a > c.life) continue;
-      put(glow, c.x + Math.sin(u * 6 + j) * 0.8, 0.6 + u * 6.5, c.z + u * 1.2, 0.13, 0.13, 0.13, j % 2 ? COL.ember : COL.ember2);
-    }
-    for (let pl = 0; pl < 7; pl++) {   // smoke plumes: small lit voxels, rising and drifting downwind
-      const c = cells[Math.floor((pl + 0.5) / 7 * cells.length)], a = T - c.tig; if (a < 0.8 || a > c.life + 1.5) continue;
-      const k = Math.min(1, (a - 0.8) / 1.5) * (1 - sm((a - c.life) / 1.5));
-      for (let j = 0; j < 22; j++) {
-        const per = 3.5 + 1.5 * hh(j, pl), u = ((T + hh(j, pl + 9) * per) % per) / per, sz = (0.35 + 1.1 * u) * k;
-        const sw = Math.sin(u * 5 + j) * (0.5 + 1.6 * u);
-        put(solid, c.x + sw + u * 3, 2.5 + u * 13 + hh(j, 3) * 1.5, c.z + Math.cos(u * 4 + j) * (0.4 + 1.2 * u) + u * 2, sz, sz, sz, u < 0.12 ? COL.dred : j % 3 ? COL.smk0 : COL.smk1);
-      }
-    }
-    for (const z of zs) {   // burning bodies
-      const a = T - z.burn, ash0 = z.burn + (z.corpse ? 4.5 : 6.5);
-      if (a < 0) continue;
-      if (T < ash0 + 2) for (let j = 0; j < 6; j++) { const fl = 0.5 + 0.5 * Math.sin(T * 11 + j * 2 + z.x); const lying = z.corpse || T > z.burn + 1.6; put(glow, z.x + (hh(j, z.z) - 0.5) * (lying ? 0.5 : 0.4), (lying ? 0.25 : 0.4 + j * 0.22) + fl * 0.25, z.z + (hh(z.x, j) - 0.5) * (lying ? 1.4 : 0.4), 0.22, 0.3 + fl * 0.2, 0.22, rampFire(fl * 0.8)); }
-      if (T > ash0 + 0.8) { const k = sm((T - ash0 - 0.8) / 1.4); for (let j = 0; j < 5; j++) put(solid, z.x + (hh(j, z.z + 3) - 0.5) * 0.6, 0.05, z.z + (hh(z.x + 3, j) - 0.5) * 1.4, 0.4 * k, 0.1 * k, 0.5 * k, j % 2 ? COL.ash : COL.ash2); }
+  if (!fire && S.check.ok && !close) for (const z of zs) {   // body parts of blown-up zombies
+    const a = T - z.gib; if (a < 0) continue;
+    for (let j = 0; j < 10; j++) {
+      const th = fxH01(j, Math.floor(z.x * 10), 7) * 6.283, up = 3 + 5 * fxH01(j, Math.floor(z.z * 10), 8), out = 3 + 4 * fxH01(j, 5, 9), tl = (up + Math.sqrt(up * up + 2 * BM.G * 0.9)) / BM.G, tt = Math.min(a, tl);
+      const y = tt >= tl ? 0.12 : Math.max(0.12, 0.9 + up * tt - 0.5 * BM.G * tt * tt), c = ZB[j % 4], s = j % 3 ? 0.18 : 0.26;
+      pushV(spk.lit, z.x + Math.cos(th) * out * tt, y, z.z + Math.sin(th) * out * tt, s, s, s * 1.6, c.r, c.g, c.b);
     }
   }
-  flush(glow); flush(solid);
-  // flash lights (HE) and fire lights (incendiary); constant light count, intensity only
+  glowL.push(spk.glow); litL.push(spk.lit);
+  writeMesh(fxGlow, glowL); writeMesh(fxLit, litL);
+  // flash + fireball lights (HE); fire lights on the pools / burning cars (warm light pools at night)
   lightsHE.forEach((L, j) => {
     let I = 0, p = null;
-    if (!fire && S.check.ok) for (const b of P.bombs) { if (b.i % 3 !== j) continue; const a = T - b.tl; if (a >= 0 && a < 0.7) { I = (night ? 40 : 10) * Math.pow(1 - a / 0.7, 2); p = b; } }
-    L.intensity = I; if (p) L.position.set(p.lx, 3, p.lz);
+    if (!fire && S.check.ok && !close) for (const b of P.bombs) { if (b.i % 3 !== j) continue; const a = T - b.tl; if (a >= 0 && a < 3) { I = (night ? 70 : 14) * (Math.exp(-a / 0.15) + 0.35 * (1 - sstep(0.2, 2.5, a))); p = b; } }
+    L.intensity = I; if (p) L.position.set(p.lx, 3.5, p.lz);
   });
-  lightsFire.forEach((L, j) => { const fl = 0.8 + 0.2 * Math.sin(T * 13 + j * 2.3) * Math.sin(T * 7.1 + j); L.intensity = Math.min(1, burnSum[j] / 40) * (night ? 16 : 5) * fl; });
+  const burning = cars.filter(c => T >= c.burn && T - c.burn < 45);
+  lightsFire.forEach((L, j) => {
+    const fl = 0.8 + 0.2 * Math.sin(T * 13 + j * 2.3) * Math.sin(T * 7.1 + j), pk = night ? 26 : 6;
+    if (close || !S.check.ok) { L.intensity = 0; return; }
+    if (fire) { let k = 0, n = 0, zc = 0; for (const b of P.bombs) { if (Math.floor(b.i * 4 / BM.N) !== j) continue; n++; zc += b.lz; const a = T - b.tl; if (a > 0) k += poolK(a) * Math.min(1, poolR(a) / BM.POOL_R); } L.position.set(0, 2.0, zc / n); L.intensity = (k / n) * pk * fl; }
+    else { const c = burning[j]; if (c) { L.position.set(c.x, 2.0, c.z); L.intensity = pk * 0.6 * fl * Math.min(1, (T - c.burn) / 1.5); } else L.intensity = 0; }
+  });
 }
-
 R20.scene({ id: "bomb", label: "Abilities",
   controls: [
     { type: "seg", key: "bombAbility", label: "Ability", options: [["he", "Bombardment"], ["fire", "Flame bombardment"]], value: "he" },
@@ -381,35 +571,38 @@ R20.scene({ id: "bomb", label: "Abilities",
   ],
   enter() {
     ground.position.y = -1;   // lab ground out of the way: the street / decals never z-fight it (software GL has a coarse depth buffer)
-    planRun(); planFire();
+    volCache.clear();
+    planRun();
     buildCity(); buildZombies(); buildMarker(); buildCorridor();
     plane = inst("bomber"); hideMarkers(plane); own(plane); PG = plane.userData.groups;
+    seatPilots();
+    cockpitLamp = new THREE.PointLight(0xffe2b0, 0, 4, 2); cockpitLamp.position.set(0, 1.4, 4.2); plane.add(cockpitLamp);
+    buildParked();
     bombs = { he: [], inc: [] };
     for (let i = 0; i < BM.N; i++) for (const k of ["he", "inc"]) { const b = inst(k === "he" ? "bomb_he" : "bomb_incendiary"); hideMarkers(b); b.visible = false; own(b); bombs[k].push(b); }
-    glow = mkPool(new THREE.MeshBasicMaterial({ toneMapped: false }), 4000);
-    solid = mkPool(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), 4000);
-    lightsHE = [0, 1, 2].map(() => own(new THREE.PointLight(0xffb04a, 0, 45, 2)));
-    lightsFire = [0, 1, 2, 3].map(j => { const L = own(new THREE.PointLight(0xff7a2a, 0, 30, 2)); L.position.set(0, 2.2, BM.STRIP[0] - 2 + j * 12); return L; });
+    fxGlow = mkFxMesh(faceGeo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 90000);
+    fxLit = mkFxMesh(cubeGeo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), 90000);
+    lightsHE = [0, 1, 2].map(() => own(new THREE.PointLight(0xffa040, 0, 40, 2)));
+    lightsFire = [0, 1, 2, 3].map(() => own(new THREE.PointLight(0xff7a2a, 0, 28, 2)));
     buildUI();
     S.T = -2.5; S.running = true;
     layoutHeading(); computeFates(); this.onChange("bombCam", R20.opt.bombCam);
     corridor.visible = limiterBox.visible = !!R20.opt.bombCorridor;
   },
-  exit() { ground.position.y = 0; const e = $("bmbUI"); if (e) e.remove(); ui = null; zs = []; cars = []; },
+  exit() { ground.position.y = 0; volCache.clear(); const e = $("bmbUI"); if (e) e.remove(); ui = null; zs = []; cars = []; pilots = []; },
   onChange(k, v) {
-    if (k === "bombAbility") { S.T = -1.5; S.running = S.check.ok; computeFates(); }
+    if (k === "bombAbility") { S.T = -1.5; S.running = S.check.ok; computeFates(); volCache.clear(); }
     if (k === "bombHeading") { layoutHeading(); computeFates(); if (S.check.ok) { S.T = -1.5; S.running = true; } if (R20.opt.bombCam === "overview") this.onChange("bombCam", "overview"); }
     if (k === "bombCorridor") { corridor.visible = limiterBox.visible = v; }
-    if (k === "bombCam" && v === "overview") { if (R20.opt.bombHeading === "ew") { controls.target.set(6, 8, 0); camera.position.set(-40, 82, -92); } else { controls.target.set(0, 1, 3); camera.position.set(-12, 44, -58); } }
+    if (k === "bombCam" && v === "overview") { if (R20.opt.bombHeading === "ew") { controls.target.set(6, 8, 0); camera.position.set(-40, 82, -92); } else { controls.target.set(0, 2, 3); camera.position.set(-14, 48, -62); } }
+    if (k === "bombCam" && v === "close") { const [ax, az] = BM.APRON; controls.target.set(ax - 4, 1.5, az + 3); camera.position.set(ax + 2, 22, az + 47); }
   },
   onLight() { paintWindows(); },
   update(dt) {
     if (S.running) S.T += dt;
     const T = S.T;
     poseAll(T); drawFX(T);
-    const cam = R20.opt.bombCam;
-    if (cam === "follow") { const p = plane.position; controls.target.set(p.x, p.y * 0.4, p.z + 14); camera.position.set(p.x + 16, p.y + 9, p.z - 30); }
-    if (cam === "close") { const p = plane.position; controls.target.set(p.x, p.y - 0.3, p.z); if (!S.closeSet || S.closeSet !== Math.round(p.z)) { S.closeSet = Math.round(p.z); camera.position.set(p.x - 3, p.y + 9, p.z + 33); } }
+    if (R20.opt.bombCam === "follow") { const p = plane.position; controls.target.set(p.x, p.y * 0.45, p.z + 18); camera.position.set(p.x + 26, p.y + 13, p.z - 46); }
     updateUI();
   },
   beforeRender() {   // steep sun for this scene: the bomber's shadow falls on the avenue; light far enough to see the plane
@@ -418,30 +611,33 @@ R20.scene({ id: "bomb", label: "Abilities",
   },
   afterRender() {
     if (!ui) return;
-    const chk = S.check, show = !!R20.opt.bombCorridor, h = R20.opt.bombHeading, b = BLD[chk.lim];
+    const chk = S.check, show = !!R20.opt.bombCorridor && R20.opt.bombCam !== "close", h = R20.opt.bombHeading, b = BLD[chk.lim];
     placeLabel("bmbLblC", new THREE.Vector3(h === "ns" ? 0 : -50, (chk.ok ? chk.alt : BM.CEIL) + 2.6, h === "ns" ? -50 : 0), show ? (chk.ok
       ? "Run corridor " + (BM.HALF * 2) + " m wide · alt " + chk.alt.toFixed(1) + " m · clear" : "Corridor blocked · ceiling " + BM.CEIL + " m") : "", chk.ok ? "ok" : "bad");
     placeLabel("bmbLblL", new THREE.Vector3((b[0] + b[1]) / 2, b[4] + 1.5, (b[2] + b[3]) / 2), show ? (chk.ok
-      ? "Tallest on the line: " + b[4] + " m (+" + BM.CLEAR + " m clearance)" : "Blocks the run: " + b[4] + " m &gt; ceiling " + BM.CEIL + " m") : "", chk.ok ? "amb" : "bad");
+      ? "Tallest under the wing: " + b[4] + " m (+" + BM.CLEAR + " m clearance)" : "Blocks the run: " + b[4] + " m &gt; ceiling " + BM.CEIL + " m") : "", chk.ok ? "amb" : "bad");
   },
   info() {
     const m = ALL.bomber, chk = S.check || runCheck("ns"), fire = R20.opt.bombAbility === "fire";
-    return [["Span / length", m.dims.span + " m / " + m.dims.length.toFixed(1) + " m (miniature; real 52 m)"], ["Voxels", "airframe 25 cm (" + m.dims.voxels + "), doors 12.5 cm, bombs 5 cm"],
-      ["Run speed", BM.V + " m/s (" + Math.round(BM.V * 3.6) + " km/h)"], ["Run altitude", chk.ok ? chk.alt.toFixed(1) + " m (roofline " + chk.maxH + " m + " + BM.CLEAR + ")" : "refused (" + chk.maxH + " m on line)"],
-      ["Canyon fit", "facades " + BM.CANYON + " m apart < span + 2 m: over the roofline"], ["Bombs per run", BM.N + (fire ? " incendiary" : " HE") + ", 2 bays"],
+    return [["Span / length", m.dims.span + " m / " + m.dims.length.toFixed(1) + " m (real B-2: 52.4 / 21 m)"], ["Voxels", "airframe 10 cm hollow shell (" + m.dims.voxels + "), bombs 5 cm"],
+      ["Cockpit", "2 seats, pilots 1.7 m, ~0.95 m headroom"], ["Run speed", BM.V + " m/s (" + Math.round(BM.V * 3.6) + " km/h)"],
+      ["Run altitude", chk.ok ? chk.alt.toFixed(1) + " m (roofline " + chk.maxH + " m + " + BM.CLEAR + " m under the belly)" : "refused (" + chk.maxH + " m on line)"],
+      ["Corridor", (BM.HALF * 2) + " m (span + 2 m) > " + BM.CANYON + " m canyon: over the block"], ["Bombs per run", BM.N + (fire ? " incendiary (2.0 m)" : " HE (2.4 m)") + ", 2 bays"],
+      ["FX", fire ? "engine blast s " + BM.S_INC + " (redder) + flamer pools R " + BM.POOL_R + " m" : "engine blast s " + BM.S_HE + ", life " + fxLife(BM.S_HE).toFixed(1) + " s, 0.25 m voxels"],
       ["Strip", (BM.STRIP[1] - BM.STRIP[0] + 8) + " x " + BM.STRIP_W + " m"], ["Cost / cooldown", "$" + BM.COST[fire ? "fire" : "he"] + " / " + BM.COOL[fire ? "fire" : "he"] + " s (proposed)"]];
   },
   notes: [
-    ["Scale", "The bomber is a 24 m-span miniature (real B-2: 52 m). Still wider than our 19 m avenue, so it always runs just over the roofline, never inside the canyon. Keep 24 m, or shrink to ~16 m so it can drop into wide avenues?"],
+    ["Scale", "Now near real size: 40 m span (real B-2: 52 m), built at 10 cm voxels with two seated pilots. 52 m would cover more than one city block; keep 40 m or go full size?"],
     ["Cost and cooldown", "Proposed $600 / 120 s (Bombardment) and $750 / 150 s (Flame). One run per call, 12 bombs on a 40 m strip. Too cheap or too dear against $3k mid-game?"],
-    ["Fire spread", "Here the fire stays on the strip and burns out in ~12 s. Should it spread to cars and buildings, and hurt our own soldiers inside the strip?"],
+    ["Fire spread", "The pools stay on the strip and burn out in ~15 s; cars caught in them burn as wrecks. Should fire spread further, or hurt our own soldiers in the strip?"],
     ["Refused runs", "When no heading fits (tower on the line) the call is refused with a red corridor. Or should the game auto-pick the nearest heading that fits?"],
     ["Sound", "Proposal: distant jet rumble that rises from ~3 s before the pass, bay-door clunk, whistle of falling bombs, then the blasts (or a whoosh + crackle for fire). OK?"],
   ],
 });
 window.__bomb = {
-  setT(t) { S.T = t; S.running = false; }, run() { S.T = 0; S.running = true; }, get T() { return S.T; },
+  setT(t) { S.T = t; S.running = false; }, at(dt, i) { S.T = S.plan.bombs[i || 0].tl + dt; S.running = false; }, run() { S.T = 0; S.running = true; }, get T() { return S.T; },
   set(k, v) { R20.opt[k] = v; R20.cur.onChange && R20.cur.onChange(k, v); renderControls(); updateInfo(); },
-  light(n) { R20.light = n; setLight(n); R20.cur.onLight && R20.cur.onLight(n); },
+  light(n) { R20.light = n; setLight(n); R20.cur.onLight && R20.cur.onLight(n); document.querySelectorAll('.seg[data-group="light"] button').forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === n))); },
+  cam(p, t) { camera.position.set(p[0], p[1], p[2]); controls.target.set(t[0], t[1], t[2]); },
 };
 }

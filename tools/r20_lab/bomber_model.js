@@ -54,7 +54,7 @@ function buildBomber() {
     // engine humps with a serrated, sunk intake at their front, fading out aft
     const wn = Math.exp(-Math.pow((ax - NAC) / 1.3, 4)), lip = 2.0 + 0.35 * saw((ax - NAC) / 0.45);
     let kind = 0;
-    if (wn > 0.05 && zm < lip && zm > -7.5) { top += 0.55 * wn * ss(-7.5, -4.5, zm); if (zm > lip - 0.7 && wn > 0.3) { top -= 0.35 * wn; kind = 1; } }
+    if (wn > 0.05 && zm < lip && zm > -7.5) { top += 0.55 * wn * ss(-7.5, -4.5, zm); if (zm > lip - 0.5 && wn > 0.3) { top -= 0.3 * wn; kind = 1; } }
     if (ax > 2.4 && ax < 7.0 && zm < zt + 2.4) { top -= 0.25; kind = 2; }                              // exhaust trough
     const yt = Math.max(Math.ceil(top / C) - 1, Math.floor(bot / C) + 1), yb = Math.floor(bot / C);
     TOP[idx(i, k)] = yt; BOT[idx(i, k)] = yb;
@@ -108,9 +108,9 @@ function buildBomber() {
   for (let i = -21; i < 21; i++) for (let k = 20; k < 64; k++) {
     const yt = topAt(i, k); if (yt < 0) continue;
     const xm = (i + 0.5) * C, zm = (k + 0.5) * C, ax = Math.abs(xm), top = (yt + 1) * C;
-    const front = ax > 0.12 && ax < 1.35 && zm > 4.0 && top > 1.35 && top < 2.2;
-    const side = ax > 1.5 && ax < 2.05 && zm > 2.6 && zm < 4.4 && top > 1.3 && top < 2.25;
-    if (front || side) for (let y = 13; y <= yt; y++) body.del(i + 0.5, y + 0.5, k + 0.5);
+    const front = ax > 0.15 && ax < 1.15 && zm > 4.2 && zm < 5.4 && top > 1.5 && top < 2.3;
+    const side = ax > 1.6 && ax < 2.3 && zm > 3.0 && zm < 4.0 && top > 1.55 && top < 2.25;
+    if (front || side) for (let y = 14; y <= yt; y++) body.del(i + 0.5, y + 0.5, k + 0.5);
   }
   // ---- bomb bays: open the belly over each bay, bay walls + roof 1.2 m up
   const bayIn = (xm, zm) => Math.abs(xm) >= BOMBER.BAY.x[0] && Math.abs(xm) <= BOMBER.BAY.x[1] && zm >= BOMBER.BAY.z[0] && zm <= BOMBER.BAY.z[1];
