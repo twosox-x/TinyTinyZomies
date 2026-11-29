@@ -52,6 +52,8 @@ function fireTig(x, z) { let t = Infinity; for (const b of S.plan.bombs) { const
 let plane, PG, pilots = [], bombs = { he: [], inc: [] }, lightsHE = [], lightsFire = [], cockpitLamp, zs = [], cars = [], mark, corridor, limiterBox, winMesh, winCols, ui = null, parked = null;
 const charMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color("#3a332c"), roughness: 1, flatShading: true });
 const carBurnt = matC("#2a2622", 0.95);
+// windscreen: dark tinted glass with a slight blue sheen, partly see-through (pilots visible behind it)
+const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: new THREE.Color("#9fc4e0"), emissive: new THREE.Color("#0c2234"), roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.38, depthWrite: false, flatShading: true });
 function hideMarkers(r) { r.userData.markers.forEach(m => m.visible = false); }
 function meshesOf(r) { const out = []; r.traverse(o => { if (o.isMesh) out.push({ o, mat: o.material }); }); return out; }
 
@@ -441,7 +443,7 @@ function seatPilots() {   // two pilots (soldier model, no rifle) in the seats, 
 // ---- per-frame state from T
 function poseAll(T) {
   const fire = R20.opt.bombAbility === "fire", P = S.plan, close = R20.opt.bombCam === "close", flying = S.check.ok && T >= 0 && T <= BM.RUN_END;
-  parked.visible = close; cockpitLamp.intensity = close ? 1.2 : 0;
+  parked.visible = close; cockpitLamp.intensity = close ? 2.5 : 0;
   if (close) {   // parked on the apron, bay doors cycling (5 s), for inspection
     plane.visible = true; plane.position.set(BM.APRON[0], 2.2 + BM.BELLY, BM.APRON[1]); plane.rotation.set(0, 0, 0);
     const o = sm(((R20.t % 6) - 1) / 0.8) - sm(((R20.t % 6) - 4) / 0.8);
@@ -576,7 +578,8 @@ R20.scene({ id: "bomb", label: "Abilities",
     buildCity(); buildZombies(); buildMarker(); buildCorridor();
     plane = inst("bomber"); hideMarkers(plane); own(plane); PG = plane.userData.groups;
     seatPilots();
-    cockpitLamp = new THREE.PointLight(0xffe2b0, 0, 4, 2); cockpitLamp.position.set(0, 1.4, 4.2); plane.add(cockpitLamp);
+    if (PG.glass) PG.glass.traverse(o => { if (o.isMesh) { o.material = glassMat; o.castShadow = false; o.renderOrder = 5; } });
+    cockpitLamp = new THREE.PointLight(0xffe2b0, 0, 4, 2); cockpitLamp.position.set(0, 2.1, 4.0); plane.add(cockpitLamp);
     buildParked();
     bombs = { he: [], inc: [] };
     for (let i = 0; i < BM.N; i++) for (const k of ["he", "inc"]) { const b = inst(k === "he" ? "bomb_he" : "bomb_incendiary"); hideMarkers(b); b.visible = false; own(b); bombs[k].push(b); }
@@ -620,7 +623,7 @@ R20.scene({ id: "bomb", label: "Abilities",
   info() {
     const m = ALL.bomber, chk = S.check || runCheck("ns"), fire = R20.opt.bombAbility === "fire";
     return [["Span / length", m.dims.span + " m / " + m.dims.length.toFixed(1) + " m (real B-2: 52.4 / 21 m)"], ["Voxels", "airframe 10 cm hollow shell (" + m.dims.voxels + "), bombs 5 cm"],
-      ["Cockpit", "2 seats, pilots 1.7 m, ~0.95 m headroom"], ["Run speed", BM.V + " m/s (" + Math.round(BM.V * 3.6) + " km/h)"],
+      ["Cockpit", "2 seats at window level, pilots 1.7 m, heads behind the windscreen"], ["Run speed", BM.V + " m/s (" + Math.round(BM.V * 3.6) + " km/h)"],
       ["Run altitude", chk.ok ? chk.alt.toFixed(1) + " m (roofline " + chk.maxH + " m + " + BM.CLEAR + " m under the belly)" : "refused (" + chk.maxH + " m on line)"],
       ["Corridor", (BM.HALF * 2) + " m (span + 2 m) > " + BM.CANYON + " m canyon: over the block"], ["Bombs per run", BM.N + (fire ? " incendiary (2.0 m)" : " HE (2.4 m)") + ", 2 bays"],
       ["FX", fire ? "engine blast s " + BM.S_INC + " (redder) + flamer pools R " + BM.POOL_R + " m" : "engine blast s " + BM.S_HE + ", life " + fxLife(BM.S_HE).toFixed(1) + " s, 0.25 m voxels"],
