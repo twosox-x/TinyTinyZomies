@@ -21,6 +21,9 @@ constexpr float kBayDropY = -1.1f;   // bomb release below the wing centre (bomb
 constexpr float kBayX = 1.6f;        // bay offset beside the centreline
 constexpr float kBelly = 0.8f;       // wing centre above the flat belly
 constexpr float kLevel0 = -60.f, kLevel1 = 45.f;   // level run (m along the heading, relative to the target)
+constexpr float kWindow = 30.f;      // A (R20): the altitude rule measures the strip +- 30 m along the run
+constexpr float kProfStep = 2.f;     // m: sampled flight profile (glide / climb over towers outside the window)
+constexpr float kMaxSlope = 0.6f;    // climb / descent over towers outside the window (~31 deg)
 constexpr float kDespawn = 360.f;    // m past the target: gone
 inline float softp(float u, float w) { return u / w > 30.f ? u : w * std::log1p(std::exp(u / w)); }
 inline float hash01(int i, int j) { float s = std::sin(i * 12.9898f + j * 78.233f) * 43758.5453f; return s - std::floor(s); }
@@ -77,7 +80,8 @@ RunPlan Abilities::planHeading(V3 target, float h) const {
     // corridor along the level run, sampled every 0.75 m (the sim grid's cell)
     float top = -1e9f, ts = 0, tl = 0;
     const float st = 0.75f;
-    for (float s = kLevel0; s <= kLevel1; s += st)
+    const float w0 = -half - kWindow, w1 = half + kWindow;   // the strip +- 30 m along the run (A's rule)
+    for (float s = w0; s <= w1; s += st)
         for (float q = -C.corridorHalf; q <= C.corridorHalf; q += st) {
             const V3 c = target + d * s + l * q;
             const float y = heightAt(c.x, c.z);
@@ -85,7 +89,7 @@ RunPlan Abilities::planHeading(V3 target, float h) const {
         }
     p.maxTop = std::max(top, p.groundY);
     p.altitude = p.maxTop + C.clearance;
-    p.corridorA = target + d * kLevel0; p.corridorB = target + d * kLevel1;
+    p.corridorA = target + d * w0; p.corridorB = target + d * w1;
     p.corridorA.y = p.corridorB.y = p.altitude;
     p.ok = p.altitude - p.groundY <= C.ceiling;
     if (!p.ok) {
@@ -125,7 +129,51 @@ RunPlan Abilities::plan(AbilityKind, V3 target, float headingRad) const {
 }
 
 float Abilities::along(const Run& r, float T) const { return -cfg_->approach + cfg_->speed * std::max(0.f, T); }
-float Abilities::yOf(const Run& r, float s) const { return r.wing + 0.25f * softp(kLevel0 - s, 6.f) + 0.35f * softp(s - kLevel1, 6.f); }
+float Abilities::yOf(const Run& r, float s) const {
+    const float base = r.wing + 0.25f * softp(kLevel0 - s, 6.f) + 0.35f * softp(s - kLevel1, 6.f);
+    if (r.prof.empty()) return base;
+    const float u = std::clamp((s + cfg_->approach) / kProfStep, 0.f, (float)(r.prof.size() - 1));
+    const size_t i = std::min((size_t)u, r.prof.size() - 2);
+    const float f = u - (float)i;
+    return std::max(base, r.prof[i] + (r.prof[i + 1] - r.prof[i]) * f);
+}
+
+// The glide-in and climb-out clear every structure in the corridor outside the measured window: required wing heights
+// (tallest + clearance + belly) there, spread with a maximum slope so the bomber climbs / descends over them in time.
+void Abilities::buildProfile(Run& r) const {
+    const AbilityConfig& C = *cfg_;
+    const float half = 0.5f * C.stripLength, w0 = -half - kWindow, w1 = half + kWindow, st = 0.75f;
+    const int n = (int)((C.approach + kDespawn) / kProfStep) + 2;
+    std::vector<float> req((size_t)n, -1e9f);
+    for (int i = 0; i < n; ++i) {
+        const float s = -C.approach + i * kProfStep;
+        if (s >= w0 && s <= w1) continue;
+        float top = -1e9f;
+        for (float a = s - 0.5f * kProfStep; a < s + 0.5f * kProfStep; a += st)
+            for (float q = -C.corridorHalf; q <= C.corridorHalf; q += st) {
+                const V3 c = r.target + r.dir * a + r.lat * q;
+                top = std::max(top, heightAt(c.x, c.z));
+            }
+        req[(size_t)i] = top + C.clearance + kBelly;
+    }
+    r.prof.assign((size_t)n, -1e9f);
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            if (req[(size_t)j] > -1e8f) r.prof[(size_t)i] = std::max(r.prof[(size_t)i], req[(size_t)j] - kMaxSlope * kProfStep * (float)std::abs(i - j));
+    // check: the belly's lowest clearance over the corridor along the whole path (window included), for tests
+    float minClear = 1e9f;
+    for (int i = 0; i < n; ++i) {
+        const float s = -C.approach + i * kProfStep;
+        float top = -1e9f;
+        for (float a = s - 0.5f * kProfStep; a < s + 0.5f * kProfStep; a += st)
+            for (float q = -C.corridorHalf; q <= C.corridorHalf; q += st) {
+                const V3 c = r.target + r.dir * a + r.lat * q;
+                top = std::max(top, heightAt(c.x, c.z));
+            }
+        minClear = std::min(minClear, yOf(r, s) - kBelly - top);
+    }
+    r.minClear = minClear;
+}
 
 bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* why) {
     auto refuse = [&](const std::string& t) { ++stats_.refused; if (why) *why = t; return false; };
@@ -144,6 +192,8 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
     r.wing = p.altitude + kBelly;
     r.t0 = ctx.time;
     r.n = std::clamp(cfg_->bombs, 1, 10);
+    buildProfile(r);
+    stats_.minClearance = r.minClear;
     const float V = cfg_->speed, K = std::max(cfg_->drag, 1e-3f), half = 0.5f * cfg_->stripLength;
     for (int i = 0; i < r.n; ++i) {   // release points from the drop ballistics (bomber_scene.js planRun)
         Bomb& b = r.bombs[i];
@@ -156,6 +206,7 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
             zr = lz - V * (1.f - std::exp(-K * tf)) / K;
         }
         b.zr = zr;
+        b.tf = tf;
         b.tr = (zr + cfg_->approach) / V;
         const float side = (i % 2) ? 1.f : -1.f;
         const float lxAim = dot(b.aim - r.target, r.lat);
@@ -165,6 +216,7 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
     r.tClose = r.bombs[r.n - 1].tr + 0.8f;
     r.tEnd = (kDespawn + cfg_->approach) / V;
     runs_.push_back(r);
+    impacts_.clear();
     ++stats_.runs;
     killAreas_.push_back({r.target, r.dir, ctx.time + r.tEnd + (k == AbilityKind::FlameBombard ? cfg_->poolTime + 10.f : 15.f)});
     return true;
@@ -173,6 +225,7 @@ bool Abilities::order(AbilityKind k, V3 target, float headingRad, std::string* w
 void Abilities::impact(Run& r, Bomb& b) {
     b.landed = true;
     ++stats_.landed;
+    impacts_.push_back(b.pos);
     SDL_Log("abilities: impact %s t=%.2f at (%.1f %.1f %.1f)", r.kind == AbilityKind::Bombard ? "HE" : "incendiary", w_->context().time, b.pos.x, b.pos.y, b.pos.z);
     GameContext& ctx = w_->context();
     r.lastImpact = ctx.time;
@@ -186,6 +239,7 @@ void Abilities::impact(Run& r, Bomb& b) {
         app.sim.requestExplosion(p.x, p.y + 0.4f, p.z, s);   // zombies: gibs / knockdowns / gore; cars: impulses, damage
         app.renderer.addBlast(p.x, p.y + 0.4f, p.z, s);      // blast volume
         w_->combat().addBlast(p, s);                          // soldiers (friendly fire)
+        if (ctx.events) ctx.events->cues.push_back({AudioCueKind::BombBlast, p, s / 1.6f});   // [SOUND HOOK] R20
         for (uint32_t i = 0; i < app.vehicles.count(); ++i) {   // parked cars close by burn (fuse -> blast -> wreck)
             Vehicle& c = app.vehicles.vehicle(i);
             if (c.removed || c.drained || c.state == VehState::Burning || c.state == VehState::Wrecked) continue;
@@ -200,6 +254,12 @@ void Abilities::impact(Run& r, Bomb& b) {
         const float s = cfg_->fireScale;
         app.renderer.addBlast(p.x, p.y + 0.3f, p.z, s);      // the smaller incendiary burst
         app.sim.requestPush(p.x, p.y + 0.3f, p.z, cfg_->poolRadius + 1.f, 6.f, 0.25f);   // knocked over by the burst
+        if (ctx.events) {   // [SOUND HOOK] R20: the incendiary burst, then the pool's burn loop
+            ctx.events->cues.push_back({AudioCueKind::IncendiaryBlast, p, 1.f});
+            AudioCue c{AudioCueKind::FirePool, p, cfg_->poolRadius / 3.4f};
+            c.seconds = cfg_->poolTime;
+            ctx.events->cues.push_back(c);
+        }
         pools_.push_back({p, ctx.time, -1e9});
         ++stats_.pools;
         if (app.window) app.trauma = std::min(1.f, app.trauma + 0.15f);
@@ -213,6 +273,20 @@ void Abilities::tick() {
     for (Run& r : runs_) {
         r.T = (float)(ctx.time - r.t0);
         bool falling = false;
+        if (!r.flyover && ctx.events) {   // [SOUND HOOK] R20: once per run, at the start of the approach (audio moves it)
+            r.flyover = true;
+            const float s0 = along(r, r.T);
+            AudioCue c{AudioCueKind::BomberFlyover, r.target + r.dir * s0, 1.f};
+            c.pos.y = yOf(r, s0);
+            c.vel = r.dir * cfg_->speed;
+            ctx.events->cues.push_back(c);
+        }
+        for (int i = 0; i < r.n && ctx.events; ++i) {   // [SOUND HOOK] R20: whistle 1.6 s before the impact (at release if shorter)
+            Bomb& b = r.bombs[i];
+            if (b.whistled || b.landed || r.T < b.tr + b.tf - 1.6f || r.T < b.tr) continue;
+            b.whistled = true;
+            ctx.events->cues.push_back({AudioCueKind::BombWhistle, b.aim, 1.f});
+        }
         for (int i = 0; i < r.n; ++i) {
             Bomb& b = r.bombs[i];
             if (b.landed) continue;
@@ -468,7 +542,7 @@ void drawAbilities(MilitaryRenderer& mil, GameWorld& w, float) {
 //   abilityplan X Z HEADING_DEG           print the flight plan (test authoring)
 //   abilityready bomb|flame               TEST HOOK: clear that cooldown
 // metrics: ability_ready K, ability_cooldown K, ability_price K, ability_runs, ability_active, ability_refused,
-//   bombs_dropped, bombs_landed, ability_kills, ability_gibs, ability_air_peak, ability_cars, ability_pools, ability_doors,
+//   bombs_dropped, bombs_landed, ability_kills, ability_gibs, ability_air_peak, ability_cars, ability_pools, ability_doors, ability_strip_corpses,
 //   ability_plan X Z HDG ok|heading|altitude|auto|maxtop|ground|blocker (heading in deg), car_state X Z (-1 none,
 //   0 intact 1 damaged 2 burning 3 wrecked: the car nearest within 4 m, now or where it was parked), corpses_near X Z R (gas readback)
 namespace {
@@ -543,6 +617,7 @@ bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "ability_air_peak") { out = (double)st.airPeak; return true; }
     if (m == "ability_cars") { out = (double)st.carsIgnited; return true; }
     if (m == "ability_pools") { out = (double)A.activePools(); return true; }
+    if (m == "ability_clearance") { out = st.minClearance; return true; }   // the last run: lowest belly clearance over the corridor, whole path
     if (m == "ability_doors") { out = A.doorsOpen(); return true; }
     if (m == "ability_plan") {
         if (k + 3 >= a.size()) { err = "ability_plan X Z HDG ok|heading|altitude|auto|maxtop|ground|blocker"; return true; }
@@ -573,6 +648,11 @@ bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::st
             const float d = std::min(std::hypot(c.p[0] - x, c.p[2] - z), std::hypot(c.bp[0] - x, c.bp[2] - z));   // now, or where it was parked (thrown wrecks)
             if (d < best) { best = d; out = (double)c.state; }
         }
+        return true;
+    }
+    if (m == "ability_strip_corpses") {   // corpses (gas readback) within 0.85 x pool radius of the last run's impact points
+        out = 0;
+        for (const V3& p : A.lastImpacts()) out += w.gas().corpsesNear(p, 0.85f * w.config().abilities.poolRadius);
         return true;
     }
     if (m == "corpses_near") {

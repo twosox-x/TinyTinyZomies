@@ -7,8 +7,9 @@
 // blast (soldiers: friendly fire) + parked cars within carRadius set burning (-> wrecks); incendiary = small blast volume,
 // knockdown push and a ground-fire pool (CorpseGas flame cones: burns zombies and corpses, contained, no spread).
 //
-// Flight planning (A's rule): the corridor (span + 2 m = 42 m wide) along the level run is sampled on the city height grid;
-// belly altitude = tallest structure + 3.5 m; refused above the 30 m ceiling. A blocked heading auto-turns to the nearest
+// Flight planning (A's rule): the corridor (span + 2 m = 42 m wide) over the strip +- 30 m along the run is sampled on
+// the city height grid; belly altitude = tallest structure + 3.5 m; refused above the 30 m ceiling. The glide-in and
+// climb-out climb / descend (max slope 0.6) over taller structures in the corridor outside that window. A blocked heading auto-turns to the nearest
 // clear one within +-90 deg (5 deg steps, alternating sides); none: ok = false, "No clear run on this heading" + blocker.
 //
 // Headings: rad, direction of flight, 0 = +Z, d = (sin h, 0, cos h) (the codebase's yaw convention; UiR20.h).
@@ -68,19 +69,20 @@ public:
     struct BomberPose { AbilityKind kind; V3 pos; float yaw, pitch, doors /*0 closed .. 1 open*/; };
     void bombers(std::vector<BomberPose>& out) const;
     void bombsFalling(std::vector<BombView>& out) const;
-    struct Stats { uint64_t runs = 0, refused = 0, released = 0, landed = 0, kills = 0, carsIgnited = 0, pools = 0; uint32_t airPeak = 0; };
+    struct Stats { uint64_t runs = 0, refused = 0, released = 0, landed = 0, kills = 0, carsIgnited = 0, pools = 0; uint32_t airPeak = 0; float minClearance = 0; };
     const Stats& stats() const { return stats_; }
     int activePools() const;
     uint32_t gibsSinceFirst() const;                // zombies torn apart since the first order (engine counter)
     static const char* id(AbilityKind k) { return k == AbilityKind::Bombard ? "bomb.he" : "bomb.fire"; }
     static bool parse(const std::string& s, AbilityKind& k);   // "bomb" / "he" / "bomb.he" / "flame" / "fire" / "bomb.fire"
     float heightAt(float x, float z) const;         // tallest static structure (city height grid), world y
+    const std::vector<V3>& lastImpacts() const { return impacts_; }
     float doorsOpen() const;                        // the first active run's bay doors (0..1), tests
     void resetCooldown(AbilityKind k) { readyAt_[(size_t)k] = 0; }   // TEST HOOK (abilityready)
     V3 runTarget(size_t i) const { return i < runs_.size() ? runs_[i].target : V3{}; }
 
 private:
-    struct Bomb { V3 pos, vel, aim; float tr = 0, zr = 0; bool released = false, landed = false; };
+    struct Bomb { V3 pos, vel, aim; float tr = 0, zr = 0, tf = 1; bool released = false, landed = false, whistled = false; };
     struct Pool { V3 pos; double t0 = 0, lastCone = -1e9; };
     struct Run {
         AbilityKind kind = AbilityKind::Bombard;
@@ -92,10 +94,13 @@ private:
         Bomb bombs[10];
         int n = 10;
         double lastImpact = -1;
-        bool done = false;
+        bool done = false, flyover = false;
+        float minClear = 0;
+        std::vector<float> prof;     // minimum wing height every 2 m from -approach (towers outside the window)
     };
     float along(const Run& r, float T) const;
     float yOf(const Run& r, float s) const;
+    void buildProfile(Run& r) const;
     void impact(Run& r, Bomb& b);
     RunPlan planHeading(V3 target, float h) const;
     GameWorld* w_ = nullptr;
@@ -104,6 +109,7 @@ private:
     double readyAt_[2] = {0, 0};
     std::vector<Run> runs_;
     std::vector<Pool> pools_;
+    std::vector<V3> impacts_;        // the last run's impact points (tests)
     Stats stats_;
     uint32_t gib0_ = 0;
     bool gibSet_ = false;

@@ -1,18 +1,18 @@
-# R20 abilities (session C): Bombardment (HE) on the open street at (15, 125), flying west (-90 deg), with a zombie crowd
+# R20 abilities (session C): Bombardment (HE) on the open street at (22, 125), flying west (-90 deg), with a zombie crowd
 # and parked cars on the aim line. Engine effects: CrowdSim explosions (gibs, knockdowns, gore), blast volumes, Combat
 # blasts, parked cars within 6 m set burning -> wrecks. Money through the ledger; the cooldown refuses (free) a second order.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_bomb.txt
-at 0.1  camera 15 125 0.8 0.95 70
-at 0.5  spawn 250 15 125 14
+at 0.1  camera 22 125 0.8 0.95 70
+at 0.5  spawn 250 22 125 14
 at 4    expect zombies_live > 200
 at 4    expect car_state 15.7 125.6 == 0
 at 4    expect car_state 6.0 126.1 == 0
-at 5    ability bomb 15 125 -90
+at 5    ability bomb 22 125 -90
 at 5.5  expect ability_runs == 1
 at 5.5  expect spent == 600
 at 8    expect ability_doors > 0.5
 at 9.3  shot docs/review/r20_bomber_doors.png
-at 9    ability bomb 15 125 -90
+at 9    ability bomb 22 125 -90
 at 9.5  expect ability_refused == 1
 at 9.5  expect ability_runs == 1
 at 9.5  expect spent == 600
