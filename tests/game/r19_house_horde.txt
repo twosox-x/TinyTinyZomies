@@ -107,8 +107,8 @@ at 19.5  expect hnear bad 400 == 0
 at 20  expect hnear maxspeed 5 < 3.0
 at 20  expect hnear maxy 5 < 1
 at 20  expect hnear bad 400 == 0
-at 12   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/r19_house_45m_a.png
-at 17   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/r19_house_45m_b.png
+at 12   shot docs/review/shots/b7_r19_house_45m_a.png
+at 17   shot docs/review/shots/b7_r19_house_45m_b.png
 at 14   hinfo
 at 22   hinfo
 at 22   expect hbuilding small == 1

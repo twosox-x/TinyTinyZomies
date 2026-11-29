@@ -21,7 +21,7 @@ at 42   expect building role == 1
 at 42   expect spent == 1150               # garrison price (UNAPPROVED)
 at 42   bgarrison 1
 at 43   camera 26 108 0.6 0.95 75
-at 46   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/garrison_entering.png
+at 46   shot docs/review/shots/b3a_garrison_entering.png
 at 70   log
 at 70   expect bstat entered >= 5
 at 70   expect squad_posted 1 == 5
@@ -37,8 +37,8 @@ at 73   expect building nests >= 8
 at 73   expect building barricades >= 1
 at 74   spawn 50 -5 119 6                      # zombies in the street in front of the building (west along it)
 at 74   spawn 40 -10 60 8                      # behind it (roof edges on that side)
-at 76   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/garrison_posted.png
-at 100  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/garrison_firing.png
+at 76   shot docs/review/shots/b3a_garrison_posted.png
+at 100  shot docs/review/shots/b3a_garrison_firing.png
 at 110  log
 at 110  expect posted_rounds > 20
 at 110  expect kills >= 15

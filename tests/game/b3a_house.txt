@@ -29,7 +29,7 @@ at 67   expect building barricades == 1
 at 67   spawn 40 -225 452 6
 at 67   spawn 30 -253 425 6
 at 70   camera -250 453 0.6 0.95 55
-at 72   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/b3a/house_garrison.png
+at 72   shot docs/review/shots/b3a_house_garrison.png
 at 72.5 shot docs/review/r18-capture/house_garrison_squads.png
 at 75   bgarrison 3                           # refused: "Garrison full: 2/2 squads"
 at 77   expect squad_posted 3 + squad_inside 3 == 0
