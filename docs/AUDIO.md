@@ -124,3 +124,13 @@ b4_gate_car 16/16.
   zombies pounding the hull (`ZombieAttackMetal`, every 0.45 s while any press on it).
 - Sources: ggbotnet "Car Sound Effects Pack (Low Quality)", CC0 (docs/SOUND_SOURCES.md). Recipes `veh_*` in
   tools/audio/recipes.py. Not yet heard by the owner: levels are first guesses.
+
+## Lights / power (owner R19 #8, third report)
+
+- Generators / floodlights switching on or off (forced, out of fuel, dusk / dawn) play only `power_click` (soft relay
+  click, -4 dB, positional); the generator hum loop fades in / out (~0.3 s). The old gen_start / gen_stop /
+  gen_out_of_fuel sounds are no longer used.
+- The day / night jingle (`sting_daynight`) is silent (the event still drives the ambience crossfade and the music
+  director). All Alert* beeps stay silent (R18 #5).
+- Verify: `TTZ_CUELOG=1 ./build/ttz ... --game-script tests/game/r19_power_cues.txt` logs every sound event
+  ("audio-event <Ev> -> <sound>") and UI sound ("audio-ui <name>").

@@ -1,0 +1,27 @@
+# Owner R19 #8 (third report: "ugly alert when lights go off"): every way the lights go off, with every sound event
+# logged (run with TTZ_CUELOG=1: "audio-event <Ev> -> <sound>" / "audio-ui <name>" lines). Expected: only the soft
+# power_click (and the generator hum loop starting / fading), no jingle, no alert. Instant construction. Headless:
+#   TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r19_power_cues.txt
+at 0.1  cheat build 1
+at 0.5  structure fuel -16 124
+at 0.5  structure generator -10 124
+at 0.7  structure light -6 128
+at 0.7  structure light -14 131
+at 1.0  expect structures_alive light == 2
+at 1.6  lights on                                      # forced on: generator starts
+at 2.0  expect lights_lit == 2
+at 4.0  lights auto                                    # back to day rules (16:30): generator stops, lights go off
+at 5.0  expect lights_lit == 0
+at 6.0  lights on
+at 7.0  expect lights_lit == 2
+at 7.5  setfuel -16 124 0                              # TEST HOOK: the fuel runs out -> lights go dark
+at 7.5  setfuel -10 124 0.02
+at 11   expect lights_lit == 0
+at 11.5 setfuel -16 124 200                            # refuelled: back on
+at 13   expect lights_lit == 2
+at 13.5 lights auto
+at 14   tod 17.9 40                                    # dusk at x40: night -> lights on by themselves
+at 22   expect lights_lit == 2
+at 22   tod 5.9 40                                     # dawn at x40: lights off by themselves
+at 30   expect lights_lit == 0
+at 31   end

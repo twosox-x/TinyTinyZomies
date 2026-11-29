@@ -1120,6 +1120,16 @@
    "files": [
     "assets/audio/sfx/ui/sting_gameover_0.ogg"
    ]
+  },
+  "power_click": {
+   "title": "Power relay click",
+   "category": "Structures",
+   "processing": "R19 #8: soft miniature relay click (Kenney switch11 / switch28, x1.15 / x0.95, lowpassed 3 kHz, tiny body), quiet; replaces the generator start / stop / out-of-fuel sounds.",
+   "variations": 2,
+   "files": [
+    "assets/audio/sfx/structures/power_click_0.ogg",
+    "assets/audio/sfx/structures/power_click_1.ogg"
+   ]
   }
  },
  "sources": {
@@ -3013,6 +3023,12 @@
     ],
     "x/switch22.wav": [
      "ui_pause_close"
+    ],
+    "x/switch11.wav": [
+     "power_click"
+    ],
+    "x/switch28.wav": [
+     "power_click"
     ]
    }
   },

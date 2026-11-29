@@ -877,6 +877,13 @@ def _(v):
     return D.room(ui_mix([(x, 0, 0), (body(-6, 7, 0.25), 0, 0)], 1.6), 0.12, 0.2)
 
 
+@recipe("power_click", "Structures", "Power relay click", "R19 #8: the only sound when lights / generators switch: a soft miniature relay click (Kenney switch, x1.15 on / x0.95 off, lowpassed 3 kHz, tiny body), quiet.", 2, -26)
+def _(v):
+    x = D.autotrim(L("51-ui", ["switch11.", "switch28."][v]))
+    y = D.lp(D.hp(D.tape(x, [1.15, 0.95][v]), 180), 3000, 2)
+    return D.room(D.mix([(y, 0, 0), (body(-16, 3, 0.06), 0, 0)]), 0.05, 0.12)
+
+
 # VEHICLES (GAME_DESIGN 14f Humvee) -----------------------------------------------------------
 CAR = "car-sound-effects-pack"   # ggbotnet, CC0
 

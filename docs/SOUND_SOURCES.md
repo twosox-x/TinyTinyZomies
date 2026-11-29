@@ -195,3 +195,4 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | `veh_engine_stop` | Vehicles | 1 | Car engine turning off x1.25. |
 | `veh_door_open` | Vehicles | 2 | Car door open (latch + swing) x1.5, tiny room. |
 | `veh_door_close` | Vehicles | 2 | Car door slam x1.5 (heavy, metallic), tiny room. |
+| `power_click` | Structures | 2 | R19 #8: soft miniature relay click (Kenney switches x1.15 / x0.95, lowpassed 3 kHz, tiny body); the only sound when generators / lights switch. |

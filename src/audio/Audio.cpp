@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <filesystem>
 #include <map>
@@ -85,9 +86,9 @@ const Map kMap[(size_t)Ev::Count] = {
     {"vo_hurt", Bus::Voice, Cls::Individual, -3, 3.f, 1, 2},
     {"vo_death", Bus::Voice, Cls::Individual, 0, 0.3f, 3, 3},
     {"radio_chirp", Bus::Voice, Cls::Individual, -6, 30.f, 1, 2},
-    {"gen_start", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
-    {"gen_stop", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
-    {"gen_out_of_fuel", Bus::Sfx, Cls::Individual, -2, 0.5f, 2, 2},
+    {"power_click", Bus::Sfx, Cls::Individual, -4, 0.4f, 2, 1},       // R19 #8: generators / lights switching: a soft relay click only
+    {"power_click", Bus::Sfx, Cls::Individual, -4, 0.4f, 2, 1},       // R19 #8: generators / lights switching: a soft relay click only
+    {"power_click", Bus::Sfx, Cls::Individual, -4, 0.4f, 2, 1},       // R19 #8: generators / lights switching: a soft relay click only
     {"tower_collapse", Bus::Sfx, Cls::Big, 0, 0.5f, 2, 4},
     {"tower_creak", Bus::Sfx, Cls::Individual, -4, 1.5f, 2, 1},
     {"alert_attack", Bus::Ui, Cls::Ui, 0, 3.f, 1, 5},
@@ -390,7 +391,15 @@ void updateGenerators(const std::vector<V3>& gens) {   // owner R18 #4: running 
     const int si = findSound("gen_run");
     for (int k = 0; k < 3; ++k) {
         int& vi = S->genVoice[k];
-        if (pick[k] < 0 || si < 0) { if (vi >= 0) { S->voices[vi].alive = false; vi = -1; } continue; }
+        if (pick[k] < 0 || si < 0) {   // stopped: fade the hum out (~0.3 s) instead of a hard cut
+            if (vi >= 0) {
+                Voice& v = S->voices[vi];
+                if (!v.alive || v.sound != si) { vi = -1; continue; }
+                v.base *= 0.85f; spatialise(v);
+                if (v.base < 0.01f) { v.alive = false; vi = -1; }
+            }
+            continue;
+        }
         if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Individual, 0.5f, 3, true, gens[(size_t)pick[k]], true);
         if (vi < 0) continue;
         Voice& v = S->voices[vi];
@@ -468,6 +477,7 @@ void doEmit(Ev e, V3 pos, float intensity) {
         default: break;
     }
     if (e == Ev::Flame) { S->lastFlame = S->now; S->flamePos = pos; return; }
+    if (e == Ev::DayNight) return;   // owner R19 #8 (third report): no jingle when the lights switch at dusk / dawn
     const bool alert = e == Ev::AlertAttack || e == Ev::AlertBreach || e == Ev::AlertAmmo || e == Ev::AlertCasualty;
     // owner R18 #5: the alert beeps are gone for good (they still feed the music director above); the HUD notices and
     // the diegetic sounds (death cry, impacts) carry the information
@@ -594,6 +604,11 @@ bool init(const std::string& assetsRoot, bool on, bool headless) {
 void emit(Ev e, V3 pos, float intensity) {
     if (!S || (size_t)e >= (size_t)Ev::Count) return;
     ++S->st.emitted[(size_t)e];
+    static const bool cueLog = std::getenv("TTZ_CUELOG") != nullptr;   // R19 #8: log every sound event and what plays
+    if (cueLog && e != Ev::Footstep) {
+        const bool silent = e == Ev::DayNight || e == Ev::AlertAttack || e == Ev::AlertBreach || e == Ev::AlertAmmo || e == Ev::AlertCasualty;
+        SDL_Log("audio-event %s -> %s at %.1f %.1f", kEvNames[(size_t)e], silent ? "(silent)" : kMap[(size_t)e].sound, pos.x, pos.z);
+    }
     if (!S->enabled) return;
     if (e == Ev::Footstep) { SDL_LockMutex(S->lock); ++S->ctl.steps; SDL_UnlockMutex(S->lock); return; }
     push({State::Cmd::Emit, e, -1, pos, intensity});
@@ -601,6 +616,8 @@ void emit(Ev e, V3 pos, float intensity) {
 
 void ui(const char* name) {
     if (!S) return;
+    static const bool uiLog = std::getenv("TTZ_CUELOG") != nullptr;
+    if (uiLog) SDL_Log("audio-ui %s", name);
     ++S->st.uiPlayed;
     if (!S->enabled) return;
     const int si = findSound(name);   // the bank is read-only after init
