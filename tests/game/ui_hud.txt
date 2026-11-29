@@ -51,9 +51,9 @@ at 24.6 ui tab structures
 at 24.7 shot ui2_multi.png
 at 25   select 3                               # engineers: build tools in the panel; hover menu on a parked car
 at 25.1 ui tab engineering
-at 25.1 ui hover -24 117
+at 25.1 ui carclick -24 117                    # R18 #17: car menus open on click only
 at 25.2 shot ui2_engineers_hover.png
-at 25.3 ui hover off
+at 25.3 key esc
 at 25.4 ui action sel.eng.wall                 # engineers' Wall button = the wall card
 at 25.4 expect tool == 6
 at 25.5 wallpreview cheap -16 132 -4 132

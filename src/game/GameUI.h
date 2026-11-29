@@ -76,6 +76,12 @@ public:
     // The hovered object's primary entry (UiHoverMenu::primary) for a click on the object itself: runs it, or notifies
     // why it is refused. False when no provider owns an object with a primary entry there.
     bool hoverPrimary(AppState& app, const GameContext& ctx, CommandQueue& out, V3 ground, float sx, float sy);
+    // Owner R18 #17: parked-car menus (UiHoverMenu::key >> 32 == 1, providers "car.*") never open on hover; a left
+    // click on the car (or a right click with squads selected) pins the menu there until a click elsewhere, Esc, or
+    // the car / menu is gone. False when no car menu exists at that ground point.
+    bool openCarMenu(AppState& app, const GameContext& ctx, CommandQueue& out, V3 ground);
+    bool carMenuOpen() const { return carPin_ || (hoverOpen_ && (hoverMenu_.key >> 32) == 1); }
+    void closeCarMenu() { if (carPin_) { carPin_ = false; hoverOpen_ = false; } }
     void setCategory(UiCategory c) { tab_ = c; }
     UiCategory category() const { return tab_; }
     // A context action that needs a ground point: the next LMB on the ground calls fn (RMB / Esc cancel).
@@ -209,6 +215,9 @@ private:
     std::function<void(const UiCtx&, V3)> targetFn_;
     UiHoverMenu hoverMenu_;
     bool hoverOpen_ = false;
+    bool carPin_ = false;            // R18 #17: a clicked car menu, pinned at carPinG_ while its key stays carPinKey_
+    uint64_t carPinKey_ = 0;
+    V3 carPinG_{};
     double hoverSeen_ = -100, hoverOverMenu_ = -100;
     std::vector<uint32_t> prevFlags_;
     std::vector<size_t> seenRubble_;

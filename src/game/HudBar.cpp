@@ -1704,7 +1704,25 @@ bool GameUI::hoverPrimary(AppState& app, const GameContext& ctx, CommandQueue& o
     const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
     if (!e.enabled || !afford) notify(e.label + ": " + (!e.enabled ? e.why : std::string("Not enough funds")), true, now_);
     else if (e.onClick) e.onClick(u);
-    hoverOpen_ = false;
+    hoverOpen_ = false; carPin_ = false;
+    return true;
+}
+bool GameUI::openCarMenu(AppState& app, const GameContext& ctx, CommandQueue& out, V3 g) {
+    const UiCtx u{app, ctx, *this, out};
+    float sx = 0, sy = 0;
+    worldToScreen(app, g, sx, sy);
+    UiHoverMenu m;
+    bool any = false;
+    for (auto& h : hover_) any |= h.second(u, g, sx, sy, m);
+    if (!any || (m.key >> 32) != 1 || m.entries.empty()) return false;
+    {   // the click must land on the car itself (the providers' search radius is generous: street clicks stay moves)
+        float cx, cz, hx, hz, yaw;
+        app.vehicles.groundBox((uint32_t)(m.key & 0xffffffffull), cx, cz, hx, hz, yaw);
+        const float r = std::max(hx, hz) + 0.75f, dx = g.x - cx, dz = g.z - cz;
+        if (dx * dx + dz * dz > r * r) return false;
+    }
+    carPin_ = true; carPinKey_ = m.key; carPinG_ = g;
+    hoverMenu_ = m; hoverOpen_ = true;
     return true;
 }
 std::string GameUI::clickHoverEntry(AppState& app, const GameContext& ctx, CommandQueue& out, V3 at, size_t k, std::string* why) {
@@ -1718,28 +1736,38 @@ std::string GameUI::clickHoverEntry(AppState& app, const GameContext& ctx, Comma
     const bool afford = e.cost < 0 || ctx.economy->canAfford(e.cost);
     if (!e.enabled || !afford) { if (why) *why = !e.enabled ? e.why : "Not enough funds"; return e.label; }
     if (e.onClick) e.onClick(u);
-    hoverOpen_ = false;
+    hoverOpen_ = false; carPin_ = false;
     return e.label;
 }
 void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& out) {
     const UiCtx u{app, ctx, *this, out};
     const double t = ImGui::GetTime();
     const ImGuiIO& io = ImGui::GetIO();
-    if (tool_ != Tool::Select || hover_.empty()) { hoverOpen_ = false; return; }
+    if (tool_ != Tool::Select || hover_.empty()) { hoverOpen_ = false; carPin_ = false; return; }
     // probe under the cursor (skipped while the cursor is over HUD panels other than this menu)
     V3 g;
     bool probe = false;
     float sx = io.MousePos.x, sy = io.MousePos.y;
     if (forceHover && forced_) { g = forcedPos_; probe = worldToScreen(app, g, sx, sy); }
     else if (!io.WantCaptureMouse && io.MousePos.x > -1e30f) probe = pickGround(app, ctx, sx, sy, g);
-    if (probe) {
+    if (carPin_) {   // R18 #17: a clicked car menu stays at its car (rebuilt each frame: fuel / range / refusals)
+        UiHoverMenu m;
+        bool any = false;
+        float px = 0, py = 0;
+        worldToScreen(app, carPinG_, px, py);
+        for (auto& h : hover_) any |= h.second(u, carPinG_, px, py, m);
+        if (any && m.key == carPinKey_ && !m.entries.empty()) { hoverMenu_ = m; hoverOpen_ = true; hoverSeen_ = t; }
+        else { carPin_ = false; hoverOpen_ = false; return; }   // the car is gone / no longer offers anything
+    } else if (probe) {
         UiHoverMenu m;
         bool any = false;
         for (auto& h : hover_) any |= h.second(u, g, sx, sy, m);
+        if ((m.key >> 32) == 1) any = false;   // R18 #17: car menus open on click only, never on hover
         if (any && (!m.entries.empty() || (m.key >> 32) == 3)) { hoverMenu_ = m; hoverOpen_ = true; hoverSeen_ = t; }   // v2: info-only structure cards
+        else if ((hoverMenu_.key >> 32) == 1) hoverOpen_ = false;   // a just-closed car menu must not linger on the fade timer
     }
     if (!hoverOpen_) return;
-    if (t - hoverSeen_ > 0.45 && t - hoverOverMenu_ > 0.3) { hoverOpen_ = false; return; }
+    if (!carPin_ && t - hoverSeen_ > 0.45 && t - hoverOverMenu_ > 0.3) { hoverOpen_ = false; return; }
     ImVec2 sp;
     float ax, ay;
     if (!worldToScreen(app, hoverMenu_.anchor, ax, ay)) { hoverOpen_ = false; return; }
@@ -1792,7 +1820,7 @@ void GameUI::drawHoverMenu(AppState& app, const GameContext& ctx, CommandQueue& 
                 hs::kick(tid);
                 if (en && e.onClick) e.onClick(u);
                 else if (!en) notify(e.label + ": " + (!e.enabled ? e.why : std::string("Not enough funds")), true, now_);
-                hoverOpen_ = false;
+                hoverOpen_ = false; carPin_ = false;
             }
             hoverSound(tid, hov && en);
             hs::Tok tk;
