@@ -4,10 +4,12 @@
 //   - themes per plaza: abandoned military checkpoint, emergency field hospital, street market, garden, civic
 //     (stage, statue, flags) and sports (basketball court, playground); every plaza also gets tree groves on raised
 //     grass beds so no plaza reads as one paved field;
-//   - layout: the plaza's interior (>= 6 m in from the sidewalk, so placeProps' ring of street trees, benches and the
-//     bollards stay clear) on a 0.5 m grid in a frame square to its main street; two 3.5 m lanes cross it and a
-//     circle round the centre piece stays open, so units always have walkable lanes; modules (tents, beds, courts,
-//     stalls ...) take the largest free rectangles, at least 1.5 m apart;
+//   - layout: the plaza's interior (>= 4.5 m in from the sidewalk and 2.6 m off placeProps' ring of street trees: the
+//     edge strip stays a walk) on a 0.5 m grid in a frame square to its main street; 3.5 m lanes cross it (both ways
+//     where it is >= 18 m wide, else the one across it) and a circle round the centre piece stays open, so units
+//     always have walkable lanes; modules (tent rows on a paved pad, grass beds with trees and shrubs, market
+//     canopies, stall rows, depots, an ambulance bay, courts ...) take the largest free rectangles (<= 16 m), at least
+//     1.5 m apart, and get a lamp; leftover strips get small beds or low planters, the open paving some litter / tarps;
 //   - big pieces are voxel models emitted into the kit mesh (like parkkit / cityparkkit: rigid copies, faces resting
 //     on the ground skipped, each copy sunk a few millimetres in its own slot: no coplanar faces); light furniture
 //     (benches, cafe tables, kiosks, bins, bike racks) is returned as street props (CityCore.placeProps pushes them),
@@ -17,7 +19,8 @@
 //   CityArch.lib.plazaKit({ PL, C, R, mb, hs, voxel }) -> stats        CityCore.plazaLayout(net, F, R, c) -> layout | null
 (function () {
 'use strict';
-const A = self.CityArch, L = A.lib, CC = self.CityCore;
+const A = self.CityArch, L = A.lib;
+let CC = self.CityCore || null;                         // set again from the kit call (loaders that do not publish CityCore)
 const NV = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
 const VM = (w, h, d, ox, oz) => new (L.VoxModel())(w, h, d, ox, oz);
 const G = 0.5;                                              // layout grid (m)
@@ -27,7 +30,7 @@ const M = {
   CONC: 70, CONC2: 109, WHITE: 64, PWHITE: 157, RED: 131, RED2: 95, ORANGE: 170, YEL: 132, STEEL: 130, POLE: 55, BLACK: 58,
   WOOD: 136, WOOD2: 100, BROWN: 121, OLIVE: 97, OLIVE_D: 103, OLIVE_G: 125, SAND: 129, SAND2: 123, KHAKI: 76, BLUE: 127,
   NAVY: 105, GREEN: 65, GRASS: 155, SOIL: 140, LEAF: 133, LEAF_D: 134, BRONZE: 143, GRAN: 142, LIME: 74, AWN_R: 96,
-  AWN_G: 97, AWN_B: 98, CREAM: 81, TRIM_D: 85, DARK: 104, SALMON: 106
+  AWN_G: 97, AWN_B: 98, CREAM: 81, TRIM_D: 85, DARK: 104, SALMON: 106, TAR: 92, BRICK: 71, TERRA: 144, TARP: 139
 };
 const hashS = (s) => { let h = 2166136261; for (let i = 0; i < s.length; ++i) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const pick = (R, a) => a[Math.floor(R() * a.length) % a.length];
@@ -191,6 +194,45 @@ MODELS.bed = (C, vr, w, d) => {
   return { M: Mo, sc: 0.125, fp: [x0 * 0.125, z0 * 0.125, x1 * 0.125, z1 * 0.125], top: 2 * 0.125 };
 };
 
+// paved pad (12.5 cm) under a module: vr = m0 * 1000 + m1 (+ 500: ambulance bay markings); m0 field, m1 border and 2 m joints
+MODELS.pad = (C, vr, w, d) => {
+  const m0 = Math.floor(vr / 1000), rest = vr % 1000, amb = rest >= 500, m1 = rest % 500;
+  const Mo = VM(w, 1, d, w >> 1, d >> 1), x0 = -(w >> 1), z0 = -(d >> 1), x1 = x0 + w, z1 = z0 + d;
+  Mo.box(x0, 0, z0, x1, 1, z1, m1);
+  Mo.box(x0 + 2, 0, z0 + 2, x1 - 2, 1, z1 - 2, m0);
+  if (amb) {                                        // bays 3.2 m wide (white lines), a red cross in the middle
+    for (let x = x0 + 2; x < x1 - 2; x += 26) Mo.box(x, 0, z0 + 2, x + 1, 1, z1 - 2, M.WHITE);
+    Mo.box(-6, 0, -2, 6, 1, 2, M.RED); Mo.box(-2, 0, -6, 2, 1, 6, M.RED);
+  } else {
+    for (let x = x0 + 17; x < x1 - 4; x += 16) Mo.box(x, 0, z0 + 2, x + 1, 1, z1 - 2, m1);
+    for (let z = z0 + 17; z < z1 - 4; z += 16) Mo.box(x0 + 2, 0, z, x1 - 2, 1, z + 1, m1);
+  }
+  return { M: Mo, sc: 0.125, fp: [x0 * 0.125, z0 * 0.125, x1 * 0.125, z1 * 0.125], top: 0.125 };
+};
+MODELS.lowplanter = (C, vr) => {                    // 2.5 x 0.75 m concrete trough, 0.5 m, clipped shrubs
+  const R = C.mulberry32(hashS('lowpl' + vr)), Mo = VM(20, 6, 6, 10, 3), c = [M.CONC, M.GRAN, M.LIME][vr % 3];
+  Mo.box(-10, 0, -3, 10, 4, 3, c); Mo.box(-9, 3, -2, 9, 4, 2, M.SOIL);
+  for (let x = -9; x < 9; x += 3) Mo.box(x, 4, -2, x + 3, 5 + (R() < 0.5 ? 1 : 0), 2, pick(R, [M.LEAF, M.LEAF_D, M.LEAF]));
+  return { M: Mo, sc: 0.125, fp: [-1.25, -0.375, 1.25, 0.375] };
+};
+MODELS.debris = (C, vr) => {                        // litter: paper, cardboard, bin bags, a tipped bin, planks
+  const R = C.mulberry32(hashS('debris' + vr)), Mo = VM(12, 4, 12, 6, 6);
+  for (let i = 0; i < 7; ++i) {
+    const x = Math.floor((R() - 0.5) * 9), z = Math.floor((R() - 0.5) * 9), k = R();
+    if (k < 0.35) Mo.box(x, 0, z, x + 2, 1, z + 1 + Math.floor(R() * 2), pick(R, [M.WHITE, M.CREAM, M.PWHITE]));
+    else if (k < 0.6) Mo.box(x, 0, z, x + 2, 1 + Math.floor(R() * 2), z + 2, pick(R, [M.SAND, M.SAND2, M.BROWN]));
+    else if (k < 0.85) Mo.box(x, 0, z, x + 2, 2, z + 2, M.BLACK);
+    else Mo.box(x, 0, z, x + 4, 1, z + 1, M.WOOD2);
+  }
+  return { M: Mo, sc: 0.125, fp: [-0.75, -0.75, 0.75, 0.75] };
+};
+MODELS.tarp = (C, vr) => {                          // a tarp tied over a pile of supplies, 2 x 1.5 m
+  const Mo = VM(16, 8, 12, 8, 6), t = [M.TARP, M.OLIVE, M.AWN_B, M.TARP][vr % 4];
+  Mo.box(-8, 0, -6, 8, 4, 6, t); Mo.box(-7, 4, -5, 7, 6, 5, t); Mo.box(-5, 6, -3, 5, 7, 3, t);
+  Mo.box(-8, 2, -6, 8, 3, -5, M.SAND); Mo.box(-8, 2, 5, 8, 3, 6, M.SAND);
+  return { M: Mo, sc: 0.125, fp: [-1.0, -0.75, 1.0, 0.75] };
+};
+
 // street-prop footprints (CityCore PROP_TYPES at PV = 5 cm; prop yaw maps local +x to (cos, -sin))
 const PROPFP = {};
 function propFp(C, type) {
@@ -247,19 +289,43 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
   }
   u0 = Math.floor(u0 / G) * G - G; v0 = Math.floor(v0 / G) * G - G;
   const nu = Math.ceil((u1 - u0) / G) + 2, nv = Math.ceil((v1 - v0) / G) + 2;
-  R.classify(cx, cz, o, cls);
-  const h0 = cls[0];
-  const g = new Uint8Array(nu * nv);                  // 0 unavailable, 1 free, 2 lane / open, 3 used, 10+ slab id
-  let free = 0;
+  // the plaza's paving height: the commonest over its plaza cells (the centroid of a concave block can be off it)
+  const hc = new Map();
+  for (let i = 0; i < cells.length; i += 2) { R.classify(cells[i], cells[i + 1], o, cls); if (PLAZA_M.has(cls[1])) hc.set(cls[0], (hc.get(cls[0]) || 0) + 1); }
+  let h0 = 0, hn = -1; for (const [h, nn] of hc) if (nn > hn || (nn === hn && h < h0)) { h0 = h; hn = nn; }
+  // interior: plaza paving of this block, flat, 4.5 m in from the sidewalk (the edge strip stays a walk) and clear of
+  // the street trees placeProps rings the plaza with
+  const EDGE = 4.5;
+  const ringTrees = [];
+  {                                         // placeProps' ring trees: the bounds 4 m grid, k even, depth 1.5 .. 3.6
+    const b = net.bounds;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < cells.length; i += 2) { x0 = Math.min(x0, cells[i]); x1 = Math.max(x1, cells[i]); z0 = Math.min(z0, cells[i + 1]); z1 = Math.max(z1, cells[i + 1]); }
+    for (let gz = b.z0 + Math.floor((z0 - b.z0) / 4) * 4; gz <= z1; gz += 4) for (let gx = b.x0 + Math.floor((x0 - b.x0) / 4) * 4; gx <= x1; gx += 4) {
+      if (F.blockAt(gx, gz) !== comp) continue;
+      const k = Math.round((gx - b.x0) / 4) + Math.round((gz - b.z0) / 4);
+      if (k % 2 !== 0) continue;
+      R.classify(gx, gz, o, cls);
+      const dep = o.car - o.sw;
+      if (PLAZA_M.has(cls[1]) && dep >= 1.5 && dep < 3.6) ringTrees.push(gx, gz);
+    }
+  }
+  const g = new Uint8Array(nu * nv);                  // 0 unavailable, 1 free, 2 lane / open, 3 used, 4 reserved, 10+ pad / bed id
+  let free = 0, fu0 = 1e9, fu1 = -1e9, fv0 = 1e9, fv1 = -1e9;
   for (let j = 0; j < nv; ++j) for (let i = 0; i < nu; ++i) {
-    const [x, z] = W(u0 + (i + 0.5) * G, v0 + (j + 0.5) * G);
+    const u = u0 + (i + 0.5) * G, v = v0 + (j + 0.5) * G, [x, z] = W(u, v);
     if (F.blockAt(x, z) !== comp) continue;
     R.classify(x, z, o, cls);
-    if (!PLAZA_M.has(cls[1]) || cls[0] !== h0 || o.car - o.sw < 6.0) continue;
+    if (!PLAZA_M.has(cls[1]) || cls[0] !== h0 || o.car - o.sw < EDGE) continue;
+    let near = false;
+    for (let t = 0; t < ringTrees.length && !near; t += 2) near = Math.hypot(ringTrees[t] - x, ringTrees[t + 1] - z) < 2.6;
+    if (near) continue;
     g[j * nu + i] = 1; free++;
+    fu0 = Math.min(fu0, u); fu1 = Math.max(fu1, u); fv0 = Math.min(fv0, v); fv1 = Math.max(fv1, v);
   }
   const lay = { key, seed, road: best, theme: null, kit: [], props: [], y: (h0 - R.hs) * R.v };
-  if (free * G * G < 120) return null;
+  if (free * G * G < 80) return null;
+  const free0 = free;
   const theme = THEMES[Math.floor(Rn() * THEMES.length)];
   lay.theme = theme;
   const iu = (u) => Math.floor((u - u0) / G), jv = (v) => Math.floor((v - v0) / G);
@@ -275,59 +341,74 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
     }
     return true;
   };
-  // rotate a model footprint by a local quarter-turn yaw, AABB in the local frame
+  // rotate a model footprint by a local yaw, AABB in the local frame
   const box = (fp, a, u, v) => {
     const c = Math.cos(a), s = Math.sin(a), xs = [], zs = [];
     for (const [mx, mz] of [[fp[0], fp[1]], [fp[2], fp[1]], [fp[0], fp[3]], [fp[2], fp[3]]]) { xs.push(u + mx * c - mz * s); zs.push(v + mx * s + mz * c); }
     return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
   };
-  // kit piece: name, vr, (u, v) local, a local yaw (quarter turns), on: slab id or 0, extra: { w, d } for sized pieces
+  // ON / DY: the paved pad the current module stands on (its id, its top); 0 = the plaza paving
+  let ON = 0, DY = 0, padN = 10;
+  const newPad = () => { const id = padN; padN = padN >= 250 ? 10 : padN + 1; return id; };
+  // kit piece: name, vr, (u, v) local, a local yaw, on: pad id or 0 (the module's ground), extra: { w, d } sized pieces
   const add = (name, vr, u, v, a, on, ex) => {
     const it = model(C, name, vr, ex && ex.w, ex && ex.d), b = box(it.fp, a, u, v), mg = ex && ex.mg !== undefined ? ex.mg : 0.1;
-    const okc = on ? (q) => q === on : (q) => q === 1 || (ex && ex.lane && q === 2);
+    const base = on || ON, okc = base ? (q) => q === base : (q) => q === 1 || (ex && ex.lane && q === 2) || (ex && ex.open && q === 2);
     if (!all(b[0] - mg, b[1] - mg, b[2] + mg, b[3] + mg, okc)) return null;
     mark(b[0], b[1], b[2], b[3], ex && ex.slab ? ex.slab : 3);
     const [x, z] = W(u, v);
-    const P = { name, vr, w: ex && ex.w, d: ex && ex.d, x, z, yaw: Math.atan2(tz, tx) + a, dy: (ex && ex.dy) || 0, r: Math.hypot(b[2] - b[0], b[3] - b[1]) / 2, tree: ex && ex.tree };
+    const P = { name, vr, w: ex && ex.w, d: ex && ex.d, x, z, yaw: Math.atan2(tz, tx) + a, dy: ((ex && ex.dy) || 0) + (on ? 0 : DY), r: Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 };
     lay.kit.push(P);
     return P;
   };
   const tree = (u, v, on, dy, cap) => {
-    const P = L.parkParts, sp = pick(Rn, ['maple', 'oak', 'young', 'street', 'tulip', 'red']), vr = Math.floor(Rn() * 4), T = P.treeModel(C, sp, vr);
+    const P = L.parkParts, sp = pick(Rn, ['maple', 'oak', 'young', 'street', 'tulip', 'red', 'oak']), vr = Math.floor(Rn() * 4), T = P.treeModel(C, sp, vr);
     const sc = Math.min(cap || 1, 2.6 / T.rc), trunk = 0.4;
     if (!all(u - trunk, v - trunk, u + trunk, v + trunk, (q) => q === on)) return false;
     mark(u - trunk, v - trunk, u + trunk, v + trunk, 3);
     const [x, z] = W(u, v);
-    lay.kit.push({ tree: { sp, vr, sc }, x, z, yaw: Rn() * 6.283, dy, r: T.rc * sc });
+    lay.kit.push({ tree: { sp, vr, sc }, x, z, yaw: Rn() * 6.283, dy, r: T.rc * sc, lu: u, lv: v });
+    return true;
+  };
+  const bush = (u, v, on, dy) => {
+    const P = L.parkParts, kind = pick(Rn, ['shrub', 'mound', 'flowers', 'box']), vr = Math.floor(Rn() * 5), Bm = P.bushModel(C, kind, vr), r = Bm.r;
+    if (!all(u - r, v - r, u + r, v + r, (q) => q === on)) return false;
+    mark(u - r, v - r, u + r, v + r, 3);
+    const [x, z] = W(u, v);
+    lay.kit.push({ bush: { kind, vr }, x, z, yaw: Rn() * 6.283, dy, r });
     return true;
   };
   const prop = (type, u, v, a, on) => {                // street prop (instance); a: local yaw as for kit pieces (+z -> (-sin a, cos a))
-    const b = box(propFp(C, type), a, u, v), okc = on === 'lane' ? (q) => q === 1 || q === 2 : on ? (q) => q === on : (q) => q === 1;
+    const base = on === 'lane' ? 0 : on || ON;
+    const b = box(propFp(C, type), a, u, v), okc = on === 'lane' ? (q) => q === 1 || q === 2 : base ? (q) => q === base : (q) => q === 1;
     if (!all(b[0] - 0.1, b[1] - 0.1, b[2] + 0.1, b[3] + 0.1, okc)) return false;
     mark(b[0], b[1], b[2], b[3], 3);
     const [x, z] = W(u, v);
-    lay.props.push({ type, x, z, yaw: -(Math.atan2(tz, tx) + a) });
+    lay.props.push({ type, x, z, yaw: -(Math.atan2(tz, tx) + a), dy: on === 'lane' ? 0 : DY });
     return true;
   };
   const Q = Math.PI / 2;
-  // ---- open lanes: a cross through the centre (3.5 m) and the centre piece's surround
-  const LW = 1.75;
+  // ---- open lanes: a cross through the centre (3.5 m) where the interior is wide enough for one, and the centre
+  // piece's surround; a narrow plaza keeps the lane across it (along it, the 4.5 m edge strips are the walk)
+  const LW = 1.75, laneU = fv1 - fv0 >= 18, laneV = fu1 - fu0 >= 18 || !laneU;
   for (let j = 0; j < nv; ++j) for (let i = 0; i < nu; ++i) {
     const k = j * nu + i; if (g[k] !== 1) continue;
-    if (Math.abs(cellU(i)) < LW || Math.abs(cellV(j)) < LW) g[k] = 2;
+    if ((laneV && Math.abs(cellU(i)) < LW) || (laneU && Math.abs(cellV(j)) < LW)) g[k] = 2;
   }
+  const inLane = (u, v, m) => (laneV && Math.abs(u) < LW + m) || (laneU && Math.abs(v) < LW + m);
   const centre = { checkpoint: ['flag', 'none'], hospital: ['flag', 'none'], market: ['fountain', 'bigfountain'], garden: ['bigfountain', 'fountain', 'gazebo'],
     civic: ['statue', 'obelisk', 'bigfountain'], sports: ['fountain', 'statue'] }[theme];
   const cp = pick(Rn, centre), cpR = { flag: 0.5, none: 0, fountain: 2.0, bigfountain: 3.5, gazebo: 2.8, statue: 1.0, obelisk: 1.4 }[cp];
   const ring = cpR + 2.5;
+  let ringR = 0;
   if (cp !== 'none' && all(-ring, -ring, ring, ring, (q) => q === 1 || q === 2)) {
-    for (let j = 0; j < nv; ++j) for (let i = 0; i < nu; ++i) if (g[j * nu + i] === 1 && Math.hypot(cellU(i), cellV(j)) < ring + 0.5) g[j * nu + i] = 2;
+    ringR = ring + 0.5;
+    for (let j = 0; j < nv; ++j) for (let i = 0; i < nu; ++i) if (g[j * nu + i] === 1 && Math.hypot(cellU(i), cellV(j)) < ringR) g[j * nu + i] = 2;
     if (cp === 'flag') {
       for (const [du, dv] of [[-1.5, 0], [0, 0], [1.5, 0]]) add('flagpole', 0, du, dv, 0, 0, { lane: 1, mg: 0 });
     } else {
       add(cp, Math.floor(Rn() * 3), 0, 0, 0, 0, { lane: 1, mg: 0 });
-      // benches round it on the diagonals (clear of the lanes)
-      // (bench: sitter faces -z; back away from the centre)
+      // benches round it on the diagonals (clear of the lanes); bench: sitter faces -z, back away from the centre
       for (let q = 0; q < 4; ++q) { const t = Q / 2 + q * Q, rr = cpR + 1.3; if (Rn() < 0.85) prop('bench', Math.cos(t) * rr, Math.sin(t) * rr, t - Q, 'lane'); }
     }
   }
@@ -342,7 +423,7 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
         while (st.length && st[st.length - 1][1] >= hh) {
           const [si, sh] = st.pop(), w = i - si;
           const ww = Math.min(w, 32), hc = Math.min(sh, 32), area = ww * hc;      // modules up to 16 x 16 m
-          if (sh >= 6 && w >= 6 && area > bestA) { bestA = area; bestR = [si + ((w - ww) >> 1), j - sh + 1 + ((sh - hc) >> 1), ww, hc]; }
+          if (Math.min(sh, w) >= 4 && Math.max(sh, w) >= 6 && area > bestA) { bestA = area; bestR = [si + ((w - ww) >> 1), j - sh + 1 + ((sh - hc) >> 1), ww, hc]; }
           s = si;
         }
         st.push([s, hh]);
@@ -353,37 +434,57 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
     return { a0: u0 + i0 * G, b0: v0 + j0 * G, a1: u0 + (i0 + w) * G, b1: v0 + (j0 + h) * G };
   };
   const lists = {
-    checkpoint: ['bunker', 'armyTents', 'barriers', 'grove', 'depot', 'bunker'],
-    hospital: ['medTents', 'medTents', 'wards', 'grove', 'depot', 'barriers'],
-    market: ['market', 'stalls', 'cafe', 'grove', 'market', 'planters'],
-    garden: ['grove', 'grove', 'planters', 'cafe', 'grove', 'play'],
-    civic: ['stage', 'grove', 'planters', 'barriers', 'cafe', 'grove'],
-    sports: ['court', 'play', 'grove', 'court', 'planters', 'grove']
+    checkpoint: ['armyTents', 'bunker', 'grove', 'armyTents', 'depot', 'grove', 'barriers', 'grove', 'planters'],
+    hospital: ['medTents', 'grove', 'medTents', 'medTents', 'ambulance', 'grove', 'depot', 'bunker', 'grove', 'wards'],
+    market: ['market', 'stalls', 'grove', 'market', 'stalls', 'grove', 'cafe', 'depot', 'grove', 'planters'],
+    garden: ['grove', 'cafe', 'grove', 'planters', 'grove', 'play', 'grove', 'stalls'],
+    civic: ['stage', 'grove', 'market', 'grove', 'cafe', 'planters', 'grove', 'barriers'],
+    sports: ['court', 'grove', 'play', 'grove', 'court', 'cafe', 'grove', 'planters']
   }[theme];
+  const PAD = { medTents: [M.CONC2, M.CONC], armyTents: [M.CONC2, M.GRAN], bunker: [M.CONC2, M.GRAN], depot: [M.TAR, M.CONC2], ambulance: [M.TAR, M.WHITE],
+    market: [M.BRICK, M.TERRA], stalls: [M.TERRA, M.BRICK], cafe: [M.LIME, M.GRAN], stage: [M.GRAN, M.LIME], wards: [M.CONC, M.CONC2], barriers: [M.TAR, M.CONC2] };
   let mi = 0, tries = 0;
   const used = [];
-  while (tries++ < 14) {
+  while (tries++ < 40) {
     const r = largest(); if (!r) break;
     const W2 = r.a1 - r.a0, D2 = r.b1 - r.b0;
     // 1.5 m walk round every module: work in the inset rectangle
     const q = { a0: r.a0 + 0.75, b0: r.b0 + 0.75, a1: r.a1 - 0.75, b1: r.b1 - 0.75 };
     let mod = lists[mi % lists.length];
-    const fitsBig = (w, d) => (q.a1 - q.a0 >= w && q.b1 - q.b0 >= d) || (q.a1 - q.a0 >= d && q.b1 - q.b0 >= w);
+    const qw = q.a1 - q.a0, qd = q.b1 - q.b0;
+    const fitsBig = (w, d) => (qw >= w && qd >= d) || (qw >= d && qd >= w);
     if ((mod === 'stage' && !fitsBig(9, 6.5)) || (mod === 'court' && !fitsBig(11, 8.5)) || (mod === 'play' && !fitsBig(10.5, 8.5)) ||
-        ((mod === 'armyTents' || mod === 'medTents') && !fitsBig(5.2, 6.6))) mod = W2 * D2 > 30 ? 'grove' : 'small';
-    if (W2 * D2 < 20) mod = 'small';
+        ((mod === 'armyTents' || mod === 'medTents') && !fitsBig(5.2, 6.6)) || (mod === 'ambulance' && !fitsBig(8, 6))) mod = Math.min(qw, qd) >= 3 ? 'grove' : 'small';
+    else if (Math.min(qw, qd) < 3) mod = 'small';
     // reserve the module rectangle with its walk; the fill uses the inner cells (state 1 inside q)
     mark(r.a0, r.b0, r.a1, r.b1, 4, true);
     mark(q.a0, q.b0, q.a1, q.b1, 1, false);
-    // cells of q that were not free before stay unavailable: re-check against the reserved state
+    ON = 0; DY = 0;
+    if (PAD[mod] && qw >= 3 && qd >= 3) {               // a paved pad under the module (paving pattern of the theme)
+      const id = newPad(), pv = PAD[mod];
+      if (add('pad', (mod === 'ambulance' ? 100 : 0) + pv[0] * 1000 + pv[1], (q.a0 + q.a1) / 2, (q.b0 + q.b1) / 2, 0, 0, { w: Math.round(qw * 8), d: Math.round(qd * 8), slab: id, mg: 0 })) { ON = id; DY = 0.125; }
+    }
     fill(mod, q);
+    if (ON) lamp(q);
+    ON = 0; DY = 0;
     // leftovers of the module become open space (walkable)
     mark(r.a0, r.b0, r.a1, r.b1, 2, true);
     for (let k = 0; k < g.length; ++k) if (g[k] === 4) g[k] = 2;
     used.push(mod); mi++;
   }
+  // litter and debris on the open paving off the lanes (never in a lane, the centre surround or on a module)
+  const nl = Math.round(free0 * G * G / 140);
+  for (let t = 0, n = nl; t < nl * 12 && n > 0; ++t) {
+    const u = fu0 + Rn() * (fu1 - fu0), v = fv0 + Rn() * (fv1 - fv0);
+    if (inLane(u, v, 0.6) || Math.hypot(u, v) < ringR + 0.5) continue;
+    if (add(Rn() < 0.75 ? 'debris' : 'tarp', Math.floor(Rn() * 4), Math.round(u * 4) / 4, Math.round(v * 4) / 4, Math.floor(Rn() * 4) * Q, 0, { open: 1, mg: 0.3 })) n--;
+  }
+  let cov = 0; for (let k = 0; k < g.length; ++k) if (g[k] === 3 || g[k] >= 10) cov++;
+  lay.cover = +(cov / free0).toFixed(2);
   lay.modules = used; if (self.PLAZA_DEBUG) lay._dbg = { g, nu, nv };
   return lay;
+
+  function lamp(q) { for (const [u, v] of [[q.a0 + 0.5, q.b0 + 0.5], [q.a1 - 0.5, q.b1 - 0.5], [q.a1 - 0.5, q.b0 + 0.5]]) if (add('lamp', 0, u, v, 0, 0, { mg: 0.05 })) return; }
 
   // ---------------------------------------------------------------------------------------------- module fills
   function fill(mod, q) {
@@ -394,26 +495,48 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
         if (add(nm, Math.floor(Rn() * 4), Math.round(u * 4) / 4, Math.round(v * 4) / 4, Math.floor(Rn() * 4) * Q, 0)) n--;
       }
     };
-    if (mod === 'grove' || mod === 'small') {
-      if (w < 3 || d < 3) { scatter(['planter'], 1); return; }
-      // a raised grass bed (leaving a 1 m strip on one long side for benches), trees on it
-      const bw = Math.min(w, 14), bd = Math.min(d, 14), side = Rn() < 0.5 ? -1 : 1;
-      let ba0 = mu - bw / 2, ba1 = mu + bw / 2, bb0 = mv - bd / 2, bb1 = mv + bd / 2;
-      const strip = mod === 'grove' && Math.min(bw, bd) >= 5;
+    const grid = (pu, pv, mu0, mv0, fn) => {            // centres on a pitch, centred in the module
+      const nu2 = Math.max(1, Math.floor((w - mu0) / pu) + 1), nv2 = Math.max(1, Math.floor((d - mv0) / pv) + 1);
+      for (let a = 0; a < nu2; ++a) for (let b = 0; b < nv2; ++b) fn(mu + (a - (nu2 - 1) / 2) * pu, mv + (b - (nv2 - 1) / 2) * pv, a, b);
+    };
+    if (mod === 'small') {
+      if (w >= 1.5 && d >= 1.5) {                       // a small grass bed with shrubs (a young tree when there is room)
+        const slab = newPad();
+        if (add('bed', Math.floor(Rn() * 3), mu, mv, 0, 0, { w: Math.round(w * 8), d: Math.round(d * 8), slab, mg: 0 })) {
+          if (w >= 2.6 && d >= 2.6 && Rn() < 0.7) tree(mu, mv, slab, 0.25, 0.6);
+          for (let t = 0, nb = Math.max(1, Math.round(w * d / 3)); t < nb * 3 && nb > 0; ++t) if (bush(q.a0 + 0.6 + Rn() * Math.max(0, w - 1.2), q.b0 + 0.6 + Rn() * Math.max(0, d - 1.2), slab, 0.25)) nb--;
+          return;
+        }
+      }
+      if (w >= 2.7 && d >= 0.9) { for (let u = q.a0 + 1.3; u <= q.a1 - 1.3; u += 2.9) add('lowplanter', Math.floor(Rn() * 3), u, mv, 0, 0, { mg: 0.05 }); }
+      else if (d >= 2.7 && w >= 0.9) { for (let v = q.b0 + 1.3; v <= q.b1 - 1.3; v += 2.9) add('lowplanter', Math.floor(Rn() * 3), mu, v, Q, 0, { mg: 0.05 }); }
+      else scatter(['planter', 'debris'], 1);
+      return;
+    }
+    if (mod === 'grove') {
+      // a raised grass bed over the module (a 1.2 m strip on one long side for benches), trees and shrubs on it
+      const side = Rn() < 0.5 ? -1 : 1;
+      let ba0 = q.a0, ba1 = q.a1, bb0 = q.b0, bb1 = q.b1;
+      const strip = Math.min(w, d) >= 5;
       if (strip) { if (long) { if (side < 0) bb0 += 1.2; else bb1 -= 1.2; } else { if (side < 0) ba0 += 1.2; else ba1 -= 1.2; } }
-      const cw = Math.round((ba1 - ba0) * 8), cd = Math.round((bb1 - bb0) * 8), slab = 10 + (lay.kit.length % 200);
-      const bc = [(ba0 + ba1) / 2, (bb0 + bb1) / 2];
-      if (!add('bed', Math.floor(Rn() * 3), bc[0], bc[1], 0, 0, { w: cw, d: cd, slab, mg: 0 })) return;
-      const top = 0.25, n = Math.max(1, Math.round((ba1 - ba0) * (bb1 - bb0) / 16));
-      for (let t = 0; t < n * 5 && n > 0; ++t) {
-        const u = ba0 + 1.0 + Rn() * Math.max(0, ba1 - ba0 - 2), v = bb0 + 1.0 + Rn() * Math.max(0, bb1 - bb0 - 2);
-        if (lay.kit.some(k => k.tree && Math.hypot(k.lu - u, k.lv - v) < 3.2)) continue;
-        if (tree(u, v, slab, top, 1)) { const T = lay.kit[lay.kit.length - 1]; T.lu = u; T.lv = v; }
+      const cw = Math.round((ba1 - ba0) * 8), cd = Math.round((bb1 - bb0) * 8), slab = newPad();
+      if (!add('bed', Math.floor(Rn() * 3), (ba0 + ba1) / 2, (bb0 + bb1) / 2, 0, 0, { w: cw, d: cd, slab, mg: 0 })) return;
+      const top = 0.25, bw = ba1 - ba0, bd = bb1 - bb0, n = Math.max(1, Math.round(bw * bd / 9));
+      const trees = [];
+      for (let t = 0; t < n * 6 && trees.length < n; ++t) {
+        const u = ba0 + 1.0 + Rn() * Math.max(0, bw - 2), v = bb0 + 1.0 + Rn() * Math.max(0, bd - 2);
+        if (trees.some(p => Math.hypot(p[0] - u, p[1] - v) < 2.8)) continue;
+        if (tree(u, v, slab, top, 0.95)) trees.push([u, v]);
+      }
+      for (let t = 0, nb = Math.round(bw * bd / 5); t < nb * 3 && nb > 0; ++t) {
+        const u = ba0 + 0.8 + Rn() * Math.max(0, bw - 1.6), v = bb0 + 0.8 + Rn() * Math.max(0, bd - 1.6);
+        if (trees.some(p => Math.hypot(p[0] - u, p[1] - v) < 1.2)) continue;
+        if (bush(u, v, slab, top)) nb--;
       }
       if (strip) {                                       // benches on the strip, facing out
-        const nb = Math.floor((long ? bw : bd) / 3.5);
+        const L2 = long ? w : d, nb = Math.floor(L2 / 3.5);
         for (let k = 0; k < nb; ++k) {
-          const s = -(long ? bw : bd) / 2 + 1.75 + k * 3.5;
+          const s = -L2 / 2 + 1.75 + k * 3.5;
           if (long) prop('bench', mu + s, side < 0 ? q.b0 + 0.45 : q.b1 - 0.45, side < 0 ? 0 : Math.PI, 0);
           else prop('bench', side < 0 ? q.a0 + 0.45 : q.a1 - 0.45, mv + s, side < 0 ? -Q : Q, 0);
         }
@@ -421,28 +544,37 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
       return;
     }
     if (mod === 'planters') {
-      for (let u = q.a0 + 1.2; u <= q.a1 - 1.2; u += 4.2) for (let v = q.b0 + 1.2; v <= q.b1 - 1.2; v += 4.2) {
-        const P = add('planter', Math.floor(Rn() * 3), u, v, 0, 0, {});
-        if (P) { const T = L.parkParts.treeModel(C, pick(Rn, ['young', 'street', 'maple']), Math.floor(Rn() * 4)); lay.kit.push({ tree: { sp: T.sp, vr: 0, sc: Math.min(0.75, 2.0 / T.rc) }, x: P.x, z: P.z, yaw: Rn() * 6.28, dy: 0.75, r: 1.5, treeOf: T }); }
-        else if (Rn() < 0.5) prop('bench', u, v, Math.floor(Rn() * 4) * Q, 0);
-      }
+      grid(3.6, 3.6, 2, 2, (u, v, a, b) => {
+        if ((a + b) % 2 === 0) {
+          const P = add('planter', Math.floor(Rn() * 3), u, v, 0, 0, {});
+          if (P) { const T = L.parkParts.treeModel(C, pick(Rn, ['young', 'street', 'maple']), Math.floor(Rn() * 4)); lay.kit.push({ tree: { sp: T.sp, vr: 0, sc: Math.min(0.75, 2.0 / T.rc) }, x: P.x, z: P.z, yaw: Rn() * 6.28, dy: 0.75, r: 1.5, treeOf: T }); }
+        } else if (!add('lowplanter', Math.floor(Rn() * 3), u, v, (a & 1) ? 0 : Q, 0, {})) prop('bench', u, v, Math.floor(Rn() * 4) * Q, 0);
+      });
       return;
     }
     if (mod === 'armyTents' || mod === 'medTents') {
-      // a row of tents along the module's long side: across the row (6.3 m deep) when the module is deep enough, else along it
-      const med = mod === 'medTents', along = long ? w : d, deep = (long ? d : w) >= 6.5, step = deep ? 6.0 : 7.5;
-      const nt = Math.max(1, Math.floor((along - (deep ? 4.8 : 6.3)) / step) + 1), face = Rn() < 0.5 ? 0 : Math.PI;
-      for (let k = 0; k < nt; ++k) {
-        const s = -((nt - 1) * step) / 2 + k * step;
-        const u = long ? mu + s : mu, v = long ? mv : mv + s;
-        add('tent', (med ? 3 : 0) + Math.floor(Rn() * 3), u, v, (long === deep ? 0 : Q) + face, 0, { mg: 0.05 });
-      }
-      scatter(med ? ['cot', 'crates', 'generator', 'cot'] : ['crates', 'drums', 'crates', 'generator'], 4);
+      // tents in rows (4.8 x 6.3 m; 1 m between tents, 0.7 m between rows, doors alternately facing out), turned
+      // whichever way packs more into the module
+      const med = mod === 'medTents';
+      const cnt = (a, b) => (Math.floor((w - a) / (a + 1.0)) + 1) * (Math.floor((d - b) / (b + 0.7)) + 1);
+      const turn = cnt(6.3, 4.8) > cnt(4.8, 6.3), sa = turn ? 6.3 : 4.8, sb = turn ? 4.8 : 6.3;
+      grid(sa + 1.0, sb + 0.7, sa, sb, (u, v, ia, ib) => {
+        const face = (turn ? ia : ib) & 1 ? Math.PI : 0;
+        add('tent', (med ? 3 : 0) + Math.floor(Rn() * 3), u, v, (turn ? Q : 0) + face, 0, { mg: 0.02 });
+      });
+      scatter(med ? ['cot', 'crates', 'generator', 'cot', 'drums'] : ['crates', 'drums', 'crates', 'generator', 'tarp'], 6);
       return;
     }
     if (mod === 'wards') {                               // rows of cots under the sky, crates, a generator
-      for (let u = q.a0 + 0.8; u <= q.a1 - 0.8; u += 1.4) for (let v = q.b0 + 1.4; v <= q.b1 - 1.4; v += 3.2) if (Rn() < 0.8) add('cot', Math.floor(Rn() * 3), u, v, 0, 0, { mg: 0.05 });
-      scatter(['crates', 'generator', 'drums'], 2);
+      for (let u = q.a0 + 0.8; u <= q.a1 - 0.8; u += 1.4) for (let v = q.b0 + 1.4; v <= q.b1 - 1.4; v += 3.0) if (Rn() < 0.85) add('cot', Math.floor(Rn() * 3), u, v, 0, 0, { mg: 0.05 });
+      scatter(['crates', 'generator', 'drums'], 3);
+      return;
+    }
+    if (mod === 'ambulance') {                           // a marked ambulance bay (the pad), stretchers, cones, sawhorses
+      for (let u = q.a0 + 0.8; u <= q.a1 - 0.8; u += 1.3) add('cot', Math.floor(Rn() * 3), u, q.b1 - 1.3, 0, 0, { mg: 0.05 });
+      add('cones', 0, q.a0 + 1.0, q.b0 + 0.5, 0, 0, { mg: 0 }); add('cones', 1, q.a1 - 1.0, q.b0 + 0.5, 0, 0, { mg: 0 });
+      add('barricade', 1, q.a0 + 0.5, mv, Q, 0, { mg: 0 }); add('barricade', 1, q.a1 - 0.5, mv, Q, 0, { mg: 0 });
+      scatter(['generator', 'crates'], 1);
       return;
     }
     if (mod === 'bunker') {                              // sandbag ring with gaps, supplies and a tent or a generator inside
@@ -453,8 +585,8 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
         if ((a === 0 && Math.abs(u - mu) < 1.5) || (a === Q && Math.abs(v - mv) < 1.5)) continue;     // openings
         add('sandbags', Math.floor(Rn() * 4), u, v, a, 0, { mg: 0 });
       }
-      if (w >= 7 && d >= 8 && Rn() < 0.6) add('tent', Math.floor(Rn() * 3), mu, mv, long ? Q : 0, 0, { mg: 0.3 });
-      scatter(['crates', 'drums', 'crates', 'generator'], 4);
+      if (w >= 7 && d >= 8) add('tent', Math.floor(Rn() * 3) + (theme === 'hospital' ? 3 : 0), mu, mv, long ? Q : 0, 0, { mg: 0.3 });
+      scatter(['crates', 'drums', 'crates', 'generator', 'tarp'], Math.max(4, Math.round(w * d / 14)));
       return;
     }
     if (mod === 'barriers') {                            // a vehicle checkpoint: two staggered rows of barriers, sawhorses, cones
@@ -463,38 +595,45 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
         const sh = off * Math.min(2.2, (long ? d : w) / 2 - 0.5), u = long ? mu + s + (off > 0 ? 1.3 : 0) : mu + sh, v = long ? mv + sh : mv + s + (off > 0 ? 1.3 : 0);
         add(Rn() < 0.7 ? 'jersey' : 'barricade', Math.floor(Rn() * 4), u, v, a, 0, { mg: 0 });
       }
-      scatter(['cones', 'cones', 'drums'], 3);
+      scatter(['cones', 'cones', 'drums', 'debris'], 4);
       return;
     }
-    if (mod === 'depot') { scatter(['crates', 'crates', 'drums', 'generator', 'crates'], Math.max(2, Math.round(w * d / 8))); return; }
-    if (mod === 'market') {                              // canopies in a grid with 1.6 m aisles
-      for (let u = q.a0 + 1.55; u <= q.a1 - 1.55; u += 4.7) for (let v = q.b0 + 1.55; v <= q.b1 - 1.55; v += 4.7) add('canopy', Math.floor(Rn() * 6), u, v, Math.floor(Rn() * 4) * Q, 0, { mg: 0.05 });
-      scatter(['crates'], 2);
+    if (mod === 'depot') {                               // supply depot: stacks on a 2.4 m grid with aisles, tarps, a generator
+      grid(2.6, 2.6, 1.8, 1.8, (u, v) => { if (Rn() < 0.75) add(pick(Rn, ['crates', 'crates', 'drums', 'tarp', 'crates']), Math.floor(Rn() * 4), u, v, Math.floor(Rn() * 4) * Q, 0, { mg: 0.05 }); });
+      scatter(['generator'], 1);
       return;
     }
-    if (mod === 'stalls') {                              // stalls along both long edges, counters facing the aisle
-      const L2 = long ? w : d;
-      for (const sd of [-1, 1]) for (let s = -L2 / 2 + 1.4; s <= L2 / 2 - 1.4; s += 3.0) {
-        const u = long ? mu + s : (sd < 0 ? q.a0 + 0.9 : q.a1 - 0.9), v = long ? (sd < 0 ? q.b0 + 0.9 : q.b1 - 0.9) : mv + s;
-        add('stall', Math.floor(Rn() * 4), u, v, long ? (sd < 0 ? 0 : Math.PI) : (sd < 0 ? -Q : Q), 0, { mg: 0.05 });
+    if (mod === 'market') {                              // canopies in a grid with 1.4 m aisles
+      grid(4.5, 4.5, 3.1, 3.1, (u, v) => add('canopy', Math.floor(Rn() * 6), u, v, Math.floor(Rn() * 4) * Q, 0, { mg: 0.05 }));
+      scatter(['crates', 'debris'], 2);
+      return;
+    }
+    if (mod === 'stalls') {                              // rows of stalls back to back, counters facing 1.8 m aisles
+      const L2 = long ? w : d, D2 = long ? d : w, rows = Math.max(1, Math.floor((D2 + 1.8) / 3.6));
+      for (let rI = 0; rI < rows; ++rI) {
+        const off = -((rows - 1) * 3.6) / 2 + rI * 3.6, f = rI & 1 ? Math.PI : 0;
+        for (let s = -L2 / 2 + 1.4; s <= L2 / 2 - 1.4; s += 2.8) {
+          const u = long ? mu + s : mu + off, v = long ? mv + off : mv + s;
+          add('stall', Math.floor(Rn() * 4), u, v, (long ? 0 : -Q) + f, 0, { mg: 0.05 });
+        }
       }
       scatter(['crates'], 2);
       return;
     }
     if (mod === 'cafe') {                                // a kiosk and cafe tables
       prop(Rn() < 0.5 ? 'newsstand' : 'hotdog', q.a0 + 1.6, q.b0 + 1.4, 0, 0);
-      for (let u = q.a0 + 1.6; u <= q.a1 - 1.6; u += 3.4) for (let v = q.b0 + 1.6; v <= q.b1 - 1.6; v += 3.4) prop('cafe', u, v, Math.floor(Rn() * 4) * Q, 0);
+      grid(3.3, 3.3, 3.2, 3.2, (u, v) => prop('cafe', u, v, Math.floor(Rn() * 4) * Q, 0));
       if (Rn() < 0.6) prop('trashNYC', q.a1 - 0.5, q.b1 - 0.5, 0, 0);
       return;
     }
     if (mod === 'stage') {                               // stage facing the plaza centre, benches as seating, barricades
       const toC = Math.abs(mu) > Math.abs(mv) ? (mu > 0 ? Q : -Q) : (mv > 0 ? Math.PI : 0);
       const P = add('stage', Math.floor(Rn() * 4), mu, mv, toC, 0, { mg: 0.05 });
-      if (P) { scatter(['barricade', 'cones'], 2); for (let k = 0; k < 6; ++k) prop('bench', q.a0 + 1 + Rn() * (w - 2), q.b0 + 1 + Rn() * (d - 2), toC, 0); }
+      if (P) { scatter(['barricade', 'cones', 'drums'], 3); for (let k = 0; k < 8; ++k) prop('bench', q.a0 + 1 + Rn() * (w - 2), q.b0 + 1 + Rn() * (d - 2), toC, 0); }
       return;
     }
     if (mod === 'court') {
-      const cw = Math.min(long ? w : d, 18), cd = Math.min(long ? d : w, 10.5), a = long ? 0 : Q, slab = 10 + (lay.kit.length % 200);
+      const cw = Math.min(long ? w : d, 18), cd = Math.min(long ? d : w, 10.5), a = long ? 0 : Q, slab = newPad();
       const wc = Math.round(cw * 8) & ~1, dc = Math.round(cd * 8) & ~1;
       if (!add('slab', 0, mu, mv, a, 0, { w: wc, d: dc, slab, mg: 0 })) return;
       const hx = wc / 16 - 0.45;
@@ -505,7 +644,7 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
       return;
     }
     if (mod === 'play') {
-      const slab = 10 + (lay.kit.length % 200), a = long ? 0 : Q;
+      const slab = newPad(), a = long ? 0 : Q;
       if (!add('slab', 1, mu, mv, a, 0, { w: 80, d: 64, slab, mg: 0 })) return;
       add('playground', Math.floor(Rn() * 3), mu, mv, a, slab, { mg: -0.2, dy: 0.125 });
       for (const s of [-1, 1]) prop('bench', long ? mu + s * 3 : mu + s * 4.6, long ? mv + s * 4.6 : mv + s * 3, long ? (s < 0 ? 0 : Math.PI) : (s < 0 ? -Q : Q), 0);
@@ -517,6 +656,7 @@ function buildLayout(net, F, R, comp, cells, cx, cz, key, C) {
 // ------------------------------------------------------------------------------------------------ kit emission
 function plazaKit(K0) {
   const { PL, C, R, mb, hs, voxel } = K0;
+  if (C && !CC) { CC = C; C.plazaLayout = plazaLayout; }
   if (!PL || !PL.net || PL.net.kind !== 'city' || !R || !L.parkParts) return null;
   const net = PL.net, F = R.F || PL.F, t0 = Date.now(), q0 = mb.quads, stats = { plazas: 0, pieces: 0, props: 0, quads: 0, ms: 0, themes: {} };
   if (!R.blockArea) R.blockAreas();
@@ -545,6 +685,11 @@ function plazaKit(K0) {
       return -P.SLOTS[si];
     };
     for (const it of lay.kit) {
+      if (it.bush) {
+        const Bm = P.bushModel(C, it.bush.kind, it.bush.vr);
+        put(Bm.mesh, it.x, lay.y + it.dy + sink(it.x, it.z, Bm.r), it.z, it.yaw, 0.125, 0.125, 'bush');
+        continue;
+      }
       if (it.tree) {
         const T = it.treeOf || P.treeModel(C, it.tree.sp, it.tree.vr), s = it.tree.sc;
         put(T.mesh, it.x, lay.y + it.dy + sink(it.x, it.z, T.rc * s), it.z, it.yaw, P.BV * s, P.BV * s, 'tree');
