@@ -29,6 +29,7 @@ enum class CommandType : uint8_t { Select, Move, Stop, BuySquad, BuyContainer, B
                                    TakeFuel /* r16 #15: one soldier per squad takes a jerrycan from the car at pos to the stash */,
                                    BuyVehicle /* 14f: Humvee airdrop at pos (VehiclesGame.cpp) */,
                                    BoardVehicle /* 14f: the squads board the vehicle at pos */,
+                                   RepairVehicle /* r17: engineer squads repair the (damaged) vehicle at pos */,
                                    UnloadVehicle /* 14f: the vehicles of the squads unload */,
                                    VehicleMode /* 14f: count 0 fast, 1 quiet */ };
 

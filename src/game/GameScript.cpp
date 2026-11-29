@@ -120,6 +120,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
             if (v.kind == 3 && (app->vehicles.solidAt(v.x, v.z) > v.y + 0.3f || v.y > app->vehicles.groundAt(v.x, v.z) + 0.3f)) out += 1;
         return true;
     }
+    if (m == "vehicle_repairs") { out = (double)w.engineers().vehicleRepairs(); return true; }   // r17: Humvees repaired to full
     if (m == "cars_shot_down") { out = (double)w.ai().carsShotDown(); return true; }          // r16 #15
     if (m == "fuel_kept") { out = w.fuel().kept(); return true; }
     if (m == "fuel_delivered") { out = w.fuel().stats().delivered; return true; }
@@ -378,6 +379,14 @@ bool GameScript::tick(GameWorld& world, double time) {
                 if (n) { cen = cen * (1.f / n); c.facing = std::atan2(c.pos.x - cen.x, c.pos.z - cen.z); }
             }
             q.push(c);
+        } else if (L.verb == "damagevehicle") {   // TEST HOOK (r17): damagevehicle K HP: vehicle K (1-based) loses HP
+            const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
+            if (k < 1 || k > (int)world.vehicles().all().size()) { bad("damagevehicle K HP"); continue; }
+            if (GameVehicle* v = world.vehicles().get(world.vehicles().all()[(size_t)k - 1].id)) v->hp = std::max(1.f, v->hp - f(a, 1, 100.f));
+        } else if (L.verb == "repairvehicle") {   // r17: repairvehicle K: engineers ordered to repair vehicle K (1-based)
+            const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
+            if (k < 1 || k > (int)world.vehicles().all().size()) { bad("repairvehicle K"); continue; }
+            Command c; c.type = CommandType::RepairVehicle; c.pos = world.vehicles().all()[(size_t)k - 1].pos; q.push(c);
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }

@@ -28,6 +28,7 @@ inline bool vehiclePost(uint32_t b) { return b != ~0u && (b & kVehiclePost) == k
 struct VehicleConfig {                 // UNAPPROVED (owner sets values later; balance.json "vehicles" once agreed)
     int price = 1500;
     float hp = 600.f;
+    float repairTime = 20.f;           // UNAPPROVED: engineer-seconds to repair a Humvee from 0 to full hp (EngineerAI)
     int capacity = 6;                  // owner: driver + one squad of up to 5
     float boardReach = 1.2f;           // m from the door entry point
     float doorTime = 0.5f;             // s a door takes to swing
