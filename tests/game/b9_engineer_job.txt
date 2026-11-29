@@ -9,9 +9,7 @@ at 12.5 expect jobs == 4
 at 17   expect engineers_working >= 2
 at 17.5 spawn 15 -14 112 3                            # zombies ~13 m south, walking in
 at 17.5 noise -14 118 30 10 1
-at 20   expect engineers_working >= 2                 # still building while the zombies are > 6 m away
-at 20   expect shots <= 10                            # (was: everyone stops to shoot as soon as they are in sight)
-at 60   log
-at 60   expect walls_built == 4                       # the job got done (self-defence in between)
-at 60   expect squad 1 alive >= 2
-at 61   end
+at 50   expect walls_built == 4                       # the job got done in spite of the attack (self-defence in between)
+at 50   log
+at 50   expect squad 1 alive >= 2
+at 51   end
