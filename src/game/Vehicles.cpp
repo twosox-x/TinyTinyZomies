@@ -1,6 +1,7 @@
 // GAME_DESIGN 14f vehicles (Humvee). See Vehicles.h.
 #include "game/Vehicles.h"
 
+#include "game/HordeInterface.h"
 #include "game/NavGrid.h"
 
 #include <SDL3/SDL_log.h>
@@ -315,9 +316,37 @@ bool Vehicles::unload(GameContext& ctx, int id, const std::vector<SoldierId>& wh
     }
     if (out.empty()) { msg = "None of them is aboard"; return false; }
     if (std::fabs(v->sim.speed) > 0.5f) { v->driving = false; v->path.clear(); }   // stop first, then everyone out
+    // r18 (owner): unloading under attack, the squad climbs out on the side away from the nearest zombie (within 30 m,
+    // horde field) and fights from there (Idle on the ground: SoldierAI engages at once)
+    std::vector<int> doors;
+    {
+        int away = 0;
+        if (ctx.horde) {
+            const ZombieField& f = ctx.horde->field();
+            float best = 30.f;
+            V3 z{};
+            bool found = false;
+            if (f.tilesX && f.tileSize > 0.f)
+                for (uint32_t t = 0; t < f.tiles.size(); ++t)
+                    for (uint32_t q = 0; q < f.tiles[t].samples; ++q) {
+                        const V3 p = f.tiles[t].pos[q];
+                        const float d = std::hypot(p.x - v->pos.x, p.z - v->pos.z);
+                        if (d < best) { best = d; z = p; found = true; }
+                    }
+            if (found) {
+                const float rx = std::cos(v->yaw), rz = -std::sin(v->yaw);   // vehicle +X (door side +1)
+                away = ((z.x - v->pos.x) * rx + (z.z - v->pos.z) * rz) > 0.f ? -1 : 1;
+                ++stats_.awayUnloads;
+            }
+        }
+        for (int d = 0; d < 4 && d < (int)def.doors.size(); ++d)
+            if (!def.doors[(size_t)d].jammed && !def.doors[(size_t)d].missing && (away == 0 || def.doors[(size_t)d].side == away)) doors.push_back(d);
+        if (doors.empty())
+            for (int d = 0; d < 4 && d < (int)def.doors.size(); ++d) if (!def.doors[(size_t)d].jammed && !def.doors[(size_t)d].missing) doors.push_back(d);
+    }
     int k = 0;
     for (const SoldierId& s : out) {
-        int door = k % 4;
+        int door = doors.empty() ? k % 4 : doors[(size_t)k % doors.size()];
         for (int t = 0; t < 4 && (def.doors[(size_t)door].jammed || def.doors[(size_t)door].missing); ++t) door = (door + 1) % 4;
         v->leaving.push_back({s, door, -0.35f * (float)(k / 4) - 0.12f * (float)(k % 4)});
         ++k;

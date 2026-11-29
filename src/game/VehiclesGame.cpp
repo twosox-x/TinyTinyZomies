@@ -372,6 +372,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_landed") { out = st.landed; return true; }
     if (m == "vehicles_boarded") { out = st.boarded; return true; }
     if (m == "vehicles_unloaded") { out = st.unloaded; return true; }
+    if (m == "vehicles_away_unloads") { out = st.awayUnloads; return true; }   // r18: unloads sided away from zombies
     if (m == "vehicles_arrived") { out = st.arrived; return true; }
     if (m == "vehicles_blocked") { out = st.blocked; return true; }
     if (m == "vehicles_driven") { out = st.driven; return true; }

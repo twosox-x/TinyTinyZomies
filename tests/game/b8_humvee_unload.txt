@@ -1,0 +1,20 @@
+# Owner round 18: unloading under attack, the squad climbs out on the side AWAY from the zombies and engages at once.
+# Humvee at (-11 125) facing +Z (yaw 0): its +X side faces east. Zombies come from the east -> the squad gets out on the
+# west (-X) side (x < -11). Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_unload.txt
+at 0.0  camera -11 125 0.6 0.95 40
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45.5 spawn 25 4 125 3                       # a group 15 m east of the Humvee
+at 45.5 noise -11 125 30 20 1
+at 47   unload 1
+at 48.5 expect vehicle 1 aboard == 0
+at 48.5 expect vehicles_away_unloads >= 1
+at 48.5 expect squad_outside 1 -11 110 20 140 == 5   # all five out on the west side (outside the east half)
+at 60   log
+at 60   expect kills >= 10                     # they engaged at once
+at 60   expect squad 1 alive >= 4
+at 60   shot docs/review/ws-d/r18_unload.png
+at 61   end
