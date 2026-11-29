@@ -2358,7 +2358,7 @@ void GameUI::drawAbilityBanner(AppState& app, const GameContext& ctx) {
     const bool fire = ab ? ab->fire : st.id == "bomb.fire";
     const std::string name = ab ? ab->label : (fire ? "Flame bombardment" : "Bombardment");
     char t[96];
-    if (st.active && st.impactIn > 0.f) std::snprintf(t, sizeof(t), "Bomber inbound \xC2\xB7 impact in %.1f s", st.impactIn);
+    if (st.active && st.impactIn > 0.f) std::snprintf(t, sizeof(t), "%s inbound \xC2\xB7 impact in %.1f s", fire ? "Flame bomber" : "Bomber", st.impactIn);
     else if (ab && ab->remaining > 0.f && ab->cooldown - ab->remaining < 12.f) std::snprintf(t, sizeof(t), "%s \xC2\xB7 cooldown %s", name.c_str(), mmss(ab->remaining).c_str());
     else return;
     if (followKind_) return;   // the follow chip owns the slot
