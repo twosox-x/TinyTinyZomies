@@ -1,0 +1,16 @@
+# Owner R18 (economy readability, GAME_DESIGN 2a): the supply zone (100 m around territory / garrisons / landed
+# containers) drawn as a dashed gold edge while a squad is selected; a squad outside it shows "Out of supply"; low on
+# ammo with no ammo point within resupply reach (80 m) shows "No ammo in reach" + a red badge on its token.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --no-audio --game-script tests/game/ui_supply_zone.txt
+at 0.0  camera -14 120 0.6 0.9 160
+at 0.1  buy rifle -11 117
+at 0.1  buy rifle -14 129
+at 0.5  container -29 117 1.57
+at 30   select 1
+at 30.5 shot ui_supply_in.png                       # squad 1 next to the container: inside the zone, no warning
+at 31   move 2 120 129                              # squad 2 out past the edge (container 150 m away)
+at 75   setammo 2 0 5
+at 75.5 select 2
+at 76   camera 60 125 0.6 0.9 200
+at 77   shot ui_supply_out.png                      # zone edge visible, squad 2 "No ammo in reach" + badge
+at 77.5 end
