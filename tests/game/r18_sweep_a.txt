@@ -36,7 +36,7 @@ at 25.5 ui hover off
 at 25.6 select
 at 25.7 ui hoverclick -18 121 0
 at 26.0 shot sweep_a11_flood_aim.png
-at 26.1 key esc
+at 26.1 ui place -14 128                            # points the floodlight: ends aim mode (no Esc: it would pause)
 at 26.5 ui menu pause
 at 26.7 shot sweep_a12_pause.png
 at 26.8 ui menu settings
