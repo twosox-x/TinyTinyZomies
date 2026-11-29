@@ -561,7 +561,7 @@ void GameUI::updateEndgame(const GameContext& ctx) {   // [UI ENDGAME] the loss 
     if (!over_ && ctx.soldiers && ctx.economy && ctx.cfg) {
         const size_t alive = ctx.soldiers->liveCount();
         if (alive > 0 && !everDeployed_) { everDeployed_ = true; firstDeployAt_ = ctx.time; }
-        if (ctx.progression) peakWave_ = std::max(peakWave_, ctx.progression->stats().wavePopulation);
+        if (ctx.progression && ctx.progression->stats().night) peakWave_ = std::max(peakWave_, ctx.progression->stats().wavePopulation);   // nights that came
         double cheapest = 1e18;
         for (const SquadDef& q : ctx.cfg->squad) cheapest = std::min(cheapest, (double)q.price);
         const bool losing = everDeployed_ && alive == 0 && ctx.economy->funding() < cheapest;
@@ -597,7 +597,7 @@ void GameUI::drawEndgame(AppState& app, const GameContext& ctx) {
         if (windowed && settingsLoaded_) saveSettings(app);
     }
     if (!windowed && !endEnabled_) return;   // headless tests: the rule is logged, the run continues (scripts: 'ui endgame on')
-    app.paused = true;
+    if (windowed) app.paused = true;   // headless scripts keep their clock (the screen is a capture there)
     pauseMenu_ = false; pauseWasOpen_ = false; pausePage_ = 0; menuConfirm_ = 0;
 
     const ImGuiStyle& st = ImGui::GetStyle();
@@ -636,7 +636,7 @@ void GameUI::drawEndgame(AppState& app, const GameContext& ctx) {
         y += 22 * mS;
         const float drop = (1.f - a) * -18.f * mS;
         condText(dl, mFB, left - 4 * mS, y + drop, alphaOf(hs::kBone, a), 104.f, "Overrun", 0.86f);
-        y += msize(mFB, 104.f, "Overrun").y * 0.9f;
+        y += msize(mFB, 104.f, "Overrun").y * 0.9f + 6 * mS;
         char sub[96];
         std::snprintf(sub, sizeof(sub), "Every squad is down and there's no money for another. The city fell on day %d.", end_.day);
         mtext(dl, mF, left + 2 * mS, y, alphaOf(hs::kDim, a), 15.f, sub);
@@ -647,7 +647,8 @@ void GameUI::drawEndgame(AppState& app, const GameContext& ctx) {
         const int lastMin = (int)(end_.lasted / 60.0);
         char held[32];
         if (lastMin >= 60) std::snprintf(held, sizeof(held), "%dh %02dm", lastMin / 60, lastMin % 60);
-        else std::snprintf(held, sizeof(held), "%d min", std::max(lastMin, end_.lasted > 0 ? 1 : 0));
+        else if (end_.lasted < 60.0) std::snprintf(held, sizeof(held), "%d s", (int)end_.lasted);
+        else std::snprintf(held, sizeof(held), "%d min", lastMin);
         struct Stat { const char* label; const char* icon; double value; int kind; };   // kind: 0 number, 1 money, 2 text
         const Stat S[4] = {{"Zombies killed", "kills", (double)end_.kills, 0},
                            {"Biggest night horde", "zombie", (double)end_.biggestNight, 0},

@@ -112,6 +112,7 @@ public:
     void forceGameOver() { endEnabled_ = true; endForceReq_ = true; }   // GameScript 'ui gameover' (captures)
     void enableEndgame(bool on) { endEnabled_ = on; }   // GameScript 'ui endgame on': the loss rule shows its screen headless too
     bool gameOver() const { return over_; }
+    float loadingForce = -1.f;   // GameScript 'ui loading F' (captures of the loading screen)
     void forceGfx(int q) { gfxForce_ = q; }   // GameScript 'ui gfx 0..3' (applied at the next drawMenus)
     void forceTips(bool on) { tipsForce_ = on; if (on) { tipsSeen_ = 0; tipCur_ = -1; } }   // GameUI script 'ui tips on|off'   // GameScript 'ui seat K' (Humvee unload picker captures)
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the

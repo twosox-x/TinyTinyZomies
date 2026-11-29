@@ -437,6 +437,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawSquadPins(app);      // after the HUD panels registered their rects, before the labels are placed
     flushWorldLabels(app);  // after every world label of the frame (markers, previews, buildings)
     if (aiDebug) drawAiDebug(app, ctx);
+    if (loadingForce >= 0.f) drawLoadingScreen(loadingForce, "Casting moonlight over the streets");   // capture only
     drawEndgame(app, ctx);   // [UI ENDGAME] the loss rule (the screen takes over from the next frame)
     drawPauseMenu(app);
     if (boxing_) {

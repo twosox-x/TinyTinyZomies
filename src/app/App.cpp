@@ -43,7 +43,7 @@ bool App::init() {
         o.headless = true;
     }
     if (!o.headless) {
-        s_.window = SDL_CreateWindow("Tiny Tiny Zombies - engine prototype", o.width, o.height,
+        s_.window = SDL_CreateWindow("Tiny Tiny Zombies", o.width, o.height,
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
         if (!s_.window) {
             SDL_Log("SDL_CreateWindow failed: %s (falling back to headless)", SDL_GetError());

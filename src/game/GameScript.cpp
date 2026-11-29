@@ -429,6 +429,7 @@ bool GameScript::tick(GameWorld& world, double time) {
                 ui.setCategory((UiCategory)c);
             } else if (a[0] == "tip" && a.size() >= 2) ui.forceTip = a[1] == "off" ? std::string() : a[1];
             else if (a[0] == "seat" && a.size() >= 2) ui.pickSeat(std::atoi(a[1].c_str()));   // Humvee unload picker (captures)
+            else if (a[0] == "loading" && a.size() >= 2) ui.loadingForce = (float)std::atof(a[1].c_str());   // loading screen capture
             else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
