@@ -420,6 +420,14 @@ uint32_t CityVehicles::parkedAt(float x, float z, float maxR) const {
     for (uint32_t i : window_) {
         const Vehicle& v = all_[i];
         if (v.removed || v.active || v.health < -1e8f) continue;
+        {   // cheap reject without trig: the box distance is >= centre distance - half diagonal, so a vehicle whose centre
+            // is beyond bd + half diagonal (+ margin) never wins the exact test below (same result, far fewer atan2 / hypot)
+            const VehicleModel& M = models_[v.variant];
+            const F3 c = ld(v.ro) + rot(v.q, {0.5f * (M.bmin[0] + M.bmax[0]), 0.f, 0.5f * (M.bmin[2] + M.bmax[2])});
+            const float hx = 0.5f * (M.bmax[0] - M.bmin[0]), hz = 0.5f * (M.bmax[2] - M.bmin[2]);
+            const float dx = x - c.x, dz = z - c.z, reach = bd + std::sqrt(hx * hx + hz * hz) + 0.05f;
+            if (reach > 0.f && dx * dx + dz * dz > reach * reach) continue;
+        }
         float cx, cz, hx, hz, yaw;
         groundBox(i, cx, cz, hx, hz, yaw);
         const float c = std::cos(yaw), s = std::sin(yaw), dx = x - cx, dz = z - cz;
