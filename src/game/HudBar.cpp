@@ -26,6 +26,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 namespace ttz::game {
 
@@ -149,6 +150,36 @@ int hudDay(const AppState& app, const GameContext& ctx) {
     if (lastHours >= 0.f && hours + 12.f < lastHours) ++day;   // the clock wrapped past midnight
     lastHours = hours;
     return day;
+}
+
+// ---- GAME_DESIGN 2a supply zone (owner R18: make the economy readable) --------------------------------------------
+// the squad's centre (alive members), false when nobody is alive
+bool squadCentre(const Squad& s, const SoldierPool& P, V3& c) {
+    int n = 0; c = {0, 0, 0};
+    for (const SoldierId& m : s.members)
+        if (P.valid(m) && P.alive(m.index)) { c.x += P.pos[m.index].x; c.y += P.pos[m.index].y; c.z += P.pos[m.index].z; ++n; }
+    if (!n) return false;
+    c.x /= n; c.y /= n; c.z /= n;
+    return true;
+}
+// outside the supply zone: kills pay remoteKillFactor
+bool outOfSupply(const GameContext& ctx, const Squad& s) {
+    V3 c;
+    return !s.deploying && ctx.economy && ctx.soldiers && squadCentre(s, *ctx.soldiers, c) && !ctx.economy->inSupplyZone(c.x, c.z);
+}
+// no ammo source within the soldiers' resupply reach (balance soldiers.*.resupplySearchRadius, 80 m)
+bool noSupplyInReach(const GameContext& ctx, const Squad& s) {
+    V3 c;
+    if (s.deploying || !ctx.logistics || !ctx.soldiers || !ctx.cfg || !squadCentre(s, *ctx.soldiers, c)) return false;
+    const SoldierClass cls = ctx.cfg->squad[(size_t)s.type].cls;
+    return !ctx.logistics->findNearest(ctx, c, ammoOf(cls), ctx.cfg->soldier[(size_t)cls].resupplySearchRadius).valid();
+}
+// a small red "no ammo in reach" badge (bottom-left of a squad token)
+void noAmmoBadge(ImDrawList* dl, ImVec2 c, float S) {
+    const float pulse = 0.75f + 0.25f * std::sin((float)ImGui::GetTime() * 5.f);
+    dl->AddCircleFilled(c, 7.5f * S, IM_COL32(21, 23, 15, 235));
+    dl->AddCircle(c, 7.5f * S, (hs::kBad & 0x00FFFFFFu) | ((ImU32)(255 * pulse) << 24), 0, 1.4f * S);
+    hs::icon(dl, "ammo", c, 10 * S, hs::kBad);
 }
 
 // Owner R16 #16: squad ammo read from the soldiers themselves (alive, equipped members).
@@ -389,9 +420,12 @@ void GameUI::registerBuiltinActions() {
                     const size_t k = (size_t)d.cls;
                     const WeaponStats& w = c.weapon[k];
                     char b[240];
-                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d\nUpkeep %s/min while deployed",
-                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve,
-                                  money((int)std::lround(d.upkeepPerMin)).c_str());
+                    std::snprintf(b, sizeof(b), "\n\n%d soldiers  |  %.0f hp each\nRange %.0f m  |  %.0f rounds/min  |  mag %d + %d",
+                                  d.size, c.soldier[k].health, w.range, 60.f / std::max(0.01f, w.fireInterval), w.magazine, w.reserve);
+                    if (d.upkeepPerMin > 0) {   // upkeep is off (0) in the current balance: no line then
+                        const size_t n = std::strlen(b);
+                        std::snprintf(b + n, sizeof(b) - n, "\nUpkeep %s/min while deployed", money((int)std::lround(d.upkeepPerMin)).c_str());
+                    }
                     return base(u) + b;
                 };
             }
@@ -590,6 +624,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     auto resourceTip = [&](int kind) {
         ImFont* tf = hudFontBold() ? hudFontBold() : F;
         if (kind == 0) {
+            supplyTipFrame_ = ImGui::GetFrameCount();   // the supply zone is drawn while this tooltip is open
             ImGui::PushFont(tf, hs::fontPx(14.f, S));
             ImGui::TextColored(v4(kKhaki), "Income %s", signedRate(br.totalPerMin).c_str());
             ImGui::PopFont();
@@ -602,7 +637,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 300 * S);
             ImGui::TextColored(v4(kDim), "How to earn more: wall off an area (walls, gates, containers, buildings) and clear it of zombies to hold "
                                          "territory. Kills pay a bounty, in full only near your territory, garrisons and containers, and "
-                                         "less the more you kill per minute. Every deployed squad costs upkeep.");
+                                         "less the more you kill per minute.%s", ctx.cfg && std::any_of(ctx.cfg->squad.begin(), ctx.cfg->squad.end(), [](const SquadDef& q) { return q.upkeepPerMin > 0; }) ? " Every deployed squad costs upkeep." : "");
             ImGui::TextColored(v4(kFaint), "Held ground pays %s per hectare per minute. A kill pays up to %s (now %.0f %% near supply, %.0f %% far out).",
                                money((int)cfgIncomeHa).c_str(), money((int)cfgBounty).c_str(), 100.0 * br.bountyFactor,
                                100.0 * br.bountyFactor * (ctx.cfg ? ctx.cfg->economy.remoteKillFactor : 1.0));
@@ -1233,7 +1268,11 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             float wx = iconWord(dl, sx, a.y + 3 * S, glyphOf(s), sc, wordOf(st).c_str());
             // owner R16 #16: read from the members' magazines / reserves, not the squad flags
             const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
-            const char* ammoWord = sa.state == 3 ? "Out of ammo" : sa.state == 2 ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
+            // GAME_DESIGN 2a: out of the supply zone -> "Out of supply" (the token's red badge says no ammo in reach); inside
+            // the zone, low ammo with nothing in reach says so instead of "Low ammo"
+            const bool far = outOfSupply(ctx, s), dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
+            const bool sayNoAmmo = dryNoSupply && !far;
+            const char* ammoWord = sa.state == 3 && !sayNoAmmo ? "Out of ammo" : sa.state == 2 && !sayNoAmmo ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
             if (ammoWord) {
                 const float ax0 = wx - 2 * S;
                 wx = iconWord(dl, ax0, a.y + 3 * S, sa.state == 1 ? "reload" : "bullets", sa.state == 3 ? kBad : sa.state == 2 ? kAmber : kDim, ammoWord);
@@ -1246,7 +1285,25 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                     tipEnd();
                 }
             }
-            if (s.flags & SQ_GAS) iconWord(dl, wx - 2 * S, a.y + 3 * S, "gas", hs::kToxic, "Gas");
+            if (s.flags & SQ_GAS) wx = iconWord(dl, wx - 2 * S, a.y + 3 * S, "gas", hs::kToxic, "Gas");
+            {   // GAME_DESIGN 2a: outside the supply zone kills pay less; low ammo with no ammo point in reach
+                if (far || sayNoAmmo) {
+                    const float ox0 = wx - 2 * S;
+                    wx = iconWord(dl, ox0, a.y + 3 * S, far ? "alert" : "ammo", far ? kAmber : kBad,
+                                  far ? "Out of supply" : sa.state == 3 ? "Out of ammo, none in reach" : "No ammo in reach");
+                    if (ImGui::IsMouseHoveringRect(ImVec2(ox0, a.y), ImVec2(wx - 8 * S, a.y + 18 * S))) {
+                        tipBegin();
+                        if (far) ImGui::TextColored(v4(kAmber), "Out of supply: kills pay less, no resupply");
+                        if (far) ImGui::TextColored(v4(kDim), "Kills pay %d%% outside the supply zone (%.0f m around your territory, garrisons and containers).",
+                                                    (int)std::lround(100.0 * (ctx.cfg ? ctx.cfg->economy.remoteKillFactor : 0.25)),
+                                                    ctx.cfg ? ctx.cfg->economy.supplyZoneRadius : 100.f);
+                        if (dryNoSupply) ImGui::TextColored(v4(kBad), "Low on ammo and no container or drop within %.0f m: place one nearby (Supplies) or move back.",
+                                                            cfg.soldier[(size_t)cfg.squad[(size_t)s.type].cls].resupplySearchRadius);
+                        tipEnd();
+                    }
+                }
+                if (dryNoSupply) noAmmoBadge(dl, ImVec2(hc.x - 18 * S, hc.y + 18 * S), S);
+            }
             // ---- members: small round counters with a health ring and an ammo line; scrolls by rows past the fixed area
             // owner R16: rings never crammed: clear gap ~0.45 x the ring's outer diameter (token 22 + ring 2 x 4 = 30 -> gap 14)
             const float tokS = 22 * S, pitchX = 44 * S, pitchY = 40 * S;
@@ -1361,6 +1418,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 {   // ammo line
                     const float aly = ly + tokS * 0.5f + 6 * S, lw = tokS - 8 * S;
                     const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);   // owner R16 #16: real rounds
+                    if (sa.state >= 2 && noSupplyInReach(ctx, s)) noAmmoBadge(dl, ImVec2(tc.x - tokS * 0.36f, ly + tokS * 0.36f), S);
                     const ImU32 ac = sa.state == 3 ? kBad : sa.state == 2 ? kAmber : kDim;
                     bar(dl, tc.x - lw * 0.5f, aly, lw, 2.5f * S, sa.members ? sa.frac : am, ac);
                 }
@@ -1961,5 +2019,67 @@ void hudFrameBegin(const AppState& app) {
     hs::frame(app.window ? dtUi : 1.f);   // headless captures: tweens at rest
 }
 float hudScale() { return S; }
+
+// ---- GAME_DESIGN 2a: the supply-zone edge on the ground (owner R18: make the economy readable) ------------------------
+// Shown while a squad is selected or the income tooltip is open: a dashed gold line where the zone ends (kills inside
+// pay in full, outside remoteKillFactor). Each anchor's zone is its box grown by supplyZoneRadius (rounded corners);
+// the parts of an outline inside another anchor's zone are skipped, so the union's edge is what remains.
+void GameUI::drawSupplyZone(AppState& app, const GameContext& ctx) {
+    if (!ctx.economy || !ctx.cfg || !ctx.economy->supplyAnchors()) return;
+    const bool tip = ImGui::GetFrameCount() - supplyTipFrame_ <= 1;
+    if (sel_.squads.empty() && !tip) return;
+    const float r = ctx.cfg->economy.supplyZoneRadius;
+    const auto& A = ctx.economy->anchors();
+    const bool nav = ctx.nav && ctx.nav->ready();
+    const V3 t = app.camera.target();
+    const float gref = nav ? ctx.nav->surface(t.x, t.z) : 0.f;   // street level near the view (the edge never climbs roofs)
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImU32 col = withA(hs::kGold, 0.65f), sh = IM_COL32(0, 0, 0, 100);
+    const float dash = 3.f, gap = 2.f, step = 1.f;   // m
+    for (size_t k = 0; k < A.size(); ++k) {
+        const auto& b = A[k];
+        // perimeter: 4 straight sides + 4 quarter circles, walked at `step` m
+        const float w = b.x1 - b.x0, d = b.z1 - b.z0, arc = 0.5f * 3.14159265f * r, per = 2.f * (w + d) + 4.f * arc;
+        auto at = [&](float u, float& x, float& z) {
+            const float segs[8] = {w, arc, d, arc, w, arc, d, arc};
+            int i = 0;
+            while (i < 7 && u > segs[i]) { u -= segs[i]; ++i; }
+            const float q = u / r;   // angle along an arc
+            switch (i) {
+            case 0: x = b.x0 + u; z = b.z0 - r; break;                                              // bottom side
+            case 1: x = b.x1 + r * std::sin(q); z = b.z0 - r * std::cos(q); break;                   // corner x1 z0
+            case 2: x = b.x1 + r; z = b.z0 + u; break;
+            case 3: x = b.x1 + r * std::cos(q); z = b.z1 + r * std::sin(q); break;
+            case 4: x = b.x1 - u; z = b.z1 + r; break;
+            case 5: x = b.x0 - r * std::sin(q); z = b.z1 + r * std::cos(q); break;
+            case 6: x = b.x0 - r; z = b.z1 - u; break;
+            default: x = b.x0 - r * std::cos(q); z = b.z0 - r * std::sin(q); break;
+            }
+        };
+        auto inOther = [&](float x, float z) {
+            for (size_t o = 0; o < A.size(); ++o) {
+                if (o == k) continue;
+                const auto& c = A[o];
+                const float dx = std::max({c.x0 - x, 0.f, x - c.x1}), dz = std::max({c.z0 - z, 0.f, z - c.z1});
+                if (dx * dx + dz * dz < (r - 0.5f) * (r - 0.5f)) return true;
+            }
+            return false;
+        };
+        for (float u = 0.f; u < per; u += dash + gap) {
+            float px = 0, pz = 0, qx = 0, qz = 0;
+            at(u, px, pz);
+            if (inOther(px, pz)) continue;
+            ImVec2 prev; bool have = false;
+            for (float v = u; v <= std::min(u + dash, per); v += step) {
+                at(v, qx, qz);
+                float sx, sy;
+                if (!worldToScreen(app, V3{qx, gref + 0.15f, qz}, sx, sy)) { have = false; continue; }
+                const ImVec2 cur(sx, sy);
+                if (have) { dl->AddLine(ImVec2(prev.x + 1, prev.y + 1), ImVec2(cur.x + 1, cur.y + 1), sh, 2.5f); dl->AddLine(prev, cur, col, 2.f); }
+                prev = cur; have = true;
+            }
+        }
+    }
+}
 
 } // namespace ttz::game

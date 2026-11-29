@@ -41,6 +41,8 @@ public:
     static double bountyFactor(const EconomyConfig& e, double recentKills, bool inSupplyZone);
     bool inSupplyZone(float x, float z) const;       // within supplyZoneRadius of an anchor (territory, garrison, container)
     size_t supplyAnchors() const { return anchors_.size(); }
+    struct Anchor { float x0, z0, x1, z1; };         // supply-zone anchors (boxes), refreshed every second
+    const std::vector<Anchor>& anchors() const { return anchors_; }   // [UI HOOK] the HUD draws the zone's edge
     // Kills the GPU ring could not hold (HordeInterface::killsOverflowed delta): counted and paid at the soldier rate
     // (anonymous, no seq), so rewards never silently drop.
     void creditAnonymousKills(uint64_t n, double time);
@@ -71,7 +73,6 @@ private:
     double passiveAcc_ = 0, passiveAccT_ = 0, now_ = 0;
     double territoryRate_ = 0, territoryAcc_ = 0;
     double upkeepRate_ = 0, upkeepAcc_ = 0;          // $ / min (squads deployed), upkeep charged in the current second
-    struct Anchor { float x0, z0, x1, z1; };         // supply-zone anchors (boxes), refreshed every second
     std::vector<Anchor> anchors_;
     double anchorsT_ = -1e9;
     void refreshAnchors(const GameContext& ctx);

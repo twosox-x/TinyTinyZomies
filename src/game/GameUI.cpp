@@ -442,6 +442,7 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     st.Colors[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.09f, 0.06f, 0.9f);
     if (mainMenu_) { drawPauseMenu(app); st = saved; return; }   // [UI MENU HOOK] main menu: only the world behind it, no HUD
     if (over_ && (app.window || endEnabled_)) { drawEndgame(app, ctx); st = saved; return; }   // [UI ENDGAME] the run summary only
+    drawSupplyZone(app, ctx);   // owner R18: the supply zone, under everything else
     drawMarkers(app, ctx);
     drawPreview(app, ctx);
     drawTopBar(app, ctx);

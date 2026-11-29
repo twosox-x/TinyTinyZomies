@@ -154,6 +154,8 @@ private:
     void drawBuildBar(AppState& app, const GameContext& ctx, CommandQueue& out);
     void drawSelection(AppState& app, const GameContext& ctx, CommandQueue& out);
     void drawMarkers(AppState& app, const GameContext& ctx);
+    void drawSupplyZone(AppState& app, const GameContext& ctx);   // GAME_DESIGN 2a: zone edge (squad selected / income tip)
+    int supplyTipFrame_ = -10;
     void drawPreview(AppState& app, const GameContext& ctx);
     void drawNotices(AppState& app, const GameContext& ctx);
     // HUD 2 (HudBar.cpp): command bar, selection panel, top bar, feed, hover menus, placement banner
