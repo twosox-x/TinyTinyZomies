@@ -127,6 +127,7 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         if (!show) continue;
         ImVec2 s;
         if (!project(app, B.toWorld(B.w * 0.5f, B.d * 0.5f, B.roofY + 2.5f), s)) continue;
+        if (bp.selected.v == b && bp.selected.valid()) continue;   // its card is open: the card says it (no label behind the card)
         if (B.capture == CaptureState::Capturing || B.capture == CaptureState::Contested) {
             // v2: thin shadowed progress rail + flag icon, red when contested
             const ImU32 c = B.capture == CaptureState::Contested ? hs::kBad : hs::kGold;
@@ -333,14 +334,26 @@ void drawPanel(AppState& app, const GameContext& ctx, BuildingPlay& bp, GameUI& 
         wl->AddRectFilled(p, ImVec2(p.x + innerW, p.y + h), IM_COL32(255, 255, 255, 30), 1.f * S);
         wl->AddRectFilled(p, ImVec2(p.x + innerW * std::clamp(B.captureProgress, 0.f, 1.f), p.y + h), B.capture == CaptureState::Contested ? hs::kBad : hs::kGold, 1.f * S);
         ImGui::Dummy(ImVec2(innerW, h));
-        ImGui::PushFont(hudFont(), hs::fontPx(11.f, S));
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + innerW);
-        // R18 #12: the reason capture does not progress (balanced two lines, no orphan word)
+        // R18 #12: why capture does not progress, as a status line (icon + short headline) and a dim hint under it
         const int why = bp.captureBlock(bp.selected);
-        ImGui::TextDisabled("%s", B.capture == CaptureState::Contested ? (why == 2 ? "Clear the zombies at the entrance\nto capture this building" : "Clear the zombies inside\nto capture this building")
-                                  : B.capture == CaptureState::Capturing ? "Hold a squad next to it\nto finish the capture"
-                                  : "Move any squad next to the building\nto capture it");
-        ImGui::PopTextWrapPos();
+        const char* icn; ImU32 col; const char* head; const char* hint;
+        if (B.capture == CaptureState::Contested || why) {
+            icn = why == 2 ? "door" : "zombie"; col = hs::kBad;
+            head = why == 2 ? "Zombies at the entrance" : "Zombies inside";
+            hint = why == 2 ? "Clear the doorway to capture" : "Clear them out to capture";
+        } else if (B.capture == CaptureState::Capturing) {
+            icn = "hourglass"; col = hs::kGold; head = "Capturing"; hint = "Keep a squad next to it";
+        } else {
+            icn = "flag"; col = hs::kDim; head = "Not captured"; hint = "Move a squad next to it";
+        }
+        ImGui::Dummy(ImVec2(1.f, 2.f * S));
+        ImGui::PushFont(hudFontBold() ? hudFontBold() : hudFont(), hs::fontPx(12.f, S));
+        ic(icn, col, 14.f);
+        num(head, col);
+        ImGui::PopFont();
+        ImGui::PushFont(hudFont(), hs::fontPx(11.f, S));
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 18.f * S);
+        ImGui::TextDisabled("%s", hint);
         ImGui::PopFont();
         finish();
         return;
