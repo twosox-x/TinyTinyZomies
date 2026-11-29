@@ -306,13 +306,13 @@ void drawGiants(MilitaryRenderer& mil, const GiantFx& fx, float alpha) {
 //                                                        SACMASK = sacsAlive (decimal, or 0x.. hex; default all); DAMAGE 0..1)
 // giantshow clear                                        removes them
 bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
-    if (L.verb == "giantcam") {   // TEST HOOK (review shots of 5..21 m giants down a street):
-        //   giantcam free|rts                  free: close / low views allowed (min distance 3 m, min pitch 0.1 rad) and the
+    if (L.verb == "giantview") {   // TEST HOOK (review shots of 5..21 m giants down a street):
+        //   giantview free|rts                  free: close / low views allowed (min distance 3 m, min pitch 0.1 rad) and the
         //                                      RTS camera's facade avoidance off; rts: back to the game's rig limits
-        //   giantcam X Y Z YAW PITCH DIST      camera pivot at height Y (the `camera` verb pivots on the ground)
+        //   giantview X Y Z YAW PITCH DIST      camera pivot at height Y (the `camera` verb pivots on the ground)
         AppState* app = w.app();
         const std::vector<std::string>& a = L.args;
-        if (!app || a.empty()) { err = "giantcam free|rts | giantcam X Y Z YAW PITCH DIST"; return true; }
+        if (!app || a.empty()) { err = "giantview free|rts | giantview X Y Z YAW PITCH DIST"; return true; }
         static float rig[3] = {-1.f, 0.f, 0.f};
         if (a[0] == "free" || a[0] == "rts") {
             CameraSettings& c = app->camera.settings;
@@ -322,7 +322,7 @@ bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
             app->debugCam = fr;
             return true;
         }
-        if (a.size() < 6) { err = "giantcam X Y Z YAW PITCH DIST"; return true; }
+        if (a.size() < 6) { err = "giantview X Y Z YAW PITCH DIST"; return true; }
         app->camera.setImmediate({fa(a, 0), fa(a, 1), fa(a, 2)}, fa(a, 3), fa(a, 4), fa(a, 5));
         return true;
     }

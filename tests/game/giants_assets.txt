@@ -25,80 +25,80 @@ at 0.2  expect giant_socket 3 idle 0 head y > 15       # Colossus head
 at 0.2  expect giant_socket 2 walk 0 footL y < 1       # Behemoth hind foot on the ground
 at 0.2  expect giant_socket 3 death 7.56 torso y < 6   # the Colossus corpse lies on the ground
 at 0.2  expect giant_socket 3 idle 0 drip0 y > 10     # drip point under sac 0 (on the back)
-at 0.3  giantcam free                                 # TEST HOOK: low street views (no facade pitch push)
+at 0.3  giantview free                                 # TEST HOOK: low street views (no facade pitch push)
 # ---- idle lineup (all three, rifle squad in front for scale)
 at 0.5  giantshow 1 -11 104 180 idle 1.0
 at 0.5  giantshow 2 -11 128 180 idle 1.0
 at 0.5  giantshow 3 -11 156 180 idle 1.0
 at 0.6  expect giant_shown == 3
-at 24    giantcam -11 7 124 3.1416 0.2 75
+at 24    giantview -11 7 124 3.1416 0.2 75
 at 26    shot docs/review/giants/assets_lineup_idle.png
-at 27    giantcam -10 1.8 99 3.05 0.18 20
+at 27    giantview -10 1.8 99 3.05 0.18 20
 at 29    shot docs/review/giants/assets_hulk_idle_scale.png
 # ---- walk mid-stride (quarter cycle): one giant at a time
 at 30    giantshow clear
 at 30    giantshow 1 -11 104 180 walk 0.425
-at 30.5  giantcam -11 2.4 104 3.0216 0.22 22
+at 30.5  giantview -11 2.4 104 3.0216 0.22 22
 at 32.5  shot docs/review/giants/assets_hulk_walk.png
 at 33.5  giantshow clear
 at 33.5  giantshow 2 -11 128 180 walk 0.65
-at 34    giantcam -11 4.2 128 2.7416 0.22 30
+at 34    giantview -11 4.2 128 2.7416 0.22 30
 at 36    shot docs/review/giants/assets_behemoth_walk.png
 at 37    giantshow clear
 at 37    giantshow 3 -11 156 180 walk 1.15
-at 37.5  giantcam -11 9 156 2.8616 0.22 48
+at 37.5  giantview -11 9 156 2.8616 0.22 48
 at 39.5  shot docs/review/giants/assets_colossus_walk.png
 # ---- attack impact frames: one giant at a time
 at 40.5  giantshow clear
 at 40.5  giantshow 1 -11 104 180 attack 1.25
-at 41    giantcam -11 2.4 104 3.0216 0.22 22
+at 41    giantview -11 2.4 104 3.0216 0.22 22
 at 43    shot docs/review/giants/assets_hulk_attack_impact.png
 at 44    giantshow clear
 at 44    giantshow 2 -11 128 180 attack 1.95
-at 44.5  giantcam -11 4.2 128 2.7416 0.22 30
+at 44.5  giantview -11 4.2 128 2.7416 0.22 30
 at 46.5  shot docs/review/giants/assets_behemoth_attack_impact.png
 at 47.5  giantshow clear
 at 47.5  giantshow 3 -11 156 180 attack 2.45
-at 48    giantcam -11 9 156 2.8616 0.22 48
+at 48    giantview -11 9 156 2.8616 0.22 48
 at 50    shot docs/review/giants/assets_colossus_attack_impact.png
 # ---- death landed (corpses: sacs burst, damaged): one giant at a time
 at 51    giantshow clear
 at 51    giantshow 1 -11 104 180 death 3.74 0 1
-at 51.5  giantcam -11 1 104 3.0216 0.45 22
+at 51.5  giantview -11 1 104 3.0216 0.45 22
 at 53.5  shot docs/review/giants/assets_hulk_death_landed.png
 at 54.5  giantshow clear
 at 54.5  giantshow 2 -11 128 180 death 5.12 0 1
-at 55    giantcam -11 1 128 2.7416 0.45 30
+at 55    giantview -11 1 128 2.7416 0.45 30
 at 57    shot docs/review/giants/assets_behemoth_death_landed.png
 at 58    giantshow clear
 at 58    giantshow 3 -11 156 180 death 7.56 0 1
-at 58.5  giantcam -11 1 156 2.8616 0.45 48
+at 58.5  giantview -11 1 156 2.8616 0.45 48
 at 60.5  shot docs/review/giants/assets_colossus_death_landed.png
 # ---- the Colossus kneeling at the core burst (52 %)
 at 61.5  giantshow clear
 at 61.5  giantshow 3 -11 156 180 death 3.95
-at 62    giantcam -11 6 156 2.8616 0.22 48
+at 62    giantview -11 6 156 2.8616 0.22 48
 at 64    shot docs/review/giants/assets_colossus_death_coreburst.png
 # ---- sacs burst (every other sac gone: their raw beds show), seen from behind, and the damaged variant (damage >= 0.5)
 at 65    giantshow clear
 at 65    giantshow 1 -11 104 180 idle 1 0x55
-at 65.5  giantcam -11 2.4 104 0.12 0.22 22
+at 65.5  giantview -11 2.4 104 0.12 0.22 22
 at 67.5  shot docs/review/giants/assets_hulk_sacs_burst_back.png
 at 68.5  giantshow clear
 at 68.5  giantshow 3 -11 156 180 idle 1 0x55555
-at 69    giantcam -11 9 156 0.28 0.22 48
+at 69    giantview -11 9 156 0.28 0.22 48
 at 71    shot docs/review/giants/assets_colossus_sacs_burst_back.png
 at 72    giantshow clear
 at 72    giantshow 1 -11 104 180 idle 1 0xffffffff 0.8
-at 72.5  giantcam -11 2.4 104 3.0216 0.22 22
+at 72.5  giantview -11 2.4 104 3.0216 0.22 22
 at 74.5  shot docs/review/giants/assets_hulk_damaged.png
 at 75.5  giantshow clear
 at 75.5  giantshow 2 -11 128 180 idle 1 0xffffffff 0.8
-at 76    giantcam -11 4.2 128 2.7416 0.22 30
+at 76    giantview -11 4.2 128 2.7416 0.22 30
 at 78    shot docs/review/giants/assets_behemoth_damaged.png
 at 79    giantshow clear
 at 79    giantshow 3 -11 156 180 idle 1 0xffffffff 0.8
-at 79.5  giantcam -11 9 156 2.8616 0.22 48
+at 79.5  giantview -11 9 156 2.8616 0.22 48
 at 81.5  shot docs/review/giants/assets_colossus_damaged.png
-at 82.5  giantcam rts
+at 82.5  giantview rts
 at 82.5  end
