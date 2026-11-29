@@ -1262,8 +1262,8 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             hs::Tok ht; ht.size = 52; ht.round = true; ht.ring = alive ? ahp : 0.f; ht.num = t;
             const ImVec2 hc(a.x + 26 * S, a.y + 26 * S);
             hs::token(dl, hc, ht, hs::iconName(icon(s.type)), S);
-            char nm[64];
-            std::snprintf(nm, sizeof(nm), "%s %u", nameOf(s.type), s.number);
+            const std::string nmS = squadLabel(ctx, s);
+            const char* nm = nmS.c_str();
             const float nx = a.x + 62 * S;
             hs::textShadow(dl, FB, 14.f * S, ImVec2(nx, a.y + 2 * S), kSand, nm);
             const float sx = nx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, nm).x + 16 * S;   // R16: clear gap between name and state
@@ -1274,7 +1274,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
             // GAME_DESIGN 2a: out of the supply zone -> "Out of supply" (the token's red badge says no ammo in reach); inside
             // the zone, low ammo with nothing in reach says so instead of "Low ammo"
-            const bool far = outOfSupply(ctx, s), dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
+            const bool far = outOfSupply(ctx, s) && gunCrewState(ctx, s) != 1, dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
             const bool sayNoAmmo = dryNoSupply && !far;
             const char* ammoWord = sa.state == 3 && !sayNoAmmo ? "Out of ammo" : sa.state == 2 && !sayNoAmmo ? "Low ammo" : sa.state == 1 ? "Reloading" : nullptr;
             if (ammoWord) {
@@ -1429,7 +1429,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 if (hov) {
                     tipBegin();
                     ImGui::PushFont(FB, hs::fontPx(14.f, S));
-                    ImGui::TextColored(v4(kSand), "%s %u", nameOf(s.type), s.number);
+                    ImGui::TextColored(v4(kSand), "%s", squadLabel(ctx, s).c_str());
                     ImGui::PopFont();
                     ImGui::SameLine();
                     ImGui::TextColored(v4(sc), "%s", wordOf(st).c_str());

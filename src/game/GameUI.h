@@ -138,6 +138,9 @@ public:
     struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
     bool r20Stub = false;   // GameScript 'ui r20stub on': abilities / gun Humvee / runner stub data (captures before C/D/B land)
     bool abilityTargeting() const { return !abilityTarget_.empty() && tool_ == Tool::Target; }
+    // R20 (A / D): the gun Humvee's hybrid crew squad: 0 no, 1 aboard (or boarding) a gun Humvee, 2 on foot after bailing out
+    int gunCrewState(const GameContext& ctx, const Squad& s) const;
+    std::string squadLabel(const GameContext& ctx, const Squad& s) const;   // "Rifle squad 1", "Gun crew 1", "Gun crew 1 (on foot)"
         bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
@@ -184,6 +187,7 @@ private:
     bool abilityPlan(const GameContext& ctx, const std::string& id, V3 target, float heading, UiRunPlan& out);
     bool abilityStatus(const GameContext& ctx, UiRunStatus& out);
     bool gunView(const GameContext& ctx, int vehicleId, UiGunVehicle& out);
+    mutable std::set<uint32_t> gunCrews_;   // squads that crewed a gun Humvee (packed ids): "(on foot)" after a bail-out
     const GameContext* r20Ctx_ = nullptr;   // for the targeting preview (AppState-only callback)
     int followKind_ = 0;            // 0 none, 1 squad, 2 vehicle
     SquadId followSquad_{};

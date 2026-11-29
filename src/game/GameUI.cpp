@@ -428,6 +428,24 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
     }
 }
 
+int GameUI::gunCrewState(const GameContext& ctx, const Squad& s) const {
+    if (!ctx.vehicles) return 0;
+    const int vid = ctx.vehicles->vehicleOf(s.id);
+    bool aboard = false;
+    for (const GameVehicle& g : ctx.vehicles->all()) {
+        if (g.kind != 1) continue;
+        if (g.id == vid) aboard = true;
+        if (g.id == vid || g.squad == s.id) gunCrews_.insert(s.id.packed());
+    }
+    return aboard ? 1 : gunCrews_.count(s.id.packed()) ? 2 : 0;
+}
+std::string GameUI::squadLabel(const GameContext& ctx, const Squad& s) const {
+    const int gc = gunCrewState(ctx, s);
+    char nm[64];
+    if (gc) std::snprintf(nm, sizeof(nm), "Gun crew %u%s", s.number, gc == 2 ? " (on foot)" : "");
+    else std::snprintf(nm, sizeof(nm), "%s %u", squadName(s.type), s.number);
+    return nm;
+}
 void GameUI::followSquad(const Squad& q) {
     followKind_ = 1; followSquad_ = q.id;
     char nm[48]; std::snprintf(nm, sizeof(nm), "%s %u", squadName(q.type), q.number);
@@ -581,9 +599,7 @@ void GameUI::drawMarkers(AppState& app, const GameContext& ctx) {
             pin.noSupply = !ctx.logistics->findNearest(ctx, c, ammoOf(cls), ctx.cfg->soldier[(size_t)cls].resupplySearchRadius).valid();
         }
         if (pin.sel && dist < 160.f) {
-            char lab[48];
-            std::snprintf(lab, sizeof(lab), "%s %u", squadName(s.type), s.number);
-            pin.name = lab;
+            pin.name = squadLabel(ctx, s);
         }
         pins_.push_back(std::move(pin));
     }
