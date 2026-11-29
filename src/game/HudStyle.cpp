@@ -24,6 +24,11 @@ ImFont* gFont = nullptr;
 ImFont* gBold = nullptr;
 ImFontAtlas* gAtlas = nullptr;
 std::unordered_map<std::string, ImFontAtlasRectId> gIcons;
+// visible pixels of each icon (alpha > 24), fractions of its cell: x0 y0 x1 y1. icon() draws this box centred on the
+// point it is given and scaled to a common size, so every glyph sits optically centred whatever its padding in the cell
+struct IcBox { float x0 = 0, y0 = 0, x1 = 1, y1 = 1; };
+std::unordered_map<std::string, IcBox> gBoxes;
+constexpr float kIconFit = 0.86f;   // the visible glyph's longer side = 86 % of the size asked for
 float gDt = 0.016f, gTime = 0.f;
 struct Tw { float v = 0; float kickT = -100.f; };
 std::unordered_map<ImGuiID, Tw> gTw;
@@ -68,6 +73,15 @@ void hudStyleLoad(ImFontAtlas* atlas) {
         if (id == ImFontAtlasRectId_Invalid) continue;
         ImTextureData* tex = atlas->TexData;
         const int sx = (i % cols) * cell, sy = (i / cols) * cell;
+        {   // visible bounds
+            int bx0 = cell, by0 = cell, bx1 = -1, by1 = -1;
+            for (int y = 0; y < cell; ++y)
+                for (int x = 0; x < cell; ++x)
+                    if (px[((sy + y) * w + (sx + x)) * 4 + 3] > 24) { bx0 = std::min(bx0, x); by0 = std::min(by0, y); bx1 = std::max(bx1, x); by1 = std::max(by1, y); }
+            IcBox b;
+            if (bx1 >= bx0) b = {(float)bx0 / cell, (float)by0 / cell, (float)(bx1 + 1) / cell, (float)(by1 + 1) / cell};
+            gBoxes[name] = b;
+        }
         for (int y = 0; y < cell; ++y)
             for (int x = 0; x < cell; ++x) {
                 const unsigned char* s = px + ((sy + y) * w + (sx + x)) * 4;
@@ -96,13 +110,22 @@ bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, boo
     if (it == gIcons.end()) return false;
     ImFontAtlasRect r;
     if (!gAtlas->GetCustomRect(it->second, &r)) return false;
-    const float h = size * 0.5f;
+    const IcBox& b = gBoxes[name];
+    const float bw = b.x1 - b.x0, bh = b.y1 - b.y0, k = size * kIconFit / std::max(0.01f, std::max(bw, bh));
+    const ImVec2 p0(c.x - bw * k * 0.5f, c.y - bh * k * 0.5f), p1(c.x + bw * k * 0.5f, c.y + bh * k * 0.5f);   // centred on c
+    const ImVec2 u0(r.uv0.x + (r.uv1.x - r.uv0.x) * b.x0, r.uv0.y + (r.uv1.y - r.uv0.y) * b.y0);
+    const ImVec2 u1(r.uv0.x + (r.uv1.x - r.uv0.x) * b.x1, r.uv0.y + (r.uv1.y - r.uv0.y) * b.y1);
     dl->PushTexture(gAtlas->TexRef);
     if (shadow) {
         const ImU32 sc = IM_COL32(0, 0, 0, (int)(((col >> 24) & 0xFF) * 0.75f));
-        dl->AddImage(gAtlas->TexRef, ImVec2(c.x - h + 1, c.y - h + 1), ImVec2(c.x + h + 1, c.y + h + 1), r.uv0, r.uv1, sc);
+        dl->AddImage(gAtlas->TexRef, ImVec2(p0.x + 1, p0.y + 1), ImVec2(p1.x + 1, p1.y + 1), u0, u1, sc);
     }
-    dl->AddImage(gAtlas->TexRef, ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), r.uv0, r.uv1, col);
+    dl->AddImage(gAtlas->TexRef, p0, p1, u0, u1, col);
+    {   // automated check (owner R18 "icons not centred"): the drawn glyph's centre must be the point asked for
+        const float ex = std::fabs((p0.x + p1.x) * 0.5f - c.x), ey = std::fabs((p0.y + p1.y) * 0.5f - c.y);
+        static int warned = 0;
+        if ((ex > 0.5f || ey > 0.5f) && warned++ < 5) std::fprintf(stderr, "hud: WARNING icon %s off centre by %.2f, %.2f px\n", name, ex, ey);
+    }
     dl->PopTexture();
     return true;
 }
@@ -182,9 +205,9 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
     const ImU32 ic = t.on ? kInk : t.off ? kMute : kBone;
     const bool keyed = t.key && *t.key;
     const bool small = t.size < 34.f;
-    const float iconF = keyed ? (small ? 0.44f : 0.56f) : 0.62f;   // keyed tokens: smaller glyph, nudged off the badge
-    const float nud = keyed ? (small ? 0.13f : 0.08f) : 0.f;
-    const ImVec2 ic0(c.x + sz * nud, c.y + sz * nud);
+    // the glyph is centred on the token (owner R18: never nudged); keyed tokens: a touch smaller so the corner badge stays clear
+    const float iconF = keyed ? (small ? 0.5f : 0.58f) : 0.62f;
+    const ImVec2 ic0 = c;
     if (iconN && !icon(dl, iconN, ic0, sz * iconF, ic)) {   // atlas missing: a drawn diamond instead of an empty face
         const float r = sz * 0.2f;
         dl->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), ic);
@@ -202,7 +225,7 @@ void token(ImDrawList* dl, ImVec2 c, const Tok& t, const char* iconN, float S) {
             ++warned; std::fprintf(stderr, "hud: WARNING %s badge clipped at (%.0f, %.0f)\n", what, p0.x, p0.y);
         }
     };
-    if (t.key && *t.key) {   // key badge fully INSIDE the top-left corner (the glyph is nudged away from it)
+    if (t.key && *t.key) {   // key badge fully INSIDE the top-left corner (the glyph stays centred, a touch smaller)
         const float px = 9.5f * S; const ImVec2 ts = f->CalcTextSizeA(px, FLT_MAX, 0, t.key);
         const float kw = std::max(12 * S, ts.x + 5 * S), kh = 12 * S, in = t.round ? h * 0.22f : 2 * S;
         const ImVec2 ka(a.x + in, a.y + in), kb(ka.x + kw, ka.y + kh);
