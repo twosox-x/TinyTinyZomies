@@ -1429,21 +1429,37 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     hs::textShadow(dl, FB, 14.f * S, ImVec2(tx, a.y + 7 * S), kSand, "Humvee");
     const float px = tx + FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, "Humvee").x + 12 * S;
     text(dl, px, a.y + 9 * S, pc, 12.f, phase);
-    // seats: driver + up to 5 (owner: 6 aboard, passengers hidden)
+    // seats: driver + up to 5 (owner: 6 aboard, passengers hidden). Unload picker: click aboard seats to choose who gets out
     const int cap = std::max(1, ctx.vehicles->cfg.capacity), aboard = (int)V->crew.size(), coming = (int)V->boarding.size();
+    if (vehPickVeh_ != vid) { vehPick_.clear(); vehPickVeh_ = vid; }
+    vehPick_.erase(std::remove_if(vehPick_.begin(), vehPick_.end(), [&](const SoldierId& s) {   // only soldiers still aboard
+        return std::find(V->crew.begin(), V->crew.end(), s) == V->crew.end(); }), vehPick_.end());
     for (int k = 0; k < cap; ++k) {
         const ImVec2 sc(tx + 11 * S + k * 25 * S, a.y + 42 * S);
         const bool in = k < aboard, walking = !in && k < aboard + coming;
+        const SoldierId who = in ? V->crew[(size_t)k] : SoldierId{};
+        const bool picked = in && std::find(vehPick_.begin(), vehPick_.end(), who) != vehPick_.end();
+        bool hov = false;
+        char sid[24]; std::snprintf(sid, sizeof(sid), "##veh_seat%d", k);
+        bool click = in && hit(sid, ImVec2(sc.x - 11 * S, sc.y - 11 * S), ImVec2(sc.x + 11 * S, sc.y + 11 * S), &hov);
+        if (in && vehPickForce_ == k) { click = true; vehPickForce_ = -1; }
+        const ImGuiID tid = ImGui::GetID(sid);
+        if (click) {
+            if (picked) vehPick_.erase(std::find(vehPick_.begin(), vehPick_.end(), who)); else vehPick_.push_back(who);
+            hs::kick(tid); audio::ui("ui_select");
+        }
+        hoverSound(tid, hov && in);
         if (in || walking) {
-            hs::Tok st; st.size = 20; st.round = true; st.ring = in ? 1.f : 0.35f; st.ringCol = in ? kOk : kAmber; st.off = false;
+            hs::Tok st; st.size = 20; st.round = true; st.ring = in ? 1.f : 0.35f; st.ringCol = picked ? kKhaki : in ? kOk : kAmber;
+            st.on = picked; st.lift = hs::tween(tid, hov ? 1.f : 0.f); st.pop = hs::pulse(tid, 0.3f);
             hs::token(dl, sc, st, k == 0 ? "vehicle" : "helmet", S);
         } else {
             dl->AddCircle(sc, 9 * S, IM_COL32(255, 255, 255, 60), 20, 1.f * S);
         }
-        if (ImGui::IsMouseHoveringRect(ImVec2(sc.x - 11 * S, sc.y - 11 * S), ImVec2(sc.x + 11 * S, sc.y + 11 * S))) {
+        if (hov || (!in && ImGui::IsMouseHoveringRect(ImVec2(sc.x - 11 * S, sc.y - 11 * S), ImVec2(sc.x + 11 * S, sc.y + 11 * S)))) {
             tipBegin();
             ImGui::TextColored(v4(kSand), "%s", k == 0 ? "Driver seat" : "Passenger seat");
-            ImGui::TextColored(v4(kDim), "%s", in ? "Aboard" : walking ? "Walking to the doors" : "Empty");
+            ImGui::TextColored(v4(kDim), "%s", in ? (picked ? "Gets out on Unload (click to keep aboard)" : "Aboard (click to pick for Unload)") : walking ? "Walking to the doors" : "Empty");
             tipEnd();
         }
     }
@@ -1472,8 +1488,12 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
     if (btn("##veh_quiet", "walk", nullptr, !fast, !ready, ImVec2(bx + 32 * S, by), "Quiet: slow, low noise", "Not while landing")) {
         Command cm; cm.type = CommandType::VehicleMode; cm.squads = sel_.squads; cm.count = 1; out.push(cm); audio::ui("ui_select");
     }
-    if (btn("##veh_unload", "exit", nullptr, false, aboard == 0, ImVec2(bx + 64 * S, by), "Unload: everyone steps out at the doors", "Nobody aboard")) {
-        Command cm; cm.type = CommandType::UnloadVehicle; cm.squads = sel_.squads; out.push(cm); audio::ui("ui_select");
+    char utip[64];
+    if (vehPick_.empty()) std::snprintf(utip, sizeof(utip), "Unload: everyone steps out at the doors");
+    else std::snprintf(utip, sizeof(utip), "Unload the %d picked soldier%s", (int)vehPick_.size(), vehPick_.size() == 1 ? "" : "s");
+    if (btn("##veh_unload", "exit", nullptr, !vehPick_.empty(), aboard == 0, ImVec2(bx + 64 * S, by), utip, "Nobody aboard")) {
+        Command cm; cm.type = CommandType::UnloadVehicle; cm.squads = sel_.squads; cm.soldiers = vehPick_; out.push(cm); audio::ui("ui_select");
+        vehPick_.clear();
     }
     if (btn("##veh_clear", "disassemble", nullptr, false, true, ImVec2(bx + 16 * S, by + 32 * S), "Driver: clear the car ahead", "Coming soon")) {}
     if (btn("##veh_repair", "wrench", nullptr, false, true, ImVec2(bx + 48 * S, by + 32 * S), "Repair (engineers)", "Coming soon")) {}
