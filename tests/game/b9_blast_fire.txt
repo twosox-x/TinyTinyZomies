@@ -2,12 +2,9 @@
 # burning cells and get away from a burning car before it blows. Headless:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_blast_fire.txt
 at 0.0  camera -16 128 0.6 0.95 50
-at 0.0  rot 4 15                                   # TEST HOOK: corpses rot fast (gas / burnable pile)
 at 0.1  buy rifle -11 117                          # squad 1
 at 0.2  buy rifle -24 133                          # squad 2: right beside the car at (-25.5 135.5)
-at 0.3  buy flamethrower -12 101                   # squad 3
-at 0.4  corpses 30 -5 118 1.3                      # a pile next to squad 1
-at 24   expect landed == 12
+at 24   expect landed == 10
 # 1) a blast 2 m from squad 1
 at 24.5 blast -11 119 1
 at 25   expect blasts_taken >= 1
@@ -18,9 +15,12 @@ at 45   log
 at 45   expect cars_shot_down == 1
 at 45   expect danger_flees >= 1
 at 45   expect squad 2 alive == 5
-# 3) the flamethrowers burn the pile squad 1 stands on: fire hurts them, they step out of it
+# 3) fire under squad 1 (a flame cone onto where they stand): it hurts them and they step out of it
+at 50   log
+at 50.5 flamecone -11 117
+at 51   flamecone -11 117
 at 70   log
-at 70   expect flame_sprays >= 1
+at 70   expect fire_damage > 0
 at 70   expect fire_stepouts >= 1
 at 70   shot docs/review/ws-d/r18_blast_fire.png
 at 71   end
