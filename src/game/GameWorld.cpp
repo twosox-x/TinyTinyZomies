@@ -189,7 +189,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     }
     // the sandbox has no gameplay tools in --game, and no scenario goal: zombies mill about until noise / soldiers draw them
     app.sim.setGoals({});
-    ui_.notify("Deploy a squad: choose it in the bar below, then click a street or a flat roof", false, 0.0);
+    // the first-play tip ("Deploy a squad", HudBar drawTips) gives the opening instruction
     SDL_Log("game: --game mode ready (Milestone B1)");
     return true;
 }

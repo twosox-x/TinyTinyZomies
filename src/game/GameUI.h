@@ -109,6 +109,7 @@ public:
     bool rotatesWithQE() const { return tool_ != Tool::Select; }
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
+    void forceGfx(int q) { gfxForce_ = q; }   // GameScript 'ui gfx 0..3' (applied at the next drawMenus)
     void forceTips(bool on) { tipsForce_ = on; if (on) { tipsSeen_ = 0; tipCur_ = -1; } }   // GameUI script 'ui tips on|off'   // GameScript 'ui seat K' (Humvee unload picker captures)
     // script / capture hook: open the pause menu on a page (0 words, 1 settings, 2 key bindings) without pausing the
     // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
@@ -169,6 +170,8 @@ private:
     bool settingsLoaded_ = false;   // settings.json applied (windowed runs only)
     float uiScaleUser_ = 0.f;       // 0 = automatic (display scale), else the user's UI scale
     std::string settingsSnap_;      // last saved settings text (save on change)
+    int gfxForce_ = -2;
+    int gfxPreset_ = 1;             // Settings graphics quality: 0 Low, 1 Medium (default), 2 High, 3 Ultra, -1 custom
     void loadSettings(AppState& app);
     void saveSettings(AppState& app);
     std::string settingsText(const AppState& app) const;

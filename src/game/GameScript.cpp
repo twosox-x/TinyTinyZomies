@@ -428,6 +428,7 @@ bool GameScript::tick(GameWorld& world, double time) {
                 ui.setCategory((UiCategory)c);
             } else if (a[0] == "tip" && a.size() >= 2) ui.forceTip = a[1] == "off" ? std::string() : a[1];
             else if (a[0] == "seat" && a.size() >= 2) ui.pickSeat(std::atoi(a[1].c_str()));   // Humvee unload picker (captures)
+            else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
