@@ -16,7 +16,8 @@ layout(local_size_x = 64) in;
 struct MilChar {
     vec4  posYaw;    // xyz feet position (m), w heading (rad)
     vec4  anim;      // x clip (ANIM_*, 8 rest, 9 explicit), y clip time (s), z gait phase (rad), w speed (m/s)
-    uvec4 look;      // x, y: 56-bit appearance (placeholder body meshes), z flags (1 no zombie-mesh body), w vary bits
+    uvec4 look;      // x, y: 56-bit appearance (placeholder body meshes), z flags (1 no zombie-mesh body, 0x10000 soldier
+                     // zombie: zombie clips driven like a horde agent, state in bits 8..15, rot[0].xy = prone, blocked), w vary bits
     vec4  rot[10];   // ANIM_EXPLICIT: Euler XYZ per slot (rad)
     vec4  rootQ;     // clip root rotation (quaternion, about the feet origin)
     vec4  rootPos;   // clip root translation (m, clip space)
@@ -44,6 +45,9 @@ void main() {
         p.anim = clip; p.state = ST_WALK; p.speed = C.anim.w; p.phase = C.anim.z;
         p.prone = 0.0; p.blocked = 0.0; p.timer = C.anim.y; p.vary = float(C.look.w & 1023u) / 1023.0; p.time = C.anim.y;
         p.roll = 0.0; p.flail = 0.0;
+        if ((C.look.z & 0x10000u) != 0u) {   // R19 #2 soldier zombie: the horde agent's own animation inputs
+            p.state = (C.look.z >> 8) & 0xFFu; p.prone = clamp(C.rot[0].x, 0.0, 1.0); p.blocked = C.rot[0].y;
+        }
         applyForcedPosture(p);
         if (clip == ANIM_DYING) p.timer = min(C.anim.y, 2.49);
         float bob, tilt, roll;

@@ -47,6 +47,11 @@ public:
     // One walker with a fixed appearance, random facing and a start health (1.0 = normal zombie) near (x, z) within
     // `radius` (never inside static geometry). Game: dead soldiers rising as tougher zombies (GAME_DESIGN 14c).
     void requestSpawnZombie(float x, float z, float radius, uint32_t lookX, uint32_t lookY, float health, float levelY = -1.f);
+    // R19 #2 soldier zombies (agents with the common.glsl isSoldierZombie look): body-round damage x armour unless a crit,
+    // helmet deflects headshots, speed x speedMul. Passed to sim_predict in forcedLook (unused outside spawn / relocate).
+    void setSoldierZombie(float armour, float critChance, float helmetDeflect, float speedMul) {
+        szParams_[0] = armour; szParams_[1] = critChance; szParams_[2] = helmetDeflect; szParams_[3] = speedMul;
+    }
     // One agent per point {x, z, jitter radius, 0} (ambient population, CityAmbient): each point is tried, then up to 7
     // positions within the jitter radius, never inside static geometry. Uploaded now (synchronous: init / window moves).
     void requestSpawnPoints(const std::vector<Vec4>& pts);
@@ -149,6 +154,7 @@ public:
 
 private:
     SimUniforms baseUniforms() const;
+    float szParams_[4] = {1.f, 0.f, 0.f, 1.f};   // setSoldierZombie
     bool createPipelines();
 
     GpuContext* gpu_ = nullptr;

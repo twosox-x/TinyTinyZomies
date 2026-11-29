@@ -117,10 +117,38 @@ bool MilitaryRenderer::init(GpuContext& gpu, CityRenderer& city, CharacterRender
     tb_ = SDL_CreateGPUTransferBuffer(gpu_->device(), &tci);
     buildMarkers();   // appends marker materials + models after the library's (library ids unchanged)
     buildFortBags();  // appends hand-laid sandbag wall segments (library palette, new models + props only)
+    buildZombieMaterials();
     mats_ = city_->createMaterialBuffer(lib_.palette);
     lib_.premeshed.resize(lib_.models.size());
+    // R19 #2: body / gear models of every soldier (not weapons, FX, tools) get a soldier-zombie variant mesh
+    std::vector<uint8_t> bodyModel(lib_.models.size(), 0);
+    for (const MilInfantry& inf : lib_.infantry)
+        for (size_t a = 0; a < inf.atts.size(); ++a)
+            if (inf.atts[a].model >= 0 && inf.atts[a].model < (int)bodyModel.size() && !inf.atts[a].fx && (int)a != inf.weaponAtt)
+                bodyModel[(size_t)inf.atts[a].model] = 1;
+    std::vector<std::pair<int, CityMesh>> variants;
+    zombieMesh_.assign(lib_.models.size(), -1);
     for (size_t i = 0; i < lib_.models.size(); ++i) {
         CityMesh m = lib_.premeshed[i].verts.empty() ? meshVoxelModel(lib_.models[i]) : lib_.premeshed[i];
+        if (bodyModel[i] && !zombieMat_.empty()) {
+            CityMesh z = m;
+            bool changed = false;
+            // blood: some cloth quads (6 vertices, one voxel face run) of the torso / limbs turn dark red
+            const bool quads = z.verts.size() % 6 == 0 && zombieBlood_ >= 0;
+            for (size_t q = 0; quads && q < z.verts.size(); q += 6) {
+                const CityVertex& v0 = z.verts[q];
+                if (zombieMat_[v0.mat] < 0 || !zombieCloth_[v0.mat]) continue;
+                uint32_t h = (uint32_t)(v0.x + 4096) * 73856093u ^ (uint32_t)(v0.y + 4096) * 19349663u ^ (uint32_t)(v0.z + 4096) * 83492791u ^ (uint32_t)i * 2654435761u;
+                h = (h ^ (h >> 13)) * 1274126177u;
+                if ((h >> 8) % 100u < 16u)
+                    for (int k = 0; k < 6; ++k) z.verts[q + (size_t)k].mat = (uint8_t)zombieBlood_;
+            }
+            for (CityVertex& v : z.verts) {
+                if ((int)v.mat == zombieBlood_ && quads) { changed = true; continue; }
+                if (zombieMat_[v.mat] >= 0) { v.mat = (uint8_t)zombieMat_[v.mat]; changed = true; }
+            }
+            if (changed) variants.push_back({(int)i, std::move(z)});
+        }
         std::array<float, 6> b{1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
         for (const CityVertex& v : m.verts) {
             float p[3] = {m.origin[0] + v.x * m.scaleXZ, m.origin[1] + v.y * m.scaleY, m.origin[2] + v.z * m.scaleXZ};
@@ -130,10 +158,60 @@ bool MilitaryRenderer::init(GpuContext& gpu, CityRenderer& city, CharacterRender
         meshTris_.push_back((uint32_t)(m.idx.size() / 3));
         meshes_.push_back(city_->uploadExternalMesh(m, "milModel"));
     }
+    for (auto& [model, z] : variants) {   // appended after the library meshes: library ids unchanged
+        zombieMesh_[(size_t)model] = (int)meshes_.size();
+        meshBounds_.push_back(meshBounds_[(size_t)model]);
+        meshTris_.push_back((uint32_t)(z.idx.size() / 3));
+        meshes_.push_back(city_->uploadExternalMesh(z, "milZombie"));
+    }
     attBuckets_.resize(meshes_.size());
     instBuckets_.resize(meshes_.size());
     markerBuckets_.resize(meshes_.size());
     return true;
+}
+
+// R19 #2: soldier zombie materials. Skin (skin*, skinDark*) -> zombie skins (the zombie renderer's grey-green family),
+// lips -> dark dried blood, eyes -> the zombies' emissive green glow, cloth / gear fabric -> grimy (darker, a little
+// blood-brown). Appended to the palette (library ids unchanged); variant meshes remap their vertex materials.
+void MilitaryRenderer::buildZombieMaterials() {
+    zombieMat_.assign(256, -1);
+    zombieCloth_.assign(256, 0);
+    zombieBlood_ = -1;
+    auto starts = [](const std::string& n, const char* p) { return n.rfind(p, 0) == 0; };
+    std::vector<std::pair<int, CityMaterial>> add;
+    const size_t n0 = lib_.palette.size();
+    for (size_t i = 0; i < n0 && i < 256; ++i) {
+        const CityMaterial& o = lib_.palette[i];
+        const std::string& n = o.name;
+        CityMaterial m = o;
+        m.name = "zombie_" + n;
+        if (starts(n, "skin")) {   // light skins -> ZP_SKINS[1] family, dark -> a darker rotten green
+            const bool dark = starts(n, "skinDark");
+            const float k = dark ? 0.62f : 1.f;
+            m.r = srgbToLinear(0.62f * k); m.g = srgbToLinear(0.68f * k); m.b = srgbToLinear(0.33f * k);   // ZP_SKINS[0]
+        } else if (n == "lip") {
+            m.r = srgbToLinear(0.30f); m.g = srgbToLinear(0.10f); m.b = srgbToLinear(0.09f);
+        } else if (n == "eyeDark") {   // character.frag TAG_EYE: emissive green (0.55, 2.2, 0.45 linear)
+            m.r = 0.25f; m.g = 1.f; m.b = 0.2f;
+            m.flags |= MAT_EMISSIVE; m.emissiveMode = EM_STEADY; m.emissiveNight = 3.0f; m.emissiveDay = 2.6f;
+        } else if (starts(n, "olive") || starts(n, "coyote") || starts(n, "ranger") || starts(n, "mc") || n == "webbing" || n == "tan" ||
+                   n == "khaki" || n == "fde" || starts(n, "scarf") || starts(n, "nomex") || n == "canvas" || n == "strap") {
+            // grimy and sickly: towards a grey-green rot, darker (the uniform still reads as his uniform)
+            const float rot[3] = {srgbToLinear(0.30f), srgbToLinear(0.34f), srgbToLinear(0.26f)};
+            m.r = (o.r * 0.6f + rot[0] * 0.4f) * 0.8f; m.g = (o.g * 0.6f + rot[1] * 0.4f) * 0.8f; m.b = (o.b * 0.6f + rot[2] * 0.4f) * 0.8f;
+            zombieCloth_[i] = 1;
+        } else continue;
+        add.push_back({(int)i, m});
+    }
+    if (n0 + add.size() + 1 > 255) { SDL_Log("military renderer: palette full (%zu), soldier zombies keep the soldier colours", n0); return; }
+    for (auto& [i, m] : add) { zombieMat_[(size_t)i] = (int)lib_.palette.size(); lib_.palette.push_back(m); }
+    CityMaterial blood = lib_.palette[0];
+    blood.name = "zombie_blood";
+    blood.r = srgbToLinear(0.40f); blood.g = srgbToLinear(0.06f); blood.b = srgbToLinear(0.05f);
+    blood.flags = 0; blood.emissiveMode = EM_NONE; blood.emissiveNight = blood.emissiveDay = 0.f; blood.roughness = 0.6f; blood.gloss = 0.f;
+    zombieBlood_ = (int)lib_.palette.size();
+    lib_.palette.push_back(blood);
+    SDL_Log("military renderer: %zu soldier-zombie materials (palette %zu)", add.size(), lib_.palette.size());
 }
 
 // RTS markers: voxel rings / class icons / move target, one model per (shape, colour) with its own emissive material.
@@ -362,6 +440,13 @@ void MilitaryRenderer::sampleSoldier(const MilPoseInput& so, CharU& C, float mou
     C.rootQ[3] = 1.f;
     mountQ[0] = mountQ[1] = mountQ[2] = 0; mountQ[3] = 1;
     C.look[0] = inf.lookX; C.look[1] = inf.lookY; C.look[2] = inf.ownBody ? 1u : 0u; C.look[3] = (uint32_t)(so.infantry * 389 + (int)(so.pos.x * 7.f));
+    if (so.zombie) {   // R19 #2: the zombie animation set from the horde agent's inputs (mil_pose ANIM_AUTO)
+        C.anim[0] = 0.f; C.anim[1] = so.zTimer; C.anim[2] = so.zPhase; C.anim[3] = so.zSpeed;
+        C.look[2] |= 0x10000u | ((so.zState & 0xFFu) << 8);
+        C.look[3] = so.zVary;
+        C.rot[0][0] = so.zProne; C.rot[0][1] = so.zBlocked;
+        return;
+    }
     float t = so.t;
     if (lod == 1) t = std::floor(t * 15.f) / 15.f;        // distance LOD: 15 Hz pose
     else if (lod >= 2) t = std::floor(t * 5.f) / 5.f;     // 5 Hz pose
@@ -748,7 +833,17 @@ void MilitaryRenderer::pushSoldier(const MilPoseInput& so, int lod) {
         const MilAttachment& A = inf.atts[a];
         if (A.model < 0 || A.fx) continue;
         if (lod >= 1 && smallGear(A.name)) continue;
-        if (so.noWeapon && (int)a == inf.weaponAtt) continue;
+        if ((so.noWeapon || so.zombie) && (int)a == inf.weaponAtt) continue;
+        if (so.zombie) {   // R19 #2: severed slots stay off; zombie skin / grimy gear variant
+            if (A.slot >= 0 && A.slot < 10 && (so.zSevered >> A.slot) & 1u) continue;
+            const int zm = A.model < (int)zombieMesh_.size() ? zombieMesh_[(size_t)A.model] : -1;
+            AttU O{};
+            O.info[0] = ci; O.info[1] = (uint32_t)A.slot;
+            std::memcpy(O.offset, A.offset, sizeof(A.offset));
+            std::memcpy(O.quat, A.quat, sizeof(O.quat));
+            attBuckets_[(size_t)(zm >= 0 ? zm : A.model)].push_back(O);
+            continue;
+        }
         AttU O{};
         O.info[0] = ci; O.info[1] = (uint32_t)A.slot;
         std::memcpy(O.offset, A.offset, sizeof(A.offset));
@@ -817,7 +912,7 @@ void MilitaryRenderer::pushSoldier(const MilPoseInput& so, int lod) {
         }
     }
     // flamer hose: a sagging chain of voxels from the tank valve (torso) to the gun (weapon space), drawn at LOD0 / 1
-    if (inf.hose && lib_.hoseModel >= 0 && lod <= 1 && !so.noWeapon) addHose(so, C, mountQ, inf);
+    if (inf.hose && lib_.hoseModel >= 0 && lod <= 1 && !so.noWeapon && !so.zombie) addHose(so, C, mountQ, inf);
     const int item = C.anim[0] > 8.5f ? ((int)C.anim[3] & 15) : 0;   // hand item at the left hand: (0, -3.5, 0) V in forearmL space
     if (item > 0 && item < 6 && lib_.handItemModels[item] >= 0) {
         AttU O{};

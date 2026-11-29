@@ -87,6 +87,19 @@ struct SoldierContact {
     float lockProne = 0.f;
 };
 
+// R19 #2: a living soldier zombie (a risen soldier) as the GPU last reported it (HordeBridge readback, 2-3 frames
+// late). The CPU draws it with the dead soldier's model (GameRender); its gameplay stays on the GPU like any zombie.
+struct TrackedZombie {
+    V3 pos, vel;
+    float heading = 0.f, phase = 0.f, prone = 0.f, blocked = 0.f, timer = 0.f, health = 0.f;
+    uint32_t state = 0, severed = 0, lookX = 0, lookY = 0;
+    int infantry = 0;        // MilitaryLibrary::infantry index of the soldier he was
+};
+constexpr uint32_t kMaxTrackedZombies = 128;
+// look bits of a soldier zombie (common.glsl isSoldierZombie): tie = 3, infantry index in skin | shoe bit 0 << 3
+inline bool lookIsSoldierZombie(uint32_t lookY) { return ((lookY >> 25) & 3u) == 3u; }
+inline int lookInfantry(uint32_t lookY) { return (int)(((lookY >> 10) & 7u) | (((lookY >> 30) & 1u) << 3)); }
+
 // Horde attractor (zombies' flow field source): soldiers, noise. Bounded list (kMaxAttractors; HordeBridge keeps the
 // strongest). Zombies whose path distance to it is within awareness x strength steer towards it; zombies beyond the
 // reach of every attractor get no flow and wander. radius: footprint seeded around pos (0.75..8 m).
@@ -106,6 +119,8 @@ public:
     // start health `health` (1.0 = a normal zombie). Dead soldiers rising (GAME_DESIGN 14c). False: not supported.
     virtual bool spawnZombie(V3 pos, float yaw, float health, uint32_t lookX, uint32_t lookY) { (void)pos; (void)yaw; (void)health; (void)lookX; (void)lookY; return false; }
     // ---- outputs, newest harvested data (never blocks) ------------------------------------------------------------
+    virtual const std::vector<TrackedZombie>* soldierZombies() const { return nullptr; }   // R19 #2 (null: not supported)
+    virtual uint32_t soldierZombiesLag() const { return 0; }   // frames since the GPU produced soldierZombies()
     virtual const ZombieField& field() const = 0;
     virtual const std::vector<SoldierContact>& contacts() const = 0;
     // Kill events harvested since the last call, already deduplicated by seq.

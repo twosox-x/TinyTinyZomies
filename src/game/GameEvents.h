@@ -24,6 +24,7 @@ struct KillEvent {
     KillCause cause = KillCause::Other;
     uint32_t shooterPacked = 0;      // Handle::packed() of the shooter (cause Soldier), else 0
     V3 pos;
+    bool soldierZombie = false;      // R19 #2: the kill was a risen soldier (paid like any zombie, once)
 };
 
 // Spatial noise (GAME_DESIGN 8): gunfire, explosions, landings. Converted to horde attractors by HordeBridge.

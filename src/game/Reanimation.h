@@ -6,9 +6,12 @@
 //   3 rise: the body cross-fades from the death pose to a standing pose over riseTime s; the weapon stays on the
 //     ground (it becomes a DroppedWeapon, drawn for good, and the rising body is drawn without it).
 //   4 the soldier entity is released (no duplicate remains) and one GPU zombie agent takes its place through the
-//     existing spawn path (HordeInterface::spawnZombie): "zombie soldier" look (olive jacket and trousers, olive cap,
-//     torn sleeve, zombie skin, glowing eyes, shambling zombie animation) with health x healthMul. Killing it pays
-//     the normal kill reward (the GPU kill ring and its dedupe, like any zombie).
+//     existing spawn path (HordeInterface::spawnZombie) as a SOLDIER ZOMBIE (R19 #2): health x healthMul, armour /
+//     crit / helmet / speed (balance.json "reanimation", GPU sim_predict). While it walks it is drawn as the dead
+//     soldier (his model, gear and helmet, no weapon, zombie skin and glowing eyes, the zombie animation set) by
+//     GameRender through the military renderer from HordeBridge::soldierZombies(); dying, corpse and body parts are the
+//     zombie renderer's (olive "zombie soldier" look). Killing it pays the normal kill reward once (the GPU kill ring and
+//     its dedupe, like any zombie).
 // Limitation (B1): the GPU horde only spawns agents on open ground. A soldier who died on a roof (or anywhere the
 // spawn pass cannot place an agent) stays dead; rooftop zombies need roof agents (B3).
 #include "game/GameContext.h"
@@ -26,8 +29,9 @@ struct DroppedWeapon {               // a weapon left on the ground for good (re
     float yaw = 0.f;
 };
 
-// GPU look bits (Agent.info.x / info.y, shaders/include/zombie_look.glsl) of the zombie-soldier appearance.
-void zombieSoldierLook(uint32_t seed, uint32_t& lookX, uint32_t& lookY);
+// GPU look bits (Agent.info.x / info.y, shaders/include/zombie_look.glsl) of the zombie-soldier appearance, marked as a
+// soldier zombie (R19 #2) with the soldier's infantry index (MilitaryLibrary::infantry) in it.
+void zombieSoldierLook(uint32_t seed, int infantry, uint32_t& lookX, uint32_t& lookY);
 
 class Reanimation {
 public:

@@ -58,6 +58,11 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     horde_.setAttackReach(cfg_.threat.attackReach);
     horde_.setThreatRadius(ai_.tuning.scanRadius);   // exact nearest-zombie lists for targeting
     horde_.setSync(opt.syncReadback);
+    {   // R19 #2: soldier zombies (risen soldiers) armour / crit / helmet / speed on the GPU (sim_predict)
+        const ReanimationConfig& rc = cfg_.reanimation;
+        app.sim.setSoldierZombie(std::clamp(rc.armour, 0.05f, 1.f), std::clamp(rc.critChance, 0.f, 1.f), std::clamp(rc.helmetDeflect, 0.f, 1.f),
+                                 std::clamp(rc.speedMul, 0.25f, 3.f));
+    }
     if (vertical_.init(app.gpu, app.sim, horde_)) {   // B3b: building-local zombie navigation (GAME_DESIGN 7)
         horde_.setVertical(true);
         vertical_.setSync(opt.syncReadback);
