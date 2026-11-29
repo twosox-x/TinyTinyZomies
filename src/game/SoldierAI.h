@@ -229,6 +229,14 @@ private:
     float paceFor(GameContext& ctx, uint32_t i, bool forceRun, bool forceWalk, bool highStakes, bool& running) const;
     bool nearestSample(const GameContext& ctx, V3 p, float r, V3& out) const;
     void getDown(GameContext& ctx, uint32_t i);   // 14e: off a car roof / wall top in small steps (see SoldierAI.cpp)
+    // Owner round 18 #8: a short hop over a low wall / fence (NavGrid vault link) on the path. Per soldier slot.
+    struct Vault { SoldierId id; V3 from, to; float top = 0.f, t = 0.f, dur = 0.f; bool active = false, ticked = false; };
+    std::vector<Vault> vault_;
+    uint64_t vaults_ = 0;
+    bool vaultStep(GameContext& ctx, uint32_t i);   // advances an active vault: true while it holds the soldier
+public:
+    uint64_t vaults() const { return vaults_; }     // vaults started (tests)
+private:
     void startPath(GameContext& ctx, uint32_t i, V3 goal);
     int followPath(GameContext& ctx, uint32_t i, float speed);   // 0 moving, 1 arrived, 2 failed / gave up
     void steer(GameContext& ctx, uint32_t i, V3 desiredVel);
