@@ -730,6 +730,8 @@ bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
         else SDL_Log("military: no vehicles.json / vehicles.ttzm (vehicles skipped)");
         SDL_Log("military: vehicles %zu props, %zu vehicle defs", props.size() - p0, vehicles.size());
     }
+    // R20 abilities (bomber + LOD, HE / incendiary bombs): props, own file
+    if (!loadTtzm(dir + "/abilities.json", dir + "/abilities.ttzm", false, bodyVoxel)) SDL_Log("military: no abilities.json / abilities.ttzm (bomber skipped)");
     addStructurePlaceholders();
     premeshed.resize(models.size());
     loadAnims(dir);

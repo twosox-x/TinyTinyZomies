@@ -2,9 +2,10 @@
 # the 150 m towers. The bombs fall ~5.6 s from there; release points from the drop physics (gravity + drag) still put the
 # stick on the 36 m line (ability_aim_error: largest horizontal miss), the HUD's impactIn matches the first impact
 # (ability_eta_error), the doors open before the first release, the path clears every tower (ability_clearance), and the
-# flyover cue carries the real altitude. Screenshot: the bomber's shadow on the avenue.
+# flyover cue carries the real altitude.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_high.txt
 at 0.1  camera -12 118 0.8 0.95 120
+at 0.1  tod 13
 at 1    abilityplan -12 118 0
 at 1    ability bomb -12 118 0
 at 1.5  expect ability_runs == 1
@@ -12,7 +13,6 @@ at 1.5  expect ability_altitude > 150
 at 1.5  expect ability_altitude <= 160
 at 1.5  expect ability_clearance >= 3.499
 at 1.5  expect ability_doors == 0
-at 4.5  shot docs/review/r20_high_shadow.png
 at 4.5  expect ability_doors > 0.9
 at 4.5  expect bombs_dropped >= 1
 at 20   expect bombs_landed == 10

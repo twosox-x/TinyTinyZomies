@@ -3,6 +3,7 @@
 # blasts, parked cars within 6 m set burning -> wrecks. Money through the ledger; the cooldown refuses (free) a second order.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_bomb.txt
 at 0.1  camera 10 145 0.8 0.95 70
+at 0.1  tod 13
 at 0.5  spawn 250 10 145 14
 at 4    expect zombies_live > 200
 at 4    expect car_state -9.8 145.3 == 0
@@ -11,12 +12,14 @@ at 5    ability bomb 10 145 105
 at 5.5  expect ability_runs == 1
 at 5.5  expect spent == 600
 at 8    expect ability_doors > 0.5
-at 9.3  shot docs/review/r20_bomber_doors.png
+at 8.9  camera -12.2 151 -1.31 0.3 30            # behind the bomber over the strip: bay doors open, bombs leaving
+at 9    shot docs/review/r20_bomber_doors.png
 at 9    ability bomb 10 145 105
 at 9.5  expect ability_refused == 1
 at 9.5  expect ability_runs == 1
 at 9.5  expect spent == 600
-at 11.5 shot docs/review/r20_he_impact.png
+at 10.9 camera 10 145 0.8 0.95 70
+at 11.3 shot docs/review/r20_he_impact.png
 at 14   expect bombs_dropped == 10
 at 14   expect bombs_landed == 10
 at 25   log
