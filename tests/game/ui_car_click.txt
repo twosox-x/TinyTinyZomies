@@ -1,0 +1,27 @@
+# Owner R18 #17: the parked-car menu opens only on a click on the car (or RMB with a squad selected), never on hover;
+# it stays pinned until a click elsewhere or Esc (Esc closes it before the pause menu). Cars from b5_fuel.
+#   cd build && ./ttz --map city --game --headless --count 1 --game-sync --no-audio --game-script ../tests/game/ui_car_click.txt
+at 0.1  camera -22 132 0.5 0.9 45
+at 0.2  buy rifle -14 129
+at 24   expect landed == 5
+at 24.1 select 1
+at 24.2 ui hover -25.5 135.5                           # hover only: no car menu
+at 24.3 shot r18_car_click_hover.png
+at 24.35 expect car_menu == 0                         # after the shot frame (headless draws only then)
+at 24.4 ui hover off
+at 24.5 ui carclick -25.5 135.5                        # left click on the car: menu, squad stays selected
+at 24.6 shot r18_car_click_open.png
+at 24.6 expect car_menu == 1
+at 24.6 expect selected == 1
+at 24.7 shot r18_car_click_pinned.png                  # still pinned a frame later (no hover dwell timeout)
+at 24.7 expect car_menu == 1
+at 24.8 key esc                                        # Esc closes the car menu, not the squad / pause menu
+at 24.8 expect car_menu == 0
+at 24.8 expect selected == 1
+at 24.8 expect paused == 0
+at 24.9 ui carclick -35.5 138 right                    # RMB on a car with a squad: the menu, not a move
+at 25   expect car_menu == 1
+at 25.1 click left -6 128                              # a click elsewhere closes it
+at 25.2 shot r18_car_click_closed.png
+at 25.2 expect car_menu == 0
+at 25.3 end
