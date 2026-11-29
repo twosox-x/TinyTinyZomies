@@ -51,6 +51,10 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float runOverDamage = 10.f;        // per ray (a normal zombie has 1.0: always a kill)
     float runOverReach = 1.1f;         // m ahead of the bumper (+ the distance driven in two ticks)
     float runOverSlow = 0.97f;         // speed kept per zombie run over
+    float propDamage = 2.f;            // R18: Humvee hp per street prop knocked down (lamp, bin, hydrant, bench, sign)
+    float propKeepSpeed = 0.85f;
+    float runOverHp = 1.0f;            // R18: Humvee hp lost per zombie run over (a little)
+    float runOverFling = 0.12f;        // R18: tiny sim blast behind each run-over body (flung forward / up, gore); 0 = off
     // 2c: the driver steps out to dismantle a car in front (engineer repair: session C, EngineerAI r17)
     float driverClearTime = 14.f;      // s for the driver alone (an engineer squad: EngineerConfig.carTime engineer-s)
     float clearReach = 1.6f;           // m from his work spot
@@ -113,11 +117,16 @@ struct GameVehicle {
     std::array<bool, 4> doorWas{};
     size_t crewWas = 0;
     uint32_t runOvers = 0;
+    float sinceKnock = 99.f; V3 knockAt;   // R18: the prop just knocked (its cells are patched on the next city update)
+    float flingT = 0.f;                // s since the last run-over fling (rate limit)
     // 2c: the parked car that stopped it (~0u none) and the driver out clearing it
     uint32_t blockCar = ~0u;
     bool straight = false;             // TEST HOOK driveStraight: no re-plan when blocked (it just stops)
     float reverseT = 0.f;              // s left of a reverse manoeuvre (blocked nose-in: back out, nose swings to the route)
-    int reverses = 0;                  // reverse manoeuvres of the current drive order (max 3)
+    int reverses = 0;                  // reverse manoeuvres of the current drive order (max 8)
+    V3 revFrom;                        // where the last reverse started (progress check)
+    int noProgress = 0;                // reverses that did not move it (wedged front and back)
+    float squeezeT = 0.f;              // s of the last-resort escape: partial footprint overlap allowed (never into a building)
     struct Clearer { SoldierId s; uint32_t car = ~0u; V3 spot; float work = 0.f, cue = 0.f; int phase = 0; /* 0 out, 1 walk, 2 work, 3 back */ };
     std::vector<Clearer> clearing;
 };
@@ -131,6 +140,10 @@ public:
     std::function<uint32_t(float x, float z)> carAt;             // parked city car whose box covers (x, z) (~0u none)
     std::function<bool(uint32_t car, float dx, float dz, float speed, float damage, V3 from)> ramCar;   // push + damage it
     std::function<void(const GameVehicle&)> exploded;            // FX: blast, car chain, sound (App)
+    std::function<uint32_t(float x, float z, float r)> propAt;   // R18 #1: knockable street prop there (~0u none)
+    std::function<bool(uint32_t prop, float dx, float dz, float speed)> knockProp;   // falls over, cells cleared (next update)
+    std::function<int(uint32_t prop)> propMaterial;             // CityProps::PropMaterial (0 metal, 1 plastic, 2 wood, ...)
+    std::function<void(V3 at, float scale)> fling;               // R18: tiny horde blast (run-over bodies flung), no FX / sound
     std::function<bool(uint32_t car, Obb& box)> carBox;          // 2c: ground box of a parked car (false: gone)
     std::function<void(uint32_t car)> removeCar;                 // 2c: dismantled (the engineers' removal: fuel yield too)
     void damage(GameContext& ctx, GameVehicle& v, float hp, const char* why);   // collisions, zombies; 0 -> explodes
@@ -170,7 +183,7 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;

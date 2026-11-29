@@ -66,6 +66,7 @@ struct CitySettings {
 };
 
 class CityVehicles;
+class CityProps;
 struct Vehicle;
 
 class CityRenderer {
@@ -77,6 +78,8 @@ public:
     };
     // Dynamic vehicles: tiles register their vehicles on upload; changed vehicles are drawn from it (null = baked).
     void setVehicles(CityVehicles* v) { vehicles_ = v; }
+    // [VEHICLES HOOK] r18: knockable street props (registered on tile upload; knocked ones drawn lying, lamps dark).
+    void setProps(CityProps* p) { props_ = p; }
     bool init(GpuContext& gpu, CityAsset& asset, SDL_GPUSampleCount samples);
     void shutdown();
 
@@ -176,6 +179,8 @@ private:
     void gatherInstance(std::vector<std::vector<GpuInstance>> (&byModel)[3], uint32_t kind, uint32_t variant, const float* pos,
                         const float* q, const float* paint);
     CityVehicles* vehicles_ = nullptr;
+    CityProps* props_ = nullptr;   // [VEHICLES HOOK] r18
+    bool propDown(int key, size_t instance) const;
     bool boxVisible(const float* mn, const float* mx) const;
     void computeWanted(const Camera& cam, float aspect, std::vector<int>& out) const;
     void evict(uint64_t frame);

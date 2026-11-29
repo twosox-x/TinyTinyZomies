@@ -115,6 +115,9 @@ public:
     void fxEvent(const MilPoseInput& s, const MilFxEvent& e);
     void fxShot(const MilPoseInput& s);                     // one full shot of the class weapon (flash, tracer, casing)
     void fxBurst(V3 pos, int kind);                         // 0 small dust (footstep), 1 landing dust ring
+    // [VEHICLES HOOK] r18: a street prop knocked over at `base` along dir (xz unit): flying bits from the impact point
+    // (gravity + bounce) and a dust line where the prop lands (length m)
+    void fxKnock(V3 base, V3 dir, float length);
     // One round fired along a known ray (game: Combat shot + HordeBridge hit): flash (or suppressor puff + faint glint)
     // at the posed muzzle, optional casing, optional tracer from the posed muzzle to `hit`. Returns the tracer id
     // (0: none) for fxTracerEnd once the GPU resolves where the round stopped.

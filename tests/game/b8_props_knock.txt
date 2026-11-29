@@ -1,0 +1,19 @@
+# Owner r18 #1, city side: knockable street props (CityProps). A street lamp next to the Humvee test road (seed1, default
+# window, lamp at -17.01 149.56; its baked blocking cell centre -16.96 149.54) is knocked over: it is down, its blocking
+# cell is ground again (soldier NavGrid walkable, same grid the Humvee footprint test reads), and it stays down.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_props_knock.txt
+at 1    props -17 149.5 1.5
+at 1    expect props_down == 0
+at 1    expect walkable -16.96 149.54 == 0          # the lamp blocks its cell
+at 1    expect prop_down -17.01 149.56 == 0
+at 2    knockprop -17.01 149.56 1 0 10              # falls towards +x (into the road), 10 m/s
+at 2.1  expect props_down == 1
+at 2.1  expect prop_down -17.01 149.56 == 1
+at 4    expect walkable -16.96 149.54 == 1          # cell cleared: NavGrid patched from the uploaded rows
+at 4    expect walkable -17.4 150.0 == 1
+at 4    props -17 149.5 1.5
+at 5    knockprop -17.01 149.56                     # the lamp is down: the nearest standing one (mailbox 1.3 m away) goes
+at 6    expect props_down == 2
+at 6    expect walkable -17.46 148.54 == 1          # the mailbox's cell too
+at 6    log
+at 7    end
