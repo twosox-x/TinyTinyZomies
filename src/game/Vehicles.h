@@ -29,7 +29,7 @@ inline bool vehiclePost(uint32_t b) { return b != ~0u && (b & kVehiclePost) == k
 
 struct VehicleConfig {                 // UNAPPROVED (owner sets values later; balance.json "vehicles" once agreed)
     int price = 1500;
-    float hp = 600.f;
+    float hp = 800.f;                  // R19 balance (A, UNAPPROVED): was 600
     float repairTime = 20.f;           // UNAPPROVED: engineer-seconds to repair a Humvee from 0 to full hp (EngineerAI)
     int capacity = 6;                  // owner: driver + one squad of up to 5
     float boardReach = 1.2f;           // m from the door entry point
@@ -80,7 +80,7 @@ struct GameVehicle {
     VehiclePhase phase = VehiclePhase::Airdrop;
     V3 pos;                            // sim origin (midway between the axles, ground)
     float yaw = 0.f;                   // heading (sin yaw, cos yaw) = vehicle +Z
-    float hp = 600.f;
+    float hp = 800.f;
     DriveMode mode = DriveMode::Fast;
     VehicleSim sim;
     // airdrop
@@ -107,7 +107,7 @@ struct GameVehicle {
     uint32_t obstacle = ~0u;           // gameplay obstacle while parked (App hook)
     V3 stampPos; float stampYaw = 0.f; // the stamped (parked) box: its nav cells are the vehicle itself, never "blocked"
     float stampGhost = 0.f;            // s the removed stamp may still be in the nav grid (patched within ~1 s)
-    float maxHp = 600.f;
+    float maxHp = 800.f;
     int damageState() const { return hp <= 0.f ? 2 : hp < 0.5f * maxHp ? 1 : 0; }
     // render interpolation (30 Hz ticks, drawn every frame): pose at the previous and the current tick
     struct Pose { V3 pos; float yaw = 0, heave = 0, pitch = 0, roll = 0; float wheelY[4] = {}, spin[4] = {}, steer[4] = {}; };
