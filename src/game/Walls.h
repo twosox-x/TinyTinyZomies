@@ -25,6 +25,10 @@
 // no joint sharper than 35 degrees, length >= 2.5 m per leg. The first failing reason is reported.
 // Gates (PROPOSED, GAME_DESIGN 14b OPEN): a gate piece blocks zombies exactly like a wall (stamped into the sim grid)
 // but its cells stay walkable in the soldiers' NavGrid (GameWorld lowers them), and it counts as closed for territory.
+// Vehicle gate (owner R19 #11, UNAPPROVED values): the same gate piece with `wide` set: one kWideGateLen (6 m) piece, the
+// approved 4 m gate asset drawn x1.5 (double leaves), opening for friendly soldiers and for a crewed vehicle approaching
+// (Humvee). Placed like the gate: into a straight wall (the 6 m span may cover several collinear pieces: they are merged
+// into one piece that becomes the gate), at a wall end, or alone; rotated with the wheel only.
 #include "game/GameTypes.h"
 
 #include <cmath>
@@ -84,6 +88,7 @@ struct WallPiece {
     uint32_t a = 0, b = 0;        // nodes
     WallType type = WallType::Cheap;
     bool gate = false;
+    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (6 m; with gate or toGate)
     bool alive = false;
     float hp = 0, maxHp = 1;
     float age = 0;                // s since built (rise animation)
@@ -134,6 +139,7 @@ struct WallPlan {
     std::vector<WallPlanPiece> pieces;
     WallType type = WallType::Cheap;
     bool gate = false;
+    bool wide = false;            // [GATE HOOK] R19 #11 vehicle gate (one 6 m gate piece)
     bool valid = false;
     const char* reason = "empty";
     int price = 0;
@@ -165,11 +171,14 @@ public:
     // snapped to whole 4 m pieces along the drag direction unless `fine` (then 0.5 m steps); else the 0.5 m grid.
     V3 snap(V3 p, const V3* from, bool fine, int& node, int* piece = nullptr) const;
     // Plan a polyline (>= 2 points, already snapped). Cost, validity and per-piece reasons; never changes anything.
-    WallPlan plan(const std::vector<V3>& pts, WallType type, bool gate, const WallEnv& env) const;
+    // wide (R19 #11, gate only): every leg is one vehicle-gate piece
+    WallPlan plan(const std::vector<V3>& pts, WallType type, bool gate, const WallEnv& env, bool wide = false) const;
     // A single 4 m gate centred at c (yaw: yawQuat convention). Over an existing wall piece (within 1.5 m) it aligns
     // to it and replaces that part of the piece; next to a wall end (within 2.5 m) it continues that wall; otherwise
     // it stands on its own (end posts). Joints snap to existing nodes within 1 m.
-    WallPlan planGate(V3 c, float yaw, WallType type, const WallEnv& env) const;
+    // wide (R19 #11): a kWideGateLen vehicle gate; over a wall its span may cover several collinear pieces (merged).
+    WallPlan planGate(V3 c, float yaw, WallType type, const WallEnv& env, bool wide = false) const;
+    static constexpr float kWideGateLen = 6.f;   // m: vehicle gate (R19 #11)
     // Build a valid plan (the caller charged Economy first). Returns the indices of the new pieces (blueprints with
     // build 0 unless `instant`; a gate placed into a wall: the piece to convert).
     std::vector<uint32_t> commit(const WallPlan& plan, bool instant = true);
@@ -183,7 +192,10 @@ public:
     void addPressure(uint32_t piece, float zombies, float dt);       // pressure damage (FortConfig rate / threshold)
     void damage(uint32_t piece, float hp);                           // direct damage (tests, explosions)
     bool destroy(uint32_t piece);                                    // breach: piece removed, rubble left
-    void tick(float dt, const std::function<bool(float, float, float)>& soldierNear);   // ages, gate leaves, rubble
+    // vehicleNear (R19 #11): a crewed vehicle approaching within r of (x, z): vehicle gates open for it too
+    void tick(float dt, const std::function<bool(float, float, float)>& soldierNear,
+              const std::function<bool(float, float, float)>& vehicleNear = nullptr);   // ages, gate leaves, rubble
+    uint32_t vehicleOpens() const { return vehicleOpens_; }   // vehicle gates that started opening for a vehicle (tests)
     // Destroyed since the last call (piece index, centre): GameWorld unstamps them, FX, notices, territory.
     struct Destroyed { uint32_t piece; float x, y, z; Obb box; };
     void takeDestroyed(std::vector<Destroyed>& out) { out.insert(out.end(), destroyed_.begin(), destroyed_.end()); destroyed_.clear(); }
@@ -191,7 +203,7 @@ public:
     // Breaches (owner round 15, WS D: engineers re-seal them on their own): every solid piece destroyed is remembered
     // (end points, type, gate) until it is re-sealed, built over, or `breachMemory` s passed. reseal(k): a blueprint
     // (build 0, batch 0, price 0: the caller charged it) on the same end points; joints reused / re-created.
-    struct Breach { float ax, az, ay, bx, bz, by; WallType type; bool gate; float t = 0.f; };
+    struct Breach { float ax, az, ay, bx, bz, by; WallType type; bool gate; float t = 0.f; bool wide = false; };
     const std::vector<Breach>& breaches() const { return breaches_; }
     int reseal(size_t k);                                            // new piece index, -1 none
     static constexpr float breachMemory = 600.f;
@@ -211,9 +223,11 @@ public:
     uint32_t alivePieces() const;                    // blueprints included
     uint32_t solidPieces() const;
     uint32_t aliveGates() const;
+    uint32_t aliveWideGates() const;
     float totalLength() const;
     int piecePrice(WallType t, bool gate) const;                     // per 4 m piece
-    int piecePrice(WallType t, bool gate, float len) const;          // auto-fill pieces pay their length
+    int piecePrice(WallType t, bool gate, float len, bool wide = false) const;   // auto-fill pieces pay their length
+    int gatePrice(WallType t, bool wide) const;                      // a gate / vehicle gate (R19 #11)
     int pieceAt(float x, float z, float tol) const;  // piece whose segment passes within tol, >= 1 m from its ends
 
     // Placement preview of the wall tool (GameUI sets it, the renderer draws ghosts of the valid pieces).
@@ -224,6 +238,7 @@ private:
     uint32_t addNode(float x, float z, float y);
     void detach(uint32_t node, bool solid);
     uint32_t splitAt(float x, float z, float y);     // node at (x, z): existing, or split the piece there, or new
+    WallPlan planWideInWall(V3 c, int piece, const WallEnv& env) const;   // [GATE HOOK] R19 #11
     uint32_t batch_ = 0;
     std::vector<WallNode> nodes_;
     std::vector<WallPiece> pieces_;
@@ -233,7 +248,8 @@ private:
     bool changed_ = false;
     float height_[2] = {1.6f, 2.4f}, health_[2] = {600.f, 1800.f};
     int price_[2] = {40, 110};
-    float gateMul_ = 3.f, dmgPerZombie_ = 1.f, buildTime_ = 0.6f;
+    float gateMul_ = 3.f, wideGateMul_ = 5.f, dmgPerZombie_ = 1.f, buildTime_ = 0.6f;
+    uint32_t vehicleOpens_ = 0;
     int threshold_ = 3;
 };
 

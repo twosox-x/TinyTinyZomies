@@ -145,7 +145,7 @@ public:
     // simulation clock; page < 0 closes it (GameScript 'ui menu pause|settings|keys|off')
     void openMenu(int page) { mainMenu_ = false; mainMenuDone_ = true; menuForced_ = page >= 0; pauseMenu_ = page >= 0; pauseWasOpen_ = pauseMenu_; pausePage_ = page < 0 ? 0 : page; }   // no open-transition reset of the page
     float gateYaw() const { return gateYaw_; }
-    void setWallMode(uint8_t type, bool gate) { tool_ = Tool::BuildWall; wallType_ = type; wallGate_ = gate; wallPts_.clear(); forced_ = false; }
+    void setWallMode(uint8_t type, bool gate, bool wide = false) { tool_ = Tool::BuildWall; wallType_ = type; wallGate_ = gate; wallWide_ = gate && wide; wallPts_.clear(); forced_ = false; }   // [GATE HOOK] wide: R19 #11 vehicle gate
     void forceWallPreview(const std::vector<V3>& pts, uint8_t type, bool gate);   // scripts / captures
     float containerYaw() const { return containerYaw_; }
     // ---- B3a buildings (BuildingGame.cpp installs these): a left click that hits no squad goes to buildingClick
@@ -285,6 +285,7 @@ private:
     float gateYaw_ = 0.f;
     uint8_t wallType_ = 0;
     bool wallGate_ = false;
+    bool wallWide_ = false;   // [GATE HOOK] R19 #11 vehicle gate tool (single placement, wheel rotation)
     std::vector<V3> wallPts_;
     bool wallDown_ = false, wallDragging_ = false;
     float wallDownX_ = 0, wallDownY_ = 0;

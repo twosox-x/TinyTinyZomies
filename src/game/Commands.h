@@ -47,6 +47,7 @@ struct Command {
     std::vector<V3> path;            // BuildWall: polyline (snapped points)
     uint8_t wallType = 0;            // BuildWall: WallType (0 cheap 1.6 m, 1 reinforced 2.4 m)
     bool gate = false;               // BuildWall: gate pieces (PROPOSED)
+    bool wide = false;               // [GATE HOOK] BuildGate: R19 #11 vehicle gate (6 m)
     uint8_t structure = 0;           // BuildStructure: StructureKind (14e)
     std::vector<SoldierId> soldiers; // UnloadVehicle (14f): who gets out (empty: everyone)
 };
