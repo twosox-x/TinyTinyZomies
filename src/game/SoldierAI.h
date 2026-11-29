@@ -137,6 +137,7 @@ public:
     // fighting soldier on the street moves kDangerFlee m away from it (GameWorld fills the zones each tick)
     std::function<void(std::vector<V3>&)> dangerZones;
     static constexpr float kDangerRadius = 8.f, kDangerFlee = 10.f;   // m (UNAPPROVED)
+    static constexpr float kStairMaxS = 20.f;   // owner r18 #9: s at most for the storeys of a roof <-> street stair trip (UNAPPROVED)
     uint64_t dangerFlees() const { return dangerFlees_; }
     // owner r16 #15 "Shoot to destroy": the squad walks within range of the parked car and fires at it (real rounds,
     // shot events: sound / tracers); after kCarRounds rounds hit it the car is set burning (igniteCar). Zombies within
