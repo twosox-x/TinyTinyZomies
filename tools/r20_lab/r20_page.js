@@ -71,4 +71,4 @@ resize(); setLight("neutral");
 const first = (location.hash || "").replace("#", "");
 setScene(R20.scenes.some(s => s.id === first) ? first : R20.scenes[0].id);
 loop();
-window.__r20 = { R20, setScene, tick, render: () => { controls.update(); renderer.render(scene, camera); }, ready: true };
+window.__r20 = { R20, setScene, tick, camera, controls, render: () => { controls.update(); renderer.render(scene, camera); }, ready: true };
