@@ -127,7 +127,7 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         h.damage = cfg.turretDamage;
         h.shooterPacked = v.gunner.packed();
         turretHits_.push_back(h);
-        ++v.rounds; ++stats_.turretRounds;
+        ++v.rounds; ++stats_.turretRounds; v.lastShotT = ctx.time;
         v.recoil = 0.04f;
         if (ctx.events) {
             ShotEvent s;
