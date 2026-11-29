@@ -24,9 +24,9 @@
     "flamethrower": { "size": 2, "price": 900, "formationSpacing": 2.0 },
     "engineer": { "size": 3, "price": 1200, "formationSpacing": 2.0 }
   },
-  "economy": { "note": "UNAPPROVED (owner R16 #9). Income = base (always) + territory (fort.incomePerHectarePerMin x controlled hectares: walls around a block of 40 x 40 m = 0.16 ha pay +640 $/min, a 100 x 100 m district +4000 $/min) + kill rewards ($ per kill by cause). territoryIncomePerKm2PerMin is legacy and unused (the live territory rate is fort.incomePerHectarePerMin). Breakdown: Economy::incomeBreakdown().",
+  "economy": { "note": "UNAPPROVED (owner R16 #9). Income = base (always) + territory (fort.incomePerHectarePerMin x controlled hectares: walls around a block of 40 x 40 m = 0.16 ha pay +640 $/min, a 100 x 100 m district +4000 $/min) + kill rewards ($ per kill by cause). territoryIncomePerKm2PerMin is legacy and unused (the live territory rate is fort.incomePerHectarePerMin). Breakdown: Economy::incomeBreakdown(). r18 balance sweep: killReward 8 / 6 / 3 -> 3 / 2 / 1 (UNAPPROVED) - siren crowds (3 x 1000 within a minute of the first shot) gave ~190 kills/min = 2358 $/min at minute 1 (2 squads per minute: runaway); now ~300 + ~570 $/min.",
                "startFunding": 5000, "baseIncomePerMin": 300, "territoryIncomePerKm2PerMin": 0,
-               "killReward": { "soldier": 8, "explosion": 6, "other": 3 }, "containerPrice": 1500, "airdropPrice": 400 },
+               "killReward": { "soldier": 3, "explosion": 2, "other": 1 }, "containerPrice": 1500, "airdropPrice": 400 },
   "logistics": { "containerStock": { "rifle": 3000, "mg": 2000, "sniper": 300, "fuel": 1200 }, "crateStock": { "rifle": 600, "mg": 400, "sniper": 60, "fuel": 300 },
                  "containerSlots": 4, "crateSlots": 2, "collectRadius": 1.2, "airdropAltitude": 60, "airdropScatter": 4,
                  "runnerCarryMagazines": 6, "runnerTrigger": 0.45 },
