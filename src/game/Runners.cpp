@@ -12,34 +12,53 @@
 
 namespace ttz::game {
 
+namespace { constexpr float kSprintCycle = 0.54f; }   // runner/sprint duration (assets/characters/runner_anims.json)
+
 void RunnerSystem::tick(GameContext& ctx) {
     if (!ctx.horde) return;
     const std::vector<TrackedRunner>* rs = ctx.horde->runners();
     const uint64_t f = ctx.horde->contactsFrame();
     if (!rs || f == frame_) return;   // one pass per harvested GPU frame
     frame_ = f;
-    const float cd = ctx.cfg ? ctx.cfg->runner.shriekCooldown : 8.f;
     for (const TrackedRunner& r : *rs) {
         if (r.state >= 3u) continue;   // dying: no new acquisitions
         Seen& s = seen_[r.key()];
         const bool aware = r.aware();
         if (aware && !s.aware) {       // first spots a target (this acquisition)
             ++acquisitions_;
-            s.shrieksThisAcq = 0;
-            if (ctx.time - s.lastShriek >= cd) {
-                s.lastShriek = ctx.time;
-                ++s.shrieksThisAcq;
-                ++shrieks_;
-                if (firstShriek_ < 0.0) firstShriek_ = ctx.time;
-                if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerShriek, r.pos, 1.f});   // [SOUND HOOK] D: shriek
-            } else ++suppressed_;
+            s.shrieksThisAcq = 1;
+            ++shrieks_;
+            if (firstShriek_ < 0.0) firstShriek_ = ctx.time;
+            if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerShriek, r.pos, 1.f});   // [SOUND HOOK] R20 shriek (audio rate-limits)
             maxPerAcq_ = std::max<uint64_t>(maxPerAcq_, s.shrieksThisAcq);
         }
         s.aware = aware;
+        // footfalls: foot contacts of runner/sprint (clip events t = 0 (L) and 0.27 s (R)) crossed since the last frame
+        if (runnerClipOf(r) == kRunnerClipSprint) {
+            const float t = runnerSprintTime(r);
+            if (s.sprintT >= 0.f) {
+                float dt = t - s.sprintT;
+                if (dt < 0.f) dt += kSprintCycle;
+                dt = std::min(dt, kSprintCycle * 0.5f);   // a long gap (capped list, lag) counts at most one step
+                int n = 0;
+                for (float e : {0.f, kSprintCycle * 0.5f})
+                    for (float k = e; k < s.sprintT + dt + 1e-6f; k += kSprintCycle) if (k > s.sprintT + 1e-6f) ++n;
+                for (int q = 0; q < n; ++q) {
+                    ++footfalls_;
+                    if (ctx.events) ctx.events->cues.push_back({AudioCueKind::RunnerFootfall, r.pos, 1.f});   // [SOUND HOOK] R20 runner step
+                }
+            }
+            s.sprintT = t;
+        } else s.sprintT = -1.f;
         s.lastSeen = ctx.time;
     }
     if (seen_.size() > 4 * kMaxTrackedRunners)   // forget runners not reported for a while (killed, parked, capped out)
         for (auto it = seen_.begin(); it != seen_.end();) it = ctx.time - it->second.lastSeen > 30.0 ? seen_.erase(it) : std::next(it);
+}
+
+float runnerSprintTime(const TrackedRunner& r) {
+    const float t = r.phase / (1.f + 4.8f * 4.2f);   // sim_finalize phase rate at 4.8 m/s (char_pose.comp runnerClipPose)
+    return std::fmod(std::max(t, 0.f), kSprintCycle);
 }
 
 int runnerClipOf(const TrackedRunner& r) {
