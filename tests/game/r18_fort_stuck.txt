@@ -3,8 +3,9 @@
 # L1 -> L2 -> L3 around them. Checks: nobody ever stands inside a fort piece's footprint (fort_inside_max, sampled every
 # tick; soldiers caught under a new piece are walked out), the kept door stays reachable on the soldier NavGrid from
 # outside the perimeter (building fortlane), and both squads still get in and out of the fortified house.
+# Daylight for the review shots: --time 12 --tod-paused (the checks do not depend on it).
 # City seed1, the B3a house (-252.5 453). Run headless:
-#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r18_fort_stuck.txt
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --time 12 --tod-paused --game-script tests/game/r18_fort_stuck.txt
 at 0.1  camera -245 452 0.6 0.8 60
 at 3    bselect -252.5 453
 at 3    expect building supported == 1
@@ -37,26 +38,25 @@ at 71   expect fort_inside == 0
 at 71   expect building fortlane == 1
 at 71   expect fort_stuck == 0
 at 71   shot docs/review/r18/fort_stuck_L3.png
-# ---- in and out through the chicane and the gate
-at 72   bgarrison 2                                # two free positions: two of squad 2 walk in
-at 96   log
-at 96   expect squad_posted 2 == 2
-at 96   expect fort_inside == 0
-at 97   move 1 -239 452                            # squad 1 steps out of the door and leaves through the gate
-at 126  log
-at 126  expect squad_posted 1 == 0
-at 126  expect squad 1 maxdist -239 452 < 7          # formation round the point
-at 126  expect squad_goal 1 < 1                    # every member at his formation slot
-at 127  bgarrison 1                                # back in (5 free positions)
-at 156  log
-at 156  expect squad_posted 1 == 5
-at 156  expect squad_posted 2 == 2
-at 157  move 2 -240 458                            # squad 2 out (the two posted ones through the door)
-at 186  expect squad 2 maxdist -240 458 < 7
-at 186  expect squad_goal 2 < 1
+# ---- in and out through the chicane and the gate (R18 #14: a squad enters whole; the house holds one squad)
+at 72   move 1 -239 452                            # squad 1 steps out of the door and leaves through the gate
+at 100  log
+at 100  expect squad_posted 1 == 0
+at 100  expect squad 1 maxdist -239 452 < 7          # formation round the point
+at 100  expect squad_goal 1 < 1                    # every member at his formation slot
+at 101  bgarrison 2                                # squad 2 (stepped aside for the blast wall) walks in
+at 130  log
+at 130  expect squad_posted 2 == 5
+at 130  expect fort_inside == 0
+at 131  move 2 -240 458                            # and out again
+at 158  expect squad_posted 2 == 0
+at 158  expect squad 2 maxdist -240 458 < 7
+at 158  expect squad_goal 2 < 1
+at 159  bgarrison 1                                # squad 1 back in
+at 186  log
+at 186  expect squad_posted 1 == 5
 at 186  expect fort_inside_max == 0
 at 186  expect fort_stuck == 0
 at 186  expect fort_pushed >= 1                     # squad 2 stepped aside for the blast wall
 at 186  expect fort_repaths >= 0                    # info
-at 186  log
 at 187  end
