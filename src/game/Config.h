@@ -179,11 +179,19 @@ struct VerticalConfig {
 struct BuildingHordeConfig {
     float infestedFraction = 0.5f;   // share of buildings selected (seeded hash of the bake id)
     uint32_t seed = 1337u;
-    int residentialMax = 1500;       // cap of the largest residential buildings (per event)
+    // cap curve (R19 owner number: a small house holds at most 10): cap = minCap + (max - minCap) x t^2,
+    // t = clamp((footprint m2 x floors - smallVolume) / (refVolume - smallVolume), 0, 1); kind House: at most houseMax
+    int residentialMax = 1500;       // cap of the large residential blocks (per event)
     float residentialRefVolume = 3000.f;   // footprint m2 x floors at which a residential building reaches residentialMax
     int commercialMax = 600;         // shops / towers / other
     float commercialRefVolume = 6000.f;
-    int minCap = 8;
+    int minCap = 10;                 // residential minimum (small houses)
+    int commercialMinCap = 5;
+    float smallVolume = 400.f;       // m2 x floors up to which a building holds only the minimum
+    int houseMax = 10;               // kind House never holds more
+    int smallCap = 40;               // caps up to this: a short trickle from the door / ground-floor windows (no roof / all waves)
+    float smallTrickleTime = 6.f;    // s per trickle wave of a small building (door, then windows: ~12 s in all)
+    int upperWindowMinFloors = 3;    // airborne upper-window spawns only for buildings with at least this many floors
     float regenPerMinute = 0.02f;    // fraction of the cap refilled per minute while dormant (~50 min from empty)
     float wakeRadius = 60.f;         // m: a noise wakes infested buildings within min(noise radius, wakeRadius)
     float minWakeFraction = 0.05f;   // a building wakes only with at least this fraction of its cap inside
@@ -192,8 +200,8 @@ struct BuildingHordeConfig {
     float waveTime[4] = {8.f, 18.f, 14.f, 18.f};         // s per wave (emission spread)
     int maxEmitters = 4;             // buildings emitting at once (others wait, alerted)
     float spawnBudgetPerSecond = 600.f;   // all emitters together
-    int maxRequestsPerTick = 2;      // GPU spawn requests (one rect each) per game tick
-    int maxPendingSpawns = 6;        // do not queue more requests than this in CrowdSim
+    int maxRequestsPerTick = 6;      // GPU spawn requests (one small rect at an opening each) per game tick
+    int maxPendingSpawns = 12;       // do not queue more requests than this in CrowdSim (it takes up to 4 per sim step)
     float lodNear = 90.f;            // m from the camera target: emit every tick
     float lodFar = 180.f;            // beyond: paused (still counted); between: batched every lodInterval s
     float lodInterval = 1.0f;

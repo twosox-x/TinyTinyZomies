@@ -35,6 +35,7 @@ public:
 
     void requestSpawn(const Rect& r, uint32_t count);
     size_t pendingSpawnCount() const { return pendingSpawns_.size(); }   // R16 #13 BuildingHorde: spawn queue backpressure
+    static constexpr int kSpawnRequestsPerStep = 4;   // spawn requests consumed per sim step
     // spawn on one surface level (a roof at height levelY): cells of other heights in the rect are skipped
     void requestSpawnLevel(const Rect& r, uint32_t count, float levelY);
     // spawn AIRBORNE at height airY over street cells of the rect (R16 #13: zombies out of the windows): the agents start

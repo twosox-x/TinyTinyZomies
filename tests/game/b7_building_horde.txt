@@ -7,7 +7,8 @@ at 0.0  hordes on                # infested buildings are opt-in under --game-sc
 at 0.5  hinfo
 at 0.5  expect hstat infested > 20
 at 0.5  expect hstat infested < 60
-# cap scaling: the 39-floor commercial tower next door is capped lower than the residential mid-rise
+# cap scaling: the 39-floor commercial tower next door is capped lower than the residential mid-rise. R19 cap curve
+# (minCap + (max - minCap) t^2): both are above their reference volume, so they keep 600 / 1500 (houses: r19_house_horde)
 at 0.5  hpick 30 110 200 commercial
 at 0.5  expect hbuilding infested == 1
 at 0.5  expect hbuilding residential == 0

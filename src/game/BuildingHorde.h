@@ -54,6 +54,12 @@ public:
         int events = 0;
         int order[4] = {};           // wave order seen (1..4 when each wave started; test check)
         int nOrder = 0;
+        bool small = false;          // cap <= smallCap: door / ground-floor window trickle only
+        // spawn audit (tests): max offset of a spawn rect centre from its opening, max rect half size, max per request,
+        // max spawn height above ground (airborne / roof), zombies per opening kind (door, ground window, upper window, roof)
+        float spawnMaxOffset = 0.f, spawnMaxHalf = 0.f, spawnMaxY = 0.f;
+        int spawnMaxCount = 0;
+        int spawnByKind[4] = {};
     };
     struct Stats {
         int buildings = 0, infested = 0, emitting = 0, alerted = 0;
@@ -78,7 +84,8 @@ public:
 
 private:
     void initEntry(Entry& e, const Building& b);
-    bool spawnFor(const Building& b, Entry& e, int wave, int n, CrowdSim& sim);
+    int spawnFor(const Building& b, Entry& e, int wave, int nMax, CrowdSim& sim);
+    static void note(Entry& e, float off, float half, int n, float yAboveGround, int kind);
     std::vector<Entry> e_;
     std::vector<NoiseEvent> noise_;
     std::vector<BuildingId> scratch_;
@@ -95,7 +102,8 @@ private:
 //   hwake | hregen MULT | hinfo | hclear   TEST HOOKS: wake the selected building now, refill speed multiplier,
 //                                          print, empty the selected building (cleared)
 // metrics: hstat windowreq|splats|landings|buildings|infested|population|emitting|alerted|emitted|requests|wakes|rate|paused|batched|wave N
-//          hbuilding infested|pop|cap|state|residential|floors|area|events|emitted|wave N|order K  (selected building)
+//          hnear count|maxy|maxspeed|bad|dump R  (live walkers within R m of the selected footprint; maxy above the roof, maxspeed horizontal)
+//          hbuilding spawnoffset|spawnhalf|spawnbatch|spawny|spawnkind K|small|roofy|infested|pop|cap|state|residential|floors|area|events|emitted|wave N|order K  (selected building)
 bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 

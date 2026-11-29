@@ -352,7 +352,9 @@ void CrowdSim::step(SDL_GPUCommandBuffer* cmd) {
     u.counts.y = ne;
 
     // 1. appends: spawn requests and corpse reactivation
-    if (!pendingSpawns_.empty()) {
+    // up to kSpawnRequestsPerStep requests per step (R19: building hordes spawn in many small batches at openings);
+    // each is its own dispatch appending to disjoint slots (atomic C_APPEND), committed once below
+    for (int sp = 0; sp < kSpawnRequestsPerStep && !pendingSpawns_.empty(); ++sp) {
         SpawnRequest req = pendingSpawns_.front();
         pendingSpawns_.erase(pendingSpawns_.begin());
         u.counts.z = req.count;
