@@ -133,10 +133,13 @@ bool fortVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.engineers().instantBuild = std::atoi(a[1].c_str()) != 0;
         return true;
     }
-    if (L.verb == "gate") {   // gate X Z [YAW_DEG] [cheap|reinforced]: the single-gate tool (into a wall / at a wall end / alone)
-        if (a.size() < 2) { err = "gate X Z [YAW_DEG] [cheap|reinforced]"; return true; }
+    // gate X Z [YAW_DEG] [cheap|reinforced]: the single-gate tool (into a wall / at a wall end / alone)
+    // vgate X Z [YAW_DEG] [cheap|reinforced]: [GATE HOOK] R19 #11 the 6 m vehicle gate tool (same placement rules)
+    if (L.verb == "gate" || L.verb == "vgate") {
+        if (a.size() < 2) { err = L.verb + " X Z [YAW_DEG] [cheap|reinforced]"; return true; }
         Command c;
         c.type = CommandType::BuildGate;
+        c.wide = L.verb == "vgate";
         c.pos = ground(w, fa(a, 0), fa(a, 1));
         c.facing = fa(a, 2) * 3.14159265f / 180.f;
         c.wallType = a.size() > 3 && a[3] == "reinforced" ? 1 : 0;
@@ -267,6 +270,9 @@ bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
         return true;
     }
     if (m == "gates") { out = W.aliveGates(); return true; }
+    if (m == "vehicle_gates") { out = W.aliveWideGates(); return true; }                 // [GATE HOOK] R19 #11
+    if (m == "gate_vehicle_opens") { out = W.vehicleOpens(); return true; }
+    if (m == "gate_vehicle_passes") { out = w.fort().gateVehiclePasses(); return true; }
     if (m == "walls_destroyed") { out = (double)w.fort().wallsDestroyed(); return true; }
     if (m == "regions") { out = (double)T.regions().size(); return true; }
     if (m == "territory_area") { out = T.controlledArea(); return true; }
@@ -295,12 +301,14 @@ bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
         else if (fld == "built") out = p >= 0 ? W.pieces()[(size_t)p].build : 0.0;
         else if (fld == "gate") out = p >= 0 && W.pieces()[(size_t)p].gate ? 1.0 : 0.0;
         else if (fld == "length") out = p >= 0 ? 2.0 * W.pieceBox((uint32_t)p).hx : 0.0;
+        else if (fld == "wide") out = p >= 0 && W.pieces()[(size_t)p].wide ? 1.0 : 0.0;    // [GATE HOOK] R19 #11
+        else if (fld == "open") out = p >= 0 ? W.pieces()[(size_t)p].gateOpen : 0.0;      // gate leaves 0 .. 1
         else if (fld == "joint") {   // joint shape at the nearest node: 0 none, 1 end, 2 corner, 3 T, 4 X
             const int n = W.nearestNode(x, z, 1.f);
             float yaw; WallType t;
             out = n >= 0 ? (double)(int)W.joint((uint32_t)n, yaw, t) : -1.0;
         }
-        else err = "wall field hp|alive|pressure|built|gate|length|joint";
+        else err = "wall field hp|alive|pressure|built|gate|length|joint|wide|open";
         return true;
     }
     // ---- 14e: squads vs walls / cars, gap cells

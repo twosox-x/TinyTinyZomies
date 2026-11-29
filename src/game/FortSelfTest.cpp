@@ -253,6 +253,36 @@ int runFortSelfTest(const BalanceConfig& cfg) {
         const bool sPass = soldierView.island(22, 18) != 0 && soldierView.island(22, 18) == soldierView.island(22, 30);
         check(gateCells > 0 && zBlocked && sPass, "gate (PROPOSED): blocks the obstacle grid, walkable in the soldiers' NavGrid", fmt("gate cells %.0f", gateCells));
     }
+    // ---- [GATE HOOK] R19 #11 vehicle gate (6 m): into a straight wall of 4 m pieces (merged), on its own, refusals
+    {
+        Walls W;
+        W.configure(F);
+        const WallEnv env = testEnv();
+        build(W, path({{0, 140}, {20, 140}}), WallType::Cheap, false, env);   // 5 pieces
+        const WallPlan g = W.planGate({10, 0, 140.4f}, 0.f, WallType::Cheap, env, true);
+        const bool ok = g.valid && g.wide && g.pieces.size() == 1 && std::fabs(g.length - Walls::kWideGateLen) < 0.05f;
+        const std::vector<uint32_t> added = W.commit(g, true);
+        const int gp = W.nearestPiece(10, 140, 0.5f);
+        const bool merged = added.size() == 1 && gp >= 0 && W.pieces()[(size_t)gp].gate && W.pieces()[(size_t)gp].wide && W.aliveWideGates() == 1 &&
+                            std::fabs(2.f * W.pieceBox((uint32_t)gp).hx - Walls::kWideGateLen) < 0.05f && W.alivePieces() == 5;
+        check(ok && merged, "vehicle gate into a wall: one 6 m gate piece replaces the pieces it spans",
+              fmt("valid %.0f len %.1f, pieces %.0f, wide gates %.0f", g.valid ? 1.0 : 0.0, g.length, (double)W.alivePieces(), (double)W.aliveWideGates()));
+        check(g.price == W.gatePrice(WallType::Cheap, true) && W.gatePrice(WallType::Cheap, true) == (int)std::lround(F.wallPrice[0] * F.wideGatePriceMul),
+              "vehicle gate price = wall piece price x wideGatePriceMul", fmt("$%.0f", g.price));
+        const WallPlan again = W.planGate({11, 0, 140}, 0.f, WallType::Cheap, env, true);
+        check(!again.valid, "no second vehicle gate over a gate", again.reason);
+        const WallPlan alone = W.planGate({10, 0, 170}, 0.f, WallType::Cheap, env, true);
+        check(alone.valid && alone.pieces.size() == 1 && std::fabs(alone.length - Walls::kWideGateLen) < 0.05f, "vehicle gate on its own: one 6 m piece", alone.reason);
+        // engineers: a solid wall stays solid until the gate is fitted (toGate), then becomes the vehicle gate
+        Walls W2;
+        W2.configure(F);
+        build(W2, path({{0, 140}, {20, 140}}), WallType::Reinforced, false, env);
+        const WallPlan g2 = W2.planGate({6, 0, 140}, 0.f, WallType::Cheap, env, true);
+        const std::vector<uint32_t> a2 = W2.commit(g2, false);
+        const bool pending = a2.size() == 1 && W2.pieces()[a2[0]].solid() && W2.pieces()[a2[0]].toGate && !W2.pieces()[a2[0]].gate && W2.pieces()[a2[0]].type == WallType::Reinforced;
+        if (!a2.empty()) W2.finishGate(a2[0]);
+        check(g2.valid && pending && !a2.empty() && W2.pieces()[a2[0]].gate && W2.pieces()[a2[0]].wide, "vehicle gate ordered into a solid wall: converted by the engineers", g2.reason);
+    }
     return g_fail;
 }
 

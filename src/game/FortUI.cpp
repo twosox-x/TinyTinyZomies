@@ -268,7 +268,7 @@ bool GameUI::constructionKey(AppState& app, const GameContext& ctx, const SDL_Ev
         forced_ = false;
         V3 p;
         if (!pickGround(app, ctx, e.button.x, e.button.y, p)) return true;
-        const WallPlan plan = ctx.walls->planGate(p, gateYaw_, (WallType)wallType_, makeWallEnv(app, ctx));
+        const WallPlan plan = ctx.walls->planGate(p, gateYaw_, (WallType)wallType_, makeWallEnv(app, ctx), wallWide_);
         if (!plan.valid) { notify(nice(plan.reason), true, now_); return true; }
         if (!ctx.economy->canAfford(plan.price)) { notify("Not enough funding", true, now_); return true; }
         Command c;
@@ -276,6 +276,7 @@ bool GameUI::constructionKey(AppState& app, const GameContext& ctx, const SDL_Ev
         c.pos = p;
         c.facing = gateYaw_;
         c.wallType = wallType_;
+        c.wide = wallWide_;   // [GATE HOOK] R19 #11
         out.push(c);
         return true;
     }
@@ -452,7 +453,7 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
     // ---- single gate placement (J): aligned into a wall / continuing a wall end / on its own
     if (wallGate_ && wallPts_.empty()) {
         if (!haveCursor) return;
-        const WallPlan plan = W.planGate(cur, gateYaw_, (WallType)wallType_, env);
+        const WallPlan plan = W.planGate(cur, gateYaw_, (WallType)wallType_, env, wallWide_);
         W.preview = plan;
         W.previewOn = !plan.pieces.empty();
         for (const WallPlanPiece& q : plan.pieces) {
@@ -462,7 +463,8 @@ void GameUI::drawWallPreview(AppState& app, const GameContext& ctx) {
         ImVec2 sp;
         if (!proj(app, cur, sp)) return;
         char top[128];
-        std::snprintf(top, sizeof(top), "%s · $%d%s", plan.type == WallType::Reinforced ? "Reinforced gate" : "Gate", plan.price,
+        std::snprintf(top, sizeof(top), "%s · $%d%s", plan.wide ? (plan.type == WallType::Reinforced ? "Reinforced vehicle gate" : "Vehicle gate")
+                                                      : plan.type == WallType::Reinforced ? "Reinforced gate" : "Gate", plan.price,
                       plan.replacePiece >= 0 ? " · replaces this wall part" : "");
         const bool afford = ctx.economy->canAfford(plan.price);
         label2(*this, sp, top, kSand, !plan.valid ? nice(plan.reason) : !afford ? "Not enough funding" : "Click: place  |  wheel: rotate (Shift: 15°)  |  Ctrl+Z: undo",
@@ -765,8 +767,8 @@ void GameUI::drawTerritory(AppState& app, const GameContext& ctx) {
 void GameUI::registerFortActions() {
     auto has = [&](const char* id) { for (const UiAction& a : actions_) if (a.id == id) return true; return false; };
     // ---- Structures: walls and gate (wall tool, FortUI wallEvent / constructionKey)
-    struct Wd { const char* id; const char* label; uint8_t type; bool gate; int key; UiIcon icon; int order; const char* tip; };
-    const Wd walls[3] = {
+    struct Wd { const char* id; const char* label; uint8_t type; bool gate; int key; UiIcon icon; int order; const char* tip; bool wide = false; };
+    const Wd walls[4] = {
         {"struct.wall", "Wall 1.6 m", 0, false, SDLK_N, UiIcon::Wall, 10,
          "Cheap gabion wall (1.6 m). Zombies can climb over corpse piles against it.\nClick points (snap to joints / onto walls / 1 m grid) or drag a straight run;\n"
          "Engineers build it within their radius. Price per 4 m piece."},
@@ -775,21 +777,26 @@ void GameUI::registerFortActions() {
         {"struct.gate", "Gate", 0, true, SDLK_J, UiIcon::Gate, 30,
          "Gate: soldiers pass, zombies do not; counts as closed for territory.\nOne 4 m gate per click. Over a wall it replaces that part;\n"
          "next to a wall end it continues the wall. Engineers fit it."},
+        // [GATE HOOK] R19 #11: the 6 m vehicle gate card, next to the gate card (same tool, wide)
+        {"struct.vgate", "Vehicle gate", 0, true, 0, UiIcon::Gate, 31,
+         "Vehicle gate (6 m, double leaves): opens for the Humvee and for soldiers, zombies do not pass;\n"
+         "counts as closed for territory. Over a straight wall it replaces 6 m of it;\n"
+         "next to a wall end it continues the wall. Wheel: rotate. Engineers fit it.", true},
     };
     for (const Wd& w : walls) {
         if (has(w.id)) continue;
         UiAction a;
         a.id = w.id; a.category = UiCategory::Structures; a.label = w.label; a.icon = w.icon; a.hotkey = w.key; a.order = w.order;
-        a.costSuffix = "/4m";
+        a.costSuffix = w.wide ? "" : "/4m";
         const uint8_t type = w.type;
-        const bool gate = w.gate;
-        a.cost = [type, gate](const UiCtx& u) { return u.ctx.walls ? u.ctx.walls->piecePrice((WallType)type, gate) : -1; };
-        a.onSelect = [type, gate](const UiCtx& u) {
+        const bool gate = w.gate, wide = w.wide;
+        a.cost = [type, gate, wide](const UiCtx& u) { return u.ctx.walls ? (gate ? u.ctx.walls->gatePrice((WallType)type, wide) : u.ctx.walls->piecePrice((WallType)type, gate)) : -1; };
+        a.onSelect = [type, gate, wide](const UiCtx& u) {
             GameUI& ui = u.ui;
-            if (ui.tool() == Tool::BuildWall && ui.wallType_ == type && ui.wallGate_ == gate) { ui.tool_ = Tool::Select; ui.wallPts_.clear(); }
-            else ui.setWallMode(type, gate);
+            if (ui.tool() == Tool::BuildWall && ui.wallType_ == type && ui.wallGate_ == gate && ui.wallWide_ == wide) { ui.tool_ = Tool::Select; ui.wallPts_.clear(); }
+            else ui.setWallMode(type, gate, wide);
         };
-        a.active = [type, gate](const UiCtx& u) { return u.ui.tool() == Tool::BuildWall && u.ui.wallType_ == type && u.ui.wallGate_ == gate; };
+        a.active = [type, gate, wide](const UiCtx& u) { return u.ui.tool() == Tool::BuildWall && u.ui.wallType_ == type && u.ui.wallGate_ == gate && u.ui.wallWide_ == wide; };
         const std::string tip = w.tip;
         a.tooltip = [tip](const UiCtx&) { return tip; };
         a.placementHint = [gate](const UiCtx& u) {
