@@ -1,6 +1,7 @@
 // Launch QA item 2: long soak scripts (tests/game/q1_soak.txt). Health sampling over game days: non-finite values in
 // soldiers / Humvees / city cars / zombie field samples / economy, per-day CPU columns (game tick, sim record, render
 // record, whole frame; lavapipe: relative trend only, never real performance). Script verbs / metrics:
+//   soak grant AMOUNT         TEST HOOK: funding for the soak's purchases (booked as a refund ledger entry)
 //   soak log                  print one health line (day, clock, zombies, soldiers, funding, ledger, NaN count, CPU ms)
 // metrics: soak_nan (non-finite values now) soak_bad_agents (GPU agents with a non-finite pos / vel / prev / dirs: sync read) soak_day (completed midnights + 1) soak_zcap (agent capacity)
 //   soak_ledger (ledger entries) soak_cpu tick|sim|render|frame first|last|ratio (per-day averages; last = the last
@@ -16,6 +17,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -129,7 +131,12 @@ void soakTick(GameWorld& w) {
 
 bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     if (L.verb != "soak") return false;
-    if (L.args.empty() || L.args[0] != "log") { err = "soak log"; return true; }
+    if (!L.args.empty() && L.args[0] == "grant") {   // TEST HOOK: soak grant AMOUNT (a ledger entry: the ledger stays balanced)
+        if (L.args.size() < 2) { err = "soak grant AMOUNT"; return true; }
+        w.economyMut().refund(std::atof(L.args[1].c_str()), "soak test grant", w.context().time);
+        return true;
+    }
+    if (L.args.empty() || L.args[0] != "log") { err = "soak log | soak grant AMOUNT"; return true; }
     AppState* app = w.app();
     const DayCpu& d = g_soak.days.back();
     const uint32_t ba = badAgents(w, true);
