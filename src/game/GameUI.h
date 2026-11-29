@@ -30,6 +30,7 @@ struct AppState;
 }
 
 namespace ttz::game {
+struct Squad;
 // owner R18: objects rotate with the mouse wheel only, fine steps (4 deg per notch, proportional for smooth trackpads);
 // Shift + wheel snaps to the next 15 deg. Returns the new yaw (radians, 0..2pi).
 float wheelRotate(float yaw, const union SDL_Event& e);
@@ -125,7 +126,13 @@ public:
     // rotates it; over a wall it replaces that part, next to a wall end it continues it), Ctrl+Z undoes the
     // newest unfinished placement. Wall tool: Shift snaps the direction to 15 deg steps (and 0 / 45 / 90 deg relative to
     // the previous leg / the wall it starts on snap magnetically within 4 deg); guide lines and a 1 m grid near the cursor.
-    bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
+    // owner R19 #12: double-click a unit (squad pin / soldier) or a Humvee: the camera follows it until the player moves
+    // the camera (App [UI FOLLOW HOOK]: any pan / rotate / zoom input calls stopFollow) or presses Esc
+    bool followPos(const GameContext& ctx, V3& out);   // false: nothing followed (or it is gone)
+    void stopFollow() { followKind_ = 0; }
+    void followSquad(const Squad& q);   // GameScript 'ui follow N' (same as a double-click)
+    bool following() const { return followKind_ != 0; }
+        bool rotatesWithQE() const { return false; }   // owner R18: placements rotate with the wheel only; Q / E always turn the camera
     bool pauseMenuOpen() const { return pauseMenu_; }
     void pickSeat(int seat) { vehPickForce_ = seat; }
     void forceGameOver() { endEnabled_ = true; endForceReq_ = true; }   // GameScript 'ui gameover' (captures)
@@ -156,6 +163,11 @@ private:
     void drawMarkers(AppState& app, const GameContext& ctx);
     void drawSupplyZone(AppState& app, const GameContext& ctx);   // GAME_DESIGN 2a: zone edge (squad selected / income tip)
     int supplyTipFrame_ = -10;
+    int followKind_ = 0;            // 0 none, 1 squad, 2 vehicle
+    SquadId followSquad_{};
+    int followVeh_ = 0;
+    std::string followName_;
+    void drawFollowChip(AppState& app);
     void drawPreview(AppState& app, const GameContext& ctx);
     void drawNotices(AppState& app, const GameContext& ctx);
     // HUD 2 (HudBar.cpp): command bar, selection panel, top bar, feed, hover menus, placement banner
