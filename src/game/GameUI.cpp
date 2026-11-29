@@ -483,6 +483,9 @@ void GameUI::draw(AppState& app, const GameContext& ctx, CommandQueue& out) {
     drawPreview(app, ctx);
     drawTopBar(app, ctx);
     drawFollowChip(app);   // R19 #12
+    r20Ctx_ = &ctx;
+    drawAbilityBanner(app, ctx);   // R20: bomber inbound / cooldown
+    drawRunnerAlerts(app, ctx);    // R20: runners closing in
     drawBuildBar(app, ctx, out);         // before the selection panel: it places itself against the bar
     drawSelection(app, ctx, out);
     drawNotices(app, ctx);
