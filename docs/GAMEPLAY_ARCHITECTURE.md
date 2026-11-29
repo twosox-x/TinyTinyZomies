@@ -1409,7 +1409,12 @@ properly and do not sit on the edge; they must understand the supply crate on th
 * **Waves** (shares `waveShare` of the population at wake time, each spread over `waveTime` s, strictly in order):
   1 entrance (street side of the doors), 2 roof (CrowdSim level spawn on the walkable roof; the noise below pulls them
   over the edge -> the existing roof-edge fall / gore path, `fall_splats`; no flat roof: the share goes to wave 3),
-  3 windows (street below every Window opening, round robin), 4 everywhere (ring 2.5 m around the footprint). Then a
+  3 windows (airborne spawn IN the Window openings at sill height, 0.5-1.2 m out of the glass, only windows with open
+  ground below (nav surface <= ground + 1.5 m): `CrowdSim::requestSpawnAir` -> `sim_spawn.comp` starts the agent at
+  that height over the street cell in the roof-edge fall state (ST_FALL, FALL_EDGE_TIMER) with an outward climb-out
+  velocity; `sim_predict` applies gravity and the edge-fall landing rule: >= 10.5 m/s at impact (sill >= ~5.6 m, i.e. floor 2 and up)
+  splats (gore, corpse, `fall_splats`), lower floors land and walk on (`sim_finalize`, gore counter 7 =
+  `SimStats::fallLandings`, every survived edge fall); 4..8 zombies per window request, one window per request), 4 everywhere (ring 2.5 m around the footprint). Then a
   `cooldown` before the building can wake again.
 * **Cost / perf.** No per-zombie CPU work: spawns are CrowdSim spawn requests (one rect + count, consumed one per sim
   step) of 12..48 zombies; `spawnBudgetPerSecond` over all emitters, `maxRequestsPerTick`, and backpressure on the
@@ -1418,6 +1423,6 @@ properly and do not sit on the edge; they must understand the supply crate on th
   when the camera comes near). Log line `bhorde:` every 5 s while emitting (emitters, batched, paused, alerted, spawn
   rate, emitted, requests, population).
 * **Script.** Verbs `hpick X Z R [residential|commercial]`, `hwake`, `hclear`, `hregen MULT` (TEST HOOK), `hordes on|off`
-  (ON in normal play, OFF by default under `--game-script` so older scenarios stay isolated; b7 turns it on), `hinfo`; metrics `hstat ...`, `hbuilding ...` (see BuildingHorde.h).
-* **Known limits.** Window zombies appear on the street under the window (agents cannot spawn mid-facade); the far-LOD
+  (ON in normal play, OFF by default under `--game-script` so older scenarios stay isolated; b7 turns it on), `hinfo`; metrics `hstat ...` (incl. `windowreq`, `splats`, `landings`), `hbuilding ...` (see BuildingHorde.h).
+* **Known limits.** Window zombies start just outside the glass (agents need a street cell below them); the far-LOD
   "reduced visuals" is only batching (no separate render path); populations are not tied to B3b occupants.

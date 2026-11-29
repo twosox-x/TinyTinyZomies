@@ -9,7 +9,8 @@
 //   1 entrance : a trickle at the street side of the doors
 //   2 roof     : many come out on the flat roof (CrowdSim level spawn at roofY); the noise below pulls them over the
 //                edge -> the existing roof-edge fall / gore path (sim_predict / sim_finalize, fallSplats)
-//   3 windows  : many from the windows of every facade (the street below each Window opening)
+//   3 windows  : many from the windows of every facade: airborne spawns in each Window opening at sill height that
+//                climb out and drop (CrowdSim::requestSpawnAir, roof-edge fall rules: high floors splat, low ones land)
 //   4 all      : the rest, all around the footprint
 // Spawning goes through the existing GPU spawn path (CrowdSim spawn requests: one rect + count each, consumed one per
 // sim step). No per-zombie CPU work: the CPU cost is per emitting building per tick.
@@ -67,6 +68,7 @@ public:
     void tick(BuildingRegistry& reg, CrowdSim& sim, V3 camTarget, float dt, double time);
     void reset() { e_.clear(); noise_.clear(); st_ = Stats{}; }
     const Stats& stats() const { return st_; }
+    uint64_t windowRequests() const { return windowRequests_; }
     const Entry* entry(BuildingId id) const { return id.v < e_.size() && e_[id.v].init ? &e_[id.v] : nullptr; }
     Entry* entryMut(BuildingId id) { return id.v < e_.size() && e_[id.v].init ? &e_[id.v] : nullptr; }
     void wake(BuildingId id);        // starts an event now (or alerted when the emitter cap is reached)
@@ -81,6 +83,7 @@ private:
     std::vector<NoiseEvent> noise_;
     std::vector<BuildingId> scratch_;
     Stats st_;
+    uint64_t windowRequests_ = 0;
     float rateAcc_ = 0.f, rateT_ = 0.f, budget_ = 0.f;
     double logT_ = 0;
 };
@@ -91,7 +94,7 @@ private:
 //   hordes on|off                          infested-building waves (default ON in play, OFF under --game-script)
 //   hwake | hregen MULT | hinfo | hclear   TEST HOOKS: wake the selected building now, refill speed multiplier,
 //                                          print, empty the selected building (cleared)
-// metrics: hstat buildings|infested|population|emitting|alerted|emitted|requests|wakes|rate|paused|batched|wave N
+// metrics: hstat windowreq|splats|landings|buildings|infested|population|emitting|alerted|emitted|requests|wakes|rate|paused|batched|wave N
 //          hbuilding infested|pop|cap|state|residential|floors|area|events|emitted|wave N|order K  (selected building)
 bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);

@@ -32,6 +32,7 @@ void main() {
         p = vec2(mix(spawnRect.x, spawnRect.z, rand01(rng)), mix(spawnRect.y, spawnRect.w, rand01(rng)));
         sh = staticH[cellIndex(cellCoord(p))];
         // lookB.w > 0: spawn on the level lookB.w - 1 (a roof: risen soldiers, roof tests), never on the street below
+        // lookB.w < -0.5: airborne spawn at height -lookB.w - 1 over a street cell (window spawns, see below)
         found = lookB.w > 0.5 ? abs(sh - (lookB.w - 1.0)) <= moveP.w : sh <= moveP.w;
     }
     if (!found) return;
@@ -46,6 +47,18 @@ void main() {
     uint state = ST_WALK;
     float timer = 0.0;
     if (lookB.z > 0.5) { state = ST_DYING; timer = 9.0; a.pos.w = 1.0; }   // bench/test: spawn as a settling corpse
+    if (lookB.w < -0.5 && misc.y != 1u) {
+        // R16 #13 window spawn: start in the window opening at sill height (lookB.w = -(y + 1)), climbing out along the
+        // facade normal (lookB.z = -(yaw + 1)), in the roof-edge fall state: sim_predict applies gravity and the
+        // edge-fall landing rules (lethal: splat + corpse, else sim_finalize lets it walk on)
+        float yo = -lookB.z - 1.0;
+        a.pos.y = max(-lookB.w - 1.0, sh);
+        a.vel.xyz = vec3(sin(yo) * (0.8 + 0.8 * rand01(rng)), 0.6, cos(yo) * (0.8 + 0.8 * rand01(rng)));
+        a.prev.xyz = a.pos.xyz;
+        a.dirs.z = yo;
+        state = ST_FALL;
+        timer = FALL_EDGE_TIMER;
+    }
     a.dirs.w = timer;
     if (forcedLook.z == 1u) a.dirs.z = 0.0;          // showcase characters face +Z like Zombie Lab (2: game spawn, random)
     float health = forcedLook.w != 0u ? uintBitsToFloat(forcedLook.w) : 1.0;   // game: risen soldiers are tougher

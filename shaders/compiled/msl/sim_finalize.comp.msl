@@ -479,7 +479,7 @@ float lerpAngle(thread const float& a, thread const float& b, thread const float
     return a + (d * t);
 }
 
-kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798 [[buffer(1)]], device PosFinal& _824 [[buffer(2)]], device ContactAux& _887 [[buffer(3)]], device StaticH& _621 [[buffer(4)]], device AgentsA& _1821 [[buffer(5)]], device Corpses& _1431 [[buffer(6)]], device CorpseH& _548 [[buffer(7)]], device Counters& _786 [[buffer(8)]], device Particles& _411 [[buffer(9)]], device GoreCnt& _393 [[buffer(10)]], device Decals& _512 [[buffer(11)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798 [[buffer(1)]], device PosFinal& _824 [[buffer(2)]], device ContactAux& _887 [[buffer(3)]], device StaticH& _621 [[buffer(4)]], device AgentsA& _1827 [[buffer(5)]], device Corpses& _1437 [[buffer(6)]], device CorpseH& _548 [[buffer(7)]], device Counters& _786 [[buffer(8)]], device Particles& _411 [[buffer(9)]], device GoreCnt& _393 [[buffer(10)]], device Decals& _512 [[buffer(11)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
     spvUnsafeArray<Gib, 1> gibs;
@@ -696,6 +696,10 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                 }
                 if ((timer <= 0.0) && supported)
                 {
+                    if (timer <= (-99.0))
+                    {
+                        uint _1153 = atomic_fetch_add_explicit((device atomic_uint*)&_393.gore[7], 1u, memory_order_relaxed);
+                    }
                     st = 0u;
                     timer = 0.0;
                 }
@@ -714,17 +718,17 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                     }
                     timer += dt;
                     float spd = length(v);
-                    bool _1175 = grounded || supported;
-                    bool _1184;
-                    if (_1175)
+                    bool _1181 = grounded || supported;
+                    bool _1190;
+                    if (_1181)
                     {
-                        _1184 = spd < fast::max(_225.corpseP.z * 3.0, 1.2000000476837158203125);
+                        _1190 = spd < fast::max(_225.corpseP.z * 3.0, 1.2000000476837158203125);
                     }
                     else
                     {
-                        _1184 = _1175;
+                        _1190 = _1181;
                     }
-                    bool resting = _1184;
+                    bool resting = _1190;
                     float2 param_7 = x.xz + float2(0.4000000059604644775390625, 0.0);
                     float2 param_8 = x.xz - float2(0.4000000059604644775390625, 0.0);
                     float hx = corpseBilinear(param_7, _225, _548) - corpseBilinear(param_8, _225, _548);
@@ -736,38 +740,38 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                     bool steep = slope > 0.64999997615814208984375;
                     if ((steep && grounded) && (timer < 8.0))
                     {
-                        float3 _1245 = v;
-                        float2 _1247 = _1245.xz - (((((grad / float2(fast::max(slope, 0.001000000047497451305389404296875))) * fast::min(slope, 2.0)) * 4.0) * dt) * 10.0);
-                        v.x = _1247.x;
-                        v.z = _1247.y;
+                        float3 _1251 = v;
+                        float2 _1253 = _1251.xz - (((((grad / float2(fast::max(slope, 0.001000000047497451305389404296875))) * fast::min(slope, 2.0)) * 4.0) * dt) * 10.0);
+                        v.x = _1253.x;
+                        v.z = _1253.y;
                     }
-                    bool _1256 = grounded && (!steep);
-                    bool _1263;
-                    if (_1256)
+                    bool _1262 = grounded && (!steep);
+                    bool _1269;
+                    if (_1262)
                     {
-                        _1263 = spd < _225.corpseP.z;
+                        _1269 = spd < _225.corpseP.z;
                     }
                     else
                     {
-                        _1263 = _1256;
+                        _1269 = _1262;
                     }
-                    bool _1267 = _1263 && (timer > 0.3499999940395355224609375);
-                    bool _1275;
-                    if (!_1267)
+                    bool _1273 = _1269 && (timer > 0.3499999940395355224609375);
+                    bool _1281;
+                    if (!_1273)
                     {
-                        _1275 = resting && (timer > 1.5);
+                        _1281 = resting && (timer > 1.5);
                     }
                     else
                     {
-                        _1275 = _1267;
+                        _1281 = _1273;
                     }
-                    bool settled = _1275 || (timer > 4.0);
+                    bool settled = _1281 || (timer > 4.0);
                     uint param_11 = a.info.z;
                     uint sevD = agentSevered(param_11);
                     if (settled && (sevD == 1023u))
                     {
                         st = 4u;
-                        uint _1291 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[3], 1u, memory_order_relaxed);
+                        uint _1297 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[3], 1u, memory_order_relaxed);
                         float2 param_12 = x.xz;
                         float param_13 = 0.699999988079071044921875;
                         uint param_14 = 120u;
@@ -778,13 +782,13 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                         if (settled)
                         {
                             st = 4u;
-                            uint _1305 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[3], 1u, memory_order_relaxed);
+                            uint _1311 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[3], 1u, memory_order_relaxed);
                             if ((_225.misc.w & 2u) != 0u)
                             {
                                 float yaw = a.dirs.z;
                                 float2 fwd = float2(sin(yaw), cos(yaw));
-                                uint _1323 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[2], 1u, memory_order_relaxed);
-                                uint idx = _1323;
+                                uint _1329 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[2], 1u, memory_order_relaxed);
+                                uint idx = _1329;
                                 float h = _225.corpseP.y;
                                 Corpse cp;
                                 cp.pos = float4(x.x, ground, x.z, yaw);
@@ -794,18 +798,18 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                                 uint j = 0u;
                                 for (;;)
                                 {
-                                    bool _1364 = j < 8u;
-                                    bool _1376;
-                                    if (_1364)
+                                    bool _1370 = j < 8u;
+                                    bool _1382;
+                                    if (_1370)
                                     {
                                         uint param_16 = (k * 8u) + 9137u;
-                                        _1376 = (hash01(param_16) > 0.5) != faceUp;
+                                        _1382 = (hash01(param_16) > 0.5) != faceUp;
                                     }
                                     else
                                     {
-                                        _1376 = _1364;
+                                        _1382 = _1370;
                                     }
-                                    if (_1376)
+                                    if (_1382)
                                     {
                                         k = (k + 1u) % 64u;
                                         j++;
@@ -826,12 +830,12 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
                                 addBloodPool(param_20, param_21, param_22, _225, _512);
                                 if (idx < uint(_225.corpseP.w))
                                 {
-                                    _1431.corpses[idx].pos = cp.pos;
-                                    _1431.corpses[idx].info = cp.info;
+                                    _1437.corpses[idx].pos = cp.pos;
+                                    _1437.corpses[idx].info = cp.info;
                                 }
                                 else
                                 {
-                                    uint _1444 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[9], 1u, memory_order_relaxed);
+                                    uint _1450 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[9], 1u, memory_order_relaxed);
                                 }
                                 float2 param_23 = x.xz + (fwd * 0.449999988079071044921875);
                                 float param_24 = h;
@@ -846,47 +850,47 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
             }
         }
     }
-    float2 _1470;
+    float2 _1476;
     if ((st == 2u) || (st == 3u))
     {
-        _1470 = a.dirs.xy;
+        _1476 = a.dirs.xy;
     }
     else
     {
-        _1470 = float2(0.0);
+        _1476 = float2(0.0);
     }
-    float2 tumble = _1470;
+    float2 tumble = _1476;
     if ((st == 2u) || (st == 3u))
     {
-        bool _1493;
+        bool _1499;
         if (!supported)
         {
-            _1493 = aux.w >= 1.0;
+            _1499 = aux.w >= 1.0;
         }
         else
         {
-            _1493 = supported;
+            _1499 = supported;
         }
-        bool _1500;
-        if (!_1493)
+        bool _1506;
+        if (!_1499)
         {
-            _1500 = aux.z > 0.5;
+            _1506 = aux.z > 0.5;
         }
         else
         {
-            _1500 = _1493;
+            _1506 = _1499;
         }
-        bool touching = _1500;
-        float _1504;
+        bool touching = _1506;
+        float _1510;
         if (touching)
         {
-            _1504 = _225.goreQ.x;
+            _1510 = _225.goreQ.x;
         }
         else
         {
-            _1504 = 0.300000011920928955078125;
+            _1510 = 0.300000011920928955078125;
         }
-        tumble.y *= exp((-dt) * _1504);
+        tumble.y *= exp((-dt) * _1510);
         tumble.x += (tumble.y * dt);
         if (touching)
         {
@@ -902,15 +906,15 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
         uint param_28 = a.info.y ^ (uint(_225.timeP.z) * 1597334677u);
         uint rng = pcgHash(param_28);
         uint param_29 = rng;
-        float _1583 = rand01(param_29);
+        float _1589 = rand01(param_29);
         rng = param_29;
-        if (_1583 < (dt * 4.0))
+        if (_1589 < (dt * 4.0))
         {
             uint param_30 = rng;
-            float3 _1598 = randDir(param_30);
+            float3 _1604 = randDir(param_30);
             rng = param_30;
             float3 param_31 = x + float3(0.0, 0.89999997615814208984375, 0.0);
-            float3 param_32 = (v * 0.5) + (_1598 * 0.60000002384185791015625);
+            float3 param_32 = (v * 0.5) + (_1604 * 0.60000002384185791015625);
             float param_33 = 2.0;
             uint param_34 = 0u;
             float param_35 = 0.0500000007450580596923828125;
@@ -918,17 +922,17 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
         }
     }
     float proneTarget = 0.0;
-    bool _1610 = st == 1u;
-    bool _1618;
-    if (!_1610)
+    bool _1616 = st == 1u;
+    bool _1624;
+    if (!_1616)
     {
-        _1618 = (elev > 0.449999988079071044921875) && supported;
+        _1624 = (elev > 0.449999988079071044921875) && supported;
     }
     else
     {
-        _1618 = _1610;
+        _1624 = _1616;
     }
-    if (_1618)
+    if (_1624)
     {
         proneTarget = 1.0;
     }
@@ -936,28 +940,28 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
     {
         proneTarget = 1.0;
     }
-    bool _1633 = (_225.roamP.x > 0.5) && (st == 0u);
-    bool _1641;
-    if (_1633)
+    bool _1639 = (_225.roamP.x > 0.5) && (st == 0u);
+    bool _1647;
+    if (_1639)
     {
         uint param_36 = a.info.y;
-        _1641 = agentRoamKind(param_36, _225) == 2u;
+        _1647 = agentRoamKind(param_36, _225) == 2u;
     }
     else
     {
-        _1641 = _1633;
+        _1647 = _1639;
     }
-    bool _1650;
-    if (_1641)
+    bool _1656;
+    if (_1647)
     {
         uint param_37 = a.info.z;
-        _1650 = agentAlert(param_37) < 6u;
+        _1656 = agentAlert(param_37) < 6u;
     }
     else
     {
-        _1650 = _1641;
+        _1656 = _1647;
     }
-    if (_1650)
+    if (_1656)
     {
         proneTarget = 1.0;
     }
@@ -974,16 +978,16 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
     float heading = a.dirs.z;
     if ((st == 0u) || (st == 1u))
     {
-        float2 _1690;
+        float2 _1696;
         if (hsp > 0.25)
         {
-            _1690 = v.xz;
+            _1696 = v.xz;
         }
         else
         {
-            _1690 = desired;
+            _1696 = desired;
         }
-        float2 face = _1690;
+        float2 face = _1696;
         if (dot(face, face) > 9.9999997473787516355514526367188e-05)
         {
             float param_38 = heading;
@@ -992,31 +996,31 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
             heading = lerpAngle(param_38, param_39, param_40);
         }
     }
-    float _1727;
+    float _1733;
     if (st == 1u)
     {
-        _1727 = 9.0;
+        _1733 = 9.0;
     }
     else
     {
-        _1727 = 1.0 + (hsp * 4.19999980926513671875);
+        _1733 = 1.0 + (hsp * 4.19999980926513671875);
     }
-    float phase = a.vel.w + (dt * _1727);
+    float phase = a.vel.w + (dt * _1733);
     if (st == 1u)
     {
-        uint _1744 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[4], 1u, memory_order_relaxed);
+        uint _1750 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[4], 1u, memory_order_relaxed);
     }
     if ((st == 2u) || (st == 3u))
     {
-        uint _1754 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[5], 1u, memory_order_relaxed);
+        uint _1760 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[5], 1u, memory_order_relaxed);
     }
     if ((elev > 0.5) && (st != 4u))
     {
-        uint _1763 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[8], 1u, memory_order_relaxed);
+        uint _1769 = atomic_fetch_add_explicit((device atomic_uint*)&_786.counters[8], 1u, memory_order_relaxed);
     }
     if (st != 4u)
     {
-        uint _1774 = atomic_fetch_max_explicit((device atomic_uint*)&_786.counters[6], uint(fast::max(elev, 0.0) * 1000.0), memory_order_relaxed);
+        uint _1780 = atomic_fetch_max_explicit((device atomic_uint*)&_786.counters[6], uint(fast::max(elev, 0.0) * 1000.0), memory_order_relaxed);
     }
     a.pos = float4(x, prone);
     a.vel = float4(v, mod(phase, 6283.0));
@@ -1031,10 +1035,10 @@ kernel void main0(constant SimUniforms& _225 [[buffer(0)]], device AgentsB& _798
     Agent param_41 = a;
     a.info.x = st | agentLookX(param_41);
     a.info.w = as_type<uint>(climbTarget);
-    _1821.agentsA[i].pos = a.pos;
-    _1821.agentsA[i].vel = a.vel;
-    _1821.agentsA[i].prev = a.prev;
-    _1821.agentsA[i].dirs = a.dirs;
-    _1821.agentsA[i].info = a.info;
+    _1827.agentsA[i].pos = a.pos;
+    _1827.agentsA[i].vel = a.vel;
+    _1827.agentsA[i].prev = a.prev;
+    _1827.agentsA[i].dirs = a.dirs;
+    _1827.agentsA[i].info = a.info;
 }
 

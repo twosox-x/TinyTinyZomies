@@ -36,13 +36,20 @@ at 18   camera 26 112 0.25 0.45 45
 at 24   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/wave2_roof_45m.png
 at 30   expect fall_splats > 0
 at 30   log
+# wave 3: zombies appear IN the window openings at sill height (airborne spawn, CrowdSim::requestSpawnAir), climb out
+# and drop: high floors splat (fall_splats), low floors land and walk on (hstat landings)
+at 33   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/wave3_windows_45m.png
 at 34   hinfo
 at 34   expect hbuilding state == 3
 at 34   expect hbuilding order 3 == 3
 at 34   expect hbuilding wave 3 > 0
-at 34   camera 24 105 0.25 1.1 110
+at 34   expect hstat windowreq > 0
+at 34   camera 36 116 0.9 0.7 110
 at 38   shot /tmp/claude-0/-home-user-tinytinyzomies/6374a57a-4989-5488-b612-f8de55d70ebc/scratchpad/b7/wave3_windows_110m.png
 at 38   expect hbuilding wave 3 > 50
+at 42   hinfo
+at 42   expect hstat windowreq > 20
+at 42   expect hstat landings > 0
 at 75   hinfo
 at 75   log
 at 75   expect hbuilding order 1 == 1

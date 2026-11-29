@@ -175,6 +175,15 @@ void CrowdSim::requestSpawnLevel(const Rect& r, uint32_t count, float levelY) {
     pendingSpawns_.push_back(q);
 }
 
+void CrowdSim::requestSpawnAir(const Rect& r, uint32_t count, float airY, float yawOut) {
+    if (count == 0) return;
+    SpawnRequest q{r, count};
+    q.airY = std::max(0.f, airY);
+    float y = std::fmod(yawOut, 6.2831853f);
+    q.airYaw = y < 0.f ? y + 6.2831853f : y;
+    pendingSpawns_.push_back(q);
+}
+
 void CrowdSim::requestSpawnLook(const Rect& r, uint32_t count, uint32_t lookX, uint32_t lookY, bool asCorpse) {
     if (count > 0) pendingSpawns_.push_back({r, count, lookX, lookY, true, asCorpse});
 }
@@ -341,6 +350,7 @@ void CrowdSim::step(SDL_GPUCommandBuffer* cmd) {
         u.forcedLook = {req.lookX, req.lookY, req.forced ? (req.health > 0.f ? 2u : 1u) : 0u, hpBits};
         u.lookB.z = req.corpse ? 1.f : 0.f;
         u.lookB.w = req.levelY >= 0.f ? req.levelY + 1.f : 0.f;   // sim_spawn: level spawn (roofs)
+        if (req.airY >= 0.f) { u.lookB.w = -(req.airY + 1.f); u.lookB.z = -(req.airYaw + 1.f); }   // sim_spawn: airborne (windows)
         if (req.points) u.misc.x = req.ptOffset, u.misc.y = 1;
         dispatch(D(pSpawn_, {staticH_, spawnPts_}, {agentsA_, counters_}), groups(req.count, 256));
         u.misc.x = (uint32_t)p_.maxNeighbors, u.misc.y = 0;
@@ -524,6 +534,7 @@ void CrowdSim::recordStatsReadback(SDL_GPUCommandBuffer* cmd) {
                 stats_.limbsSevered = g[G_SEVERED];
                 stats_.tornApart = g[G_GIBBED];
                 stats_.fallSplats = g[6];
+                stats_.fallLandings = g[7];
                 stats_.parked = std::min(pk[parkIn_], parkCapacity_);   // list index may lag one relocation: display only
                 stats_.parkDropped = pk[2];
                 stats_.frameOfData = r.frame;

@@ -82,7 +82,10 @@ void main() {
     } else if (st == ST_FALL) {
         timer -= dt;
         if (timer < FALL_EDGE_TIMER + 1.0 && timer > FALL_EDGE_TIMER - 60.0) timer = FALL_EDGE_TIMER;   // keep the edge-fall mark
-        if (timer <= 0.0 && supported) { st = ST_WALK; timer = 0.0; }
+        if (timer <= 0.0 && supported) {
+            if (timer <= FALL_EDGE_TIMER + 1.0) atomicAdd(gore[7], 1u);   // an edge faller survived the landing (fallLandings)
+            st = ST_WALK; timer = 0.0;
+        }
     } else if (st == ST_DYING) {
         if (timer < -0.5) {   // impact of a roof-edge fall (sim_predict): splat of blood around the body
             timer = 0.0;

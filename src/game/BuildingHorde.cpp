@@ -23,6 +23,7 @@ uint32_t hash32(uint32_t x) {
 float frac01(uint32_t h) { return (float)(h & 0xFFFFFF) / 16777216.f; }
 constexpr int kChunk = 48;           // max zombies per spawn request (one rect)
 constexpr int kMinBatch = 12;        // min per request (the CrowdSim queue takes one request per sim step)
+constexpr int kWindowChunk = 8, kWindowMinBatch = 4;   // wave 3: per window opening
 const char* kStateName[] = {"dormant", "wave1-entrance", "wave2-roof", "wave3-windows", "wave4-all", "alerted", "cooldown"};
 } // namespace
 
@@ -64,12 +65,24 @@ bool BuildingHorde::spawnFor(const Building& b, Entry& e, int wave, int n, Crowd
         const OpeningType t = wave == 1 ? OpeningType::Door : OpeningType::Window;
         for (const Opening& o : b.openings) if (o.type == t) pts.push_back(&o);
         if (pts.empty() && wave == 1) return false;
-        if (!pts.empty()) {
+        if (!pts.empty() && wave == 1) {
             const Opening& o = *pts[h % pts.size()];
-            const float off = wave == 1 ? 1.6f : 1.4f;
-            req(o.pos.x + o.nx * off, o.pos.z + o.nz * off, wave == 1 ? 1.0f : 1.3f);
+            req(o.pos.x + o.nx * 1.6f, o.pos.z + o.nz * 1.6f, 1.0f);
             return true;
         }
+        // windows: airborne spawn in the opening at sill height, just outside the glass, climbing out along the facade
+        // normal in the roof-edge fall state (CrowdSim::requestSpawnAir): high floors splat, low ones land and walk on.
+        // Only windows with open ground below (street / kerb, not a neighbour's wall or roof): up to 8 random tries.
+        const float off = 0.85f, half = 0.35f;
+        for (uint32_t t = 0; t < 8 && !pts.empty(); ++t) {
+            const Opening& o = *pts[hash32(h + t * 0x9E37u) % pts.size()];
+            const float x = o.pos.x + o.nx * off, z = o.pos.z + o.nz * off;
+            if (surface) { const float sy = surface(x, z); if (std::isfinite(sy) && sy > b.y0 + 1.5f) continue; }
+            sim.requestSpawnAir({x - half, z - half, x + half, z + half}, (uint32_t)n, o.pos.y + 0.15f, std::atan2(o.nx, o.nz));
+            ++windowRequests_;
+            return true;
+        }
+        // no usable window: fall through to the facade ring (wave 4 points)
         // no window openings: fall through to the facade ring (wave 4 points)
     }
     if (wave == 2) {
@@ -167,8 +180,10 @@ void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt,
         e.batchT = 0;
         while (requests < cfg.maxRequestsPerTick && (int)sim.pendingSpawnCount() < cfg.maxPendingSpawns) {
             const int remain = e.quota[w] - e.emitted[w];
-            const int n = std::min({(int)e.want, remain, (int)budget_, kChunk});
-            if (remain > 0 && (n <= 0 || n < std::min(remain, kMinBatch))) break;
+            // windows: small batches from many openings (one window per request), the others up to kChunk per rect
+            const int chunk = w == 2 ? kWindowChunk : kChunk, minBatch = w == 2 ? kWindowMinBatch : kMinBatch;
+            const int n = std::min({(int)e.want, remain, (int)budget_, chunk});
+            if (remain > 0 && (n <= 0 || n < std::min(remain, minBatch))) break;
             if (remain > 0) {
                 if (!spawnFor(b, e, w + 1, n, sim)) {   // no spawn point for this wave (no door): the next wave takes it
                     if (w < 3) e.quota[w + 1] += remain;
@@ -258,6 +273,8 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     s.buildings, s.infested, s.population, s.emitting, s.batched, s.paused, s.alerted, s.spawnRate, (unsigned long long)s.emitted,
                     (unsigned long long)s.perWave[0], (unsigned long long)s.perWave[1], (unsigned long long)s.perWave[2], (unsigned long long)s.perWave[3],
                     (unsigned long long)s.requests, (unsigned long long)s.wakes);
+        if (w.app()) std::printf("  bhorde: window requests %llu, edge falls: splats %u, landings %u, live %u\n", (unsigned long long)H.windowRequests(),
+                                 w.app()->sim.stats().fallSplats, w.app()->sim.stats().fallLandings, w.app()->sim.stats().live);
         if (const BuildingHorde::Entry* e = H.entry(bp.selected))
             std::printf("  selected %u: %s, cap %d, pop %.0f, events %d, wave quotas %d %d %d %d emitted %d %d %d %d\n", bp.selected.v,
                         kStateName[e->state], e->cap, e->pop, e->events, e->quota[0], e->quota[1], e->quota[2], e->quota[3],
@@ -277,6 +294,9 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else if (f == "population") out = s.population; else if (f == "emitting") out = s.emitting;
         else if (f == "alerted") out = s.alerted; else if (f == "emitted") out = (double)s.emitted;
         else if (f == "requests") out = (double)s.requests; else if (f == "wakes") out = (double)s.wakes;
+        else if (f == "windowreq") out = (double)H.windowRequests();
+        else if (f == "splats") out = w.app() ? (double)w.app()->sim.stats().fallSplats : 0.0;      // all edge falls (roof + windows)
+        else if (f == "landings") out = w.app() ? (double)w.app()->sim.stats().fallLandings : 0.0;  // survived edge falls
         else if (f == "rate") out = s.spawnRate; else if (f == "paused") out = s.paused; else if (f == "batched") out = s.batched;
         else if (f == "wave") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 1; out = n >= 1 && n <= 4 ? (double)s.perWave[n - 1] : 0; }
         else { err = "unknown hstat " + f; return false; }

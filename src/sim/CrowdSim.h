@@ -20,6 +20,7 @@ struct SimStats {
     uint32_t corpseOverflow = 0;
     uint32_t particlesAlive = 0, gibsSpawned = 0, limbsSevered = 0, tornApart = 0;
     uint32_t fallSplats = 0;   // zombies killed by a roof-edge fall (gore counter 6, sim_predict)
+    uint32_t fallLandings = 0; // edge fallers that survived the landing and walk on (gore counter 7, sim_finalize)
     uint32_t parked = 0, parkDropped = 0;   // moving window: agents waiting outside it / despawned (parked list full)
     float maxStackHeight = 0.f;
     uint64_t frameOfData = 0;
@@ -35,6 +36,10 @@ public:
     size_t pendingSpawnCount() const { return pendingSpawns_.size(); }   // R16 #13 BuildingHorde: spawn queue backpressure
     // spawn on one surface level (a roof at height levelY): cells of other heights in the rect are skipped
     void requestSpawnLevel(const Rect& r, uint32_t count, float levelY);
+    // spawn AIRBORNE at height airY over street cells of the rect (R16 #13: zombies out of the windows): the agents start
+    // in the roof-edge fall state (ST_FALL, FALL_EDGE_TIMER) with a small outward velocity along yawOut (rad, (sin, cos)),
+    // so the existing edge-fall rules decide: a lethal landing splats (fallSplats), a survivable one walks on (fallLandings)
+    void requestSpawnAir(const Rect& r, uint32_t count, float airY, float yawOut);
     // spawn with a fixed appearance (showcase / validation) or as settling corpses (benchmarks / tests)
     void requestSpawnLook(const Rect& r, uint32_t count, uint32_t lookX, uint32_t lookY, bool asCorpse = false);
     void requestSpawnCorpses(const Rect& r, uint32_t count);
@@ -171,7 +176,8 @@ private:
     struct SpawnRequest { Rect rect; uint32_t count; uint32_t lookX = 0, lookY = 0; bool forced = false, corpse = false;
                           bool points = false; uint32_t ptOffset = 0;
                           float health = 0.f;      // > 0: start health of a single forced-look walker (keeps its facing)
-                          float levelY = -1.f; };  // >= 0: spawn only on cells of this surface height (roofs)
+                          float levelY = -1.f;     // >= 0: spawn only on cells of this surface height (roofs)
+                          float airY = -1.f, airYaw = 0.f; };   // >= 0: start airborne at this height (window spawns)
     SDL_GPUBuffer* spawnPts_ = nullptr;
     uint32_t spawnPtsHead_ = 0;
     std::vector<SpawnRequest> pendingSpawns_;   // one request is consumed per step
