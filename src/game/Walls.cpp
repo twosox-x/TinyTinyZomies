@@ -179,6 +179,8 @@ Obb Walls::postBox(uint32_t node) const {
     Obb o;
     o.cx = nodes_[node].x; o.cz = nodes_[node].z;
     o.hx = o.hz = 0.5f * postSize(t);
+    for (const WallPiece& p : pieces_)   // [GATE HOOK] R19 #11: a vehicle gate hangs on slim posts (wider clear opening)
+        if (p.alive && p.gate && p.wide && (p.a == node || p.b == node)) { o.hx = o.hz = 0.5f * kWideGatePost; break; }
     o.yaw = yaw;
     o.top = height_[(size_t)t];
     return o;
@@ -457,7 +459,7 @@ WallPlan Walls::plan(const std::vector<V3>& ptsIn, WallType type, bool gate, con
     return P;
 }
 
-// [GATE HOOK] R19 #11: a vehicle gate over a straight wall. The 6 m span is centred on the cursor along the collinear
+// [GATE HOOK] R19 #11: a vehicle gate over a straight wall. The 7 m span is centred on the cursor along the collinear
 // chain of pieces through `e` (joints of degree 2 only), its ends on joints or >= kSplitEnd from them (so the split
 // never leaves a sliver); the pieces inside the span are merged into the gate piece on commit.
 WallPlan Walls::planWideInWall(V3 c, int e, const WallEnv& env) const {
@@ -494,7 +496,7 @@ WallPlan Walls::planWideInWall(V3 c, int e, const WallEnv& env) const {
     for (uint32_t n : chain) ts.push_back((nodes_[n].x - s0.x) * ux + (nodes_[n].z - s0.z) * uz);
     const float Lc = ts.back(), gl = kWideGateLen;
     auto refuse = [&](const char* why) { P.valid = false; P.reason = why; return P; };
-    if (Lc < gl - 0.5f) return refuse("wall too short for a 6 m vehicle gate");
+    if (Lc < gl - 0.5f) return refuse("wall too short for a 7 m vehicle gate");
     auto valid = [&](float t0, float t1) {
         if (t0 < -0.01f || t1 > Lc + 0.01f) return false;
         for (float s : ts) for (float t : {t0, t1}) { const float d = std::fabs(t - s); if (d > 0.05f && d < kSplitEnd) return false; }
@@ -507,7 +509,7 @@ WallPlan Walls::planWideInWall(V3 c, int e, const WallEnv& env) const {
     for (float s : ts) { cand.push_back(s); cand.push_back(s - gl); }
     for (float k : cand) if (valid(k, k + gl) && std::fabs(k - base) < best) { best = std::fabs(k - base); t0 = k; t1 = k + gl; }
     if (t0 < 0.f && Lc <= gl + 1.5f) { t0 = 0.f; t1 = Lc; }   // the whole (short) run
-    if (t0 < 0.f) return refuse("no room for a 6 m vehicle gate here");
+    if (t0 < 0.f) return refuse("no room for a 7 m vehicle gate here");
     for (size_t k = 0; k + 1 < ts.size(); ++k)   // pieces inside the span: no gate there already
         if (ts[k + 1] > t0 + 0.05f && ts[k] < t1 - 0.05f)
             for (uint32_t i : cp) {
@@ -525,7 +527,7 @@ WallPlan Walls::planWideInWall(V3 c, int e, const WallEnv& env) const {
     }
     if (q.nodeA < 0) q.splitA = pieceAt(q.ax, q.az, 0.3f);
     if (q.nodeB < 0) q.splitB = pieceAt(q.bx, q.bz, 0.3f);
-    if ((q.nodeA < 0 && q.splitA < 0) || (q.nodeB < 0 && q.splitB < 0)) return refuse("no room for a 6 m vehicle gate here");
+    if ((q.nodeA < 0 && q.splitA < 0) || (q.nodeB < 0 && q.splitB < 0)) return refuse("no room for a 7 m vehicle gate here");
     q.y = ymin < 1e8f ? ymin : c.y;
     q.price = gatePrice(P.type, true);
     if (env.buildable && !env.buildable(0.5f * (q.ax + q.bx), 0.5f * (q.az + q.bz))) {
