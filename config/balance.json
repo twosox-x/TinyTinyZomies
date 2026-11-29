@@ -91,5 +91,10 @@
                      "commercialRefVolume": 6000, "minCap": 10, "commercialMinCap": 5, "smallVolume": 400, "houseMax": 10, "smallCap": 40,
                      "smallTrickleTime": 6, "upperWindowMinFloors": 3, "regenPerMinute": 0.02, "wakeRadius": 60, "minWakeFraction": 0.05, "cooldown": 90,
                      "waveShare": [0.03, 0.27, 0.35, 0.35], "waveTime": [8, 18, 14, 18], "maxEmitters": 4, "spawnBudgetPerSecond": 600,
-                     "maxRequestsPerTick": 6, "maxPendingSpawns": 12, "lodNear": 90, "lodFar": 180, "lodInterval": 1.0 }
+                     "maxRequestsPerTick": 6, "maxPendingSpawns": 12, "lodNear": 90, "lodFar": 180, "lodInterval": 1.0 },
+  "abilities": { "note": "UNAPPROVED / PROPOSED (R20 abilities, docs/R20_APPROVED.md 3). Bombardment (bomb) and Flame bombardment (flame): price $, cooldown s. Flight: speed m/s over the strip, glide from approach m out; bombs per run on a stripLength m aim line (alternating bays, +-2.4 m beside it), horizontal drag 1/s of a falling bomb. Corridor half width m (span 40 + 2), belly clearance m over the tallest roof in it, ceiling m (refused above); a blocked heading auto-turns up to autoTurnMaxDeg in autoTurnStepDeg steps. Effects: engine blast scale per HE / incendiary bomb; parked cars within carRadius m of an HE impact burn; incendiary fire pool radius m, burning poolTime s (no spread).",
+                 "price": { "bomb": 600, "flame": 750 }, "cooldown": { "bomb": 120, "flame": 150 },
+                 "speed": 32, "approach": 150, "drag": 0.8, "bombs": 10, "stripLength": 36, "stripWidth": 9, "corridorHalf": 21,
+                 "clearance": 3.5, "ceiling": 30, "autoTurnMaxDeg": 90, "autoTurnStepDeg": 5, "heScale": 1.6, "fireScale": 0.8,
+                 "carRadius": 6, "poolRadius": 3.4, "poolTime": 15 }
 }

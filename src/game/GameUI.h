@@ -17,6 +17,7 @@
 #include "game/Commands.h"
 #include "game/GameContext.h"
 #include "game/UiActions.h"
+#include "game/UiR20.h"
 
 #include <functional>
 #include <set>
@@ -156,6 +157,8 @@ public:
     std::function<void(AppState&, const GameContext&)> buildingDraw;
     std::function<bool(const Obb&)> isDismantleJob;   // R19 #6 (StructuresGame): an engineer job box is a dismantle order
     const Selection& selectionConst() const { return sel_; }
+    // R20 HUD hooks (UiR20.h): gameplay fills them (C abilities, D gun Humvee, B runner zombies)
+    struct R20Hooks { UiAbilityHooks abilities; UiGunHooks gun; UiRunnerHooks runners; } r20;
 private:
     void selectAt(AppState& app, const GameContext& ctx, float x, float y, bool additive, CommandQueue& out);
     void selectBox(AppState& app, const GameContext& ctx, float x0, float y0, float x1, float y1, bool additive, CommandQueue& out);

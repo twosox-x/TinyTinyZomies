@@ -1,0 +1,49 @@
+# R20 abilities (session C): flight planning on the city height grid (docs/R20_APPROVED.md 3, A's decisions). Corridor 42 m
+# wide along the level run, belly = tallest structure + 3.5 m, ceiling 30 m; a blocked heading auto-turns to the nearest
+# clear one within +-90 deg, else the run is refused ("No clear run on this heading") with the blocker. The open ground
+# around (15, 125) is clear flying west (-90 deg); flying east the corridor crosses the high-rises west of it.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_plan.txt
+at 0.1  camera 15 125 0.8 0.95 60
+at 1    abilityplan 15 125 -90
+at 1    abilityplan 15 125 -100
+at 1    abilityplan 40 130 0
+at 1    abilityplan 15 125 90
+at 1    abilityplan -19 112 90
+# a clear street: flown as asked, low (tallest + 3.5 m), under the ceiling
+at 1    expect ability_plan 15 125 -90 ok == 1
+at 1    expect ability_plan 15 125 -90 auto == 0
+at 1    expect ability_plan 15 125 -90 heading == -90
+at 1    expect ability_plan 15 125 -90 altitude - ability_plan 15 125 -90 maxtop >= 3.499
+at 1    expect ability_plan 15 125 -90 altitude - ability_plan 15 125 -90 ground <= 30
+# a heading over the buildings north / south: auto-turned to the nearest clear one (within 90 deg), altitude rule kept
+at 1    expect ability_plan 40 130 0 ok == 1
+at 1    expect ability_plan 40 130 0 auto == 1
+at 1    expect ability_plan 40 130 0 heading >= -90
+at 1    expect ability_plan 40 130 0 heading != 0
+at 1    expect ability_plan 40 130 0 altitude - ability_plan 40 130 0 maxtop >= 3.499
+# a run over a taller roof than the strip itself: the altitude follows the tallest in the corridor
+at 1    expect ability_plan 15 125 -100 ok == 1
+at 1    expect ability_plan 15 125 -100 maxtop > 10
+at 1    expect ability_plan 15 125 -100 altitude - ability_plan 15 125 -100 maxtop >= 3.499
+# across the high-rises: no clear heading within +-90 deg -> refused, with the blocking building
+at 1    expect ability_plan 15 125 90 ok == 0
+at 1    expect ability_plan 15 125 90 blocker == 1
+at 1    expect ability_plan -19 112 90 ok == 0
+at 1    expect ability_plan -19 112 90 blocker == 1
+# ordering a refused run costs nothing; a clear one is charged once and starts the cooldown
+at 1    expect ability_ready bomb == 1
+at 1    expect ability_price bomb == 600
+at 1    expect ability_price flame == 750
+at 1.5  ability bomb 15 125 90
+at 2    expect ability_refused == 1
+at 2    expect ability_runs == 0
+at 2    expect spent == 0
+at 2.5  ability bomb 15 125 -90
+at 3    expect ability_runs == 1
+at 3    expect spent == 600
+at 3    expect ability_ready bomb == 0
+at 3    expect ability_cooldown bomb > 118
+at 3    expect ability_ready flame == 1
+at 3    expect ability_active == 1
+at 3    expect ledger_balanced
+at 4    end
