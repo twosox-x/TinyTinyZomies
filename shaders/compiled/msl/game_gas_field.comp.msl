@@ -47,6 +47,8 @@ struct GasUniforms
     float4 coneA[16];
     float4 coneB[16];
     uint4 coneC[16];
+    float4 decayP;
+    float4 decayQ;
 };
 
 struct StaticH

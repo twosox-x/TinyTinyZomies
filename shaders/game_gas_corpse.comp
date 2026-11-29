@@ -4,24 +4,79 @@
 // the coarse gas grid once rotting, counts corpses per cell, ignites corpses in flame cones / ground fire, burns them
 // and removes burnt ones (alive bit cleared, height un-splatted: the pile shrinks, the gas source is gone).
 // The rot level (0..63) is written into the corpse's info.z bits 26..31 (free bits) for renderers.
+// R18 #15 decay (decay.glsl): after decayStartDays game days a corpse decomposes over decayDays (per-corpse jitter):
+// its decay level rises 0..127 (renderers shrink / sink it), its pile height sinks with it (exact per-cell deltas),
+// its gas emission fades with it, and at the last level it is removed. Bodies lying on a decaying pile settle down with
+// it. Slots of removed corpses (decayed, burnt, reactivated by a blast) go on the free list that sim_finalize reuses.
 #include "common.glsl"
 layout(local_size_x = 256) in;
-layout(std430, set = 0, binding = 0) readonly buffer Counters { uint counters[]; };
-layout(std430, set = 0, binding = 1) readonly buffer Field    { uvec4 field[]; };
-float staticH[1];   // fields.glsl declares helpers that read it; only splatCorpse (corpseH) is used here
+layout(std430, set = 0, binding = 0) readonly buffer Field    { uvec4 field[]; };
+layout(std430, set = 0, binding = 1) readonly buffer StaticH  { float staticH[]; };
 layout(std430, set = 1, binding = 0) buffer Corpses  { Corpse corpses[]; };
 layout(std430, set = 1, binding = 1) buffer CorpseH  { int corpseH[]; };
 layout(std430, set = 1, binding = 2) buffer Rot      { uvec4 rot[]; };
 layout(std430, set = 1, binding = 3) buffer Accum    { uint accum[]; };
 layout(std430, set = 1, binding = 4) buffer Out      { uint outW[]; };   // packed cells, then GAS_STAT_WORDS stats
+layout(std430, set = 1, binding = 5) buffer Counters { uint counters[]; };
+layout(std430, set = 1, binding = 6) buffer Decay    { uvec4 decayB[]; };   // x key, y birth (game days), z rest y, w support ref
 #define TTZ_CORPSE_WRITABLE
 #include "fields.glsl"
 #include "gas.glsl"
+#include "decay.glsl"
+
+void pushFree(uint i) {
+    corpses[i].info.z = CORPSE_FREE_MARK;
+    uint t = atomicAdd(counters[C_CORPSE_FREE], 1u);
+    counters[C_CORPSE_FREE_BASE + t] = i;
+    atomicAdd(outW[gdim.z + GAS_STAT_FREED], 1u);
+}
+// exact change of this body's two splats in the height field: per cell round(new) - round(old), so a body's
+// contributions always telescope back to what it added (no drift in the pile height)
+void resplat(vec2 xz, float hOld, float hNew) {
+    vec2 g = (xz - world.xy) * world.w - 0.5;
+    ivec2 c0 = ivec2(floor(g));
+    vec2 f = g - vec2(c0);
+    float w[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    ivec2 o[4] = ivec2[4](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
+    for (int k = 0; k < 4; ++k) {
+        ivec2 c = c0 + o[k];
+        if (c.x < 0 || c.y < 0 || c.x >= int(grid.x) || c.y >= int(grid.y)) continue;
+        int d = int(round(hNew * w[k] * 1000.0)) - int(round(hOld * w[k] * 1000.0));
+        if (d != 0) atomicAdd(corpseH[cellIndex(c)], d);
+    }
+}
+// this body's own contribution (mm) to cell c, from its splat point xz
+int ownSplat(vec2 xz, float h, ivec2 c) {
+    vec2 g = (xz - world.xy) * world.w - 0.5;
+    ivec2 c0 = ivec2(floor(g));
+    vec2 f = g - vec2(c0);
+    ivec2 r = c - c0;
+    if (r.x < 0 || r.y < 0 || r.x > 1 || r.y > 1) return 0;
+    float wx = r.x == 0 ? 1.0 - f.x : f.x, wz = r.y == 0 ? 1.0 - f.y : f.y;
+    return int(round(h * wx * wz * 1000.0));
+}
+// pile height under the body without its own splats (bilinear like corpseBilinear, metres; caller keeps it inside)
+float othersBilinear(vec2 xz, vec2 pa, vec2 pb, float h) {
+    vec2 g = (xz - world.xy) * world.w - 0.5;
+    ivec2 c0 = ivec2(floor(g));
+    vec2 f = g - vec2(c0);
+    float v[4];
+    ivec2 o[4] = ivec2[4](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
+    for (int k = 0; k < 4; ++k) {
+        ivec2 c = c0 + o[k];
+        v[k] = float(corpseH[cellIndex(c)] - ownSplat(pa, h, c) - ownSplat(pb, h, c)) * 0.001;
+    }
+    return mix(mix(v[0], v[1], f.x), mix(v[2], v[3], f.x), f.y);
+}
+
 void main() {
     uint i = gl_GlobalInvocationID.x;
     if (i >= min(counters[C_CORPSES], uint(miscP.x))) return;
     Corpse cp = corpses[i];
-    if ((cp.info.z & 1u) == 0u) return;
+    if ((cp.info.z & 1u) == 0u) {   // removed (decayed below, burnt, reactivated by a blast): return the slot once
+        if (cp.info.z != CORPSE_FREE_MARK) pushFree(i);
+        return;
+    }
     uint key = floatBitsToUint(cp.pos.x) * 2654435761u ^ floatBitsToUint(cp.pos.z) ^ (cp.info.y * 97u);
     uvec4 r = rot[i];
     float age = uintBitsToFloat(r.y), ign = uintBitsToFloat(r.z), burn = uintBitsToFloat(r.w);
@@ -30,6 +85,55 @@ void main() {
     age += dt;
     ivec2 g = gasCoord(cp.pos.xz);
     bool inside = gasInside(g);
+    vec2 fwd = vec2(sin(cp.pos.w), cos(cp.pos.w));
+    vec2 pa = cp.pos.xz + fwd * 0.45, pb = cp.pos.xz - fwd * 0.45;
+    float hCur = uintBitsToFloat(cp.info.w);
+    atomicAdd(outW[gdim.z + GAS_STAT_ALIVE], 1u);
+    if (any(isnan(cp.pos)) || any(isinf(cp.pos)) || isnan(hCur)) atomicAdd(outW[gdim.z + GAS_STAT_NAN], 1u);
+
+    // ---- R18 #15 decay
+    uvec4 dc = decayB[i];
+    if (dc.x != key) dc = uvec4(key, floatBitsToUint(decayP.x), floatBitsToUint(cp.pos.y), floatBitsToUint(-1e9));
+    uint L0 = corpseDecayLevel(cp.info.z), L = L0;
+    if (decayP.z > 0.0) {
+        float jit = 1.0 + decayP.w * (hash01(key ^ 0x9E3779B9u) * 2.0 - 1.0);
+        float dd = clamp((decayP.x - uintBitsToFloat(dc.y) - decayP.y * jit) / max(decayP.z * jit, 1e-4), 0.0, 1.0);
+        L = max(L0, min(uint(floor(dd * float(DECAY_LEVELS))), DECAY_LEVELS));
+    }
+    if (L > L0) atomicMax(outW[gdim.z + GAS_STAT_MAXJUMP], L - L0);
+    if (L >= DECAY_LEVELS) {   // decayed away: shrunk and sunk below the ground; height out of the field, slot freed
+        resplat(pa, hCur, 0.0);
+        resplat(pb, hCur, 0.0);
+        rot[i] = uvec4(0u);
+        decayB[i] = uvec4(0u);
+        atomicAdd(outW[gdim.z + GAS_STAT_DECAYED], 1u);
+        pushFree(i);
+        return;
+    }
+    float dFrac = float(L) / float(DECAY_LEVELS);
+    if (L > 0u) atomicAdd(outW[gdim.z + GAS_STAT_DECAYING], 1u);
+    float hNew = min(hCur, corpseP.y * (1.0 - dFrac));
+    if (hNew < hCur) {
+        resplat(pa, hCur, hNew);
+        resplat(pb, hCur, hNew);
+        cp.info.w = floatBitsToUint(hNew);
+        corpses[i].info.w = cp.info.w;
+    }
+    // settle with the pile: drop by as much as the bodies under it lost since it was first seen (never rises; only
+    // well inside the simulation window, where the height field holds the pile)
+    vec2 wlo = world.xy + vec2(2.0), whi = world.xy + vec2(grid.xy) * world.z - vec2(2.0);
+    if (all(greaterThan(cp.pos.xz, wlo)) && all(lessThan(cp.pos.xz, whi))) {
+        float others = othersBilinear(cp.pos.xz, pa, pb, hNew);
+        if (uintBitsToFloat(dc.w) < -1e8) dc.w = floatBitsToUint(others);
+        float target = uintBitsToFloat(dc.z) - max(uintBitsToFloat(dc.w) - others, 0.0);
+        if (target < cp.pos.y - 0.005) {
+            cp.pos.y = max(target, cp.pos.y - decayQ.x * dt);
+            corpses[i].pos.y = cp.pos.y;
+            atomicAdd(outW[gdim.z + GAS_STAT_DROPPED], 1u);
+        }
+    }
+    decayB[i] = dc;
+
     float rotK = (gshift.z & 1u) != 0u ? clamp((age - rotP.y) / max(rotP.z, 1.0), 0.0, 1.0) : 0.0;
     bool rotting = (gshift.z & 1u) != 0u && age > rotP.y;
     if (inside) {
@@ -49,11 +153,11 @@ void main() {
             if (burn >= fireP.y) {   // burnt away: leaves the corpse list and the height field (gas source removed)
                 cp.info.z &= ~1u;
                 corpses[i] = cp;
-                vec2 fwd = vec2(sin(cp.pos.w), cos(cp.pos.w));
-                splatCorpse(cp.pos.xz + fwd * 0.45, -uintBitsToFloat(cp.info.w));
-                splatCorpse(cp.pos.xz - fwd * 0.45, -uintBitsToFloat(cp.info.w));
+                splatCorpse(pa, -hNew);
+                splatCorpse(pb, -hNew);
                 atomicAdd(outW[gdim.z + GAS_STAT_BURNED], 1u);
                 rot[i] = uvec4(0u);
+                decayB[i] = uvec4(0u);
                 return;
             }
         }
@@ -62,12 +166,13 @@ void main() {
         if (rotting && burn <= 0.0) {
             atomicAdd(accum[4u * c + 2u], 1u);
             atomicAdd(outW[gdim.z + GAS_STAT_ROTTING], 1u);
-            atomicAdd(accum[4u * c], uint(rotK * rotP.w * dt * 65536.0 + 0.5));
+            // a decaying body's gas source fades with it (none left when it is gone)
+            atomicAdd(accum[4u * c], uint(rotK * (1.0 - dFrac) * rotP.w * dt * 65536.0 + 0.5));
         }
     }
     // rot level for renderers (info.z bits 26..31, unused by the corpse layout); burning bodies char (63)
     uint lvl = burn > 0.0 ? 63u : uint(rotK * 62.0 + (rotting ? 1.0 : 0.0));
-    uint z = (cp.info.z & 0x03FFFFFFu) | (lvl << 26);
+    uint z = withCorpseDecayLevel((cp.info.z & 0x03FFFFFFu) | (lvl << 26), L);
     if (z != cp.info.z) { cp.info.z = z; corpses[i].info.z = z; }
     rot[i] = uvec4(key, floatBitsToUint(age), floatBitsToUint(ign), floatBitsToUint(burn));
 }

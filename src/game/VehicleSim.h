@@ -20,6 +20,7 @@ struct VehicleSimParams {
 enum class DriveMode : uint8_t { Fast = 0, Quiet = 1 };
 struct DriveInput {
     float throttle = 0, brake = 0, steer = 0;   // throttle / brake 0..1; steer -1..1, +1 = turn left (yaw increases)
+    float reverse = 0;                          // 0..1: reverse gear (game extension, not in the JS lab: 0 = the lab path)
 };
 struct WheelState {
     float compression = 0;   // spring compression from the free length (static = m g / 4k)

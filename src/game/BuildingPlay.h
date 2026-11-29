@@ -106,6 +106,8 @@ private:
     std::vector<V3> enterFrom_;
     std::vector<float> hpBefore_;            // preCombat snapshot (nest damage scale)
     std::vector<uint8_t> hospitalTrip_;      // per soldier: 1 = approaching / inside a hospital (not a garrison)
+    struct DoorCache { std::vector<uint16_t> doors; size_t size = 0; bool prepared = false, valid = false; };
+    std::vector<DoorCache> doorCache_;       // per building: indices of its door openings (breachFallback)
     float captureClock_ = 0.f;
     std::vector<uint8_t> block_;             // per building: captureBlock
     Stats stats_;

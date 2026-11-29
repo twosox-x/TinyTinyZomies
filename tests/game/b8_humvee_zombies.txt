@@ -15,9 +15,10 @@ at 55   expect vehicles_zombie_hits >= 2             # metal attack cues
 at 55   expect vehicle 1 aboard == 5                 # safe inside (not soldier targets)
 at 56   drivemode 1 fast
 at 56   spawn 30 -11 106 3                           # a crowd on the street ahead
+at 56   corpses 30 -11 98 1.6                        # R18: a corpse pile on the way (drives straight through it)
 at 57   drivestraight 1 -11 92                       # TEST HOOK: straight through it
 at 64   log
 at 64   expect vehicles_runovers >= 5
-at 64   expect vehicle 1 z < 100                     # ploughed through
+at 64   expect vehicle 1 z < 96                      # ploughed through the crowd and the pile
 at 64   expect vehicle 1 phase == 1
 at 66   end

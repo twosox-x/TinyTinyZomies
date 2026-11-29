@@ -1111,6 +1111,15 @@
     "assets/audio/sfx/vehicles/veh_door_close_0.ogg",
     "assets/audio/sfx/vehicles/veh_door_close_1.ogg"
    ]
+  },
+  "sting_gameover": {
+   "title": "Game over sting",
+   "category": "UI",
+   "processing": "Descending steel-drum jingle (Kenney jingles STEEL07) slowed x0.9 (heavier), low body, short room.",
+   "variations": 1,
+   "files": [
+    "assets/audio/sfx/ui/sting_gameover_0.ogg"
+   ]
   }
  },
  "sources": {
@@ -2280,9 +2289,10 @@
      "ui_place_confirm"
     ],
     "x/PCM/thwack-07.wav": [
-     "ui_place_confirm",
      "alert_casualty",
-     "sting_daynight"
+     "sting_daynight",
+     "sting_gameover",
+     "ui_place_confirm"
     ],
     "x/PCM/thwack-08.wav": [
      "ui_place_confirm"
@@ -3098,6 +3108,9 @@
     ],
     "x/OGG/jingles_HIT/jingles_HIT05.ogg": [
      "sting_daynight"
+    ],
+    "x/OGG/jingles_STEEL/jingles_STEEL07.ogg": [
+     "sting_gameover"
     ]
    }
   },

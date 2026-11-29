@@ -18,6 +18,7 @@ namespace ttz {
 struct SimStats {
     uint32_t live = 0, corpses = 0, deaths = 0, climbing = 0, airborne = 0, elevated = 0, reactivated = 0;
     uint32_t corpseOverflow = 0;
+    uint32_t corpsesFree = 0;  // R18 #15: corpse slots on the free list (corpses - corpsesFree = stored bodies)
     uint32_t particlesAlive = 0, gibsSpawned = 0, limbsSevered = 0, tornApart = 0;
     uint32_t fallSplats = 0;   // zombies killed by a roof-edge fall (gore counter 6, sim_predict)
     uint32_t fallLandings = 0; // edge fallers that survived the landing and walk on (gore counter 7, sim_finalize)

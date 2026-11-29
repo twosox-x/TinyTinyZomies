@@ -169,6 +169,20 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "rotting") { out = w.gas().stats().rotting; return true; }
     if (m == "burned") { out = w.gas().stats().burned; return true; }
     if (m == "burning") { out = w.gas().stats().burning; return true; }
+    // R18 #15 decomposition (CorpseGas decay stats; corpse_slots / corpse_free: the sim's corpse list and its free list)
+    if (m == "corpses_alive") { out = w.gas().stats().alive; return true; }
+    if (m == "corpses_decaying") { out = w.gas().stats().decaying; return true; }
+    if (m == "corpses_decayed") { out = w.gas().stats().decayed; return true; }
+    if (m == "corpses_freed") { out = w.gas().stats().freed; return true; }
+    if (m == "gibs_used") { out = w.gas().stats().gibs; return true; }
+    if (m == "gibs_decaying") { out = w.gas().stats().gibsDecaying; return true; }
+    if (m == "gibs_decayed") { out = w.gas().stats().gibsDecayed; return true; }
+    if (m == "decay_maxjump") { out = w.gas().stats().maxJump; return true; }
+    if (m == "decay_nan") { out = w.gas().stats().nan; return true; }
+    if (m == "decay_dropped") { out = w.gas().stats().dropped; return true; }
+    if (m == "game_days") { out = w.gas().gameDays(); return true; }
+    if (m == "corpse_slots") { out = w.app() ? (double)w.app()->sim.stats().corpses : 0.0; return true; }
+    if (m == "corpse_free") { out = w.app() ? (double)w.app()->sim.stats().corpsesFree : 0.0; return true; }
     if (m == "fire_cells") { out = w.gas().stats().fireCells; return true; }
     if (m == "gas_damage") { out = w.gas().gasDamage(); return true; }
     if (m == "ground_fire_rays") { out = (double)w.gas().groundFireRays(); return true; }
@@ -531,6 +545,23 @@ bool GameScript::tick(GameWorld& world, double time) {
             rc = world.config().rot;
             rc.delay = f(a, 0, rc.delay); rc.ramp = f(a, 1, rc.ramp);
             world.gas().configure(rc, world.config().flame);
+        } else if (L.verb == "decay") {     // TEST HOOK (scripts only): decay START DAYS [JITTER] overrides R18 #15 decomposition
+            static RotConfig rc;
+            rc = world.config().rot;
+            rc.decayStartDays = f(a, 0, rc.decayStartDays); rc.decayDays = f(a, 1, rc.decayDays); rc.decayJitter = f(a, 2, rc.decayJitter);
+            world.gas().configure(rc, world.config().flame);
+        } else if (L.verb == "decaylog") {  // R18 #15: one line of decomposition counts (corpse list / free list / body parts)
+            const CorpseGas::Stats& g = world.gas().stats();
+            const SimStats& ss = app ? app->sim.stats() : SimStats{};
+            std::printf("  decay t=%6.1f day %5.2f | corpses stored %u (slots %u, free %u) decaying %u decayed %u burned %u freed %u | "
+                        "parts in use %u decaying %u decayed %u | max step %u nan %u settled %u | gas total %.2f\n",
+                        world.context().time, world.gas().gameDays(), g.alive, ss.corpses, ss.corpsesFree, g.decaying, g.decayed, g.burned,
+                        g.freed, g.gibs, g.gibsDecaying, g.gibsDecayed, g.maxJump, g.nan, g.dropped, g.totalGas);
+        } else if (L.verb == "explode") {   // TEST HOOK (scripts only): explode X Z [SCALE] (the existing CrowdSim blast: gore, body parts)
+            if (!app || a.size() < 2) { bad("explode X Z [SCALE]"); continue; }
+            const float x = f(a, 0), z = f(a, 1);
+            const float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
+            app->sim.requestExplosion(x, y + 0.5f, z, f(a, 2, 1.f));
         } else if (L.verb == "noise") {   // a noise source (gunfire-like) at X Z: reach RADIUS m for DURATION s
             if (a.size() < 2) { bad("noise X Z [RADIUS DURATION INTENSITY]"); continue; }
             NoiseEvent n;

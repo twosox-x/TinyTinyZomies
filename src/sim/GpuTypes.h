@@ -60,6 +60,7 @@ constexpr uint32_t kParticleBytes = 32, kGibBytes = 64, kDecalScale = 3;
 enum : uint32_t {
     C_LIVE = 0, C_APPEND = 1, C_CORPSES = 2, C_DEATHS_TOTAL = 3, C_CLIMBING = 4, C_AIRBORNE = 5,
     C_MAX_HEIGHT_MM = 6, C_REACTIVATED = 7, C_ELEVATED = 8, C_CORPSE_OVERFLOW = 9, C_PREV_LIVE = 10,
+    C_CORPSE_FREE = 11,   // R18 #15: depth of the corpse free-list stack at counters[C_COUNT..] (shaders/include/decay.glsl)
     C_COUNT = 16
 };
 // indirect buffer indices (uint32)

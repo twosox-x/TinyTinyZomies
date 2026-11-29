@@ -91,11 +91,8 @@ struct GasUniforms
     float4 coneA[16];
     float4 coneB[16];
     uint4 coneC[16];
-};
-
-struct Counters
-{
-    uint counters[1];
+    float4 decayP;
+    float4 decayQ;
 };
 
 struct Corpse
@@ -104,15 +101,25 @@ struct Corpse
     uint4 info;
 };
 
+struct Corpses
+{
+    Corpse corpses[1];
+};
+
+struct Counters
+{
+    uint counters[1];
+};
+
+struct Out
+{
+    uint outW[1];
+};
+
 struct Corpse_1
 {
     float4 pos;
     uint4 info;
-};
-
-struct Corpses
-{
-    Corpse_1 corpses[1];
 };
 
 struct Rot
@@ -120,14 +127,14 @@ struct Rot
     uint4 rot[1];
 };
 
+struct Decay
+{
+    uint4 decayB[1];
+};
+
 struct Field
 {
     uint4 field[1];
-};
-
-struct Out
-{
-    uint outW[1];
 };
 
 struct Accum
@@ -137,166 +144,348 @@ struct Accum
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
-constant spvUnsafeArray<int2, 4> _132 = spvUnsafeArray<int2, 4>({ int2(0), int2(1, 0), int2(0, 1), int2(1) });
+struct StaticH
+{
+    float staticH[1];
+};
+
+constant spvUnsafeArray<int2, 4> _205 = spvUnsafeArray<int2, 4>({ int2(0), int2(1, 0), int2(0, 1), int2(1) });
 
 static inline __attribute__((always_inline))
-int2 gasCoord(thread const float2& xz, constant SimUniforms& _58)
+void pushFree(thread const uint& i, constant GasUniforms& _285, device Corpses& _477, device Counters& _486, device Out& _497)
 {
-    float2 g = (xz - _58.world.xy) * (_58.world.w / 2.0);
+    ((device uint*)&_477.corpses[i].info)[2u] = 4294967294u;
+    uint _489 = atomic_fetch_add_explicit((device atomic_uint*)&_486.counters[11], 1u, memory_order_relaxed);
+    uint t = _489;
+    _486.counters[16u + t] = i;
+    uint _503 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 12u], 1u, memory_order_relaxed);
+}
+
+static inline __attribute__((always_inline))
+int2 gasCoord(thread const float2& xz, constant SimUniforms& _131)
+{
+    float2 g = (xz - _131.world.xy) * (_131.world.w / 2.0);
     return int2(floor(g));
 }
 
 static inline __attribute__((always_inline))
-bool gasInside(thread const int2& g, constant GasUniforms& _212)
+bool gasInside(thread const int2& g, constant GasUniforms& _285)
 {
-    bool _240 = g.x >= 0;
-    bool _246;
-    if (_240)
+    bool _313 = g.x >= 0;
+    bool _319;
+    if (_313)
     {
-        _246 = g.y >= 0;
+        _319 = g.y >= 0;
     }
     else
     {
-        _246 = _240;
+        _319 = _313;
     }
-    bool _255;
-    if (_246)
+    bool _328;
+    if (_319)
     {
-        _255 = g.x < int(_212.gdim.x);
+        _328 = g.x < int(_285.gdim.x);
     }
     else
     {
-        _255 = _246;
+        _328 = _319;
     }
-    bool _264;
-    if (_255)
+    bool _337;
+    if (_328)
     {
-        _264 = g.y < int(_212.gdim.y);
+        _337 = g.y < int(_285.gdim.y);
     }
     else
     {
-        _264 = _255;
+        _337 = _328;
     }
-    return _264;
+    return _337;
 }
 
 static inline __attribute__((always_inline))
-uint gasIndex(thread const int2& g, constant GasUniforms& _212)
+uint corpseDecayLevel(thread const uint& z)
 {
-    return (uint(g.y) * _212.gdim.x) + uint(g.x);
+    return ((z >> uint(3)) & 31u) | (((z >> uint(14)) & 3u) << uint(5));
 }
 
 static inline __attribute__((always_inline))
-float coneCover(thread const float3& p, thread const float& slack, thread uint& owner, constant GasUniforms& _212)
+uint pcgHash(thread const uint& v)
 {
-    float s = 0.0;
-    owner = 0u;
-    for (uint k = 0u; (k < _212.gdim.w) && (k < 16u); k++)
+    uint state = (v * 747796405u) + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+static inline __attribute__((always_inline))
+float hash01(thread const uint& v)
+{
+    uint param = v;
+    return float(pcgHash(param) & 16777215u) / 16777216.0;
+}
+
+static inline __attribute__((always_inline))
+uint cellIndex(thread const int2& c, constant SimUniforms& _131)
+{
+    return (uint(c.y) * _131.grid.x) + uint(c.x);
+}
+
+static inline __attribute__((always_inline))
+void resplat(thread const float2& xz, thread const float& hOld, thread const float& hNew, constant SimUniforms& _131, device CorpseH& _257)
+{
+    float2 g = ((xz - _131.world.xy) * _131.world.w) - float2(0.5);
+    int2 c0 = int2(floor(g));
+    float2 f = g - float2(c0);
+    spvUnsafeArray<float, 4> _549 = spvUnsafeArray<float, 4>({ (1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y });
+    spvUnsafeArray<float, 4> w = _549;
+    for (int k = 0; k < 4; k++)
     {
-        float3 d = p - _212.coneA[k].xyz;
-        float along = dot(d, _212.coneB[k].xyz);
-        bool _299 = along < 0.0;
-        bool _308;
-        if (!_299)
+        int2 c = c0 + _205[k];
+        bool _567 = c.x < 0;
+        bool _574;
+        if (!_567)
         {
-            _308 = along > _212.coneA[k].w;
+            _574 = c.y < 0;
         }
         else
         {
-            _308 = _299;
+            _574 = _567;
         }
-        if (_308)
+        bool _584;
+        if (!_574)
+        {
+            _584 = c.x >= int(_131.grid.x);
+        }
+        else
+        {
+            _584 = _574;
+        }
+        bool _594;
+        if (!_584)
+        {
+            _594 = c.y >= int(_131.grid.y);
+        }
+        else
+        {
+            _594 = _584;
+        }
+        if (_594)
+        {
+            continue;
+        }
+        int d = int(round((hNew * w[k]) * 1000.0)) - int(round((hOld * w[k]) * 1000.0));
+        if (d != 0)
+        {
+            int2 param = c;
+            int _625 = atomic_fetch_add_explicit((device atomic_int*)&_257.corpseH[cellIndex(param, _131)], d, memory_order_relaxed);
+        }
+    }
+}
+
+static inline __attribute__((always_inline))
+int ownSplat(thread const float2& xz, thread const float& h, thread const int2& c, constant SimUniforms& _131)
+{
+    float2 g = ((xz - _131.world.xy) * _131.world.w) - float2(0.5);
+    int2 c0 = int2(floor(g));
+    float2 f = g - float2(c0);
+    int2 r = c - c0;
+    bool _654 = r.x < 0;
+    bool _661;
+    if (!_654)
+    {
+        _661 = r.y < 0;
+    }
+    else
+    {
+        _661 = _654;
+    }
+    bool _668;
+    if (!_661)
+    {
+        _668 = r.x > 1;
+    }
+    else
+    {
+        _668 = _661;
+    }
+    bool _675;
+    if (!_668)
+    {
+        _675 = r.y > 1;
+    }
+    else
+    {
+        _675 = _668;
+    }
+    if (_675)
+    {
+        return 0;
+    }
+    float _683;
+    if (r.x == 0)
+    {
+        _683 = 1.0 - f.x;
+    }
+    else
+    {
+        _683 = f.x;
+    }
+    float wx = _683;
+    float _697;
+    if (r.y == 0)
+    {
+        _697 = 1.0 - f.y;
+    }
+    else
+    {
+        _697 = f.y;
+    }
+    float wz = _697;
+    return int(round(((h * wx) * wz) * 1000.0));
+}
+
+static inline __attribute__((always_inline))
+float othersBilinear(thread const float2& xz, thread const float2& pa, thread const float2& pb, thread const float& h, constant SimUniforms& _131, device CorpseH& _257)
+{
+    float2 g = ((xz - _131.world.xy) * _131.world.w) - float2(0.5);
+    int2 c0 = int2(floor(g));
+    float2 f = g - float2(c0);
+    spvUnsafeArray<float, 4> v;
+    for (int k = 0; k < 4; k++)
+    {
+        int2 c = c0 + _205[k];
+        int2 param = c;
+        float2 param_1 = pa;
+        float param_2 = h;
+        int2 param_3 = c;
+        float2 param_4 = pb;
+        float param_5 = h;
+        int2 param_6 = c;
+        v[k] = float((_257.corpseH[cellIndex(param, _131)] - ownSplat(param_1, param_2, param_3, _131)) - ownSplat(param_4, param_5, param_6, _131)) * 0.001000000047497451305389404296875;
+    }
+    return mix(mix(v[0], v[1], f.x), mix(v[2], v[3], f.x), f.y);
+}
+
+static inline __attribute__((always_inline))
+uint gasIndex(thread const int2& g, constant GasUniforms& _285)
+{
+    return (uint(g.y) * _285.gdim.x) + uint(g.x);
+}
+
+static inline __attribute__((always_inline))
+float coneCover(thread const float3& p, thread const float& slack, thread uint& owner, constant GasUniforms& _285)
+{
+    float s = 0.0;
+    owner = 0u;
+    for (uint k = 0u; (k < _285.gdim.w) && (k < 16u); k++)
+    {
+        float3 d = p - _285.coneA[k].xyz;
+        float along = dot(d, _285.coneB[k].xyz);
+        bool _372 = along < 0.0;
+        bool _381;
+        if (!_372)
+        {
+            _381 = along > _285.coneA[k].w;
+        }
+        else
+        {
+            _381 = _372;
+        }
+        if (_381)
         {
             continue;
         }
         float l = length(d);
         float lat = sqrt(fast::max((l * l) - (along * along), 0.0));
-        float rad = (along * sqrt(fast::max(1.0 - (_212.coneB[k].w * _212.coneB[k].w), 0.0))) / fast::max(_212.coneB[k].w, 0.20000000298023223876953125);
+        float rad = (along * sqrt(fast::max(1.0 - (_285.coneB[k].w * _285.coneB[k].w), 0.0))) / fast::max(_285.coneB[k].w, 0.20000000298023223876953125);
         if (lat > (rad + slack))
         {
             continue;
         }
-        float t = as_type<float>(_212.coneC[k].y);
+        float t = as_type<float>(_285.coneC[k].y);
         if (t > s)
         {
             s = t;
-            owner = _212.coneC[k].x;
+            owner = _285.coneC[k].x;
         }
     }
     return s;
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _58)
+void splatCorpse(thread const float2& xz, thread const float& heightM, constant SimUniforms& _131, device CorpseH& _257)
 {
-    return (uint(c.y) * _58.grid.x) + uint(c.x);
-}
-
-static inline __attribute__((always_inline))
-void splatCorpse(thread const float2& xz, thread const float& heightM, constant SimUniforms& _58, device CorpseH& _184)
-{
-    float2 g = ((xz - _58.world.xy) * _58.world.w) - float2(0.5);
+    float2 g = ((xz - _131.world.xy) * _131.world.w) - float2(0.5);
     int2 c0 = int2(floor(g));
     float2 f = g - float2(c0);
-    spvUnsafeArray<float, 4> _124 = spvUnsafeArray<float, 4>({ (1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y });
-    spvUnsafeArray<float, 4> w = _124;
+    spvUnsafeArray<float, 4> _197 = spvUnsafeArray<float, 4>({ (1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y });
+    spvUnsafeArray<float, 4> w = _197;
     for (int k = 0; k < 4; k++)
     {
-        int2 c = c0 + _132[k];
-        bool _150 = c.x < 0;
-        bool _157;
-        if (!_150)
+        int2 c = c0 + _205[k];
+        bool _223 = c.x < 0;
+        bool _230;
+        if (!_223)
         {
-            _157 = c.y < 0;
+            _230 = c.y < 0;
         }
         else
         {
-            _157 = _150;
+            _230 = _223;
         }
-        bool _167;
-        if (!_157)
+        bool _240;
+        if (!_230)
         {
-            _167 = c.x >= int(_58.grid.x);
+            _240 = c.x >= int(_131.grid.x);
         }
         else
         {
-            _167 = _157;
+            _240 = _230;
         }
-        bool _177;
-        if (!_167)
+        bool _250;
+        if (!_240)
         {
-            _177 = c.y >= int(_58.grid.y);
+            _250 = c.y >= int(_131.grid.y);
         }
         else
         {
-            _177 = _167;
+            _250 = _240;
         }
-        if (_177)
+        if (_250)
         {
             continue;
         }
         int2 param = c;
-        int _199 = atomic_fetch_add_explicit((device atomic_int*)&_184.corpseH[cellIndex(param, _58)], int(round((heightM * w[k]) * 1000.0)), memory_order_relaxed);
+        int _272 = atomic_fetch_add_explicit((device atomic_int*)&_257.corpseH[cellIndex(param, _131)], int(round((heightM * w[k]) * 1000.0)), memory_order_relaxed);
     }
 }
 
-kernel void main0(constant SimUniforms& _58 [[buffer(0)]], constant GasUniforms& _212 [[buffer(1)]], device Counters& _383 [[buffer(2)]], device Field& _539 [[buffer(3)]], device Corpses& _403 [[buffer(4)]], device CorpseH& _184 [[buffer(5)]], device Rot& _441 [[buffer(6)]], device Accum& _588 [[buffer(7)]], device Out& _566 [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+static inline __attribute__((always_inline))
+uint withCorpseDecayLevel(thread const uint& z, thread const uint& L)
+{
+    return ((z & 4294917895u) | ((L & 31u) << uint(3))) | (((L >> uint(5)) & 3u) << uint(14));
+}
+
+kernel void main0(constant SimUniforms& _131 [[buffer(0)]], constant GasUniforms& _285 [[buffer(1)]], device Field& _1298 [[buffer(2)]], device Corpses& _477 [[buffer(3)]], device CorpseH& _257 [[buffer(4)]], device Rot& _866 [[buffer(5)]], device Accum& _1342 [[buffer(6)]], device Out& _497 [[buffer(7)]], device Counters& _486 [[buffer(8)]], device Decay& _970 [[buffer(9)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    spvUnsafeArray<float, 1> staticH;
-    if (i >= min(_383.counters[2], uint(_212.miscP.x)))
+    if (i >= min(_486.counters[2], uint(_285.miscP.x)))
     {
         return;
     }
-    Corpse cp;
-    cp.pos = _403.corpses[i].pos;
-    cp.info = _403.corpses[i].info;
+    Corpse_1 cp;
+    cp.pos = _477.corpses[i].pos;
+    cp.info = _477.corpses[i].info;
     if ((cp.info.z & 1u) == 0u)
     {
+        if (cp.info.z != 4294967294u)
+        {
+            uint param = i;
+            pushFree(param, _285, _477, _486, _497);
+        }
         return;
     }
     uint key = ((as_type<uint>(cp.pos.x) * 2654435761u) ^ as_type<uint>(cp.pos.z)) ^ (cp.info.y * 97u);
-    uint4 r = _441.rot[i];
+    uint4 r = _866.rot[i];
     float age = as_type<float>(r.y);
     float ign = as_type<float>(r.z);
     float burn = as_type<float>(r.w);
@@ -306,100 +495,217 @@ kernel void main0(constant SimUniforms& _58 [[buffer(0)]], constant GasUniforms&
         ign = 0.0;
         burn = 0.0;
     }
-    float dt = _212.rotP.x;
+    float dt = _285.rotP.x;
     age += dt;
-    float2 param = cp.pos.xz;
-    int2 g = gasCoord(param, _58);
-    int2 param_1 = g;
-    bool inside = gasInside(param_1, _212);
-    float _487;
-    if ((uint(_212.gshift.z) & 1u) != 0u)
+    float2 param_1 = cp.pos.xz;
+    int2 g = gasCoord(param_1, _131);
+    int2 param_2 = g;
+    bool inside = gasInside(param_2, _285);
+    float2 fwd = float2(sin(cp.pos.w), cos(cp.pos.w));
+    float2 pa = cp.pos.xz + (fwd * 0.449999988079071044921875);
+    float2 pb = cp.pos.xz - (fwd * 0.449999988079071044921875);
+    float hCur = as_type<float>(cp.info.w);
+    uint _938 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 6u], 1u, memory_order_relaxed);
+    bool _943 = any(isnan(cp.pos));
+    bool _951;
+    if (!_943)
     {
-        _487 = fast::clamp((age - _212.rotP.y) / fast::max(_212.rotP.z, 1.0), 0.0, 1.0);
+        _951 = any(isinf(cp.pos));
     }
     else
     {
-        _487 = 0.0;
+        _951 = _943;
     }
-    float rotK = _487;
-    bool _506 = (uint(_212.gshift.z) & 1u) != 0u;
-    bool _513;
-    if (_506)
+    bool _957;
+    if (!_951)
     {
-        _513 = age > _212.rotP.y;
+        _957 = isnan(hCur);
     }
     else
     {
-        _513 = _506;
+        _957 = _951;
     }
-    bool rotting = _513;
+    if (_957)
+    {
+        uint _965 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 14u], 1u, memory_order_relaxed);
+    }
+    uint4 dc = _970.decayB[i];
+    if (dc.x != key)
+    {
+        dc = uint4(key, as_type<uint>(_285.decayP.x), as_type<uint>(cp.pos.y), as_type<uint>(-1000000000.0));
+    }
+    uint param_3 = cp.info.z;
+    uint L0 = corpseDecayLevel(param_3);
+    uint L = L0;
+    if (_285.decayP.z > 0.0)
+    {
+        uint param_4 = key ^ 2654435769u;
+        float jit = 1.0 + (_285.decayP.w * ((hash01(param_4) * 2.0) - 1.0));
+        float dd = fast::clamp(((_285.decayP.x - as_type<float>(dc.y)) - (_285.decayP.y * jit)) / fast::max(_285.decayP.z * jit, 9.9999997473787516355514526367188e-05), 0.0, 1.0);
+        L = max(L0, min(uint(floor(dd * 127.0)), 127u));
+    }
+    if (L > L0)
+    {
+        uint _1057 = atomic_fetch_max_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 13u], L - L0, memory_order_relaxed);
+    }
+    if (L >= 127u)
+    {
+        float2 param_5 = pa;
+        float param_6 = hCur;
+        float param_7 = 0.0;
+        resplat(param_5, param_6, param_7, _131, _257);
+        float2 param_8 = pb;
+        float param_9 = hCur;
+        float param_10 = 0.0;
+        resplat(param_8, param_9, param_10, _131, _257);
+        _866.rot[i] = uint4(0u);
+        _970.decayB[i] = uint4(0u);
+        uint _1084 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 10u], 1u, memory_order_relaxed);
+        uint param_11 = i;
+        pushFree(param_11, _285, _477, _486, _497);
+        return;
+    }
+    float dFrac = float(L) / 127.0;
+    if (L > 0u)
+    {
+        uint _1102 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 7u], 1u, memory_order_relaxed);
+    }
+    float hNew = fast::min(hCur, _131.corpseP.y * (1.0 - dFrac));
+    if (hNew < hCur)
+    {
+        float2 param_12 = pa;
+        float param_13 = hCur;
+        float param_14 = hNew;
+        resplat(param_12, param_13, param_14, _131, _257);
+        float2 param_15 = pb;
+        float param_16 = hCur;
+        float param_17 = hNew;
+        resplat(param_15, param_16, param_17, _131, _257);
+        cp.info.w = as_type<uint>(hNew);
+        ((device uint*)&_477.corpses[i].info)[3u] = cp.info.w;
+    }
+    float2 wlo = _131.world.xy + float2(2.0);
+    float2 whi = (_131.world.xy + (float2(_131.grid.xy) * _131.world.z)) - float2(2.0);
+    bool _1163 = all(cp.pos.xz > wlo);
+    bool _1172;
+    if (_1163)
+    {
+        _1172 = all(cp.pos.xz < whi);
+    }
+    else
+    {
+        _1172 = _1163;
+    }
+    if (_1172)
+    {
+        float2 param_18 = cp.pos.xz;
+        float2 param_19 = pa;
+        float2 param_20 = pb;
+        float param_21 = hNew;
+        float others = othersBilinear(param_18, param_19, param_20, param_21, _131, _257);
+        if (as_type<float>(dc.w) < (-100000000.0))
+        {
+            dc.w = as_type<uint>(others);
+        }
+        float target = as_type<float>(dc.z) - fast::max(as_type<float>(dc.w) - others, 0.0);
+        if (target < (cp.pos.y - 0.004999999888241291046142578125))
+        {
+            cp.pos.y = fast::max(target, cp.pos.y - (_285.decayQ.x * dt));
+            ((device float*)&_477.corpses[i].pos)[1u] = cp.pos.y;
+            uint _1236 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 15u], 1u, memory_order_relaxed);
+        }
+    }
+    _970.decayB[i] = dc;
+    float _1246;
+    if ((uint(_285.gshift.z) & 1u) != 0u)
+    {
+        _1246 = fast::clamp((age - _285.rotP.y) / fast::max(_285.rotP.z, 1.0), 0.0, 1.0);
+    }
+    else
+    {
+        _1246 = 0.0;
+    }
+    float rotK = _1246;
+    bool _1265 = (uint(_285.gshift.z) & 1u) != 0u;
+    bool _1272;
+    if (_1265)
+    {
+        _1272 = age > _285.rotP.y;
+    }
+    else
+    {
+        _1272 = _1265;
+    }
+    bool rotting = _1272;
     if (inside)
     {
-        int2 param_2 = g;
-        uint c = gasIndex(param_2, _212);
-        float3 param_3 = cp.pos.xyz + float3(0.0, 0.300000011920928955078125, 0.0);
-        float param_4 = 0.60000002384185791015625;
-        uint param_5;
-        float _533 = coneCover(param_3, param_4, param_5, _212);
-        uint owner = param_5;
-        float spray = _533;
-        float ground = as_type<float>(((device uint*)&_539.field[c])[1u]);
+        int2 param_22 = g;
+        uint c = gasIndex(param_22, _285);
+        float3 param_23 = cp.pos.xyz + float3(0.0, 0.300000011920928955078125, 0.0);
+        float param_24 = 0.60000002384185791015625;
+        uint param_25;
+        float _1292 = coneCover(param_23, param_24, param_25, _285);
+        uint owner = param_25;
+        float spray = _1292;
+        float ground = as_type<float>(((device uint*)&_1298.field[c])[1u]);
         if (burn <= 0.0)
         {
             ign += (spray + ((ground > 0.0) ? dt : 0.0));
-            if (ign >= _212.fireP.x)
+            if (ign >= _285.fireP.x)
             {
                 burn = 9.9999997473787516355514526367188e-05;
-                uint _572 = atomic_fetch_add_explicit((device atomic_uint*)&_566.outW[_212.gdim.z + 5u], 1u, memory_order_relaxed);
+                uint _1326 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 5u], 1u, memory_order_relaxed);
             }
         }
         if (burn > 0.0)
         {
             burn += dt;
-            uint _584 = atomic_fetch_add_explicit((device atomic_uint*)&_566.outW[_212.gdim.z + 1u], 1u, memory_order_relaxed);
-            uint _601 = atomic_fetch_max_explicit((device atomic_uint*)&_588.accum[(4u * c) + 3u], uint(fast::min(_212.airP.w, 60.0) * 256.0), memory_order_relaxed);
-            if (burn >= _212.fireP.y)
+            uint _1338 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 1u], 1u, memory_order_relaxed);
+            uint _1354 = atomic_fetch_max_explicit((device atomic_uint*)&_1342.accum[(4u * c) + 3u], uint(fast::min(_285.airP.w, 60.0) * 256.0), memory_order_relaxed);
+            if (burn >= _285.fireP.y)
             {
                 cp.info.z &= 4294967294u;
-                _403.corpses[i].pos = cp.pos;
-                _403.corpses[i].info = cp.info;
-                float2 fwd = float2(sin(cp.pos.w), cos(cp.pos.w));
-                float2 param_6 = cp.pos.xz + (fwd * 0.449999988079071044921875);
-                float param_7 = -as_type<float>(cp.info.w);
-                splatCorpse(param_6, param_7, _58, _184);
-                float2 param_8 = cp.pos.xz - (fwd * 0.449999988079071044921875);
-                float param_9 = -as_type<float>(cp.info.w);
-                splatCorpse(param_8, param_9, _58, _184);
-                uint _659 = atomic_fetch_add_explicit((device atomic_uint*)&_566.outW[_212.gdim.z + 0u], 1u, memory_order_relaxed);
-                _441.rot[i] = uint4(0u);
+                _477.corpses[i].pos = cp.pos;
+                _477.corpses[i].info = cp.info;
+                float2 param_26 = pa;
+                float param_27 = -hNew;
+                splatCorpse(param_26, param_27, _131, _257);
+                float2 param_28 = pb;
+                float param_29 = -hNew;
+                splatCorpse(param_28, param_29, _131, _257);
+                uint _1388 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 0u], 1u, memory_order_relaxed);
+                _866.rot[i] = uint4(0u);
+                _970.decayB[i] = uint4(0u);
                 return;
             }
         }
-        uint _668 = atomic_fetch_add_explicit((device atomic_uint*)&_588.accum[(4u * c) + 1u], 1u, memory_order_relaxed);
-        uint _673 = atomic_fetch_add_explicit((device atomic_uint*)&_566.outW[_212.gdim.z + 3u], 1u, memory_order_relaxed);
+        uint _1398 = atomic_fetch_add_explicit((device atomic_uint*)&_1342.accum[(4u * c) + 1u], 1u, memory_order_relaxed);
+        uint _1403 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 3u], 1u, memory_order_relaxed);
         if (rotting && (burn <= 0.0))
         {
-            uint _684 = atomic_fetch_add_explicit((device atomic_uint*)&_588.accum[(4u * c) + 2u], 1u, memory_order_relaxed);
-            uint _689 = atomic_fetch_add_explicit((device atomic_uint*)&_566.outW[_212.gdim.z + 2u], 1u, memory_order_relaxed);
-            uint _703 = atomic_fetch_add_explicit((device atomic_uint*)&_588.accum[4u * c], uint((((rotK * _212.rotP.w) * dt) * 65536.0) + 0.5), memory_order_relaxed);
+            uint _1414 = atomic_fetch_add_explicit((device atomic_uint*)&_1342.accum[(4u * c) + 2u], 1u, memory_order_relaxed);
+            uint _1419 = atomic_fetch_add_explicit((device atomic_uint*)&_497.outW[_285.gdim.z + 2u], 1u, memory_order_relaxed);
+            uint _1436 = atomic_fetch_add_explicit((device atomic_uint*)&_1342.accum[4u * c], uint(((((rotK * (1.0 - dFrac)) * _285.rotP.w) * dt) * 65536.0) + 0.5), memory_order_relaxed);
         }
     }
-    uint _707;
+    uint _1440;
     if (burn > 0.0)
     {
-        _707 = 63u;
+        _1440 = 63u;
     }
     else
     {
-        _707 = uint((rotK * 62.0) + float(rotting));
+        _1440 = uint((rotK * 62.0) + float(rotting));
     }
-    uint lvl = _707;
-    uint z = (cp.info.z & 67108863u) | (lvl << uint(26));
+    uint lvl = _1440;
+    uint param_30 = (cp.info.z & 67108863u) | (lvl << uint(26));
+    uint param_31 = L;
+    uint z = withCorpseDecayLevel(param_30, param_31);
     if (z != cp.info.z)
     {
         cp.info.z = z;
-        ((device uint*)&_403.corpses[i].info)[2u] = z;
+        ((device uint*)&_477.corpses[i].info)[2u] = z;
     }
-    _441.rot[i] = uint4(key, as_type<uint>(age), as_type<uint>(ign), as_type<uint>(burn));
+    _866.rot[i] = uint4(key, as_type<uint>(age), as_type<uint>(ign), as_type<uint>(burn));
 }
 

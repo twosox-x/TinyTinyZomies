@@ -957,16 +957,26 @@ void BuildingPlay::breachFallback(GameContext& ctx, float dt) {
     for (uint32_t b = 0; b < (uint32_t)reg_.size(); ++b) {
         Building& B = *reg_.get(BuildingId{b});
         if (B.zombiesInside >= 0) continue;   // B3b simulates this building
-        for (size_t k = 0; k < B.openings.size(); ++k) {
+        // door indices (ascending) cached per building: openings only change when the registry prepares the building
+        // (doors replaced, windows / hatch appended), which changes its size or the prepared flag
+        if (doorCache_.size() < reg_.size()) doorCache_.resize(reg_.size());
+        DoorCache& dc = doorCache_[b];
+        if (!dc.valid || dc.size != B.openings.size() || dc.prepared != B.prepared) {
+            dc.doors.clear();
+            for (size_t k = 0; k < B.openings.size(); ++k)
+                if (B.openings[k].type == OpeningType::Door) dc.doors.push_back((uint16_t)k);
+            dc.size = B.openings.size(); dc.prepared = B.prepared; dc.valid = true;
+        }
+        for (const uint16_t k : dc.doors) {
             const Opening& o = B.openings[k];
-            if (o.type != OpeningType::Door || o.open()) continue;
+            if (o.open()) continue;
             const int ti = (int)std::floor((o.pos.x - f.originX) / f.tileSize), tj = (int)std::floor((o.pos.z - f.originZ) / f.tileSize);
             if (ti < 0 || tj < 0 || ti >= (int)f.tilesX || tj >= (int)f.tilesZ) continue;
             const ZombieFieldTile& t = f.tiles[(size_t)tj * f.tilesX + (size_t)ti];
             int n = 0;
             for (uint32_t s = 0; s < t.samples; ++s) n += d2D(t.pos[s], o.pos) < 1.6f ? 1 : 0;
             if (!n) continue;
-            if (reg_.damageBarricade(BuildingId{b}, (uint16_t)k, (float)n * bc.breachDps * dt)) {
+            if (reg_.damageBarricade(BuildingId{b}, k, (float)n * bc.breachDps * dt)) {
                 ++stats_.breached;
                 notice("A barricade was breached", true);
             }

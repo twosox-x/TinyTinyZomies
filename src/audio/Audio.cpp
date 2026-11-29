@@ -162,11 +162,13 @@ struct State {
         float busUser[(size_t)Bus::Count] = {1.f, 1.f, 1.f, 1.f, 1.f}; float master = 0.9f, musicVol = 1.f, musicOverride = -1.f;
         std::vector<V3> sirens;
         std::vector<EngineState> engines;
+        std::vector<V3> generators;
     } ctl, ctlAudio;
     bool nightMain = false; double mainNow = 0;
     double lastAlertAny = -100;                 // global alert spacing (R16 #18)
     int sirenVoice[4] = {-1, -1, -1, -1};
     int engineVoice[3] = {-1, -1, -1};
+    int genVoice[3] = {-1, -1, -1};
     float engineLoad[3] = {0, 0, 0};
 };
 State* S = nullptr;
@@ -379,6 +381,24 @@ void updateSirens(const std::vector<V3>& sirens) {
     }
 }
 
+void updateGenerators(const std::vector<V3>& gens) {   // owner R18 #4: running generators hum (3D loops, nearest three)
+    int pick[3] = {-1, -1, -1}; float pd[3] = {1e18f, 1e18f, 1e18f};
+    for (int i = 0; i < (int)gens.size(); ++i) {
+        const float dx = gens[(size_t)i].x - S->lis.x, dz = gens[(size_t)i].z - S->lis.z, d = dx * dx + dz * dz;
+        for (int k = 0; k < 3; ++k) if (d < pd[k]) { for (int j = 2; j > k; --j) { pd[j] = pd[j - 1]; pick[j] = pick[j - 1]; } pd[k] = d; pick[k] = i; break; }
+    }
+    const int si = findSound("gen_run");
+    for (int k = 0; k < 3; ++k) {
+        int& vi = S->genVoice[k];
+        if (pick[k] < 0 || si < 0) { if (vi >= 0) { S->voices[vi].alive = false; vi = -1; } continue; }
+        if (vi < 0 || !S->voices[vi].alive || S->voices[vi].sound != si) vi = start(si, Bus::Sfx, Cls::Individual, 0.5f, 3, true, gens[(size_t)pick[k]], true);
+        if (vi < 0) continue;
+        Voice& v = S->voices[vi];
+        v.p = gens[(size_t)pick[k]]; v.base = 0.5f;
+        spatialise(v);
+    }
+}
+
 void updateEngines(const std::vector<EngineState>& en, float dt) {
     int pick[3] = {-1, -1, -1}; float pd[3] = {1e18f, 1e18f, 1e18f};
     for (int i = 0; i < (int)en.size(); ++i) {   // nearest three to the listener
@@ -449,6 +469,9 @@ void doEmit(Ev e, V3 pos, float intensity) {
     }
     if (e == Ev::Flame) { S->lastFlame = S->now; S->flamePos = pos; return; }
     const bool alert = e == Ev::AlertAttack || e == Ev::AlertBreach || e == Ev::AlertAmmo || e == Ev::AlertCasualty;
+    // owner R18 #5: the alert beeps are gone for good (they still feed the music director above); the HUD notices and
+    // the diegetic sounds (death cry, impacts) carry the information
+    if (alert) { ++S->st.rateLimited; return; }
     double& last = S->lastPlay[(size_t)e];
     const double gap = alert ? kAlertKindGap : kMap[(size_t)e].minGap;
     if (S->now - last < gap || (alert && S->now - S->lastAlertAny < kAlertAnyGap)) { ++S->st.rateLimited; return; }
@@ -495,6 +518,7 @@ void process(int frames, float* out) {
         updateLoops(dt);
         updateSirens(c.sirens);
         updateEngines(c.engines, dt);
+        updateGenerators(c.generators);
         S->music.update(dt);
         for (Voice& v : S->voices) if (v.alive && !v.loop) spatialise(v);
         if (out) { mix(n); std::memcpy(out + (size_t)done * 2, S->mixBuf.data(), (size_t)n * 2 * sizeof(float)); }
@@ -602,6 +626,7 @@ void setHorde(uint32_t live) { TTZ_CTL(S->ctl.live = live); }
 void setHordeNear(uint32_t n) { TTZ_CTL(S->ctl.hordeNear = n); }
 void setSirens(const std::vector<V3>& positions) { TTZ_CTL(S->ctl.sirens = positions); }
 void setEngines(const std::vector<EngineState>& engines) { TTZ_CTL(S->ctl.engines = engines); }
+void setGenerators(const std::vector<V3>& positions) { TTZ_CTL(S->ctl.generators = positions); }
 void setBusVolume(Bus b, float v) { if ((size_t)b < (size_t)Bus::Count) TTZ_CTL(S->ctl.busUser[(size_t)b] = std::clamp(v, 0.f, 2.f)); }
 float getBusVolume(Bus b) { return S && (size_t)b < (size_t)Bus::Count ? S->ctl.busUser[(size_t)b] : 1.f; }
 void setMasterVolume(float v) { TTZ_CTL(S->ctl.master = 0.9f * std::clamp(v, 0.f, 2.f)); }

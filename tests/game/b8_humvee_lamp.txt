@@ -1,0 +1,14 @@
+# Owner R18 #1 (s01: Humvee stuck on a street lamp): Fast mode knocks the lamp down (prop falls, its cell is freed, a
+# little hp lost) and drives on. City seed1: lamp 526 on the east sidewalk at -4.24 100.78. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_lamp.txt
+at 0.1  humvee -11 125 180                           # facing south
+at 0.1  buy rifle -11 133
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 46   drivestraight 1 -1.8 92                      # TEST HOOK: a straight line through the lamp
+at 58   log
+at 58   expect vehicles_props >= 1
+at 58   expect prop_down -4.24 100.78 == 1
+at 58   expect vehicle 1 hp < 600
+at 58   expect vehicle 1 z < 99                      # past the lamp (z 100.8), not stuck on it
+at 60   end

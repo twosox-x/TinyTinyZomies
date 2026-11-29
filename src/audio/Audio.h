@@ -66,6 +66,7 @@ void setSirens(const std::vector<V3>& positions);   // police cars / ambulances 
 // GAME_DESIGN 14f vehicles: running engines (3D loops, nearest 3). load 0 idle .. 1 flat out (pitch + level follow it).
 struct EngineState { V3 pos; float load = 0.f; };
 void setEngines(const std::vector<EngineState>& engines);
+void setGenerators(const std::vector<V3>& positions);   // running generators: hum loops (nearest 3)
 void setNight(bool night);
 void setMusicVolume(float linear);      // independent music volume (1 = config level)
 void setMusicIntensity(float v);        // manual intensity 0..1 for testing; < 0 = automatic (battlefield data)

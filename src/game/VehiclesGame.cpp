@@ -8,7 +8,9 @@
 #include "game/NavGrid.h"
 #include "game/Vehicles.h"
 #include "lab/MilitaryRenderer.h"
+#include "render/TimeOfDay.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -131,6 +133,10 @@ void installVehicles(GameWorld& w, AppState& app) {
     vs.removeCar = [&w, &app](uint32_t car) {   // the engineers' removal path (fuel yield, persistent), else the city directly
         if (w.engineers().removeVehicle) w.engineers().removeVehicle(car); else app.vehicles.removeVehicle(car);
     };
+    vs.propAt = [&app](float x, float z, float r) { const uint32_t p = app.cityProps.propAt(x, z, r); return p == UINT32_MAX ? ~0u : p; };   // R18 #1
+    vs.knockProp = [&app](uint32_t p, float dx, float dz, float sp) { return app.cityProps.knock(p, dx, dz, sp); };
+    vs.propMaterial = [&app](uint32_t p) { return (int)app.cityProps.material(p); };
+    vs.fling = [&app](V3 at, float scale) { app.sim.requestExplosion(at.x, at.y, at.z, scale); };   // R18 #2 run-over
     vs.exploded = [&app](const GameVehicle& v) {   // the existing blast path: zombies, nearby cars (chain), FX, sound
         app.sim.requestExplosion(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
         app.renderer.addBlast(v.pos.x, v.pos.y + 0.6f, v.pos.z, 1.5f);
@@ -280,6 +286,8 @@ bool vehicleCommand(GameWorld& w, AppState&, const Command& c) {
 
 void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     resolve(mil);
+    if (AppState* app = w.app())   // [VEHICLES HOOK] r18: street props knocked over since the last frame: bits + dust
+        for (const CityPropFx& f : app->cityProps.takeFx()) mil.fxKnock({f.x, f.y, f.z}, {f.dirX, 0.f, f.dirZ}, f.length);
     const Vehicles& vs = w.vehicles();
     const float al = std::clamp(w.tickAlpha(), 0.f, 1.f);
     auto lerp = [al](float a, float b) { return a + (b - a) * al; };
@@ -339,6 +347,48 @@ void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     }
 }
 
+// ---- owner r18 #3: head / tail lights. On while the crew is aboard (engine running) and the Humvee is not wrecked.
+// They feed the renderer's dynamic point lights (the same path as the floodlights / burning cars, App.cpp). The light
+// system has point lights only (no spot cones in the shaders), so each forward cone is approximated by three pools
+// along the beam, each wider and dimmer than the last (~35 deg, ~22 m reach), low over the road ahead; the two lamps
+// of a pair are 1.5 m apart and would be merged by the renderer anyway, so each pair is one light on the centre line.
+// Pools are > 6 m apart so the renderer's fire-light clustering does not fold them together. Modest (owner #20):
+// warm white, well under a floodlight; tail lights: one small dim red glow behind. Scaled by the night factor.
+bool vehicleLightsOn(const GameVehicle& v) { return v.phase == VehiclePhase::Ready && !v.crew.empty() && v.hp > 0.f; }
+
+void GameWorld::vehicleLights(const AppState& app, std::vector<PointLight>& out) const {
+    const float night = evalTimeOfDay(app.renderSettings.tod).night;
+    if (night < 0.05f) return;
+    const float al = std::clamp(tickAlpha(), 0.f, 1.f);
+    const V3 cam = app.camera.target();
+    struct Lit { float d; const GameVehicle* v; };
+    std::vector<Lit> lit;
+    for (const GameVehicle& v : vehicles_.all())
+        if (vehicleLightsOn(v)) lit.push_back({std::hypot(v.pos.x - cam.x, v.pos.z - cam.z), &v});
+    std::sort(lit.begin(), lit.end(), [](const Lit& a, const Lit& b) { return a.d < b.d; });
+    // the frame's light budget is shared (maxFireLights): the two Humvees nearest the view at most
+    for (size_t n = 0; n < lit.size() && n < 2; ++n) {
+        const GameVehicle& v = *lit[n].v;
+        const GameVehicle::Pose &A = v.prev, &B = v.cur;
+        float dy = B.yaw - A.yaw;
+        while (dy > kPi) dy -= 2 * kPi;
+        while (dy < -kPi) dy += 2 * kPi;
+        const float yaw = A.yaw + dy * al, c = std::cos(yaw), s = std::sin(yaw);
+        const V3 base{A.pos.x + (B.pos.x - A.pos.x) * al, A.pos.y + (B.pos.y - A.pos.y) * al, A.pos.z + (B.pos.z - A.pos.z) * al};
+        auto at = [&](float y, float z) { return V3{base.x + z * s, base.y + y, base.z + z * c}; };   // vehicle-local, x = 0
+        // headlights (x +/-0.75, y 0.95, z +2.25): pools ahead, sinking a little (the beams point slightly down)
+        struct Pool { float ahead, y, radius, intensity; };
+        constexpr Pool kBeam[3] = {{4.0f, 0.9f, 4.0f, 0.8f}, {10.5f, 0.8f, 5.5f, 1.0f}, {17.0f, 0.7f, 6.5f, 0.9f}};
+        for (const Pool& p : kBeam) {
+            const V3 q = at(p.y, 2.25f + p.ahead);
+            out.push_back(PointLight{q.x, q.y, q.z, p.radius, 1.0f, 0.88f, 0.68f, p.intensity * night});
+        }
+        // tail lights (x +/-0.8, y 0.9, z -2.3): a small dim red glow just behind the bumper
+        const V3 t = at(0.75f, -2.3f - 0.6f);
+        out.push_back(PointLight{t.x, t.y, t.z, 3.5f, 1.0f, 0.06f, 0.04f, 0.9f * night});
+    }
+}
+
 // ---- script verbs / metrics (GameScript.h)
 //   humvee X Z [YAW_DEG]      buy + airdrop a Humvee (BuyVehicle command, charged)
 //   board N X Z               squad N boards the Humvee at (X, Z)
@@ -361,11 +411,13 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         w.commands().push(c);
         return true;
     }
-    if (L.verb == "drivestraight") {   // TEST HOOK: drivestraight N X Z (squad N's vehicle, straight line: ram tests)
+    if (L.verb == "drivestraight" || L.verb == "driveline") {   // TEST HOOK: drivestraight N X Z (straight line, stops when
+        // blocked: ram tests) / driveline N X Z (straight at it, but blocked -> the normal unstick: reverse + re-plan)
         const Squad* s = squadNo(ctx, (int)fa(a, 0));
         const int v = s ? w.vehicles().vehicleOf(s->id) : -1;
-        if (v < 0 || a.size() < 3) { err = "drivestraight SQUAD X Z (squad aboard a vehicle)"; return true; }
+        if (v < 0 || a.size() < 3) { err = L.verb + " SQUAD X Z (squad aboard a vehicle)"; return true; }
         if (!w.vehicles().driveStraight(ctx, v, ground(w, fa(a, 1), fa(a, 2)))) err = "vehicle cannot drive";
+        else if (L.verb == "driveline") if (GameVehicle* g = w.vehicles().get(v)) g->straight = false;
         return true;
     }
     if (L.verb == "damagevehicle") {   // TEST HOOK: damagevehicle K HP
@@ -385,6 +437,33 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
             float cx, cz, hx, hz, yaw; app->vehicles.groundBox(i, cx, cz, hx, hz, yaw);
             std::printf("  car %u at %.1f %.1f half %.1f x %.1f yaw %.2f state %d\n", i, cx, cz, hx, hz, yaw, (int)c.state);
         }
+        return true;
+    }
+    // [VEHICLES HOOK] r18 street props: props X Z R (list, test authoring), knockprop X Z [DIRX DIRZ [SPEED]] (knock the
+    // nearest knockable prop within 2 m over, default direction +z, 8 m/s)
+    if (L.verb == "props") {
+        AppState* app = w.app();
+        if (!app || a.size() < 3) { err = "props X Z R"; return true; }
+        const float x = fa(a, 0), z = fa(a, 1), r = fa(a, 2);
+        const CityProps& P = app->cityProps;
+        const NavGrid* nav = ctx.nav;
+        std::printf("  props: %u known, %u down\n", P.count(), P.downCount());
+        for (uint32_t i = 0; i < P.count(); ++i) {
+            const CityProp& p = P.prop(i);
+            if (std::hypot(p.x - x, p.z - z) > r) continue;
+            std::printf("  prop %u %s at %.2f %.2f y %.2f knockable %d down %d cell %.2f %.2f top %.2f walkable %d\n", i, P.name(i).c_str(), p.x, p.z,
+                        p.y, (int)P.knockable(i), (int)p.down, p.cellX, p.cellZ, p.top,
+                        nav && nav->ready() && p.top > -1e8f ? (int)nav->walkable(p.cellX, p.cellZ) : -1);
+        }
+        return true;
+    }
+    if (L.verb == "knockprop") {
+        AppState* app = w.app();
+        if (!app || a.size() < 2) { err = "knockprop X Z [DIRX DIRZ [SPEED]]"; return true; }
+        const uint32_t id = app->cityProps.propAt(fa(a, 0), fa(a, 1), 2.f);
+        if (id == UINT32_MAX) { err = "no knockable prop within 2 m"; return true; }
+        if (!app->cityProps.knock(id, fa(a, 2, 0.f), fa(a, 3, 1.f), fa(a, 4, 8.f))) err = "prop not knockable";
+        else std::printf("  knocked prop %u %s\n", id, app->cityProps.name(id).c_str());
         return true;
     }
     if (L.verb == "clearahead") {   // clearahead SQUAD: the driver of the squad's Humvee clears the car in front
@@ -409,13 +488,18 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     return false;
 }
 
-// metrics: vehicles vehicles_landed vehicles_boarded vehicles_unloaded vehicles_arrived vehicles_blocked
+// metrics: vehicles vehicle_lights vehicles_landed vehicles_boarded vehicles_unloaded vehicles_arrived vehicles_blocked
 //          vehicle K aboard|phase|x|z|speed|hp|mode|obstacle|pitch|roll|dist X Z   (K = 1-based)
 //          squad_aboard N   (members of squad N inside a vehicle)
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) {
     const Vehicles& vs = w.vehicles();
     const Vehicles::Stats& st = vs.stats();
     if (m == "vehicles") { out = (double)vs.all().size(); return true; }
+    if (m == "vehicle_lights") {   // r18 #3: Humvees with their head / tail lights on (crew aboard, not wrecked)
+        out = 0;
+        for (const GameVehicle& v : vs.all()) out += vehicleLightsOn(v) ? 1 : 0;
+        return true;
+    }
     if (m == "vehicles_landed") { out = st.landed; return true; }
     if (m == "vehicles_boarded") { out = st.boarded; return true; }
     if (m == "vehicles_unloaded") { out = st.unloaded; return true; }
@@ -430,8 +514,26 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_clear_orders") { out = st.clearOrders; return true; }  // 2c: driver out to clear a car
     if (m == "vehicles_cars_cleared") { out = st.carsCleared; return true; }
     if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
+    if (m == "vehicles_reverses") { out = st.reverses; return true; }          // backing out of a tight spot
+    if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
+    if (m == "vehicles_props") { out = st.propsKnocked; return true; }         // R18: street props knocked down
     if (m == "vehicles_zombie_damage") { out = st.zombieDamage; return true; } // 2b: hp lost to zombies pressing on it
     if (m == "vehicles_zombie_hits") { out = st.zombieHits; return true; }
+    // [VEHICLES HOOK] r18 street props: props_down | prop_down X Z (a knocked prop within 2 m) | walkable X Z (soldier NavGrid)
+    if (m == "props_down") { const AppState* app = w.app(); out = app ? app->cityProps.downCount() : 0; return true; }
+    if (m == "prop_down" || m == "walkable") {
+        if (k + 2 > a.size()) { err = m + " X Z"; return true; }
+        const float x = (float)std::atof(a[k].c_str()), z = (float)std::atof(a[k + 1].c_str());
+        k += 2;
+        if (m == "walkable") { const NavGrid* nav = w.context().nav; out = nav && nav->ready() && nav->walkable(x, z) ? 1 : 0; return true; }
+        out = 0;
+        if (const AppState* app = w.app())
+            for (uint32_t i = 0; i < app->cityProps.count(); ++i) {
+                const CityProp& p = app->cityProps.prop(i);
+                if (p.down && std::hypot(p.x - x, p.z - z) < 2.f) { out = 1; break; }
+            }
+        return true;
+    }
     if (m == "squad_aboard") {
         const Squad* s = k < a.size() ? squadNo(w.context(), std::atoi(a[k].c_str())) : nullptr;
         if (!s) { err = "squad_aboard N"; return true; }

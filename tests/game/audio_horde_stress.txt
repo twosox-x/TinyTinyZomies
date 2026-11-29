@@ -4,7 +4,7 @@
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/audio_horde_stress.txt
 at 0.1  buy rifle -11 117
 at 0.1  buy mg -5 102
-at 0.1  buy rifle -20 112
+at 0.1  buy rifle -11 131                 # open street north of the first drop (-20 112 is now refused: blocked)
 at 0.2  expect squads == 3
 at 24   expect landed == 13
 at 25   spawn 700 25 150 14
@@ -12,3 +12,4 @@ at 26   spawn 700 -40 150 14
 at 27   spawn 600 -10 175 14
 at 60   expect shots > 0
 at 61   log
+at 64   end

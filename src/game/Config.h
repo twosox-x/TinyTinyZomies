@@ -199,6 +199,13 @@ struct RotConfig {
     float warnLevel = 0.10f;         // squad "gas" pip / UI warning above this level at a member
     float navAvoidLevel = 0.35f;     // soldier paths treat cells above this as expensive (NavGrid cost), not blocked
     float navCost = 6.f;             // extra A* cost per cell at gas level 1 (scaled, capped at 4 x)
+    // R18 #15 decomposition (game days of the time-of-day clock): bodies and resting body parts start to decay
+    // decayStartDays after they came to rest and are gone decayDays later (shrink, pile sinks, sink below the
+    // ground, slot freed); both scaled per body by 1 +- decayJitter. decayDays <= 0: off.
+    float decayStartDays = 2.5f;
+    float decayDays = 5.5f;
+    float decayJitter = 0.2f;
+    float decaySettleSpeed = 0.5f;   // m/s: bodies / parts on a decaying pile settle down with it
 };
 
 // Flamethrower squad (GAME_DESIGN 14d; size PROPOSED 2, every value UNAPPROVED). Weapon stats (fuel tank = magazine, spare

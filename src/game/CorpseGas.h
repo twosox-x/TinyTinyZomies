@@ -73,9 +73,14 @@ public:
     // Best burn target (most corpses, rotting / gas weighted) within r of c; false when nothing worth a trip.
     bool findPile(V3 c, float r, int minCorpses, float minGas, V3& out, int* corpses = nullptr) const;
     int corpsesNear(V3 c, float r, bool unlitOnly = false) const;   // corpses (readback) in gas cells within r (unlit: cells not on fire)
-    struct Stats { uint32_t burned = 0, burning = 0, rotting = 0, corpses = 0, flamed = 0, ignited = 0; float maxGas = 0, totalGas = 0; int fireCells = 0, gasCells = 0; };
+    struct Stats { uint32_t burned = 0, burning = 0, rotting = 0, corpses = 0, flamed = 0, ignited = 0; float maxGas = 0, totalGas = 0; int fireCells = 0, gasCells = 0;
+                   // R18 #15 decay: per update (all stored corpses / gibs in use / decaying) and session totals
+                   uint32_t alive = 0, decaying = 0, gibs = 0, gibsDecaying = 0, decayed = 0, gibsDecayed = 0, freed = 0, maxJump = 0, nan = 0, dropped = 0; };
     const Stats& stats() const { return stats_; }
     uint64_t readbacks() const { return readbacks_; }
+    // R18 #15 decay clock: game days per simulation second (GameWorld: time-of-day speed x hours per second / 24)
+    void setClockRate(double daysPerSecond) { clockRate_ = daysPerSecond; }
+    double gameDays() const { return days_; }
     uint64_t updates() const { return updates_; }
 
     // ---- gameplay (game tick, after Combat): gas damage to soldiers (Combat owns health writes otherwise; gas is a
@@ -106,9 +111,10 @@ private:
     CrowdSim* sim_ = nullptr;
     const RotConfig* rot_ = nullptr;
     const FlameConfig* flame_ = nullptr;
-    SDL_GPUComputePipeline *pCorpse_ = nullptr, *pField_ = nullptr;
-    SDL_GPUBuffer *field_[2] = {nullptr, nullptr}, *accum_ = nullptr, *out_ = nullptr, *list_ = nullptr, *rot_buf_ = nullptr;
-    uint32_t gw_ = 0, gh_ = 0, cells_ = 0, corpseCap_ = 0;
+    SDL_GPUComputePipeline *pCorpse_ = nullptr, *pField_ = nullptr, *pGib_ = nullptr;
+    SDL_GPUBuffer *field_[2] = {nullptr, nullptr}, *accum_ = nullptr, *out_ = nullptr, *list_ = nullptr, *rot_buf_ = nullptr, *decay_ = nullptr;
+    uint32_t gw_ = 0, gh_ = 0, cells_ = 0, corpseCap_ = 0, gibCap_ = 0;
+    double days_ = 0.0, clockRate_ = 0.0;
     int cur_ = 0;
     double lastSim_ = -1.0;
     float sinceReadback_ = 1e9f;

@@ -1,0 +1,15 @@
+# Owner R18 #1: the Humvee never gets stuck. Quiet mode (no ram) driven head-on into a parked car: it backs out, steers
+# round and reaches the goal by a new route. City seed1; car 34 parks north of the drop (-11.2 139.2). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_humvee_headon.txt
+at 0.1  humvee -11 125 0
+at 0.1  buy rifle -5 102
+at 1    markcar -11.2 139.2
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 45.5 drivemode 1 quiet
+at 46   driveline 1 -11 160                          # TEST HOOK: straight at the car (then the normal unstick)
+at 60   expect vehicles_reverses >= 1                # backed out
+at 60   expect vehicles_rams == 0                    # Quiet never rams
+at 110  log
+at 110  expect vehicle 1 dist -11 160 < 9            # got there another way
+at 112  end

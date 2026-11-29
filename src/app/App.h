@@ -5,6 +5,7 @@
 #include "city/CityRenderer.h"
 #include "city/CitySimWindow.h"
 #include "city/CityVehicles.h"
+#include "city/CityProps.h"   // [VEHICLES HOOK] r18
 #include "debug/Profiler.h"
 #include "gpu/GpuContext.h"
 #include "render/Camera.h"
@@ -103,6 +104,7 @@ struct AppState {
     CityRenderer cityRenderer;
     CitySimWindow simWindow;
     CityVehicles vehicles;             // dynamic vehicles (blasts, wrecks, chain reactions)
+    CityProps cityProps;               // [VEHICLES HOOK] r18: knockable street furniture (Humvee Fast mode knocks it down)
     Sandbox cityHome;                  // the initial window (scenario reset)
     AmbientConfig ambient;             // ambient population + roaming (config/balance.json "ambient", UNAPPROVED)
     bool ambientAuto = false;          // density-driven population: newly visited 48 m blocks get populated on window moves

@@ -44,7 +44,7 @@ Ev cueEv(game::AudioCueKind k) {
         case K::VehicleDoorOpen: return Ev::VehicleDoorOpen; case K::VehicleDoorClose: return Ev::VehicleDoorClose;
         case K::VehicleRam: return Ev::VehicleRam;           case K::VehicleRunOver: return Ev::VehicleRunOver;
     }
-    return Ev::Radio;
+    return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }
 } // namespace
 
@@ -96,7 +96,7 @@ void bridgeTick(const AppState& app, game::TickEvents& ev, const game::SoldierPo
         wasNear[i] = c.nearby > 0;
         if (c.attackers > 0 && ((attackTick + i) % 12u) == 0) emit(Ev::ZombieAttack, zp, std::min(1.5f, 0.7f + 0.1f * c.attackers));
     }
-    for (const game::AudioCue& c : ev.cues) emit(cueEv(c.kind), c.pos, c.intensity);
+    for (const game::AudioCue& c : ev.cues) { const Ev e = cueEv(c.kind); if (e != Ev::Count) emit(e, c.pos, c.intensity); }
     ev.cues.clear();
     // horde aggregate + GPU-side counters (roof-edge falls, reanimations) from the sim stats readback
     const SimStats& st = app.sim.stats();

@@ -453,6 +453,9 @@ void GameWorld::tick(AppState& app) {
         for (const GameVehicle& v : vehicles_.all())
             if (v.phase == VehiclePhase::Ready && !v.crew.empty()) eng.push_back({v.pos, std::clamp(std::fabs(v.sim.speed) / 16.f + (v.driving ? 0.15f : 0.f), 0.f, 1.f)});
         audio::setEngines(eng);
+        std::vector<V3> gens;                                  // [SOUND HOOK] R18 #4: running generators hum
+        for (const Structure& st : structures_.all()) if (st.kind == StructureKind::Generator && st.running) gens.push_back({st.pos.x, st.pos.y + 0.5f, st.pos.z});
+        audio::setGenerators(gens);
     }
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i
     audio::bridgeTick(app, events_, soldiers_, horde_.contacts());                           // [SOUND HOOK] TickEvents -> audio (consumes cues)
@@ -478,7 +481,12 @@ void GameWorld::preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt)
 
 void GameWorld::postSim(AppState& app, SDL_GPUCommandBuffer* cmd) {
     horde_.postSim(cmd, app.frameIndex); vertical_.postSim(cmd); fort_.postSim(cmd);
-    if (ctx_.gas) gas_.postSim(cmd);   // 14d: after the horde's field passes (damage queue of the last step's sort)
+    if (ctx_.gas) {
+        // R18 #15 decay runs on game days: the time-of-day clock's current rate (speed x hours per second)
+        const TimeOfDaySettings& tod = app.renderSettings.tod;
+        gas_.setClockRate(tod.paused || tod.cycleMinutes() <= 0.f ? 0.0 : (double)tod.speed * tod.hoursPerSecond(tod.hours) / 24.0);
+        gas_.postSim(cmd);   // 14d: after the horde's field passes (damage queue of the last step's sort)
+    }
 }
 
 void GameWorld::render(AppState& app, float frameDt) {
