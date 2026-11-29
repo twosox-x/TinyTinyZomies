@@ -24,6 +24,10 @@ inline float dist2D(V3 a, V3 b) { const float dx = a.x - b.x, dz = a.z - b.z; re
 inline float yawTo(V3 from, V3 to) { return std::atan2(to.x - from.x, to.z - from.z); }   // yaw 0 faces +z
 inline float wrapPi(float a) { while (a > kPi) a -= 2 * kPi; while (a < -kPi) a += 2 * kPi; return a; }
 inline bool deployState(SoldierState s) { return s == SoldierState::Descending || s == SoldierState::Landing || s == SoldierState::Recovering; }
+// 14e defense tower crew (SoldierPool::building = kStructurePost | tower; a Humvee passenger also sets 0x40000000, kVehiclePost)
+inline bool towerCrew(const SoldierPool& P, uint32_t i) { return structurePost(P.building[i]) && (P.building[i] & 0x40000000u) == 0; }
+// a runner can reach him: on foot or on a tower (not a garrison post / vehicle seat: those refill elsewhere)
+inline bool onFoot(const SoldierPool& P, uint32_t i) { return P.post[i] == POST_NONE || towerCrew(P, i); }
 inline uint32_t cellKey(float x, float z) {
     const uint32_t cx = (uint32_t)((int)std::floor(x * 0.5f) + 32768) & 0xFFFFu, cz = (uint32_t)((int)std::floor(z * 0.5f) + 32768) & 0xFFFFu;
     return (cx << 16) | cz;
@@ -1664,11 +1668,18 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
         s.runnerGrace = std::max(0.f, s.runnerGrace - ctx.dt);
         if (s.runner.valid() && (!P.valid(s.runner) || !P.alive(s.runner.index) || P.health[s.runner.index] <= 0.f)) { s.runner = {}; s.runnerGrace = 2.f; }   // dead: rotate
         int total = 0, full = 0, alive = 0;
+        bool anyLow = false;   // owner r18 #11: one member below his low-ammo line calls the runner too
         for (const SoldierId& m : s.members)
-            if (P.valid(m) && P.alive(m.index) && !deployState(P.state[m.index])) { total += P.mag[m.index] + P.reserve[m.index] + P.carry[m.index]; full += P.fullLoad(m.index, cfg); ++alive; }
+            if (P.valid(m) && P.alive(m.index) && !deployState(P.state[m.index])) {
+                const uint32_t q = m.index;
+                total += P.mag[q] + P.reserve[q] + P.carry[q]; full += P.fullLoad(q, cfg); ++alive;
+                if (onFoot(P, q) && P.mag[q] + P.reserve[q] < (int)std::ceil(cfg.soldier[(int)P.cls[q]].lowAmmoFraction * (float)P.fullLoad(q, cfg))) anyLow = true;
+            }
         if (alive < 2) { if (s.runner.valid()) { P.runner[s.runner.index] = 0; s.runner = {}; } continue; }
         if (!s.runner.valid()) {
-            if ((float)total >= cfg.logistics.runnerTrigger * (float)full) continue;
+            // the squad total alone hid one low member (4 full + 1 at 30 rounds = 83 %): nobody fetched, he was not dry
+            // so he never went himself, and SQ_LOW_AMMO stayed up for good
+            if ((float)total >= cfg.logistics.runnerTrigger * (float)full && !anyLow) continue;
             bool travelling = false;   // not while the squad follows a move order
             for (const SoldierId& m : s.members)
                 travelling |= P.valid(m) && P.alive(m.index) && P.state[m.index] == SoldierState::Moving && !(P.phase[m.index] & PH_RETURNING);
@@ -1676,15 +1687,18 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
             // the member least engaged (fewest visible threats), not mid-reload / collect / hit
             int best = -1, bestT = 1 << 30;
             for (const SoldierId& m : s.members) {
-                if (!P.valid(m) || !P.alive(m.index)) continue;
+                if (!P.valid(m) || !P.alive(m.index) || !onFoot(P, m.index)) continue;
                 const SoldierState st = P.state[m.index];
                 if (st != SoldierState::Idle && st != SoldierState::Engaging) continue;
+                if (towerCrew(P, m.index) && P.post[m.index] != POST_FIRING) continue;   // still on the ladder
                 const int t = threats_[m.index] * 4 + (st == SoldierState::Engaging ? 1 : 0);
                 if (t < bestT) { bestT = t; best = (int)m.index; }
             }
             if (best < 0) continue;
             const uint32_t r = (uint32_t)best;
-            const SupplyId sp = sup.findNearest(ctx, P.pos[r], ammoOf(P.cls[r]), cfg.soldier[(int)P.cls[r]].resupplySearchRadius);
+            V3 from = P.pos[r];   // tower crew: searched from the ground at the tower (the deck is no nav level)
+            if (towerCrew(P, r) && ctx.nav && ctx.nav->ready()) { V3 o; if (ctx.nav->nearestWalkable(V3{from.x, 0.f, from.z}, 4.f, o)) from = o; }
+            const SupplyId sp = sup.findNearest(ctx, from, ammoOf(P.cls[r]), cfg.soldier[(int)P.cls[r]].resupplySearchRadius);
             if (!sp.valid()) continue;   // nothing reachable: members fall back to their own (critical) trips
             s.runner = P.idOf(r);
             P.runner[r] = 1;
@@ -1692,18 +1706,22 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
             P.resume[r] = SoldierState::Idle;
             P.setState(r, SoldierState::Idle);
             P.retry[r] = 0.f;
-            tryResupply(ctx, sup, r);
+            if (P.post[r] == POST_NONE) tryResupply(ctx, sup, r);   // owner r18 #10: on a tower deck Structures takes him down the ladder first
             continue;
         }
         const uint32_t r = s.runner.index;
-        if (P.runner[r] == 1 && P.state[r] == SoldierState::Idle && P.retry[r] <= 0.f && P.carry[r] == 0) tryResupply(ctx, sup, r);
-        if (P.runner[r] != 2 || P.deliverTo[r].valid() || P.state[r] != SoldierState::Idle) continue;
+        if (P.runner[r] == 1 && P.state[r] == SoldierState::Idle && P.retry[r] <= 0.f && P.carry[r] == 0 && P.post[r] == POST_NONE) tryResupply(ctx, sup, r);
+        // a tower runner hands out on the deck (back up the ladder first: Structures), fighting or not, in place
+        const bool deck = towerCrew(P, r);
+        if (deck && P.post[r] != POST_FIRING) continue;
+        if (P.runner[r] != 2 || P.deliverTo[r].valid() || (P.state[r] != SoldierState::Idle && !(deck && P.state[r] == SoldierState::Engaging))) continue;
         // handing out: the nearest squad mate missing at least half a magazine
         const int mag = cfg.weapon[(int)P.cls[r]].magazine;
         int best = -1;
         float bd = 1e9f;
         for (const SoldierId& m : s.members) {
             if (m.index == r || !P.valid(m) || !P.alive(m.index) || P.cls[m.index] != P.cls[r]) continue;
+            if (deck && (P.building[m.index] != P.building[r] || P.post[m.index] != POST_FIRING)) continue;   // his tower mates only
             const int need = P.fullLoad(m.index, cfg) - P.mag[m.index] - P.reserve[m.index];
             if (need < mag / 2) continue;
             const float d = dist2D(P.pos[r], P.pos[m.index]);
@@ -1711,6 +1729,7 @@ void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
         }
         if (best < 0 || P.carry[r] <= 0) { P.runner[r] = 0; s.runner = {}; continue; }   // done (leftover stays with him)
         P.deliverTo[r] = P.idOf((uint32_t)best);
+        if (deck) { P.target[r].active = false; P.vel[r] = {}; P.setState(r, SoldierState::Collecting); continue; }   // a step away on the deck
         P.setState(r, SoldierState::Moving);
         P.phase[r] |= PH_RETURNING;
         startPath(ctx, r, P.pos[(uint32_t)best]);

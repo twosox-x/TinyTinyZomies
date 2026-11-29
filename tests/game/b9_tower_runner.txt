@@ -1,0 +1,31 @@
+# Owner round 18 #10: a squad manning a defense tower that runs low sends ONE runner down the ladder to the nearest
+# container; he collects for himself + his tower mates (runnerCarryMagazines), climbs back to his post and hands the
+# rounds to the mates on the deck. The others stay on the deck. Rifle squad of 5, tower at (-12 124) built by cheat,
+# container at (-20 131). Headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b9_tower_runner.txt
+at 0.0  camera -12 124 0.6 1.0 30
+at 0.1  cheat build 1
+at 0.2  structure tower -12 124 0
+at 0.5  cheat build 0
+at 0.6  buy rifle -6 130
+at 0.8  container -20 131 1.57
+at 24   expect landed == 5
+at 24.5 occupy 1 -12 124
+at 60   expect on_tower == 5
+at 60   setammo 1 10 30                    # TEST HOOK: every member at 40 of 210 rounds (squad 19 %, below runnerTrigger)
+at 60.5 expect squad 1 lowammo == 1
+at 62   expect squad 1 has_runner == 1
+at 66   log
+at 66   expect tower_runs == 1             # one went down the ladder ...
+at 66   expect on_tower == 4               # ... the other four stay on the deck
+at 66   expect tower -12 124 occupants == 5   # (his post is kept for him)
+at 66   expect squad 1 resupplying <= 1
+at 110  log
+at 110  expect tower_returns >= 1          # he climbed back up
+at 110  expect supply 1 delivered > 0
+at 110  expect handed_over > 0             # and handed rounds to tower mates on the deck
+at 110  expect squad 1 total == 200 + supply 1 delivered   # conservation (no shooting here)
+at 110  expect squad 1 reserve > 400
+at 110  expect tower_runs <= 1 + tower_returns   # one runner at a time
+at 110  expect squad 1 maxdist -12 124 <= 15
+at 111  end
