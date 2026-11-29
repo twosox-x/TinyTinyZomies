@@ -374,6 +374,7 @@ bool fortMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
         return true;
     }
     if (m == "vaults") { out = (double)w.ai().vaults(); return true; }   // owner r18 #8: hops over low walls so far
+    if (m == "vault_pose") { out = (double)w.ai().vaultPoseTicks(); return true; }   // soldier ticks in the hop pose
     if (m == "same_island") {
         if (k + 3 >= a.size()) { err = "same_island X0 Z0 X1 Z1"; return true; }
         const uint32_t i0 = nav ? nav->island(fa(a, k), fa(a, k + 1)) : 0, i1 = nav ? nav->island(fa(a, k + 2), fa(a, k + 3)) : 0;

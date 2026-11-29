@@ -240,10 +240,11 @@ private:
     // Owner round 18 #8: a short hop over a low wall / fence (NavGrid vault link) on the path. Per soldier slot.
     struct Vault { SoldierId id; V3 from, to; float top = 0.f, t = 0.f, dur = 0.f; bool active = false, ticked = false; };
     std::vector<Vault> vault_;
-    uint64_t vaults_ = 0;
+    uint64_t vaults_ = 0, vaultPoseTicks_ = 0;
     bool vaultStep(GameContext& ctx, uint32_t i);   // advances an active vault: true while it holds the soldier
 public:
     uint64_t vaults() const { return vaults_; }     // vaults started (tests)
+    uint64_t vaultPoseTicks() const { return vaultPoseTicks_; }   // soldier ticks shown in the hop (crouch) pose
 private:
     void startPath(GameContext& ctx, uint32_t i, V3 goal);
     int followPath(GameContext& ctx, uint32_t i, float speed);   // 0 moving, 1 arrived, 2 failed / gave up
