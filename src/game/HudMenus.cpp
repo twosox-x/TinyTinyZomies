@@ -306,6 +306,7 @@ void GameUI::saveSettings(AppState& app) {
     if (f.good()) { f << t; settingsSnap_ = t; }
 }
 
+static void relaunch(AppState& app, bool skipMenu);   // below (Restart / Main menu / New game)
 void GameUI::drawMenus(AppState& app) {
     if (!settingsLoaded_ && app.window) loadSettings(app);
     if (gfxForce_ >= 0 && gfxForce_ <= 3) {
@@ -485,10 +486,16 @@ void GameUI::drawMenus(AppState& app) {
         }
         y = top + (mainMenu_ ? 0.f : 27 * mS);
     }
-    const char* pItems[5] = {"Resume", "Settings", "How to play", "Key bindings", windowed ? "Quit to menu" : "Quit"};
-    const char* mItems[5] = {gameRunning_ ? "Continue" : "New game", "Settings", "How to play", "Key bindings", "Quit"};
-    static const int kPageOf[5] = {0, 1, 3, 2, 0};   // the page each word opens (0: none)
-    const char* const* items = mainMenu_ ? mItems : pItems;
+    // entries: kind 0 = the first word (Resume / Continue / New game), 1 = opens a page, 2 = Quit (confirm), 3 = New game while a game
+    // runs (confirm: abandon it)
+    struct Entry { const char* label; int kind; int page; };
+    std::vector<Entry> items;
+    if (mainMenu_) {
+        items.push_back({gameRunning_ ? "Continue" : "New game", 0, 0});
+        if (gameRunning_) items.push_back({"New game", 3, 0});
+    } else items.push_back({"Resume", 0, 0});
+    items.push_back({"Settings", 1, 1}); items.push_back({"How to play", 1, 3}); items.push_back({"Key bindings", 1, 2});
+    items.push_back({mainMenu_ ? "Quit" : windowed ? "Quit to menu" : "Quit", 2, 0});
     char cont[48] = "";
     if (mainMenu_ && gameRunning_) {   // Continue shows where the running game is (in-game clock)
         const float hr = std::isfinite(app.renderSettings.tod.hours) ? app.renderSettings.tod.hours : 12.f;
@@ -497,37 +504,43 @@ void GameUI::drawMenus(AppState& app) {
     const float big = mainMenu_ ? 26.f : 32.f;
     const float px = big + (15.f - big) * small;
     const float step = (mainMenu_ ? 37.f + (22.f - 37.f) * small : 48.f + (22.f - 48.f) * small) * mS;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < (int)items.size(); ++i) {
+        const Entry& E = items[(size_t)i];
         char id[32]; std::snprintf(id, sizeof(id), mainMenu_ ? "##mm_%d" : "##pm_%d", i);
-        const bool on = (kPageOf[i] && pausePage_ == kPageOf[i]) || (i == 4 && menuConfirm_) ||
+        const bool on = (E.kind == 1 && pausePage_ == E.page) || (E.kind == 2 && menuConfirm_ == 1) || (E.kind == 3 && menuConfirm_ == 2) ||
                         (mainMenu_ && i == 0 && !pausePage_ && !menuConfirm_);   // main menu: the first entry is the gold default
         const bool dim = (pausePage_ || menuConfirm_) && !on;
-        if (word(dl, id, items[i], left, y, px, on, dim, mainMenu_ ? hs::kGold : IM_COL32(255, 255, 255, 255))) {
+        if (word(dl, id, E.label, left, y, px, on, dim, mainMenu_ ? hs::kGold : IM_COL32(255, 255, 255, 255))) {
             if (i != 0 || mainMenu_) audio::ui("ui_select");   // [UI SOUND via D's audio::ui] (Resume: the close sound)
-            if (i == 0) {
+            if (E.kind == 0) {
                 if (mainMenu_) { mainMenu_ = false; menuForced_ = false; menuConfirm_ = 0; pausePage_ = 0; pauseMenu_ = false; pauseWasOpen_ = false; app.paused = false; app.menuDrift = false; }
                 else { pauseMenu_ = false; app.paused = false; }   // the close sound plays on the transition
-            } else if (i == 4) { menuConfirm_ = !menuConfirm_; pausePage_ = 0; }
-            else { pausePage_ = pausePage_ == kPageOf[i] ? 0 : kPageOf[i]; menuConfirm_ = 0; }
+            } else if (E.kind == 2) { menuConfirm_ = menuConfirm_ == 1 ? 0 : 1; pausePage_ = 0; }
+            else if (E.kind == 3) { menuConfirm_ = menuConfirm_ == 2 ? 0 : 2; pausePage_ = 0; }
+            else { pausePage_ = pausePage_ == E.page ? 0 : E.page; menuConfirm_ = 0; }
         }
         y += step;
         if (i == 0 && cont[0]) { mtext(dl, mF, left + 2 * mS, y - step * 0.32f, hs::kDim, 12.f, cont); y += 10 * mS; }
-        if (i == 4 && menuConfirm_) {   // inline confirm, in place under the word
-            const char* q = mainMenu_ ? "Quit to desktop?" : windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?";
+        if ((E.kind == 2 && menuConfirm_ == 1) || (E.kind == 3 && menuConfirm_ == 2)) {   // inline confirm, in place under the word
+            const bool ng = E.kind == 3;
+            const char* q = ng ? "Abandon the current game?" : mainMenu_ ? "Quit to desktop?" : windowed ? "Quit to menu? Unsaved progress is lost." : "Quit the game?";
+            const char* yes = ng ? "New game" : "Quit";
             const float qpx = 13.f * mS, qw = 220 * mS;
             const ImVec2 qs = mF->CalcTextSizeA(qpx, FLT_MAX, qw, q);
             const float qx = left + 6 * mS, qy = y - 4 * mS;
             dl->AddText(mF, qpx, ImVec2(qx, qy + 1 * mS), IM_COL32(0, 0, 0, 170), q, nullptr, qw);
             dl->AddText(mF, qpx, ImVec2(qx, qy), hs::kDim, q, nullptr, qw);
             const float by = qy + qs.y + 6 * mS;
-            if (link(dl, mainMenu_ ? "##mm_yes" : "##pm_yes", "Quit", qx, by, hs::kBad, 15.f, true)) {
+            if (link(dl, ng ? "##mm_ngyes" : mainMenu_ ? "##mm_yes" : "##pm_yes", yes, qx, by, hs::kBad, 15.f, true)) {
                 audio::ui("ui_select");
-                if (mainMenu_ || !windowed) app.quit = true;
+                if (ng) { if (settingsLoaded_) saveSettings(app); relaunch(app, true); menuConfirm_ = 0; }   // no in-process reset: a fresh run
+                else if (mainMenu_ || !windowed) app.quit = true;
                 else { gameRunning_ = true; mainMenu_ = true; pauseMenu_ = false; pauseWasOpen_ = false; menuConfirm_ = 0; pausePage_ = 0; }
             }
-            const float qw2 = msize(mFB, 15.f, "Quit").x;
+            const float qw2 = msize(mFB, 15.f, yes).x;
             mtext(dl, mF, qx + qw2 + 8 * mS, by, hs::kMute, 15.f, "\xC2\xB7");
-            if (link(dl, mainMenu_ ? "##mm_no" : "##pm_no", "Cancel", qx + qw2 + 22 * mS, by, hs::kBone, 15.f, true)) { audio::ui("ui_select"); menuConfirm_ = 0; }
+            if (link(dl, ng ? "##mm_ngno" : mainMenu_ ? "##mm_no" : "##pm_no", "Cancel", qx + qw2 + 22 * mS, by, hs::kBone, 15.f, true)) { audio::ui("ui_select"); menuConfirm_ = 0; }
+            y += qs.y + 30 * mS;   // room for the confirm before the next word
         }
     }
     if (mainMenu_ && pausePage_ == 0) {
