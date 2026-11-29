@@ -670,6 +670,7 @@ int SoldierAI::gatherTargets(const GameContext& ctx, uint32_t i, float range, bo
             }
         }
     }
+    if (extraTargets && n < maxOut) n += extraTargets(ctx, i, range, out + n, maxOut - n);   // [GIANTS HOOK] G3
     for (int k = 0; k < n; ++k) scoreTarget(ctx, i, out[k], range);
     std::sort(out, out + n, [](const Cand& a, const Cand& b) { return a.score > b.score; });
     // visibility (2 m eye) and a clear firing line (torso or head), best first; field candidates only until one is
@@ -1295,7 +1296,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
     if (L.active) {
         const float d0 = dist2D(P.pos[i], L.pos);
         const SoldierContact* C = contactOf(ctx, i);
-        if (L.exact && d0 < tuning.scanRadius - 1.f && C) {
+        V3 gp, gv;   // [GIANTS HOOK] G3: a lock on a giant follows the giant
+        if (!L.exact && extraFollow && extraFollow(L.pos, gp, gv)) { L.pos = gp; L.vel = gv; L.prone = 0.f; L.age = 0.f; }
+        else if (L.exact && d0 < tuning.scanRadius - 1.f && C) {
             // follow the same zombie: the list entry nearest its predicted position
             const V3 pred = L.pos + L.vel * ctx.dt;
             float bd = tuning.lockMatch;

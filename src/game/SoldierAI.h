@@ -191,6 +191,10 @@ public:
         int density = 0;             // other known zombies within 3 m (MG: dense groups first)
         bool exact = false, visible = false, hittable = false, blocked = false, onSoldier = false;
     };
+    // [GIANTS HOOK] (G3, GiantsCombat.cpp): extra CPU targets (giants) appended to a soldier's candidates (not exact:
+    // field-like locks); extraFollow re-associates such a lock each tick (true: pos / vel = the giant's aim point now).
+    std::function<int(const GameContext&, uint32_t, float range, Cand* out, int maxOut)> extraTargets;
+    std::function<bool(V3 lockPos, V3& pos, V3& vel)> extraFollow;
     // Clear firing line from a soldier standing at `feet` to a zombie standing at z: the aim height (torso, else the
     // head over a car roof; crawlers low), or < 0 when no line is clear (rounds would stop at static geometry).
     float aimFor(const NavGrid& nav, V3 feet, V3 z, float prone, float margin) const;

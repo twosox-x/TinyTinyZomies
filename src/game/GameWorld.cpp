@@ -1,5 +1,6 @@
 // GameWorld: integration of the gameplay modules (WS-D owns this file). Tick order: see GameWorld.h.
 #include "game/GameWorld.h"
+#include "game/GiantsCombat.h"
 #include "game/Runners.h"   // R20 HUD adapter (runnersClosing)
 #include "audio/GameAudioBridge.h"   // [SOUND HOOK]
 #include "audio/Audio.h"             // [SOUND HOOK] sirens
@@ -455,6 +456,7 @@ void GameWorld::tick(AppState& app) {
     giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
     buildings_.preCombat(ctx_);
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
+    giantsAfterCombat(ctx_, giants_);                         // [GIANTS HOOK] G3: this tick's rounds vs giants, noise they hear
     runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
     // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)
