@@ -121,6 +121,11 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
             if (v.kind == 3 && (app->vehicles.solidAt(v.x, v.z) > v.y + 0.3f || v.y > app->vehicles.groundAt(v.x, v.z) + 0.3f)) out += 1;
         return true;
     }
+    if (m == "blast_damage") { out = w.combat().blastDamage(); return true; }        // r18 #6
+    if (m == "blasts_taken") { out = (double)w.combat().blastsTaken(); return true; }
+    if (m == "fire_damage") { out = w.gas().fireDamage(); return true; }
+    if (m == "danger_flees") { out = (double)w.ai().dangerFlees(); return true; }
+    if (m == "fire_stepouts") { out = (double)w.flameAI().fireStepOuts(); return true; }
     if (m == "vehicle_repairs") { out = (double)w.engineers().vehicleRepairs(); return true; }   // r17: Humvees repaired to full
     if (m == "cars_shot_down") { out = (double)w.ai().carsShotDown(); return true; }          // r16 #15
     if (m == "fuel_kept") { out = w.fuel().kept(); return true; }
@@ -403,6 +408,11 @@ bool GameScript::tick(GameWorld& world, double time) {
             const int k = a.empty() ? 0 : std::atoi(a[0].c_str());
             if (k < 1 || k > (int)world.vehicles().all().size()) { bad("repairvehicle K"); continue; }
             Command c; c.type = CommandType::RepairVehicle; c.pos = world.vehicles().all()[(size_t)k - 1].pos; q.push(c);
+        } else if (L.verb == "blast") {   // TEST HOOK (r18 #6): blast X Z [SCALE]: an explosion there (horde + soldiers)
+            if (a.size() < 2) { bad("blast X Z [SCALE]"); continue; }
+            const V3 p{f(a, 0), world.context().nav && world.context().nav->ready() ? world.context().nav->surface(f(a, 0), f(a, 1)) : 0.f, f(a, 1)};
+            if (world.context().horde) world.context().horde->requestExplosion(p, f(a, 2, 1.f));
+            world.combat().addBlast(p, f(a, 2, 1.f));
         } else if (L.verb == "shootcar" || L.verb == "takefuel") {   // r16 #15: shootcar|takefuel N X Z (the right-click car menu)
             const Squad* s = a.size() < 3 ? nullptr : squadN(world, std::atoi(a[0].c_str()));
             if (!s) { bad("shootcar|takefuel N X Z"); continue; }

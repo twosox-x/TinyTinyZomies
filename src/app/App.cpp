@@ -593,6 +593,7 @@ void App::frame(double dt) {
     if (s.cityMode && !s.paused) {   // vehicles: blasts of this frame, rigid bodies, fuses -> new explosions, obstacle rows
         s.vehicles.update(cmd, (float)(dt * s.simSpeed), s.sim, [&](float x, float y, float z, float scale) {
             s.renderer.addBlast(x, y, z, scale);
+            if (s.game) s.game->noteBlast(x, y, z, scale);   // owner r18 #6: blasts hurt soldiers too
             audio::emit(audio::Ev::Explosion, {x, y, z}, scale);   // [SOUND HOOK] car blasts / chain reactions
             if (s.window) s.trauma = std::min(1.0f, s.trauma + 0.3f * scale);
         });

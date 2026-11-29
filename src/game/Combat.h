@@ -50,6 +50,14 @@ public:
     uint64_t roundsFired() const { return roundsFired_; }
     // carry-over 3a (WS D): rounds fired at a lock within 1.5 m of a zombie killed in the last 1.5 s (a dead lock)
     uint64_t roundsAtDead() const { return roundsAtDead_; }
+    // owner r18 #6: explosions hurt soldiers like zombies (falloff). GameWorld queues every blast (car explosions,
+    // HordeBridge::requestExplosion); applied at the next tick. Soldiers inside buildings / vehicles are spared.
+    static constexpr float kBlastRadius = 6.f;     // m x scale (UNAPPROVED)
+    static constexpr float kBlastDamage = 120.f;   // hp at the centre x scale, quadratic falloff (UNAPPROVED)
+    void addBlast(V3 p, float scale) { if (blasts_.size() < 64) blasts_.push_back({p, scale}); }
+    std::function<bool(uint32_t)> sheltered;       // in a building / vehicle (no blast damage)
+    double blastDamage() const { return blastDamage_; }
+    uint64_t blastsTaken() const { return blastsTaken_; }
     // owner r16 #7: a parked car on a shot's line gets ONE explosion roll (carShotChance) the first time it takes fire
     std::function<uint32_t(V3, V3)> carOnLine;     // first parked car between two points (UINT32_MAX none)
     std::function<bool(uint32_t)> igniteCar;       // sets it burning (fuse -> blast); false: cannot burn
@@ -76,7 +84,10 @@ private:
     std::vector<Attractor> attractors_;
     struct Noise { NoiseEvent e; float age = 0.f; };
     std::vector<Noise> noise_;
-    uint64_t roundsFired_ = 0, roundsAtDead_ = 0, carsIgnited_ = 0;
+    uint64_t roundsFired_ = 0, roundsAtDead_ = 0, carsIgnited_ = 0, blastsTaken_ = 0;
+    double blastDamage_ = 0;
+    struct Blast { V3 p; float scale; };
+    std::vector<Blast> blasts_;
     std::unordered_set<uint32_t> carRolled_;
     struct RecentKill { V3 pos; double t; };
     // [SOUND HOOK] AudioCue producers (sessionD/sound): per soldier slot / squad slot rate limits, low-ammo latch
