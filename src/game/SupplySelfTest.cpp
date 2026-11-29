@@ -211,7 +211,8 @@ int runSupplySelfTest(const BalanceConfig& cfgIn) {
         V3 sp;
         SoldierId fake[6];
         for (int k = 0; k < 6; ++k) { fake[k].index = 100 + k; fake[k].gen = 1; got += w.lg.reserve(c, fake[k], sp) ? 1 : 0; }
-        check(slots == cfgIn.logistics.containerSlots && got == slots, "container: one reservation per slot, extra soldiers queue", fmt("slots %.0f, reserved %.0f of 6", slots, got));
+        // r19 #5: every free side is a slot; at most containerSlots soldiers collect at once
+        check(slots >= cfgIn.logistics.containerSlots && got == cfgIn.logistics.containerSlots, "container: one reservation per slot, extra soldiers queue", fmt("slots %.0f, reserved %.0f of 6", slots, got));
         const int before = p->stock[0];
         const int a = w.lg.collect(c, AmmoType::Rifle, 150), b = w.lg.collect(c, AmmoType::Rifle, 1000000);
         check(a == 150 && b == before - 150 && w.lg.get(c)->stock[0] == 0 && w.lg.collect(c, AmmoType::Rifle, 10) == 0,

@@ -998,7 +998,7 @@ void SoldierAI::tryResupply(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
     if (!sp.valid()) { P.retry[i] = tuning.supplySearchInterval; return; }
     P.supply[i] = sp;
     V3 slot;
-    if (sup.reserve(sp, P.idOf(i), slot)) {
+    if (sup.reserveFrom(sp, P.idOf(i), P.pos[i], slot)) {
         P.setState(i, SoldierState::Resupplying);
         startPath(ctx, i, slot);
         return;
@@ -1023,7 +1023,7 @@ void SoldierAI::leave(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
     if (r == SoldierState::Moving || r == SoldierState::Forming) { P.setState(i, r); return; }
     if (r == SoldierState::Resupplying && P.supply[i].valid()) {
         V3 slot;
-        const bool have = sup.reserve(P.supply[i], P.idOf(i), slot);   // idempotent for the holder
+        const bool have = sup.reserveFrom(P.supply[i], P.idOf(i), P.pos[i], slot);   // idempotent for the holder
         P.setState(i, SoldierState::Resupplying);
         if (have) { if (dist2D(slot, P.goal[i]) > 0.3f) startPath(ctx, i, slot); }
         else { P.phase[i] |= PH_WAITING; P.retry[i] = tuning.supplyRetry; }
@@ -1467,7 +1467,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         const bool waiting = P.phase[i] & PH_WAITING;
         if (waiting && P.retry[i] <= 0.f) {
             V3 slot;
-            if (sup.reserve(P.supply[i], P.idOf(i), slot)) { P.phase[i] &= (uint8_t)~PH_WAITING; startPath(ctx, i, slot); }
+            if (sup.reserveFrom(P.supply[i], P.idOf(i), P.pos[i], slot)) { P.phase[i] &= (uint8_t)~PH_WAITING; startPath(ctx, i, slot); }
             else P.retry[i] = tuning.supplyRetry;
         }
         bool running = false;
