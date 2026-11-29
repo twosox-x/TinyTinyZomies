@@ -155,6 +155,7 @@ struct GameVehicle {
     float fireT = 0.f, burstCool = 0.f;   // s to the next round / s of pause before the next burst
     int burstLeft = 0;
     uint32_t rounds = 0, turretKills = 0;
+    double lastShotT = -1e9;           // game time of the last turret round (HUD: firing)
     bool hasTarget = false, exactTarget = false, onTarget = false;
     V3 target, lockPos; bool lockActive = false;
     SoldierId driver, gunner;          // gun Humvee roles (also in crew)

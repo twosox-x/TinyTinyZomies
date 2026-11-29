@@ -220,6 +220,46 @@ void installVehicles(GameWorld& w, AppState& app) {
         }
         return sq;
     };
+    // R20 HUD (E's UiGunHooks::view, src/game/UiR20.h): turret / crew / re-crew state of a gun Humvee for the vehicle panel
+    w.ui().r20.gun.view = [&w](const GameContext& ctx, int vehicleId, UiGunVehicle& o) {
+        const GameVehicle* v = nullptr;
+        for (const GameVehicle& g : w.vehicles().all()) if (g.id == vehicleId) v = &g;
+        if (!v || v->kind != 1) return false;
+        o = UiGunVehicle{};
+        o.gun = true;
+        o.turretYaw = v->turretYaw;
+        o.firing = ctx.time - v->lastShotT < 0.3;
+        o.hasTarget = v->hasTarget;
+        o.ammo = o.ammoMax = -1;   // unlimited belt for now
+        const SoldierPool* P = ctx.soldiers;
+        auto hp = [&](SoldierId s) { return P && P->valid(s) && P->alive(s.index) ? std::clamp(P->health[s.index] / std::max(1.f, P->maxHealth[s.index]), 0.f, 1.f) : 0.f; };
+        auto in = [&](SoldierId s) { return s.valid() && std::find(v->crew.begin(), v->crew.end(), s) != v->crew.end(); };
+        o.gunnerIn = in(v->gunner); o.gunnerHp = hp(v->gunner);
+        o.driverIn = in(v->driver); o.driverHp = hp(v->driver);
+        if (!v->repairing.empty()) { o.driverOut = true; o.driverJob = "Repairing"; if (!v->driver.valid()) o.driverHp = hp(v->repairing.front().s); }
+        else if (!v->clearing.empty()) { o.driverOut = true; o.driverJob = "Clearing car"; o.driverHp = hp(v->clearing.front().s); }
+        // re-crew: the selected squad (an MG + an engineer / rifleman, alive, not aboard another vehicle) mans an empty one
+        if (v->phase == VehiclePhase::Wreck) o.recrewWhy = "Wrecked";
+        else if (v->phase == VehiclePhase::Airdrop) o.recrewWhy = "Still landing";
+        else if (!v->crew.empty() || !v->boarding.empty()) o.recrewWhy = "It still has a crew";
+        else {
+            o.recrewWhy = "Select a gun crew (an MG + an engineer)";
+            for (const SquadId& id : w.ui().selectionConst().squads) {
+                const Squad* sq = ctx.squads ? ctx.squads->get(id) : nullptr;
+                if (!sq || !P) continue;
+                bool mg = false, other = false, aboardElsewhere = false;
+                for (const SoldierId& m : sq->members) {
+                    if (!P->valid(m) || !P->alive(m.index)) continue;
+                    if (vehiclePost(P->building[m.index])) aboardElsewhere = true;
+                    (P->cls[m.index] == SoldierClass::MachineGunner ? mg : other) = true;
+                }
+                if (aboardElsewhere) { o.recrewWhy = "That squad is aboard another vehicle"; continue; }
+                if (mg && other) { o.canRecrew = true; o.recrewWhy.clear(); break; }
+                o.recrewWhy = "Not a gun Humvee crew (needs an MG + an engineer)";
+            }
+        }
+        return true;
+    };
     GameUI& ui = w.ui();
     {   // R20 buy card (UNAPPROVED price; E styles it)
         UiAction g;

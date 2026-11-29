@@ -1,0 +1,15 @@
+# R20 gun Humvee panel with the REAL hook (D's UiGunHooks::view, no preview stub): a gun Humvee bought with its crew,
+# its squad selected -> the vehicle panel shows the turret dial (tracking / firing at zombies up the street) and the
+# crew tokens (driver + gunner, HP rings); a second shot with the driver out repairing. Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_r20_gunpanel.txt
+at 0.1  gunhumvee -11 125 0
+at 24   expect vehicle 1 phase == 1
+at 25   spawn 10 -11 142 3
+at 30   select 1
+at 30   camera -11 128 0.6 0.85 18
+at 33   expect vehicle 1 ontarget == 1
+at 33.2 shot docs/review/ws-d/r20_gunpanel_firing.png      # turret dial + firing / target, crew aboard
+at 50   damagevehicle 1 450
+at 60   expect vehicle 1 repairing == 1
+at 60.2 shot docs/review/ws-d/r20_gunpanel_repairing.png   # driver out: "Repairing"
+at 61   end
