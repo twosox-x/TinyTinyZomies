@@ -604,7 +604,8 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     segs.push_back({"troops", kSand, std::to_string(alive), kSand, total > alive ? "\xE2\x88\x92" + std::to_string(total - alive) : std::string(), kBad, "Troops alive", 1});
     if (ctx.territory) {
         const float area = ctx.territory->controlledArea();
-        std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
+        if (area > 0.f && area < 1000.f) std::snprintf(b, sizeof(b), "%.0f m\xC2\xB2", area);   // small holdings read in m² (not "0.0 ha")
+        else std::snprintf(b, sizeof(b), "%.1f ha", area / 10000.f);
         int threatened = 0, uncleared = 0;
         for (const Region& r : ctx.territory->regions()) { threatened += r.state == RegionState::Threatened; uncleared += r.state == RegionState::Uncleared; }
         char x[48] = "";
