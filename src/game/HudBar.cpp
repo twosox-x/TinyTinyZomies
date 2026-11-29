@@ -794,10 +794,10 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         default: return false;
         }
     };
-    const double nowT = ImGui::GetTime();
+    const double nowT = ctx.time;   // game time: tips pace with play (and with headless captures), pause with the game
     if (tipCur_ >= 0) {
         const double shown = nowT - tipShownAt_;
-        if ((done(tipCur_) && shown > 3.0) || shown > 18.0) { tipsSeen_ |= 1u << tipCur_; tipCur_ = -1; }
+        if ((done(tipCur_) && shown > 3.0) || shown > 18.0 || shown < -1.0) { tipsSeen_ |= 1u << tipCur_; tipCur_ = -1; }   // < -1: new game
     }
     if (tipCur_ < 0)
         for (int k = 0; k < 8; ++k) if (!(tipsSeen_ & (1u << k)) && want(k)) { tipCur_ = k; tipShownAt_ = nowT; break; }
@@ -1107,7 +1107,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
     layout_.panelX = px;
     layout_.panelMaxW = pw;
     layout_.panelBottom = bottom;
-    if (sel_.squads.empty() || !ctx.squads || !ctx.soldiers) { panelAnim_ = 0.f; return; }
+    if (sel_.squads.empty() || !ctx.squads || !ctx.soldiers) { panelAnim_ = 0.f; drawVehiclePanel(app, ctx, out); return; }   // airdrop markers draw with no selection too
     panelAnim_ = app.window ? approach(panelAnim_, 1.f, 12.f) : 1.f;
     const SoldierPool& P = *ctx.soldiers;
     const BalanceConfig& cfg = *ctx.cfg;
