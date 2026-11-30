@@ -207,6 +207,18 @@ function ruralKit(K0) {
     if (vg < T.rc + 1.2) continue;
     put(T.mesh, x, sink(x, z, T.rc, h1), z, h2 * 6.283, BV); stats.roadTrees = (stats.roadTrees || 0) + 1;
   }
+  // ---- the valley corridor's green strip (city_core ruralGround kind 'park': 14 m of park lawn where the railway
+  // was): one row of broad trees down its centre line every 10 m (hash jitter along it, a few gaps, the odd smaller
+  // bushy tree), clear of the crossing roads, the water and the farmyards
+  if (C.corridorPoints) for (const c of C.corridorPoints(net, rg.x0, rg.z0, rg.x1, rg.z1, 10, (k) => (C.hash2(k, 0, seed + 491) - 0.5) * 2.4)) {
+    const h2 = C.hash2(c.k, 1, seed + 491), h3 = C.hash2(c.k, 2, seed + 491);
+    if (h3 > 0.88 || nearFarm(c.x, c.z, 8) || C.waterSD(net, c.x, c.z) > -8) continue;
+    const g = C.ruralGround(net, c.x, c.z, 99);
+    if (!g || g.kind !== 'park') continue;
+    const T = treeModel(C, h3 < 0.15 ? 'hedge' : 'broad', Math.floor(h3 * 97) % 5);
+    if (verge(c.x, c.z) < T.rc + 1.5) continue;
+    put(T.mesh, c.x, sink(c.x, c.z, T.rc, h2), c.z, h2 * 6.283, BV); stats.greenway = (stats.greenway || 0) + 1;
+  }
   // ---- parcel boundaries: hedgerows / pasture fences (3 m steps along each boundary line, deduplicated by key)
   const seen = new Set();
   const edgeAt = (x, z, alongX) => {                  // a point on a boundary line; alongX: the line runs along x
