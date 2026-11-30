@@ -35,6 +35,7 @@ bool colourBlind();
 
 // icons by atlas name ("rifle", "halt", ...) or by UiIcon; centred at c, size in pixels, tinted.
 bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, bool shadow = false);
+float logo(ImDrawList* dl, ImVec2 topLeft, float width);   // the game logo; returns its height (0 = not loaded)
 bool atlasReady();   // false when assets/ui/icons.png was not found (callers may draw their own fallback)
 const char* iconName(UiIcon i);
 // size to pass to ImGui::PushFont so text renders at `pt` HUD points x S on screen (ImGui itself multiplies by

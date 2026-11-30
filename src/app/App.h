@@ -129,6 +129,7 @@ struct AppState {
     AppOptions opt;
 
     bool paused = false, showUI = true, quit = false;
+    bool hideHud = false;   // F1 in --game: hide the whole HUD (clean shots / filming); script: ui hud off|on
     bool menuDrift = false;        // main menu up: no camera input, slow yaw drift (set by GameUI)  // [UI MENU HOOK]
     float simSpeed = 1.0f;
     double simAccumulator = 0.0;

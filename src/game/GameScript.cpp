@@ -532,7 +532,9 @@ bool GameScript::tick(GameWorld& world, double time) {
             //   ui action ID | ui tab units|structures|supplies|engineering|vehicles | ui tip ID|off | ui hover X Z|off
             if (!app || a.empty()) { bad("ui action ID | ui tab NAME | ui tip ID|off | ui hover X Z|off"); continue; }
             GameUI& ui = world.ui();
-            if (a[0] == "action" && a.size() >= 2) {
+            if (a[0] == "hud" && a.size() >= 2) {   // ui hud off|on: hide / show the whole HUD (as F1)
+                app->hideHud = a[1] == "off";
+            } else if (a[0] == "action" && a.size() >= 2) {
                 if (!ui.invokeAction(*app, world.context(), q, a[1])) bad("ui action: unknown id");
             } else if (a[0] == "tab" && a.size() >= 2) {
                 int c = -1;
