@@ -56,10 +56,10 @@ public:
 
     // ---- gameplay API
     // Nearest standing knockable prop whose ground box is within r of (x, z); UINT32_MAX: none.
-    uint32_t propAt(float x, float z, float r) const;
+    uint32_t propAt(float x, float z, float r, bool any = false) const;   // [GIANTS HOOK] any: also trees / kiosks / trucks
     // Knock prop `id` over along (dirX, dirZ) at `speed` m/s (falls / slides, debris FX, blocking cell cleared,
     // persistent). False: unknown, not knockable or already down.
-    bool knock(uint32_t id, float dirX, float dirZ, float speed);
+    bool knock(uint32_t id, float dirX, float dirZ, float speed, bool force = false);   // [GIANTS HOOK] force: any prop
     bool knockable(uint32_t id) const { return id < all_.size() && types_[all_[id].type].knockable; }
     bool isDown(uint32_t id) const { return id < all_.size() && all_[id].down; }
     const std::string& name(uint32_t id) const;            // type name ("" if unknown)
