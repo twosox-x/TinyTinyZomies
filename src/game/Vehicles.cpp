@@ -134,20 +134,45 @@ int Vehicles::airdrop(GameContext& ctx, V3 p, float yaw, uint8_t kind) {
     return v.id;
 }
 
-void Vehicles::buildVNav(const GameContext& ctx) {
+bool Vehicles::vnavAlloc(const GameContext& ctx) {
     const NavGrid& N = *ctx.nav;
     VNav& g = vnav_;
-    g.cell = 1.f; g.ox = N.originX(); g.oz = N.originZ();
-    g.w = (int)(N.width() * N.cell() / g.cell); g.h = (int)(N.height() * N.cell() / g.cell);
+    const int w = (int)(N.width() * N.cell() / g.cell), h = (int)(N.height() * N.cell() / g.cell);
+    if (g.w == w && g.h == h && g.navOx == N.originX() && g.navOz == N.originZ()) return false;
+    g.cell = 1.f; g.ox = g.navOx = N.originX(); g.oz = g.navOz = N.originZ();
+    g.w = w; g.h = h;
     g.free.assign((size_t)g.w * g.h, 0); g.near.assign((size_t)g.w * g.h, 0); g.car.assign((size_t)g.w * g.h, 0);
+    g.complete = false; g.sweepJ = 0;
+    return true;
+}
+
+void Vehicles::buildVNav(const GameContext& ctx) {
+    vnavAlloc(ctx);
+    vnavRows(ctx, 0, vnav_.h, 0, vnav_.w);
+    vnav_.complete = true; vnav_.sweepJ = 0;
+    vnav_.builtAt = ctx.time;
+}
+
+void Vehicles::vnavLocal(const GameContext& ctx, V3 c, float r) {
+    if (!ctx.nav || !ctx.nav->ready() || vnavAlloc(ctx)) return;   // a fresh window: the sweep / next plan builds it all
+    const VNav& g = vnav_;
+    const int i0 = std::max(0, (int)std::floor((c.x - r - g.ox) / g.cell)), i1 = std::min(g.w, (int)std::ceil((c.x + r - g.ox) / g.cell));
+    const int j0 = std::max(0, (int)std::floor((c.z - r - g.oz) / g.cell)), j1 = std::min(g.h, (int)std::ceil((c.z + r - g.oz) / g.cell));
+    if (i0 < i1 && j0 < j1) vnavRows(ctx, j0, j1, i0, i1);
+}
+
+void Vehicles::vnavRows(const GameContext& ctx, int j0, int j1, int i0, int i1) {
+    const NavGrid& N = *ctx.nav;
+    VNav& g = vnav_;
     // car-like blocker (Fast mode may ram it): 0.6 .. 2.6 m above the street, not a gameplay obstacle (wall /
     // container / structure), not a roof
     auto carLike = [&](float sx, float sz, float y) { const float d = N.surface(sx, sz) - y; return !N.onRoof(sx, sz) && !N.onObstacle(sx, sz) && d > 0.6f && d < 2.6f; };
     const float R = 0.5f * def.width + 0.2f;   // clearance disc (half width + margin)
     static const float ring[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.707f, 0.707f}, {-0.707f, 0.707f}, {0.707f, -0.707f}, {-0.707f, -0.707f}};
-    for (int j = 0; j < g.h; ++j) for (int i = 0; i < g.w; ++i) {
+    for (int j = j0; j < j1; ++j) for (int i = i0; i < i1; ++i) {
         const float x = g.ox + (i + 0.5f) * g.cell, z = g.oz + (j + 0.5f) * g.cell;
         const size_t ci = (size_t)j * g.w + i;
+        g.free[ci] = 0; g.near[ci] = 0; g.car[ci] = 0;
         float y;
         if (N.walkable(x, z) && !N.onRoof(x, z)) y = N.surface(x, z);
         else {   // the centre itself may be a parked car: street level from the cars' base heights around it
@@ -169,13 +194,12 @@ void Vehicles::buildVNav(const GameContext& ctx) {
         for (const auto& r : ring) { const float sx = x + r[0] * 2.6f, sz = z + r[1] * 2.6f; if (!N.walkable(sx, sz) || std::fabs(N.surface(sx, sz) - y) > 0.35f) ++nearCnt; }
         g.near[(size_t)j * g.w + i] = (uint8_t)nearCnt;
     }
-    g.builtAt = ctx.time;
 }
 
 bool Vehicles::planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast, const GameVehicle* self) {
     out.clear();
     if (!ctx.nav || !ctx.nav->ready()) { out = {to}; return true; }
-    if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
+    if (vnavStale(ctx)) buildVNav(ctx);   // otherwise the rolling sweep (tick) keeps it fresh
     VNav& g = vnav_;
     auto mine = [&](size_t c) {   // under the planning vehicle's own footprint (+ clearance): free for it
         if (!self) return false;
@@ -390,7 +414,7 @@ bool Vehicles::unload(GameContext& ctx, int id, const std::vector<SoldierId>& wh
 
 bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out) {   // TEST HOOK (soak)
     if (!ctx.nav || !ctx.nav->ready()) return false;
-    if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
+    if (vnavStale(ctx)) buildVNav(ctx);   // otherwise the rolling sweep (tick) keeps it fresh
     const VNav& g = vnav_;
     for (int tries = 0; tries < 200; ++tries) {
         rng = rng * 1664525u + 1013904223u; const float a = (float)(rng >> 8) / 16777216.f * 6.2831853f;
@@ -412,7 +436,7 @@ bool Vehicles::drive(GameContext& ctx, int id, V3 goal) {
     if (v->crew.empty()) { notice("The Humvee needs a driver", true, v->pos); return false; }
     std::vector<V3> path;
     if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast, v) || path.empty()) {
-        vnav_.builtAt = -1e9;   // a stale grid (window moved / cars moved): rebuild once and retry
+        vnav_.complete = false;   // a stale grid (window moved / cars moved): rebuild once and retry
         if (!planPath(ctx, v->pos, goal, path, v->mode == DriveMode::Fast, v) || path.empty()) {
             SDL_Log("vehicles: no route from %.1f %.1f to %.1f %.1f", v->pos.x, v->pos.z, goal.x, goal.z);
             notice("No route for the Humvee", true, goal); return false;
@@ -598,6 +622,15 @@ void Vehicles::preCombat(const GameContext& ctx, std::vector<HordeSoldier>& caps
 void Vehicles::tick(GameContext& ctx) {
     const float dt = ctx.dt;
     SoldierPool* P = ctx.soldiers;
+    // rolling vehicle-grid sweep (no 40 ms full build at a move order): a few rows a tick while any vehicle exists
+    if (!list_.empty() && ctx.nav && ctx.nav->ready()) {
+        vnavAlloc(ctx);
+        VNav& g = vnav_;
+        const int j1 = std::min(g.h, g.sweepJ + kVNavRowsPerTick);
+        vnavRows(ctx, g.sweepJ, j1, 0, g.w);
+        g.sweepJ = j1;
+        if (g.sweepJ >= g.h) { g.sweepJ = 0; g.complete = true; g.builtAt = ctx.time; }
+    } else if (list_.empty()) vnav_.complete = false;   // not swept while there is no vehicle: full build when one needs it
     // ---- 2b: zombies on the Humvee (latest contacts of the body capsules) and run-over kills (this tick's kills)
     turretHits_.clear();
     for (GameVehicle& v : list_) v.attackers = 0;
@@ -705,7 +738,7 @@ void Vehicles::tick(GameContext& ctx) {
                     if (c.work >= cfg.driverClearTime) {
                         if (removeCar) removeCar(c.car);
                         ++stats_.carsCleared;
-                        vnav_.builtAt = -1e9;   // the street is open: fresh vehicle grid
+                        vnavLocal(ctx, {box.cx, v.pos.y, box.cz}, 8.f);   // the street is open: fresh cells there
                         if (v.blockCar == c.car) v.blockCar = ~0u;
                         notice("Car cleared: the driver climbs back in", false, {box.cx, v.pos.y, box.cz});
                         back = true;
@@ -908,7 +941,7 @@ void Vehicles::tick(GameContext& ctx) {
             if (v.blockedFor > 2.5f && v.driving && v.straight) { v.driving = false; v.path.clear(); }   // TEST HOOK: just stops
             if (v.blockedFor > 2.5f && v.driving) {   // re-plan once, then give up
                 v.blockedFor = 0.f;
-                vnav_.builtAt = -1e9;   // the street changed (a car / wall moved in): fresh grid, new route
+                vnavLocal(ctx, v.sim.pos, 14.f);   // the street changed (a car / wall moved in): fresh cells around it, new route
                 std::vector<V3> pth;
                 if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
                 else if (v.reverses >= 8) { v.driving = false; ++stats_.gaveUp; SDL_Log("vehicles: GAVE UP %d at %.1f %.1f goal %.1f %.1f", v.id, v.sim.pos.x, v.sim.pos.z, v.goal.x, v.goal.z); notice("Humvee blocked", true, v.sim.pos); }

@@ -239,9 +239,18 @@ public:
     bool driveStraight(GameContext& ctx, int vehicle, V3 goal);   // TEST HOOK: straight line, no planner (ram tests)
     bool randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out);   // TEST HOOK (soak): a reachable street point
 private:
-    struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; std::vector<uint8_t> free, near, car; };
+    // vehicle grid (1 m cells over the nav window). Kept fresh by a rolling sweep in tick (kVNavRowsPerTick rows a tick while
+    // any vehicle exists: ~1 ms a tick instead of a ~40 ms full build at a move order); `complete` once a full sweep has run
+    // on the current window. A full build only when it is not complete (first use / window moved / a failed route's retry).
+    struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; bool complete = false; int sweepJ = 0;
+                  float navOx = 1e30f, navOz = 1e30f; std::vector<uint8_t> free, near, car; };
     VNav vnav_;
-    void buildVNav(const GameContext& ctx);
+    static constexpr int kVNavRowsPerTick = 4;   // 384 rows: a full sweep in ~3.2 s (~0.5 ms a tick; the old on-demand rule rebuilt when > 3 s old)
+    void buildVNav(const GameContext& ctx);                                     // full build (all rows)
+    bool vnavAlloc(const GameContext& ctx);                                     // (re)size to the nav window; true: reset
+    void vnavRows(const GameContext& ctx, int j0, int j1, int i0, int i1);      // rebuild a cell rectangle [j0, j1) x [i0, i1)
+    void vnavLocal(const GameContext& ctx, V3 c, float r);                      // rebuild the cells within r of c (a street change)
+    bool vnavStale(const GameContext& ctx) { return vnavAlloc(ctx) || !vnav_.complete; }
     float groundAt(const GameContext& ctx, const GameVehicle& v, float x, float z) const;
     bool footprintFree(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr) const { return footprintHits(ctx, v, p, yaw, blockedAt, true) == 0; }
     int footprintHits(const GameContext& ctx, const GameVehicle& v, V3 p, float yaw, V3* blockedAt = nullptr, bool firstOnly = false) const;   // blocked samples (of 12)
