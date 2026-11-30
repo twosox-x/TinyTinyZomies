@@ -55,7 +55,8 @@ public:
     static constexpr float kCell = 1.0f;        // coarse cell (m)
     static constexpr float kMargin = 0.5f;      // m kept on top of the footprint radius
     static constexpr float kSolidRise = 2.0f;   // m above the local street level: solid (walls of a building the bake did not flag)
-    static constexpr int kMaxExpand = 600000;   // A* node budget per query
+    static constexpr int kMaxExpand = 600000;
+    static constexpr int kMaxEvictPerTick = 4;  // LRU evictions per tick (a budget drop frees a few tiles per tick, no spike)   // A* node budget per query
 
     GiantNav() = default;
     ~GiantNav();
