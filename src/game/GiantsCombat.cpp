@@ -415,7 +415,7 @@ GiantCombatStats& giantCombatStats() { return gStats; }
 bool giantDamage(GameContext& ctx, GiantSystem& gs, uint32_t id, float dmg, V3 hitPos, bool* sacHit) {
     if (sacHit) *sacHit = false;
     GiantEntity* gp = gs.get(id);
-    if (!gp || !gp->alive() || !(dmg > 0.f) || !std::isfinite(dmg)) return false;
+    if (!gp || !giantActive(*gp) || !(dmg > 0.f) || !std::isfinite(dmg)) return false;   // [G1 gate] placed giants only
     GiantEntity& g = *gp;
     const GiantCombatTuning& T = giantCombatTuning();
     // a hit landing on a sac bursts it: bonus damage + its radiation splash
@@ -451,6 +451,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
     for (Noise& n : gNoise) n.age += dt;
     gNoise.erase(std::remove_if(gNoise.begin(), gNoise.end(), [](const Noise& n) { return n.age >= n.life; }), gNoise.end());
     for (GiantEntity& g : gs.giants()) {
+        if (!g.placed) continue;   // [G1 gate] not placed yet (nav tiles decoding): no targeting / attacks
         if (!finite3(g.pos) || !std::isfinite(g.hp)) gStats.nan = true;
         Per& per = perOf(g);
         const GiantTierSpec& sp = g.spec();
@@ -593,7 +594,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
             const V3 p = c.soldiers->pos[i];
             for (const GiantEntity& g : G->giants()) {
                 if (n >= maxOut) break;
-                if (!g.alive()) continue;
+                if (!giantActive(g)) continue;   // [G1 gate] placed giants only
                 const float d = d2D(p, g.pos);
                 if (d > range + bodyRadius(g)) continue;
                 SoldierAI::Cand e;
@@ -608,7 +609,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         };
         ai.extraFollow = [G](V3 lockPos, V3& pos, V3& vel) {
             for (const GiantEntity& g : G->giants()) {
-                if (!g.alive() || d2D(lockPos, g.pos) > bodyRadius(g) + 1.5f) continue;
+                if (!giantActive(g) || d2D(lockPos, g.pos) > bodyRadius(g) + 1.5f) continue;   // [G1 gate] placed giants only
                 const float d = d2D(lockPos, g.pos);
                 const float k = d > 0.01f ? std::min(1.f, bodyRadius(g) * 0.7f / d) : 0.f;
                 const V3 off{(lockPos.x - g.pos.x) * k, 0.f, (lockPos.z - g.pos.z) * k};
@@ -641,7 +642,7 @@ void giantsAfterCombat(GameContext& ctx, GiantSystem& gs) {
         V3 bp;
         int bsac = -1;
         for (GiantEntity& g : gs.giants()) {
-            if (!g.alive()) continue;
+            if (!giantActive(g)) continue;   // [G1 gate] placed giants only
             if (d2D(s.origin, g.pos) > s.maxDist + bodyRadius(g) + 2.f) continue;
             float t = rayCylinder(s.origin, s.dir, s.maxDist, g.pos, bodyRadius(g), bodyHeight(g));
             int sk = -1;
@@ -726,7 +727,7 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
         if (k < a.size() && std::atoi(a[k].c_str()) >= 1 && std::atoi(a[k].c_str()) <= 3) t = std::atoi(a[k++].c_str());
         if (m == "giants_alive") {
             int n = 0;
-            if (gs) for (const GiantEntity& g : gs->giants()) n += g.alive() && (t == 0 || (int)g.tier == t) ? 1 : 0;
+            if (gs) for (const GiantEntity& g : gs->giants()) n += giantActive(g) && (t == 0 || (int)g.tier == t) ? 1 : 0;   // [G1 gate] placed giants only
             out = n;
         } else if (m == "giants_spawned") out = t ? (double)S.spawned[t - 1] : (double)(S.spawned[0] + S.spawned[1] + S.spawned[2]);
         else out = t ? S.firstDay[t - 1] : 0;

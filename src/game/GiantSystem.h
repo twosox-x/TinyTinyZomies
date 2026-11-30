@@ -107,6 +107,10 @@ struct GiantEntity {
     void setState(State s) { if (state != s) { state = s; stateTime = 0.f; } }
 };
 
+// THE gate for every consumer (targeting, damage, rounds, splash, car kicks, horde repulsors, poses, HUD, counts): a giant
+// spawned while its nav tiles were decoding is not placed yet and must not interact with anything until it is.
+inline bool giantActive(const GiantEntity& g) { return g.placed && g.alive(); }
+
 class GiantSystem {
 public:
     GiantSystem();
@@ -128,7 +132,8 @@ public:
     static constexpr float kPlanHorizon = 300.f;   // m: farther goals are planned in legs (bounded plan cost)
     static constexpr float kDeadLinger = 30.f;   // s a Dead giant stays (corpse) before it is removed
     struct Stats { uint64_t spawned = 0, removed = 0, repaths = 0, pathFails = 0, unsticks = 0; float maxPen = 0.f;
-                   double tickMs = 0, maxTickMs = 0, maxSpawnMs = 0, maxNavTickMs = 0; uint64_t navTicks = 0, navSlowTicks = 0; };   // CPU ms of GiantSystem::tick (hooks included) / spawn() / G1's nav + steering share of a tick
+                   double tickMs = 0, maxTickMs = 0, maxSpawnMs = 0, maxNavTickMs = 0; uint64_t navTicks = 0, navSlowTicks = 0;
+                   double maxCacheMs = 0, maxPlaceMs = 0, maxMoveMs = 0, maxPenMs = 0, maxSepMs = 0; };   // per-phase maxima (one giant for move / pen)   // CPU ms of GiantSystem::tick (hooks included) / spawn() / G1's nav + steering share of a tick
     const Stats& stats() const { return stats_; }
 
 private:

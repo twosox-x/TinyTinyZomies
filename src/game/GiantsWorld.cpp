@@ -219,7 +219,7 @@ int insideCount(const GiantSystem& gs, const std::vector<GpuAgent>& ag, uint64_t
         if (!std::isfinite(a.pos.x) || !std::isfinite(a.pos.y) || !std::isfinite(a.pos.z)) { if (nan) ++*nan; continue; }
         if (!living(a)) continue;
         for (const GiantEntity& g : gs.giants()) {
-            if (!g.alive()) continue;
+            if (!giantActive(g)) continue;   // [G1 gate] placed giants only
             const float R = g.footprintRadius();
             if (a.pos.y < g.pos.y - 0.5f || a.pos.y > g.pos.y + g.height()) continue;
             const float d = std::hypot(a.pos.x - g.pos.x, a.pos.z - g.pos.z);
@@ -245,7 +245,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
     if (!app) return;
     {   // the horde repulsor discs (nearest the camera first)
         std::vector<const GiantEntity*> live;
-        for (const GiantEntity& g : gs.giants()) if (g.alive()) live.push_back(&g);
+        for (const GiantEntity& g : gs.giants()) if (giantActive(g)) live.push_back(&g);   // [G1 gate] placed giants only
         const V3 cam = app->camera.target();
         std::sort(live.begin(), live.end(), [&](const GiantEntity* x, const GiantEntity* y) {
             return (x->pos.x - cam.x) * (x->pos.x - cam.x) + (x->pos.z - cam.z) * (x->pos.z - cam.z) < (y->pos.x - cam.x) * (y->pos.x - cam.x) + (y->pos.z - cam.z) * (y->pos.z - cam.z);
@@ -261,7 +261,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
     cv.giantChainChance = g_cfg.chainChance; cv.giantChainMax = g_cfg.chainMax;
 
     for (const GiantEntity& g : gs.giants()) {
-        if (!g.alive()) continue;
+        if (!giantActive(g)) continue;   // [G1 gate] placed giants only
         const int ti = tierIx(g.tier);
         const float R = g.footprintRadius();
         const float fx = std::sin(g.yaw), fz = std::cos(g.yaw);
@@ -450,7 +450,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
             if (!c.active || c.removed || !c.inWindow || !finite3(c.p)) continue;
             bool near = false;
             for (const GiantEntity& g : gs.giants()) {
-                if (!g.alive()) continue;
+                if (!giantActive(g)) continue;   // [G1 gate] placed giants only
                 const float R = g.footprintRadius();
                 const float ddx = c.p[0] - g.pos.x, ddz = c.p[2] - g.pos.z, dd = std::hypot(ddx, ddz);
                 if (dd > R + 15.f) continue;

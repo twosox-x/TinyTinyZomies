@@ -144,7 +144,10 @@ void GiantSystem::tickBody(GameContext& ctx, float dt) {
             const Sandbox& sb = app->sandbox;
             nav_->require(sb.originX - 64.f, sb.originZ - 64.f, sb.originX + sb.gridW * sb.cellSize + 64.f, sb.originZ + sb.gridH * sb.cellSize + 64.f);
         }
+        const double tp = nowMsG();
+        stats_.maxCacheMs = std::max(stats_.maxCacheMs, tp - navT);
         placePending();
+        stats_.maxPlaceMs = std::max(stats_.maxPlaceMs, nowMsG() - tp);
     }
     if (fx_.events.size() > 8192) fx_.events.clear();   // nobody consumed them (D's GiantFx::tick not wired yet)
     double navMs = nowMsG() - navT;
@@ -167,15 +170,21 @@ void GiantSystem::tickBody(GameContext& ctx, float dt) {
             }
         }
         if (!here) { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; continue; }
+        const double tm = nowMsG();
         if (g.state == GiantEntity::State::Walk) move(g, dt);
         else { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; }
+        const double tq = nowMsG();
+        stats_.maxMoveMs = std::max(stats_.maxMoveMs, tq - tm);
         if (nav_->ready()) {
             g.pen = g.state == GiantEntity::State::Dead || g.state == GiantEntity::State::Dying ? 0.f : nav_->penetration(g.pos.x, g.pos.z, g.footprintRadius());
             g.maxPen = std::max(g.maxPen, g.pen);
             stats_.maxPen = std::max(stats_.maxPen, g.pen);
         }
+        stats_.maxPenMs = std::max(stats_.maxPenMs, nowMsG() - tq);
     }
+    const double ts = nowMsG();
     separate(dt);
+    stats_.maxSepMs = std::max(stats_.maxSepMs, nowMsG() - ts);
     navMs += nowMsG() - navT;
     stats_.maxNavTickMs = std::max(stats_.maxNavTickMs, navMs);
     ++stats_.navTicks;
