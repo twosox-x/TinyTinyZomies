@@ -637,6 +637,7 @@ void CityVehicles::explode(uint32_t i, CrowdSim& sim, const std::function<void(f
     v.paint[0] = 0.025f; v.paint[1] = 0.022f; v.paint[2] = 0.02f; v.paint[3] = 1.f;
     if (!v.custom) { v.custom = true; custom_.push_back(i); }
     const float y = std::max(v.p[1], 0.4f);
+    if (v.giantFire) tagged_.push_back({v.p[0], y, v.p[2], v.giantFire});   // [GIANTS HOOK] its neighbours: giant chain rule
     sim.requestExplosion(v.p[0], y, v.p[2], scale);   // logged: next frame it throws this wreck and its neighbours
     ++stats_.explosions;
     if (onBlast) onBlast(v.p[0], y, v.p[2], scale);
@@ -757,8 +758,30 @@ void CityVehicles::update(SDL_GPUCommandBuffer* cmd, float dt, CrowdSim& sim, co
     auto lap = [&](float& out) { uint64_t t = SDL_GetPerformanceCounter(); out = (float)((t - tA) * tick); tA = t; };
     if (!enabled || gw_ <= 0) { sim.takeExplosionLog(); runs_.clear(); dirtyRuns_.clear(); return; }
     // 1. blasts accepted by the simulation since the last frame
-    for (const CrowdSim::ExplosionEvent& e : sim.takeExplosionLog())
-        for (uint32_t i : window_) blast(i, e.x, e.y, e.z, e.scale);
+    for (const CrowdSim::ExplosionEvent& e : sim.takeExplosionLog()) {
+        // [GIANTS HOOK] a giant-caused blast: the neighbours it would set burning ignite at giantChainChance instead (at
+        // most giantChainMax, they chain no further); tag 2: none ignites. Other blasts unchanged.
+        uint8_t tag = 0;
+        for (size_t k = 0; k < tagged_.size(); ++k)
+            if (std::fabs(tagged_[k].x - e.x) < 0.05f && std::fabs(tagged_[k].z - e.z) < 0.05f && std::fabs(tagged_[k].y - e.y) < 0.05f) {
+                tag = tagged_[k].tag; tagged_.erase(tagged_.begin() + (long)k); break;
+            }
+        uint32_t chained = 0;
+        if (tag) ++stats_.giantBlasts;
+        for (uint32_t i : window_) {
+            const VehState before = all_[i].state;
+            blast(i, e.x, e.y, e.z, e.scale);
+            Vehicle& v = all_[i];
+            if (before == VehState::Burning || v.state != VehState::Burning) continue;
+            if (!tag) { ++stats_.normalChained; continue; }
+            bool keep = false;
+            if (tag == 1 && (int)chained < giantChainMax) { ++stats_.giantRolls; keep = rand01() < giantChainChance; }
+            if (keep) { v.giantFire = 2; ++chained; ++stats_.giantChained; }
+            else { v.state = before == VehState::Intact ? VehState::Damaged : before; v.health = std::max(v.health, 1.f); v.fuse = 0.f; }
+        }
+        stats_.giantChainMaxSeen = std::max(stats_.giantChainMaxSeen, chained);
+    }
+    if (tagged_.size() > 64) tagged_.erase(tagged_.begin(), tagged_.begin() + (long)(tagged_.size() - 64));
     lap(stats_.msBlast);
     // 2. fuses and fires
     for (uint32_t i : window_) {

@@ -64,12 +64,17 @@ struct Vehicle {
     bool contact = false;
     bool removed = false;               // cleared by engineers (GAME_DESIGN 14d): not drawn, no collision, persistent
     bool drained = false;               // fuel siphoned by engineers (GAME_DESIGN 14e): never ignites / explodes
+    uint8_t giantFire = 0;              // [GIANTS HOOK] fire set by a giant: 1 its blast ignites neighbours at giantChainChance
+                                        // (at most giantChainMax), 2 chained from one (its blast ignites none)
     int16_t sx0 = 0, sz0 = 0, sx1 = -1, sz1 = -1;   // cells it is stamped into (sim grid), empty if x1 < x0
 };
 
 struct VehicleStats {
     uint32_t known = 0, inWindow = 0, active = 0, burning = 0, wrecked = 0, custom = 0;
     uint32_t explosions = 0, blastsTaken = 0;       // cumulative
+    // [GIANTS HOOK] giant-caused blasts (Vehicle::giantFire): blasts, neighbours the normal rule would have set burning
+    // (rolled while below the cap), ignited, most ignited by one blast; normal blasts: neighbours set burning
+    uint32_t giantBlasts = 0, giantRolls = 0, giantChained = 0, giantChainMaxSeen = 0, normalChained = 0;
     uint32_t uploadedRows = 0;                       // last frame
     // last update(): CPU ms per phase (blasts from the log, fuses + explosions, rigid bodies, obstacle grid + upload)
     float msBlast = 0, msFuse = 0, msIntegrate = 0, msGrid = 0;
@@ -117,6 +122,9 @@ public:
     // Up to maxCount flashing red / blue lights of siren cars in the window nearest (x, z) (dynamic point lights).
     void sirenLights(float x, float z, double time, int maxCount, std::vector<PointLight>& out) const;
     float sirenFraction = 0.3f;
+    // [GIANTS HOOK] owner: giant-caused car fires stay a few dramatic fires, not a burning street (balance.json giantsWorld)
+    float giantChainChance = 0.25f;
+    int giantChainMax = 2;
 
     // Window grids (tests): the obstacle heights uploaded to the sim, the ground used for vehicle collisions.
     const std::vector<float>& simHeights() const { return simH_; }
@@ -167,6 +175,8 @@ public:
 private:
     struct GroundPatch { float x, z, ground, top; };   // [VEHICLES HOOK] r18 knocked street props
     std::vector<GroundPatch> patches_;
+    struct TaggedBlast { float x, y, z; uint8_t tag; };   // [GIANTS HOOK] explode() of a giantFire vehicle, matched in the log
+    std::vector<TaggedBlast> tagged_;
     bool applyPatch(const GroundPatch& p);             // base_ only; true if the cell changed
     struct GameObstacle { float cx, cz, hx, hz, yaw, top; bool alive; };
     void stampObstacle(const GameObstacle& o, std::vector<float>& grid) const;

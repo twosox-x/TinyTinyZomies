@@ -1,0 +1,20 @@
+# Giants G2 (owner: zero clipping, "giants walk through trees"): everything standing under a giant's footprint goes down
+# as it walks: trees topple (CityProps::knock forced: fall animation, debris FX, a GiantFxEvent::Hit with scale 0 for D's
+# leaf burst), lamps / benches / bins / kiosks fall away from the giant (blocking cells cleared, persistent).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_props.txt
+# A Behemoth (footprint 5.8 m) crosses the tree plaza east of the pivot (trees at 10..39, 132..149) diagonally; a Hulk
+# walks its west edge. Before / after shots from the same 45 m camera.
+at 0.5  camera 25 141 0.6 0.9 45
+at 1    giant spawn behemoth 4 152 120
+at 1    giant spawn hulk 12 128 0
+at 1.5  shot docs/review/giants/props_before_45m.png   # (committed as .jpg)
+at 2    giant goto 1 42 131
+at 2    giant goto 2 12 156
+at 40   giant log
+at 40   gworldlog
+at 40   expect gtrees_knocked >= 3                     # trees on the route toppled
+at 40   expect gprops_knocked >= 5
+at 40   expect gprops_inside == 0                      # never a tree / lamp / bench left standing inside a footprint
+at 40   camera 25 141 0.6 0.9 45
+at 40.5 shot docs/review/giants/props_after_45m.png   # (committed as .jpg)
+at 41   end
