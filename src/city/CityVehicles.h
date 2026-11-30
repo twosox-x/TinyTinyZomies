@@ -64,6 +64,8 @@ struct Vehicle {
     bool contact = false;
     bool removed = false;               // cleared by engineers (GAME_DESIGN 14d): not drawn, no collision, persistent
     bool drained = false;               // fuel siphoned by engineers (GAME_DESIGN 14e): never ignites / explodes
+    bool giantKick = false;             // [GIANTS HOOK] kicked by a giant and still moving: not stamped into the zombies' /
+                                        // shot grid until it sleeps (then its resting box, as any parked car)
     uint8_t giantFire = 0;              // [GIANTS HOOK] fire set by a giant: 1 its blast ignites neighbours at giantChainChance
                                         // (at most giantChainMax), 2 chained from one (its blast ignites none)
     int16_t sx0 = 0, sz0 = 0, sx1 = -1, sz1 = -1;   // cells it is stamped into (sim grid), empty if x1 < x0
