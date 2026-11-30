@@ -934,6 +934,34 @@ void MilitaryRenderer::fxKnock(V3 p, V3 d, float length) {   // [VEHICLES HOOK] 
 }
 
 // Clip events -> voxel FX (docs/MILITARY_ANIMS.md 6) at the posed weapon.
+// 3-frame voxel flash (one model per 1/60 s: full star + cone, smaller star, last wisp), random roll per round,
+// and a small, sharp-falloff point light at the muzzle (lights the shooter, the ground and walls around it)
+void MilitaryRenderer::flashAt(V3 mp, const float wq[4], V3 dir, bool mg) {
+    const int* M = lib_.fxModels;
+    const uint32_t hr = (uint32_t)(mgRound_++) * 2654435761u ^ (uint32_t)(mp.x * 131.f + mp.z * 71.f);
+    const float roll = (float)(hr % 4u) * (kPi / 8.f);   // 0 / 22.5 / 45 / 67.5 deg about the barrel
+    float qz[4] = {0, 0, std::sin(roll), std::cos(roll)}, q2[4];
+    qmul(wq, qz, q2);
+    Fx f{M[mg ? MilitaryLibrary::FX_FLASH_M0 : MilitaryLibrary::FX_FLASH_R0], mp, {}, {0, 0, 0, 1}, 0.f, 3.5f / 60.f, 5};
+    std::memcpy(f.q, q2, sizeof(f.q));
+    f.glow = mg ? 0.26f : 0.18f;
+    f.b = mg ? 1.f : 0.f;
+    if (fx_.size() < kMaxFx) fx_.push_back(f);
+    const float jit = 0.8f + 0.4f * (float)((hr >> 8) % 1000u) / 1000.f;
+    if (flashes_.size() < 64) flashes_.push_back({mp + dir * 0.15f, 2.5f / 60.f, mg ? 5.f : 4.f, (mg ? 9.f : 7.f) * jit});
+}
+
+// [VEHICLES HOOK] R21: a mounted weapon's muzzle flash at a world point, the barrel along `dir` (unit): the flash
+// frame = yaw about Y, then pitch about X (bore +Z), the same flash as a soldier's (MG: the MG star)
+void MilitaryRenderer::fxMuzzleFlash(V3 mp, V3 dir, bool mg) {
+    if (!fxEnabled) return;
+    const float yaw = std::atan2(dir.x, dir.z), pitch = -std::asin(std::clamp(dir.y, -1.f, 1.f));
+    const float qy[4] = {0, std::sin(0.5f * yaw), 0, std::cos(0.5f * yaw)}, qx[4] = {std::sin(0.5f * pitch), 0, 0, std::cos(0.5f * pitch)};
+    float wq[4];
+    qmul(qy, qx, wq);
+    flashAt(mp, wq, dir, mg);
+}
+
 void MilitaryRenderer::soldierEvent(const MilPoseInput& so, const CharU& C, const MilFxEvent& e) {
     if (!fxEnabled) return;
     const MilInfantry& inf = lib_.infantry[(size_t)so.infantry];
@@ -959,20 +987,7 @@ void MilitaryRenderer::soldierEvent(const MilPoseInput& so, const CharU& C, cons
             return;
         }
         if (kind == "sniper") return;   // suppressed: the `suppressed` event makes the puff
-        // 3-frame voxel flash (one model per 1/60 s: full star + cone, smaller star, last wisp), random roll per round,
-        // and a small, sharp-falloff point light at the muzzle (lights the shooter, the ground and walls around it)
-        const bool mg = kind == "mg";
-        const uint32_t hr = (uint32_t)(mgRound_++) * 2654435761u ^ (uint32_t)(mp.x * 131.f + mp.z * 71.f);
-        const float roll = (float)(hr % 4u) * (kPi / 8.f);   // 0 / 22.5 / 45 / 67.5 deg about the barrel
-        float qz[4] = {0, 0, std::sin(roll), std::cos(roll)}, q2[4];
-        qmul(wq, qz, q2);
-        Fx f{M[mg ? MilitaryLibrary::FX_FLASH_M0 : MilitaryLibrary::FX_FLASH_R0], mp, {}, {0, 0, 0, 1}, 0.f, 3.5f / 60.f, 5};
-        std::memcpy(f.q, q2, sizeof(f.q));
-        f.glow = mg ? 0.26f : 0.18f;
-        f.b = mg ? 1.f : 0.f;
-        if (fx_.size() < kMaxFx) fx_.push_back(f);
-        const float jit = 0.8f + 0.4f * (float)((hr >> 8) % 1000u) / 1000.f;
-        if (flashes_.size() < 64) flashes_.push_back({mp + dir * 0.15f, 2.5f / 60.f, mg ? 5.f : 4.f, (mg ? 9.f : 7.f) * jit});
+        flashAt(mp, wq, dir, kind == "mg");
     } else if (e.type == "tracer") {
         spawnFx(M[MilitaryLibrary::FX_TRACER], mp + dir * 0.6f, dir * 600.f, wq, 0.07f, 3);   // a streak that persists ~4 frames
     } else if (e.type == "shell_eject") {
