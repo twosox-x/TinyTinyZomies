@@ -25,8 +25,10 @@ at 7.8  shot docs/review/giants/behemoth_fall_45m.png    # landed on the wall (f
 at 9.0  expect giantc_fall_struct_dmg > 0             # the fall crush hit the wall
 at 9.0  expect wall -95 92 alive == 0                  # 3000 structure damage at the centre: destroyed
 at 9.0  expect walls_destroyed >= 1                    # the 4 m pieces under the body
+at 9.0  expect giantc_car_hits > 0                     # the parked car beside the wall: kicked (G2 giantHitCar)
+at 9.0  expect gcar_rolls >= 1                         # ... with its one 15 % explosion roll (Behemoth)
 at 9.0  expect giant_state 1 == 4                      # Dead (corpse)
-at 9.0  expect giant_sacs 1 == 0                       # every sac burst while dying
+at 9.0  expect giant_sacs_left 1 == 0                      # every sac burst while dying
 at 9.0  expect giantc_rewards == 1                     # paid once
 at 9.1  camera -12 140 0.6 0.9 60
 # ---- Hulk vs a wall, a tower and two squads

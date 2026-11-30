@@ -1,0 +1,30 @@
+# Giants G3 spawning (Session B): the progression director rolls giants at each night start, rare and scaling with the
+# days (Hulk from day 3, Behemoth from day 6, Colossus from day 10; chance per night + per day after, alive caps;
+# UNAPPROVED, config/balance.json "giants" "spawn"). The rolls are deterministic per night: first Hulk day 5, first
+# Behemoth day 6, first Colossus day 10 with the shipped numbers. Time runs fast (tod 8 120: a 13.5 s day / night cycle);
+# the director's roaming hordes start far away (dist 3000: they never reach the window during the run, a faster test).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_spawn.txt
+at 0.0  director on
+at 0.0  director start
+at 0.0  director dist 3000
+at 0.0  tod 8 120
+at 0.1  camera -12 140 0.6 0.9 120
+at 25   expect prog_day == 3
+at 25   expect giants_spawned == 0                     # nothing before the first rolls come up (days 1 .. 4)
+at 60   expect prog_day >= 5
+at 60   expect giants_spawned 2 == 0                   # no Behemoth before day 6
+at 60   expect giants_spawned 3 == 0
+at 110  expect giants_spawned 1 >= 1                   # Hulks from day 3 (first roll hit: day 5)
+at 110  expect giants_first_day 1 >= 3
+at 110  expect giants_spawned 2 >= 1                   # Behemoth from day 6
+at 110  expect giants_first_day 2 >= 6
+at 110  expect giants_spawned 3 == 0                   # no Colossus before day 10
+at 150  expect prog_day >= 11
+at 150  expect giants_spawned 3 >= 1                   # Colossus from day 10
+at 150  expect giants_first_day 3 >= 10
+at 150  expect giants_alive 1 <= 2                     # alive caps (UNAPPROVED 2 / 1 / 1)
+at 150  expect giants_alive 2 <= 1
+at 150  expect giants_alive 3 <= 1
+at 150  expect giantc_nan == 0
+at 150  giant log
+at 151  end

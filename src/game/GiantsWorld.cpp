@@ -525,4 +525,41 @@ namespace {
 GiantSystem* systemOf(GameWorld& w) { return &w.giants(); }
 } // namespace
 
+// [G3 -> G2] giant attack / fall / core-burst hits on a car (GiantsCombat.cpp areaDamage): the kick + the contact roll above.
+void giantHitCar(GameContext& ctx, GiantSystem& gs, const GiantEntity& g, uint32_t i, V3 dir, float speed) {
+    if (!g_cfgLoaded) loadCfg();
+    if (!gs.app) return;
+    CityVehicles& cv = gs.app->vehicles;
+    if (i >= cv.count()) return;
+    const Vehicle& c = cv.vehicle(i);
+    if (c.removed || !cv.model(c.variant).dynamic) return;
+    const int ti = tierIx(g.tier);
+    const double now = ctx.time;
+    Contact& ct = g_s.contacts[((uint64_t)g.id << 32) | i];
+    const bool fresh = now - ct.lastTouch > g_cfg.contactEnd;
+    ct.lastTouch = now;
+    ct.lastKick = now;
+    float dx = dir.x, dz = dir.z;
+    const float l = std::hypot(dx, dz);
+    if (l < 1e-3f) { dx = std::sin(g.yaw); dz = std::cos(g.yaw); } else { dx /= l; dz /= l; }
+    const float dmg = std::clamp(std::min(g_cfg.kickDamage, c.health - 1.f), 0.f, g_cfg.kickDamage);
+    if (cv.ram(i, dx, dz, std::clamp(speed, 1.f, g_cfg.kickSpeed[ti]), dmg)) {
+        Vehicle& cm = cv.vehicle(i);
+        cm.v[1] += g_cfg.kickHop[ti];
+        ++g_s.st.kicks;
+    }
+    if (fresh) {   // one explosion roll per car per contact (Behemoth / Colossus 15 %, Hulk never)
+        ++g_s.st.contacts;
+        if (g_cfg.explodeChance[ti] > 0.f) {
+            ++g_s.st.rolls;
+            Vehicle& cm = cv.vehicle(i);
+            if (rollExplosion(g.tier) && !cm.drained && cm.state != VehState::Burning && cm.state != VehState::Wrecked) {
+                cm.state = VehState::Burning;
+                cm.fuse = g_cfg.explodeFuse;
+                ++g_s.st.explosions;
+            }
+        }
+    }
+}
+
 } // namespace ttz::game

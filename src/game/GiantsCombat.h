@@ -39,7 +39,7 @@ const GiantSpawnTuning& giantSpawnTuning();
 struct GiantCombatStats {
     uint64_t attacks = 0, impacts = 0, unitHits = 0, structHits = 0, knockbacks = 0, sacBursts = 0, sacShot = 0;
     uint64_t roundsHit = 0, roundsTested = 0, deaths = 0, rewards = 0, fallHits = 0, coreHits = 0, zombiePushes = 0;
-    uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0;
+    uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0, carHits = 0;
     double unitDamage = 0, structDamage = 0, damageTaken = 0, rewardPaid = 0, knockMax = 0, fallUnitDamage = 0, fallStructDamage = 0;
     double sacUnitDamage = 0, sacZombieBlasts = 0;
     bool nan = false;

@@ -142,6 +142,9 @@ void giantsSpawnTick(GameContext& ctx, GiantSystem& gs, float dt);    // G3 Gian
 bool giantDamage(GameContext& ctx, GiantSystem& gs, uint32_t id, float dmg, V3 hitPos, bool* sacHit);
 // Script verbs / metrics of G2 / G3 (GiantScript.cpp calls them after its own; true = handled, err = usage error).
 // Same signatures as the other *Verb / *Metric functions of GameScript.cpp.
+// [G3 -> G2] a giant's attack / fall / core burst hits car `car` (CityVehicles index): kicked along dir (m/s, capped like a
+// walking kick), kick damage, and the same 15 % explosion roll once per car per contact (Hulk never). GiantsWorld.cpp.
+void giantHitCar(GameContext& ctx, GiantSystem& gs, const GiantEntity& g, uint32_t car, V3 dir, float speed);
 bool giantsWorldVerb(GameWorld& w, const ScriptLine& L, std::string& err);    // G2
 bool giantsWorldMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool giantsCombatVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // G3 (GiantsCombat.cpp; spawn verbs too)
