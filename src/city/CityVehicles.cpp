@@ -534,6 +534,7 @@ void CityVehicles::sleep(uint32_t i) {
     Vehicle& v = all_[i];
     if (!v.active) return;
     v.active = false;
+    v.giantKick = false;   // [GIANTS HOOK] settled: stamped with its resting box from now on
     for (float& c : v.v) c = 0;
     for (float& c : v.w) c = 0;
     updateRenderOrigin(v);
@@ -866,7 +867,7 @@ void CityVehicles::update(SDL_GPUCommandBuffer* cmd, float dt, CrowdSim& sim, co
         const int rows[2] = {z0, z1};
         for (uint32_t i : act) {
             const Vehicle& v = all_[i];
-            if (!v.active || v.sx1 < v.sx0 || v.sz1 < z0 || v.sz0 > z1) continue;
+            if (!v.active || v.giantKick || v.sx1 < v.sx0 || v.sz1 < z0 || v.sz0 > z1) continue;   // [GIANTS HOOK] in flight
             float c[8][3], lo = 1e30f;   // flying high: zombies walk under it
             worldCorners(v, c);
             for (auto& k : c) lo = std::min(lo, k[1] - groundAt(k[0], k[2]));
