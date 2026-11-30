@@ -94,6 +94,7 @@ public:
     std::string takeShot() { std::string s; s.swap(shot_); return s; }
     bool shotPending() const { return !shot_.empty(); }
 private:
+    mutable double clockMarkH_ = 0.0, clockMarkReal_ = 0.0;   // 'clockmark': the clock and real time (metric clock_speed)
     bool metric(GameWorld& w, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) const;
     void expect(GameWorld& w, const ScriptLine& L);
     std::vector<ScriptLine> lines_;

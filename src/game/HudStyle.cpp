@@ -23,6 +23,8 @@ namespace {
 ImFont* gFont = nullptr;
 ImFont* gBold = nullptr;
 ImFontAtlas* gAtlas = nullptr;
+ImFontAtlasRectId gLogo = ImFontAtlasRectId_Invalid;
+float gLogoAspect = 0.36f;
 std::unordered_map<std::string, ImFontAtlasRectId> gIcons;
 // visible pixels of each icon (alpha > 24), fractions of its cell: x0 y0 x1 y1. icon() draws this box with its optical
 // centre on the point it is given and scaled to a common size, so every glyph sits optically centred whatever its padding in the cell
@@ -103,6 +105,25 @@ void hudStyleLoad(ImFontAtlas* atlas) {
         gIcons[name] = id;
     }
     stbi_image_free(px);
+    {   // the game logo (assets/ui/logo.png, owner pixel art): RGBA into the atlas, 2x nearest so it stays crisp
+        int lw = 0, lh = 0, ln = 0;
+        unsigned char* lp = stbi_load(uiPath("assets/ui/logo.png").c_str(), &lw, &lh, &ln, 4);
+        if (lp && atlas->TexData && atlas->TexData->BytesPerPixel == 4) {
+            const int k = 2;
+            ImFontAtlasRect r;
+            const ImFontAtlasRectId id = atlas->AddCustomRect(lw * k, lh * k, &r);
+            if (id != ImFontAtlasRectId_Invalid) {
+                for (int y = 0; y < lh * k; ++y)
+                    for (int x = 0; x < lw * k; ++x) {
+                        const unsigned char* s = lp + ((y / k) * lw + (x / k)) * 4;
+                        unsigned char* d = (unsigned char*)atlas->TexData->GetPixelsAt(r.x + x, r.y + y);
+                        d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3];
+                    }
+                gLogo = id; gLogoAspect = (float)lh / (float)lw;
+            }
+        } else std::fprintf(stderr, "hud: WARNING logo not loaded (assets/ui/logo.png)\n");
+        if (lp) stbi_image_free(lp);
+    }
 }
 ImFont* hudFont() { return gFont; }
 ImFont* hudFontBold() { return gBold; }
@@ -127,6 +148,14 @@ float fontPx(float pt, float S) {
     return pt * S / std::max(0.01f, st.FontScaleMain * st.FontScaleDpi);
 }
 bool atlasReady() { return !gIcons.empty(); }
+float logo(ImDrawList* dl, ImVec2 p0, float width) {   // returns the drawn height (0: no logo, callers draw text)
+    if (!gAtlas || gLogo == ImFontAtlasRectId_Invalid) return 0.f;
+    ImFontAtlasRect r;
+    if (!gAtlas->GetCustomRect(gLogo, &r)) return 0.f;
+    const float h = width * gLogoAspect;
+    dl->AddImage(gAtlas->TexRef, p0, ImVec2(p0.x + width, p0.y + h), r.uv0, r.uv1, IM_COL32_WHITE);
+    return h;
+}
 bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, bool shadow) {
     if (!gAtlas || !name) return false;
     auto it = gIcons.find(name);

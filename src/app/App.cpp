@@ -406,7 +406,7 @@ void App::handleEvent(const SDL_Event& e) {
         case SDLK_ESCAPE: if (!s_.game) s_.quit = true; break;   // --game: Esc opens the pause menu (GameUI), never quits
         case SDLK_SPACE: s_.paused = !s_.paused; break;
         case SDLK_R: s_.resetRequested = true; break;
-        case SDLK_F1: s_.showUI = !s_.showUI; break;
+        case SDLK_F1: if (s_.game) s_.hideHud = !s_.hideHud; else s_.showUI = !s_.showUI; break;
         case SDLK_F3: s_.perfHud = !s_.perfHud; break;   // on-screen frame time + per-pass CPU timings
         case SDLK_F2: s_.debugCam = !s_.debugCam; applyCameraRig(); break;   // free debug camera (city RTS rig off)
         case SDLK_1: s_.tool = Tool::Explosion; break;
@@ -470,6 +470,7 @@ void App::handleEvent(const SDL_Event& e) {
 void App::frame(double dt) {
     double t0 = nowMs();
     AppState& s = s_;
+    s.realTime += dt;
     if (s.resetRequested && s.lab) { s.lab->setupScene(s); s.resetRequested = false; }
     if (s.resetRequested) {
         SDL_WaitForGPUIdle(s.gpu.device());
@@ -645,7 +646,9 @@ void App::frame(double dt) {
 
     double t2 = nowMs();
     s.renderer.update((float)dt);
-    s.renderSettings.tod.advance((float)dt);
+    // owner R21 "day speed doesn't work": in the game the clock follows the game speed (the sim and the game ticks run at
+    // dt x simSpeed) and stops while paused; elsewhere (labs, sandbox) it keeps its own real-time pace
+    s.renderSettings.tod.advance((float)(s.game ? (s.paused ? 0.0 : dt * s.simSpeed) : dt));
     if (s.lab) s.lab->update(s, (float)dt);
     double tgr = nowMs();
     if (s.game) s.game->render(s, (float)dt);
@@ -716,7 +719,7 @@ void App::frame(double dt) {
         if (s.game) s.game->drawUI(s);
         ImGui::Render();
         ImDrawData* dd = ImGui::GetDrawData();
-        if (swap && dd->DisplaySize.x > 0) {
+        if (swap && dd->DisplaySize.x > 0 && !s.hideHud) {
             ImGui_ImplSDLGPU3_PrepareDrawData(dd, cmd);
             SDL_GPUColorTargetInfo ct{};
             ct.texture = swap;
@@ -729,7 +732,7 @@ void App::frame(double dt) {
     }
     std::string gameShot;   // --game-script `shot`: the frame with its HUD (headless: ImGui drawn into the final image)
     if (s.game) gameShot = s.game->takeScriptShot();
-    if (!s.window && headlessImGui_ && s.game && !gameShot.empty() && s.renderer.finalTexture()) {
+    if (!s.window && headlessImGui_ && s.game && !gameShot.empty() && s.renderer.finalTexture() && !s.hideHud) {
         ImGuiIO& io = ImGui::GetIO();
         io.DisplaySize = ImVec2((float)outW, (float)outH);
         io.DeltaTime = (float)std::max(1e-3, dt);

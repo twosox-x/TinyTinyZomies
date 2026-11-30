@@ -1,0 +1,28 @@
+# Owner R21 "day speed doesn't work": the game speed (top-right pause / play / fast buttons, +/- keys) must drive the
+# time-of-day clock as well as the sim: at 2x / 4x the clock gains 2x / 4x as many hours per real second, and a pause
+# stops it. 'ui speed N' does what the buttons do (fast clicked once = 2x, twice = 4x). clock_speed = clock hours gained
+# per real second since 'clockmark', over the clock's own 1x rate (1.0 at normal speed). Run headless:
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_game_speed.txt
+at 0.0  camera -14 120 0.6 0.9 80
+at 0.5  tod 10 1                                  # 10:00 (steady daytime rate), clock running
+at 1.0  ui speed 1
+at 1.0  clockmark
+at 5.0  expect clock_speed > 0.9
+at 5.0  expect clock_speed < 1.1
+at 5.0  expect sim_speed == 1
+at 5.1  ui speed 2
+at 5.1  clockmark
+at 13.1 expect clock_speed > 1.8                  # 8 game s at 2x = 4 real s
+at 13.1 expect clock_speed < 2.2
+at 13.1 expect sim_speed == 2
+at 13.2 ui speed 4
+at 13.2 clockmark
+at 29.2 expect clock_speed > 3.6                  # 16 game s at 4x = 4 real s
+at 29.2 expect clock_speed < 4.4
+at 29.2 expect sim_speed == 4
+at 29.3 shot ui_game_speed_4x.png                 # the 4x badge on the fast button
+at 29.4 ui speed 0                                # pause: the clock holds
+at 29.4 clockmark
+at 29.4 expect sim_speed == 0
+at 29.4 ui speed 1                                # resume (a paused game runs no script ticks to wait on)
+at 29.5 end

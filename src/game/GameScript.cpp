@@ -93,6 +93,17 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     const Economy& eco = w.economy();
     const SoldierPool& P = *ctx.soldiers;
     const BalanceConfig& cfg = w.config();
+    if (AppState* ap = w.app()) {   // owner R21 day speed: the clock against real time
+        const TimeOfDaySettings& tod = ap->renderSettings.tod;
+        if (m == "tod_hours") { out = tod.hours; return true; }
+        if (m == "real_time") { out = ap->realTime; return true; }
+        if (m == "sim_speed") { out = ap->paused ? 0.0 : ap->simSpeed; return true; }
+        if (m == "clock_speed") {   // clock hours gained per real second since 'clockmark', over the clock's own 1x rate
+            double dh = tod.hours - clockMarkH_; if (dh < -12.0) dh += 24.0;
+            const double dr = ap->realTime - clockMarkReal_, nominal = (double)tod.speed * tod.hoursPerSecond((float)clockMarkH_);
+            out = dr > 1e-6 && nominal > 1e-9 ? dh / dr / nominal : 0.0; return true;
+        }
+    }
     if (m == "kills") { out = (double)eco.kills(); return true; }
     if (m == "kills_soldier") { out = (double)eco.killsByCause(KillCause::Soldier); return true; }
     if (m == "kills_explosion") { out = (double)eco.killsByCause(KillCause::Explosion); return true; }
@@ -525,7 +536,9 @@ bool GameScript::tick(GameWorld& world, double time) {
             //   ui action ID | ui tab units|structures|supplies|engineering|vehicles | ui tip ID|off | ui hover X Z|off
             if (!app || a.empty()) { bad("ui action ID | ui tab NAME | ui tip ID|off | ui hover X Z|off"); continue; }
             GameUI& ui = world.ui();
-            if (a[0] == "action" && a.size() >= 2) {
+            if (a[0] == "hud" && a.size() >= 2) {   // ui hud off|on: hide / show the whole HUD (as F1)
+                app->hideHud = a[1] == "off";
+            } else if (a[0] == "action" && a.size() >= 2) {
                 if (!ui.invokeAction(*app, world.context(), q, a[1])) bad("ui action: unknown id");
             } else if (a[0] == "tab" && a.size() >= 2) {
                 int c = -1;
@@ -556,7 +569,11 @@ bool GameScript::tick(GameWorld& world, double time) {
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
-            else if (a[0] == "colourblind" && a.size() >= 2) hs::setColourBlind(a[1] == "on");   // the colour-blind status palette (captures)
+            else if (a[0] == "colourblind" && a.size() >= 2) hs::setColourBlind(a[1] == "on");
+            else if (a[0] == "speed" && a.size() >= 2) {   // ui speed 0|1|2|4: as the top-right buttons (0 pauses; 4 = fast clicked twice)
+                const int v = std::atoi(a[1].c_str());
+                if (v <= 0) app->paused = true; else { app->paused = false; app->simSpeed = (float)v; }
+            }   // the colour-blind status palette (captures)
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)
@@ -682,6 +699,8 @@ bool GameScript::tick(GameWorld& world, double time) {
         } else if (L.verb == "shot") {
             if (a.empty()) { bad("shot FILE.png"); continue; }
             shot_ = a[0];
+        } else if (L.verb == "clockmark") {   // remember the clock and real time (metric clock_speed)
+            if (AppState* ap = world.app()) { clockMarkH_ = ap->renderSettings.tod.hours; clockMarkReal_ = ap->realTime; }
         } else if (L.verb == "log" || L.verb == "squadinfo") {
             const GameContext& ctx = world.context();
             const SoldierPool& P = *ctx.soldiers;

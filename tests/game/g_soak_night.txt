@@ -53,10 +53,8 @@ at 300  jobs
 at 300  expect giantc_nan == 0
 at 300  expect giantc_soldier_nan == 0
 at 300  expect giantc_stuck_walkers == 0
-at 300  expect giants maxpen == 0
-at 300  expect giant 1 stuck < 8
-at 300  expect giant 2 stuck < 8
-at 300  expect giant 3 stuck < 8
+at 300  expect giantc_max_stuck < 8                 # over every giant's whole life (survives its death)
+at 300  expect giantc_max_pen == 0
 at 300  expect giantc_deaths >= 2
 at 300  expect giantc_rewards - giantc_deaths == 0
 at 300  expect ledger_balanced

@@ -37,7 +37,7 @@ at 9.1  camera -12 140 0.6 0.9 60
 at 24   expect landed == 8
 at 25   spawn 30 -12 150 5                             # zombies on the Hulk's way (radiation splash / slam pushes)
 at 25   giant spawn hulk -12 155 180
-at 25.1 giant hp 2 2000                               # TEST HOOK: a tough scripted Hulk so it reaches the wall and the squad (C's balance: 200 hp, giant-first targeting kills a 400 hp one in ~16 s; duels g_duel_*)
+at 25.1 giant hp 2 3000                               # TEST HOOK: a scripted Hulk that survives until it has slammed the wall and the squad (C's balance: 200 hp; duels g_duel_*)
 at 25.1 giant flee off                                 # TEST HOOK: the squad stands (slam / knockback mechanics; dodge / backoff: g_combat_ai)
 at 25.5 expect giants_alive 1 == 1
 at 40   giant log
@@ -47,11 +47,12 @@ at 60   giant soldiers
 at 70   expect giantc_impacts > 0
 at 70   expect walls_destroyed >= 5                    # slammed: a piece of the cheap wall broken (Behemoth fall: the other wall, 4 pieces)
 at 70   expect giantc_rounds_hit > 0                   # soldiers acquire it and hit its body (the count by t=70 is chaotic: see t=128)
-at 70   expect giant_hp 2 < 2000
+at 70   expect giant_hp 2 < 3000
 at 70   expect giantc_sac_bursts >= 9                  # Behemoth 12 + Hulk threshold bursts
 at 70   expect giantc_zombie_pushes > 0
 at 70   expect giantc_targets_unit > 0
-at 90.5 giant kill 2                                  # TEST HOOK: shortens the run (C balances the firepower); the soldiers finish it
+at 63.5 giant hp 2 150                                 # TEST HOOK: after the first slams on the squad: back to a killable Hulk
+at 63.5 giant flee on                                  # ... and the squads fight it as in play (backoff / dodge); they finish it
 at 78   giant camera 2 0.3 1.0 45
 at 78.6 shot docs/review/giants/hulk_slam_45m.png          # the double-fist slam on the rifle squad (impact at 78.5)
 at 90   expect giantc_unit_hits > 0                    # the squad took slams

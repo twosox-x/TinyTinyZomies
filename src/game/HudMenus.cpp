@@ -471,6 +471,11 @@ void GameUI::drawMenus(AppState& app) {
     float y;
     if (mainMenu_ && pausePage_ == 0) {   // title: "Tiny" + small "tiny", big condensed "Zombies" with a figure, tagline
         const float ty = std::round(D.y * 0.17f);
+        const float lw = std::min(460.f * mS, D.x * 0.42f);
+        if (const float lh = hs::logo(dl, ImVec2(left - 6 * mS, ty), lw); lh > 0.f) {   // owner logo (assets/ui/logo.png)
+            mtext(dl, mFB, left + 5 * mS, ty + lh + 8 * mS, hs::kDim, 13.f, "Night of the Mini Dead");
+            y = std::round(std::max(D.y * 0.5f, ty + lh + 40 * mS));
+        } else {
         condText(dl, mFB, left + 4 * mS, ty, hs::kBone, 30.f, "Tiny", 0.9f);
         const float tw = msize(mFB, 30.f, "Tiny").x * 0.9f;
         condText(dl, mFB, left + 4 * mS + tw + 8 * mS, ty + 30 * mS * 0.27f, hs::kBone, 21.f, "tiny", 0.9f);
@@ -480,6 +485,7 @@ void GameUI::drawMenus(AppState& app) {
         hs::icon(dl, "zombie", ImVec2(left + zs.x * 0.86f + 16 * mS, zy + zs.y * 0.86f - 22 * mS), 28 * mS, hs::kBone, true);
         mtext(dl, mFB, left + 5 * mS, zy + zs.y * 0.86f + 6 * mS, hs::kDim, 13.f, "Night of the Mini Dead");
         y = std::round(D.y * 0.5f);
+        }
     } else {
         if (!mainMenu_) {
             hs::icon(dl, "pause", ImVec2(left + 6 * mS, top + 7 * mS), 12 * mS, hs::kDim, true);

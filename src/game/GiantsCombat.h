@@ -58,6 +58,7 @@ struct GiantCombatStats {
     double sacUnitDamage = 0, sacZombieBlasts = 0;
     uint64_t blastHits = 0, turretHits = 0, flameHits = 0, vehicleHits = 0;
     double flameDamage = 0, vehicleDamage = 0;
+    double maxStuck = 0, maxPen = 0;              // over every giant's life (kept after it died / was removed)
     double blastDamage = 0, roundDamage = 0;
     bool nan = false;
     uint64_t spawned[3] = {0, 0, 0};

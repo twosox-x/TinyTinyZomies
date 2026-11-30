@@ -46,7 +46,7 @@ at 118  giant spawn behemoth -11 230 0
 at 118.3 giant target 5 off
 at 119  blast -11 240 1.0
 at 120  expect giantc_blast_hits >= 2                 # the blast + maybe the parked car it sets off (-5 238)
-at 120  expect giant_hp 5 > 900 - 300
-at 120  expect giant_hp 5 < 900 - 60
+at 120  expect giant_hp 5 > 1200 - 300
+at 120  expect giant_hp 5 < 1200 - 60
 at 121  expect giantc_nan == 0
 at 122  end

@@ -137,14 +137,15 @@ public:
     static constexpr float repairBelow = 0.9f;    // wall piece / structure hp fraction that makes a repair job
 
 private:
-    struct Assign { int job = -1; V3 spot; bool active = false; float side = 0.f; bool flipped = false; };   // side / flipped: sticky (owner r19 #3)
+    struct Assign { int job = -1; V3 spot; bool active = false; float side = 0.f; bool flipped = false; uint64_t key = ~0ull;   /* job identity (kind, index): the jobs_ slot shifts when a job ends */ };   // side / flipped: sticky (owner r19 #3)
     uint64_t giantPauses_ = 0;                    // squad-ticks with the work paused for a giant
     std::vector<uint8_t> role_;                   // per soldier slot: 0 normal, 1 worker under threat, 2 cover
     std::vector<std::string> status_;             // per squad slot
     std::vector<int> worker_;                     // per squad slot: soldier slot of the worker (-1)
     std::vector<uint64_t> autoJob_;               // per squad slot: current autonomous job (kind << 32 | index), ~0 none
     std::vector<float> resealT_;
-    std::vector<float> threatT_;                  // per squad slot: s left of the cover latch (owner r19 #3)
+    std::vector<float> threatT_;
+    std::vector<float> roleHoldT_;   // owner r19 #3: roles held across a short job / threat gap                  // per squad slot: s left of the cover latch (owner r19 #3)
     std::vector<V3> threatAt_;                    // per squad slot: last zombie seen within coverRadius
     std::vector<uint64_t> lastJob_;               // per squad slot: player job it works on (kind << 32 | index): kept while it exists
     std::vector<uint8_t> prevRole_;

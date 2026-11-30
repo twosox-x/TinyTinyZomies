@@ -1,4 +1,4 @@
-# Giants balance duel (Session C): a Behemoth (900 hp UNAPPROVED) walks down the street at x -11 into two rifle squads and
+# Giants balance duel (Session C): a Behemoth (1200 hp UNAPPROVED) walks down the street at x -11 into two rifle squads and
 # an MG team (real purchases, real fire). Target: it needs 2-3 squads; killed in about 40-60 s without wiping them.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_duel_behemoth.txt
 at 0.0  camera -11 120 0.6 0.9 50
@@ -16,7 +16,7 @@ at 70   giant log
 at 70   log
 at 90   giant log
 at 90   log
-at 110  expect giant_state 1 >= 3
+at 110  expect giantc_deaths >= 1                   # (giant_state is -1 once a dead giant is removed, 30 s after death)
 at 110  expect giant_ttk 1 < 70
 at 110  expect squad 1 alive + squad 2 alive + squad 3 alive >= 10
 at 110  expect giantc_sac_shot >= 0
