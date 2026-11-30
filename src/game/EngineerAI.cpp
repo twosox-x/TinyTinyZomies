@@ -20,6 +20,7 @@ namespace {
 bool busyState(SoldierState s) {
     return s == SoldierState::Descending || s == SoldierState::Landing || s == SoldierState::Recovering || s == SoldierState::Dying || s == SoldierState::Dead;
 }
+constexpr float kRoleHold = 1.5f;   // UNAPPROVED: s an engineer squad's roles survive a gap between jobs / threats
 float dist2(V3 a, V3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
 // nearest zombie (coarse horde field samples) within r of p
 bool nearestZombie(const GameContext& ctx, V3 p, float r, V3& out) {
@@ -490,7 +491,18 @@ void EngineerAI::tick(GameContext& ctx) {
             role_[(size_t)workerIdx] = 1;
             for (uint32_t i : avail) if ((int)i != workerIdx) role_[i] = 2;
         }
-        worker_[si] = workerIdx;
+        // owner r19 #3 (flicker): a job finishing and the next one picked a tick later, or a short gap in the threat,
+        // must not drop the squad's roles for that moment: they hold kRoleHold s (role bookkeeping only)
+        if (roleHoldT_.size() <= si) roleHoldT_.resize(si + 1, 0.f);
+        if (workerIdx >= 0) roleHoldT_[si] = kRoleHold;
+        else if (roleHoldT_[si] > 0.f) {
+            roleHoldT_[si] = std::max(0.f, roleHoldT_[si] - ctx.dt);
+            for (const SoldierId& m : sq->members)
+                if (P.valid(m) && P.alive(m.index) && m.index < prevRole_.size()) role_[m.index] = prevRole_[m.index];
+            if (pick < 0) workerIdx = worker_[si];   // keep the worker for when the next job comes
+        }
+        worker_[si] = pick >= 0 ? workerIdx : (roleHoldT_[si] > 0.f ? worker_[si] : -1);
+        if (pick < 0) workerIdx = -1;
         if (pick >= 0 && status_[si].empty()) {
             const Job& j = jobs_[(size_t)pick];
             const char* what = j.kind == JobKind::Repair ? (ctx.walls && ctx.walls->pieces()[j.index].gate ? "auto: repairing gate" : "auto: repairing wall")
@@ -516,6 +528,7 @@ void EngineerAI::tick(GameContext& ctx) {
             }
             const Job& j = jobs_[(size_t)pick];
             const Obb& b = j.box;
+            if (role_[i] == 2 && workerIdx < 0 && roleHoldT_[si] > 0.f) { ++k; continue; }   // held cover: stay put through the gap
             if (role_[i] == 2 && workerIdx >= 0) {
                 // cover: between the threat and the worker (his side, walkable, same island), spread sideways
                 const V3 wp = assign_[(size_t)workerIdx].active ? assign_[(size_t)workerIdx].spot : P.pos[(size_t)workerIdx];
@@ -553,9 +566,11 @@ void EngineerAI::tick(GameContext& ctx) {
             const bool flipped = j.kind == JobKind::Piece && std::find(flip_.begin(), flip_.end(), j.index) != flip_.end();
             // owner r19 #3: the side is sticky while the engineer stays on this job (the vote moved with the cover
             // engineers and the spot jumped across the wall); a trap flip still turns it over
-            if (a.active && a.job == pick && a.side != 0.f) side = a.flipped == flipped ? a.side : -a.side;
+            const uint64_t key = (uint64_t)j.kind << 32 | j.index;
+            const bool same = a.active && a.key == key;   // same job (kind, index), whichever jobs_ slot it sits in
+            if (same && a.side != 0.f) side = a.flipped == flipped ? a.side : -a.side;
             else if (flipped) side = -side;
-            const bool keepSpot = a.active && a.job == pick && a.side == side && a.flipped == flipped;
+            const bool keepSpot = same && a.side == side && a.flipped == flipped;
             a.side = side; a.flipped = flipped;
             const float along = (float)(k - 1) * std::min(1.4f, b.hx * 0.6f);
             V3 spot;
@@ -575,12 +590,13 @@ void EngineerAI::tick(GameContext& ctx) {
             if (keepSpot) spot = a.spot;
             if (a.active && a.job != pick) ++jobSwitches_;
             if (!a.active || a.job != pick || dist2(a.spot, spot) > 1.0f) {
-                if (a.active && a.job == pick) ++homeMoves_;
+                if (same) ++homeMoves_;
                 P.home[i] = spot;
                 P.homeYaw[i] = std::atan2(b.cx - spot.x, b.cz - spot.z);
             } else spot = a.spot;
             a.active = true;
             a.job = pick;
+            a.key = key;
             a.spot = spot;
             ++k;
         }
