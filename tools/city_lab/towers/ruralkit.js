@@ -115,9 +115,9 @@ function farmModel(C, kind, vr) {
   });
 }
 // ------------------------------------------------------------------------------------------------ farm buildings v2
-// Voxel-miniature farm buildings (r21, preview only until approved): same 25 cm building voxel (L.BV) and building
-// palette (city_arch BM ids) as the town houses. Switch: CityArch.lib.farmV2 = true, or TTZ_FARM_V2=1 in the bake's
-// environment, or ?farm2=1 on a page; off by default, so the bake output is unchanged.
+// Voxel-miniature farm buildings (r21, APPROVED by the owner 2026-11-30, docs/ASSET_APPROVALS.md): same 25 cm building
+// voxel (L.BV) and building palette (city_arch BM ids) as the town houses. ON by default (the bake uses them); the old
+// box models for comparison: CityArch.lib.farmV2 = false, TTZ_FARM_V2=0 in the bake's environment, or ?farm2=0 on a page.
 //  - barn: board-and-batten red walls on a concrete plinth, white corner boards / eave frieze / rake fascia, gambrel
 //    roof (steep lower, shallow upper slope) with two louvred cupolas, big X-braced sliding doors on both gable ends
 //    under a steel track, a hay door with a hood and hoist beam (bales showing), four-pane side windows;
@@ -368,9 +368,10 @@ function farmModelV2(C, kind, vr) {
     return { mesh: C.meshVoxels3D(M) };
   });
 }
-const FARM_V2_DEFAULT = (() => {
-  try { if (typeof process !== 'undefined' && process.env && process.env.TTZ_FARM_V2 === '1') return true; } catch (e) { /* no process */ }
-  try { return !!(self.location && self.location.search && new URLSearchParams(self.location.search).get('farm2') === '1'); } catch (e) { return false; }
+const FARM_V2_DEFAULT = (() => {   // approved: on unless explicitly turned off (old models for side-by-side previews)
+  try { if (typeof process !== 'undefined' && process.env && process.env.TTZ_FARM_V2 === '0') return false; } catch (e) { /* no process */ }
+  try { if (self.location && self.location.search && new URLSearchParams(self.location.search).get('farm2') === '0') return false; } catch (e) { /* no page */ }
+  return true;
 })();
 const farmV2On = () => (L.farmV2 !== undefined ? !!L.farmV2 : FARM_V2_DEFAULT);
 // farmstead layout (shared by the kit and the preview): the parts of farm f as { kind, vr, a, b, dyaw, y } in the
