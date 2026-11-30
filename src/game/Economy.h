@@ -46,6 +46,8 @@ public:
     // Kills the GPU ring could not hold (HordeInterface::killsOverflowed delta): counted and paid at the soldier rate
     // (anonymous, no seq), so rewards never silently drop.
     void creditAnonymousKills(uint64_t n, double time);
+    // [GIANTS HOOK] (G3): a fixed bounty paid once by the caller (giant kills): ledger KillReward, counted in the kill income
+    void creditBounty(double amount, const char* what, double time) { if (amount <= 0) return; funding_ += amount; add(time, LedgerKind::KillReward, amount, what); addIncome(time, amount, true, 1); }
     void tick(GameContext& ctx);                     // passive income and upkeep (continuous, credited per tick), anchors
     double upkeepPerMinute() const { return upkeepRate_; }
     double incomePerMinute() const;                  // passive + kill income averaged over the last 60 s

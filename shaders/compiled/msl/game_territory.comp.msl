@@ -44,6 +44,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Out
@@ -84,91 +86,91 @@ uint agentState(thread const Agent& a)
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _47)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _48)
 {
-    float2 g = (xz - _47.world.xy) * _47.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_47.grid.x) - 1, int(_47.grid.y) - 1));
+    float2 g = (xz - _48.world.xy) * _48.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_48.grid.x) - 1, int(_48.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _47)
+uint cellIndex(thread const int2& c, constant SimUniforms& _48)
 {
-    return (uint(c.y) * _47.grid.x) + uint(c.x);
+    return (uint(c.y) * _48.grid.x) + uint(c.x);
 }
 
-kernel void main0(constant SimUniforms& _47 [[buffer(0)]], device Agents& _142 [[buffer(1)]], device Counters& _130 [[buffer(2)]], device Ids& _211 [[buffer(3)]], device Out& _122 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _48 [[buffer(0)]], device Agents& _143 [[buffer(1)]], device Counters& _131 [[buffer(2)]], device Ids& _212 [[buffer(3)]], device Out& _123 [[buffer(4)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    uint R = _47.counts.x;
-    uint P = _47.counts.y;
-    if (_47.misc.y == 0u)
+    uint R = _48.counts.x;
+    uint P = _48.counts.y;
+    if (_48.misc.y == 0u)
     {
         if (i < (R + P))
         {
-            _122.outCounts[i] = 0u;
+            _123.outCounts[i] = 0u;
         }
         return;
     }
-    if (i >= _130.counters[0])
+    if (i >= _131.counters[0])
     {
         return;
     }
     Agent a;
-    a.pos = _142.agents[i].pos;
-    a.vel = _142.agents[i].vel;
-    a.prev = _142.agents[i].prev;
-    a.dirs = _142.agents[i].dirs;
-    a.info = _142.agents[i].info;
+    a.pos = _143.agents[i].pos;
+    a.vel = _143.agents[i].vel;
+    a.prev = _143.agents[i].prev;
+    a.dirs = _143.agents[i].dirs;
+    a.info = _143.agents[i].info;
     Agent param = a;
     if (agentState(param) >= 3u)
     {
         return;
     }
     float2 param_1 = a.pos.xz;
-    int2 c = cellCoord(param_1, _47);
-    bool _176 = c.x < 0;
-    bool _183;
-    if (!_176)
+    int2 c = cellCoord(param_1, _48);
+    bool _177 = c.x < 0;
+    bool _184;
+    if (!_177)
     {
-        _183 = c.y < 0;
+        _184 = c.y < 0;
     }
     else
     {
-        _183 = _176;
+        _184 = _177;
     }
-    bool _193;
-    if (!_183)
+    bool _194;
+    if (!_184)
     {
-        _193 = c.x >= int(_47.grid.x);
+        _194 = c.x >= int(_48.grid.x);
     }
     else
     {
-        _193 = _183;
+        _194 = _184;
     }
-    bool _203;
-    if (!_193)
+    bool _204;
+    if (!_194)
     {
-        _203 = c.y >= int(_47.grid.y);
+        _204 = c.y >= int(_48.grid.y);
     }
     else
     {
-        _203 = _193;
+        _204 = _194;
     }
-    if (_203)
+    if (_204)
     {
         return;
     }
     int2 param_2 = c;
-    uint id = _211.ids[cellIndex(param_2, _47)];
+    uint id = _212.ids[cellIndex(param_2, _48)];
     uint r = id & 4095u;
     uint p = id >> uint(12);
     if ((r != 0u) && (r < R))
     {
-        uint _235 = atomic_fetch_add_explicit((device atomic_uint*)&_122.outCounts[r], 1u, memory_order_relaxed);
+        uint _236 = atomic_fetch_add_explicit((device atomic_uint*)&_123.outCounts[r], 1u, memory_order_relaxed);
     }
     if ((p != 0u) && (p < P))
     {
-        uint _248 = atomic_fetch_add_explicit((device atomic_uint*)&_122.outCounts[R + p], 1u, memory_order_relaxed);
+        uint _249 = atomic_fetch_add_explicit((device atomic_uint*)&_123.outCounts[R + p], 1u, memory_order_relaxed);
     }
 }
 

@@ -315,6 +315,8 @@ SimUniforms CrowdSim::baseUniforms() const {
     u.roamQ = {p_.roamSeparation, p_.roamLurkers, p_.roamCrawlers, p_.roamWavelength};
     std::memcpy(&u.forcedLook, szParams_, sizeof(szParams_));   // R19 #2 soldier zombie tuning (common.glsl)
     u.runnerP = {runnerP_[0], runnerP_[1], runnerP_[2], runnerP_[3]};   // R20 runner zombies
+    for (int g = 0; g < kMaxGiantDiscs; ++g) u.giantD[g] = {giantD_[g][0], giantD_[g][1], giantD_[g][2], giantD_[g][3]};   // Giants (G2)
+    u.giantH = {giantD_[0][4], giantD_[1][4], giantD_[2][4], giantD_[3][4]};
     return u;
 }
 

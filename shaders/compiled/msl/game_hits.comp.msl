@@ -44,6 +44,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Hit
@@ -112,9 +114,9 @@ struct Results
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(64u, 1u, 1u);
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _60)
+uint cellIndex(thread const int2& c, constant SimUniforms& _61)
 {
-    return (uint(c.y) * _60.grid.x) + uint(c.x);
+    return (uint(c.y) * _61.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
@@ -124,9 +126,9 @@ uint agentState(thread const Agent& a)
 }
 
 static inline __attribute__((always_inline))
-float bodyHeight(thread const float& prone, constant SimUniforms& _60)
+float bodyHeight(thread const float& prone, constant SimUniforms& _61)
 {
-    return mix(_60.agentP.y, _60.agentP.z, fast::clamp(prone, 0.0, 1.0));
+    return mix(_61.agentP.y, _61.agentP.z, fast::clamp(prone, 0.0, 1.0));
 }
 
 static inline __attribute__((always_inline))
@@ -158,17 +160,17 @@ float rayCylinder(thread const float3& o, thread const float3& d, thread const f
     }
     if (abs(d.y) < 9.9999999747524270787835121154785e-07)
     {
-        bool _177 = o.y < base.y;
-        bool _188;
-        if (!_177)
+        bool _178 = o.y < base.y;
+        bool _189;
+        if (!_178)
         {
-            _188 = o.y > (base.y + h);
+            _189 = o.y > (base.y + h);
         }
         else
         {
-            _188 = _177;
+            _189 = _178;
         }
-        if (_188)
+        if (_189)
         {
             return -1.0;
         }
@@ -183,66 +185,66 @@ float rayCylinder(thread const float3& o, thread const float3& d, thread const f
     return (lo <= hi) ? lo : (-1.0);
 }
 
-kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[buffer(1)]], device Agents& _648 [[buffer(2)]], device CellStart& _610 [[buffer(3)]], device CellCount& _619 [[buffer(4)]], device StaticH& _483 [[buffer(5)]], device Counters& _287 [[buffer(6)]], device GameIO& _774 [[buffer(7)]], device Results& _818 [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _61 [[buffer(0)]], device Hits& _253 [[buffer(1)]], device Agents& _649 [[buffer(2)]], device CellStart& _611 [[buffer(3)]], device CellCount& _620 [[buffer(4)]], device StaticH& _484 [[buffer(5)]], device Counters& _288 [[buffer(6)]], device GameIO& _775 [[buffer(7)]], device Results& _819 [[buffer(8)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint h = gl_GlobalInvocationID.x;
-    if (h >= _60.misc.z)
+    if (h >= _61.misc.z)
     {
         return;
     }
     Hit req;
-    req.o = _252.hits[h].o;
-    req.d = _252.hits[h].d;
-    req.info = _252.hits[h].info;
+    req.o = _253.hits[h].o;
+    req.d = _253.hits[h].d;
+    req.info = _253.hits[h].info;
     float3 o = req.o.xyz;
     float3 d = fast::normalize(req.d.xyz);
     float tMax = req.o.w;
-    float R = _60.agentP.x;
-    uint live = _287.counters[0];
-    uint maxN = _60.misc.x;
-    float2 g = (o.xz - _60.world.xy) * _60.world.w;
+    float R = _61.agentP.x;
+    uint live = _288.counters[0];
+    uint maxN = _61.misc.x;
+    float2 g = (o.xz - _61.world.xy) * _61.world.w;
     int2 c = int2(floor(g));
-    float2 dg = d.xz * _60.world.w;
+    float2 dg = d.xz * _61.world.w;
     int2 stp = int2((dg.x > 0.0) ? 1 : (-1), (dg.y > 0.0) ? 1 : (-1));
-    float _331;
+    float _332;
     if (abs(dg.x) > 9.999999717180685365747194737196e-10)
     {
-        _331 = 1.0 / abs(dg.x);
+        _332 = 1.0 / abs(dg.x);
     }
     else
     {
-        _331 = 1000000015047466219876688855040.0;
+        _332 = 1000000015047466219876688855040.0;
     }
-    float _345;
+    float _346;
     if (abs(dg.y) > 9.999999717180685365747194737196e-10)
     {
-        _345 = 1.0 / abs(dg.y);
+        _346 = 1.0 / abs(dg.y);
     }
     else
     {
-        _345 = 1000000015047466219876688855040.0;
+        _346 = 1000000015047466219876688855040.0;
     }
-    float2 tDelta = float2(_331, _345);
+    float2 tDelta = float2(_332, _346);
     float2 frac = g - float2(c);
-    float _364;
+    float _365;
     if (dg.x > 0.0)
     {
-        _364 = 1.0 - frac.x;
+        _365 = 1.0 - frac.x;
     }
     else
     {
-        _364 = frac.x;
+        _365 = frac.x;
     }
-    float _377;
+    float _378;
     if (dg.y > 0.0)
     {
-        _377 = 1.0 - frac.y;
+        _378 = 1.0 - frac.y;
     }
     else
     {
-        _377 = frac.y;
+        _378 = frac.y;
     }
-    float2 tNext = float2(_364, _377) * tDelta;
+    float2 tNext = float2(_365, _378) * tDelta;
     float tEnter = 0.0;
     float best = 1000000015047466219876688855040.0;
     uint bestK = 4294967295u;
@@ -252,56 +254,56 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
     Agent a;
     for (int iter = 0; iter < 2048; iter++)
     {
-        bool _409 = c.x < 0;
-        bool _416;
-        if (!_409)
+        bool _410 = c.x < 0;
+        bool _417;
+        if (!_410)
         {
-            _416 = c.y < 0;
+            _417 = c.y < 0;
         }
         else
         {
-            _416 = _409;
+            _417 = _410;
         }
-        bool _426;
-        if (!_416)
+        bool _427;
+        if (!_417)
         {
-            _426 = c.x >= int(_60.grid.x);
+            _427 = c.x >= int(_61.grid.x);
         }
         else
         {
-            _426 = _416;
+            _427 = _417;
         }
-        bool _436;
-        if (!_426)
+        bool _437;
+        if (!_427)
         {
-            _436 = c.y >= int(_60.grid.y);
+            _437 = c.y >= int(_61.grid.y);
         }
         else
         {
-            _436 = _426;
+            _437 = _427;
         }
-        if (_436)
+        if (_437)
         {
             break;
         }
-        bool _442 = tEnter > tMax;
-        bool _454;
-        if (!_442)
+        bool _443 = tEnter > tMax;
+        bool _455;
+        if (!_443)
         {
-            _454 = tEnter > (best + (_60.world.z * 1.5));
+            _455 = tEnter > (best + (_61.world.z * 1.5));
         }
         else
         {
-            _454 = _442;
+            _455 = _443;
         }
-        if (_454)
+        if (_455)
         {
             break;
         }
         float tExit = fast::min(fast::min(tNext.x, tNext.y), tMax);
         float yLow = o.y + (d.y * ((d.y < 0.0) ? tExit : tEnter));
         int2 param = c;
-        float sh = _483.staticH[cellIndex(param, _60)];
+        float sh = _484.staticH[cellIndex(param, _61)];
         if ((sh > yLow) && (sh > 0.0))
         {
             if (((sh - yLow) < 0.300000011920928955078125) && (tGraze > 100000001504746621987668885504.0))
@@ -323,26 +325,26 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
                 }
             }
         }
-        bool _525 = tGraze < 100000001504746621987668885504.0;
-        bool _533;
-        if (_525)
+        bool _526 = tGraze < 100000001504746621987668885504.0;
+        bool _534;
+        if (_526)
         {
-            _533 = tEnter > (tGraze + 2.5);
+            _534 = tEnter > (tGraze + 2.5);
         }
         else
         {
-            _533 = _525;
+            _534 = _526;
         }
-        bool _540;
-        if (_533)
+        bool _541;
+        if (_534)
         {
-            _540 = best > (tGraze + 2.5);
+            _541 = best > (tGraze + 2.5);
         }
         else
         {
-            _540 = _533;
+            _541 = _534;
         }
-        if (_540)
+        if (_541)
         {
             kind = 2u;
             tHit = tGraze;
@@ -356,56 +358,56 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
             for (int ox = -1; ox <= 1; ox++)
             {
                 int2 cc = c + int2(ox, oy);
-                bool _571 = cc.x < 0;
-                bool _578;
-                if (!_571)
+                bool _572 = cc.x < 0;
+                bool _579;
+                if (!_572)
                 {
-                    _578 = cc.y < 0;
+                    _579 = cc.y < 0;
                 }
                 else
                 {
-                    _578 = _571;
+                    _579 = _572;
                 }
-                bool _588;
-                if (!_578)
+                bool _589;
+                if (!_579)
                 {
-                    _588 = cc.x >= int(_60.grid.x);
+                    _589 = cc.x >= int(_61.grid.x);
                 }
                 else
                 {
-                    _588 = _578;
+                    _589 = _579;
                 }
-                bool _598;
-                if (!_588)
+                bool _599;
+                if (!_589)
                 {
-                    _598 = cc.y >= int(_60.grid.y);
+                    _599 = cc.y >= int(_61.grid.y);
                 }
                 else
                 {
-                    _598 = _588;
+                    _599 = _589;
                 }
-                if (_598)
+                if (_599)
                 {
                     continue;
                 }
                 int2 param_1 = cc;
-                uint cid = cellIndex(param_1, _60);
-                uint s = _610.cellStart[cid];
-                uint e = min((s + _619.cellCount[cid]), live);
+                uint cid = cellIndex(param_1, _61);
+                uint s = _611.cellStart[cid];
+                uint e = min((s + _620.cellCount[cid]), live);
                 for (uint k = s; k < e; k++)
                 {
-                    uint _636 = visited;
-                    uint _637 = _636 + uint(1);
-                    visited = _637;
-                    if (_637 > maxN)
+                    uint _637 = visited;
+                    uint _638 = _637 + uint(1);
+                    visited = _638;
+                    if (_638 > maxN)
                     {
                         break;
                     }
-                    a.pos = _648.agents[k].pos;
-                    a.vel = _648.agents[k].vel;
-                    a.prev = _648.agents[k].prev;
-                    a.dirs = _648.agents[k].dirs;
-                    a.info = _648.agents[k].info;
+                    a.pos = _649.agents[k].pos;
+                    a.vel = _649.agents[k].vel;
+                    a.prev = _649.agents[k].prev;
+                    a.dirs = _649.agents[k].dirs;
+                    a.info = _649.agents[k].info;
                     Agent param_2 = a;
                     if (agentState(param_2) >= 3u)
                     {
@@ -415,7 +417,7 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
                     float3 param_4 = o;
                     float3 param_5 = d;
                     float3 param_6 = a.pos.xyz;
-                    float param_7 = bodyHeight(param_3, _60);
+                    float param_7 = bodyHeight(param_3, _61);
                     float param_8 = R;
                     float param_9 = tMax;
                     float t = rayCylinder(param_4, param_5, param_6, param_7, param_8, param_9);
@@ -445,17 +447,17 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
             c.y += stp.y;
         }
     }
-    bool _751 = (kind == 1u) && (tGraze < 100000001504746621987668885504.0);
-    bool _758;
-    if (_751)
+    bool _752 = (kind == 1u) && (tGraze < 100000001504746621987668885504.0);
+    bool _759;
+    if (_752)
     {
-        _758 = best > (tGraze + 2.5);
+        _759 = best > (tGraze + 2.5);
     }
     else
     {
-        _758 = _751;
+        _759 = _752;
     }
-    if (_758)
+    if (_759)
     {
         kind = 2u;
         tHit = tGraze;
@@ -464,13 +466,13 @@ kernel void main0(constant SimUniforms& _60 [[buffer(0)]], device Hits& _252 [[b
     if (kind == 1u)
     {
         uint b = 8208u + (4u * bestK);
-        uint _786 = atomic_fetch_add_explicit((device atomic_uint*)&_774.gameIO[b], uint((fast::clamp(req.d.w, 0.0, 60.0) * 65536.0) + 0.5), memory_order_relaxed);
-        uint _793 = atomic_fetch_or_explicit((device atomic_uint*)&_774.gameIO[b + 1u], req.info.y & 3u, memory_order_relaxed);
-        uint _798 = atomic_fetch_add_explicit((device atomic_uint*)&_774.gameIO[b + 1u], 16u, memory_order_relaxed);
-        uint _804 = atomic_fetch_max_explicit((device atomic_uint*)&_774.gameIO[b + 2u], req.info.x, memory_order_relaxed);
-        uint _814 = atomic_exchange_explicit((device atomic_uint*)&_774.gameIO[b + 3u], pack_float_to_snorm4x8(float4(d, 0.0)), memory_order_relaxed);
+        uint _787 = atomic_fetch_add_explicit((device atomic_uint*)&_775.gameIO[b], uint((fast::clamp(req.d.w, 0.0, 60.0) * 65536.0) + 0.5), memory_order_relaxed);
+        uint _794 = atomic_fetch_or_explicit((device atomic_uint*)&_775.gameIO[b + 1u], req.info.y & 3u, memory_order_relaxed);
+        uint _799 = atomic_fetch_add_explicit((device atomic_uint*)&_775.gameIO[b + 1u], 16u, memory_order_relaxed);
+        uint _805 = atomic_fetch_max_explicit((device atomic_uint*)&_775.gameIO[b + 2u], req.info.x, memory_order_relaxed);
+        uint _815 = atomic_exchange_explicit((device atomic_uint*)&_775.gameIO[b + 3u], pack_float_to_snorm4x8(float4(d, 0.0)), memory_order_relaxed);
     }
-    _818.results[2u * h] = kind;
-    _818.results[(2u * h) + 1u] = as_type<uint>(tHit);
+    _819.results[2u * h] = kind;
+    _819.results[(2u * h) + 1u] = as_type<uint>(tHit);
 }
 

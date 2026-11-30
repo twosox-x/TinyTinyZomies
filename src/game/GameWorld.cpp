@@ -1,5 +1,6 @@
 // GameWorld: integration of the gameplay modules (WS-D owns this file). Tick order: see GameWorld.h.
 #include "game/GameWorld.h"
+#include "game/GiantsCombat.h"
 #include "game/Runners.h"   // R20 HUD adapter (runnersClosing)
 #include "audio/GameAudioBridge.h"   // [SOUND HOOK]
 #include "audio/Audio.h"             // [SOUND HOOK] sirens
@@ -24,6 +25,7 @@ void installVehicles(GameWorld& w, AppState& app);
 bool vehicleInsidePose(GameWorld& w, uint32_t soldier, float alpha, V3& pos, float& yaw);   // [VEHICLES HOOK] R20
 bool vehicleCommand(GameWorld& w, AppState& app, const Command& c);
 void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float frameDt);
+void drawGiantsDebug(MilitaryRenderer& mil, GameWorld& w, float frameDt);   // Giants G1 debug boxes (GiantRender.cpp)
 
 namespace {
 // Clip timings for the deploy / crate timelines from the approved clips (Deploy / Logistics stay library-free so the
@@ -129,6 +131,7 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         c.fuse = 1.5f;
         return true;
     };
+    giants_.init(*this, app, opt.balancePath);                 // Giants (session B)
     combat_.carOnLine = carOnLine; combat_.igniteCar = igniteCar;
     ai_.igniteCar = igniteCar;
     // owner r18 #6: burning cars (about to explode) are danger zones; posted / boarded soldiers take no blast damage
@@ -177,6 +180,18 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     abilities_.init(*this);                                    // R20 abilities + the HUD hooks (UiR20.h)
     installAbilityHooks(*this);
     // R20 HUD (src/game/UiR20.h): runners closing on a squad (B: game/Runners.h runnersClosing, harvested runner list)
+    ui_.giants.list = [this](const GameContext&, std::vector<UiGiant>& out) {   // giants (B) -> HUD (E)
+        std::vector<GiantHudRow> rows;
+        giantsHudList(giants_, rows);
+        for (const GiantHudRow& r : rows) {
+            if (!r.alive && !r.dying) continue;
+            UiGiant g;
+            g.id = (int)r.id; g.tier = std::clamp(r.tier, 1, 3); g.name = r.name;
+            g.height = giantSpec((GiantTier)g.tier).h; g.pos = {r.head.x, r.head.y - g.height, r.head.z};   // bar at pos + 1.06 height
+            g.hp = r.hp; g.hpMax = r.hpMax; g.sacs = r.sacs; g.sacsMax = r.sacsMax; g.dying = r.dying;
+            out.push_back(g);
+        }
+    };
     ui_.r20.runners.closing = [](const GameContext& c, UiRunnerAlert& o) { RunnerAlert a; if (!runnersClosing(c, a)) return false; o.count = a.count; o.nearest = a.nearest; o.distance = a.distance; return true; };
     ctx_.events = &events_;
     ctx_.animEvents = &animEvents_;
@@ -187,7 +202,8 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     if (!render_.init(app)) SDL_Log("game: soldier renderer unavailable");
     if (ctx_.gas && !gasRender_.init(app, gas_)) SDL_Log("game: gas renderer unavailable");
     render_.insidePose = [this](uint32_t i, float al, V3& pos, float& yaw) { return vehicleInsidePose(*this, i, al, pos, yaw); };   // [VEHICLES HOOK] R20 gunner
-    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); drawAbilities(mil, *this, fdt); };
+    render_.extraDraw = [this](MilitaryRenderer& mil, float fdt) { fort_.draw(mil, ctx_, fdt); drawBuildingProps(mil, ctx_, buildings_, app_); drawStructures(mil, *this, fdt); drawVehicles(mil, *this, fdt); drawAbilities(mil, *this, fdt);
+        drawGiants(mil, giants_.fx(), tickAlpha()); giantFxDraw(mil, giants_.fx(), *app_, fdt); drawGiantsDebug(mil, *this, fdt); };   // [GIANT ASSETS] giants (GiantsGame.cpp); G1 debug boxes (off by default)
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
     installBuildingUI(ui_, buildings_);
@@ -447,9 +463,12 @@ void GameWorld::tick(AppState& app) {
         structures_.preCombat(ctx_, combat_.extraCapsules);
         vehicles_.preCombat(ctx_, combat_.extraCapsules, combat_.extraHits);   // [VEHICLES HOOK] 14f: body capsules, run-over rays
     }
+    giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
+    giants_.fx().tick(ctx_);                                   // [GIANT FX] (D) events -> draw queue / audio, radiation pools hurt soldiers
     buildings_.preCombat(ctx_);
     abilities_.tick();                                         // R20 bomber runs, falling bombs, impacts (blasts reach Combat now)
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
+    giantsAfterCombat(ctx_, giants_);                         // [GIANTS HOOK] G3: this tick's rounds vs giants, noise they hear
     runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
     // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)

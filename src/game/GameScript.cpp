@@ -4,6 +4,7 @@
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
+#include "game/Giants.h"
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
 #include "game/HordeInterface.h"
@@ -24,14 +25,19 @@ bool verticalMetric(GameWorld& w, const std::string& m, const std::vector<std::s
 // 14e structures + fuel (StructuresGame.cpp)
 bool structureVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool structureMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool giantFxVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT FX] (GiantFx.cpp)
+bool giantFxMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [VEHICLES HOOK] 14f (VehiclesGame.cpp)
 bool abilityVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // R20 abilities (Abilities.cpp)
 bool abilityMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
+bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err);   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+bool giantMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // [GIANT ASSETS]
 // GAME_DESIGN 14e rooftops (RoofScript.cpp)
 bool roofVerb(GameWorld& w, const ScriptLine& L, std::string& err);
 bool roofMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);
 void roofWatchTick(GameWorld& w);
+bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool giantsCoreMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // Giants (GiantScript.cpp)
 void runnerTick(GameWorld& w); bool runnerVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool runnerMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R20 runners (RunnerScript.cpp)
 void soldierZombieTick(GameWorld& w); bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soldierZombieMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // R19 #2 (SoldierZombieScript.cpp)
 void soakTick(GameWorld& w); bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err); bool soakMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err);   // QA soak (SoakScript.cpp)
@@ -312,8 +318,11 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (structureMetric(w, m, a, k, out, err)) return err.empty();   // 14e metrics (StructuresGame.cpp)
     if (soakMetric(w, m, a, k, out, err)) return err.empty();        // QA soak (SoakScript.cpp)
     if (soldierZombieMetric(w, m, a, k, out, err)) return err.empty();
+    if (giantsCoreMetric(w, m, a, k, out, err)) return err.empty();   // Giants (GiantScript.cpp; G2 / G3 metrics chain from it)
     if (runnerMetric(w, m, a, k, out, err)) return err.empty();   // R20 runner zombies (RunnerScript.cpp)   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
+    if (giantFxMetric(w, m, a, k, out, err)) return err.empty();     // [GIANT FX] giant_pools / giant_pool_damage / giant_fx KIND
     if (vehicleMetric(w, m, a, k, out, err)) return err.empty();     // [VEHICLES HOOK] 14f metrics (VehiclesGame.cpp)
+    if (giantMetric(w, m, a, k, out, err)) return err.empty();       // [GIANT ASSETS] giant_* metrics (GiantsGame.cpp)
     if (abilityMetric(w, m, a, k, out, err)) return err.empty();     // R20 abilities (Abilities.cpp)
     if (roofMetric(w, m, a, k, out, err)) return err.empty();       // 14e rooftop metrics (RoofScript.cpp)
     if (buildingHordeMetric(w, m, a, k, out, err)) return err.empty();   // R16 #13 (BuildingHorde.cpp)
@@ -462,10 +471,21 @@ bool GameScript::tick(GameWorld& world, double time) {
                 {"TurretShot", AudioCueKind::TurretShot}, {"RunnerShriek", AudioCueKind::RunnerShriek},
                 {"RunnerFootfall", AudioCueKind::RunnerFootfall}, {"BomberFlyover", AudioCueKind::BomberFlyover},
                 {"BombWhistle", AudioCueKind::BombWhistle}, {"BombBlast", AudioCueKind::BombBlast},
-                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool}};
+                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool},
+                {"RunnerBite", AudioCueKind::RunnerBite},
+                // giants (docs/AUDIO.md "Giants")
+                {"GiantStepHulk", AudioCueKind::GiantStepHulk}, {"GiantStepBehemoth", AudioCueKind::GiantStepBehemoth},
+                {"GiantStepColossus", AudioCueKind::GiantStepColossus}, {"GiantRoarHulk", AudioCueKind::GiantRoarHulk},
+                {"GiantRoarBehemoth", AudioCueKind::GiantRoarBehemoth}, {"GiantRoarColossus", AudioCueKind::GiantRoarColossus},
+                {"GiantSlamHulk", AudioCueKind::GiantSlamHulk}, {"GiantSlamBehemoth", AudioCueKind::GiantSlamBehemoth},
+                {"GiantSlamColossus", AudioCueKind::GiantSlamColossus}, {"GiantFallHulk", AudioCueKind::GiantFallHulk},
+                {"GiantFallBehemoth", AudioCueKind::GiantFallBehemoth}, {"GiantFallColossus", AudioCueKind::GiantFallColossus},
+                {"GiantSacBurst", AudioCueKind::GiantSacBurst}, {"GiantDrip", AudioCueKind::GiantDrip},
+                {"GiantHit", AudioCueKind::GiantHit}, {"GiantCoreBurst", AudioCueKind::GiantCoreBurst},
+                {"GiantPool", AudioCueKind::GiantPool}};
             const AudioCueKind* kind = nullptr;
             for (const auto& [n, k] : kR20Cues) if (!a.empty() && a[0] == n) kind = &k;
-            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 cue kinds)"); continue; }
+            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 / giant cue kinds)"); continue; }
             const float x = f(a, 1), z = f(a, 2);
             float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
             if (*kind == AudioCueKind::BomberFlyover) y += 22.f;
@@ -823,12 +843,18 @@ bool GameScript::tick(GameWorld& world, double time) {
             if (!serr.empty()) bad(serr.c_str());
         } else if (std::string verr2; vehicleVerb(world, L, verr2)) {   // [VEHICLES HOOK] 14f verbs (VehiclesGame.cpp)
             if (!verr2.empty()) bad(verr2.c_str());
+        } else if (std::string gerr; giantVerb(world, L, gerr)) {   // [GIANT ASSETS] giantshow (GiantsGame.cpp)
+            if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string aerr; abilityVerb(world, L, aerr)) {   // R20 abilities (Abilities.cpp)
             if (!aerr.empty()) bad(aerr.c_str());
+        } else if (std::string gferr; giantFxVerb(world, L, gferr)) {   // [GIANT FX] giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE] (GiantFx.cpp)
+            if (!gferr.empty()) bad(gferr.c_str());
         } else if (std::string qerr; soakVerb(world, L, qerr)) {      // QA soak (SoakScript.cpp)
             if (!qerr.empty()) bad(qerr.c_str());
         } else if (std::string zerr; soldierZombieVerb(world, L, zerr)) {   // R19 #2 soldier zombies (SoldierZombieScript.cpp)
             if (!zerr.empty()) bad(zerr.c_str());
+        } else if (std::string gerr; giantsCoreVerb(world, L, gerr)) {   // Giants (GiantScript.cpp; G2 / G3 verbs chain from it)
+            if (!gerr.empty()) bad(gerr.c_str());
         } else if (std::string nerr; runnerVerb(world, L, nerr)) {   // R20 runner zombies (RunnerScript.cpp)
             if (!nerr.empty()) bad(nerr.c_str());
         } else if (std::string rerr; roofVerb(world, L, rerr)) {      // 14e rooftop verbs (RoofScript.cpp)

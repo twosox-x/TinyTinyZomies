@@ -33,6 +33,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Dist
@@ -48,103 +50,103 @@ struct NavDir
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(16u, 16u, 1u);
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _35)
+uint cellIndex(thread const int2& c, constant SimUniforms& _36)
 {
-    return (uint(c.y) * _35.grid.x) + uint(c.x);
+    return (uint(c.y) * _36.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-float D(thread const int2& c, thread const float& fallback, constant SimUniforms& _35, device Dist& _88)
+float D(thread const int2& c, thread const float& fallback, constant SimUniforms& _36, device Dist& _89)
 {
-    bool _52 = c.x < 0;
-    bool _59;
-    if (!_52)
+    bool _53 = c.x < 0;
+    bool _60;
+    if (!_53)
     {
-        _59 = c.y < 0;
+        _60 = c.y < 0;
     }
     else
     {
-        _59 = _52;
+        _60 = _53;
     }
-    bool _69;
-    if (!_59)
+    bool _70;
+    if (!_60)
     {
-        _69 = c.x >= int(_35.grid.x);
+        _70 = c.x >= int(_36.grid.x);
     }
     else
     {
-        _69 = _59;
+        _70 = _60;
     }
-    bool _79;
-    if (!_69)
+    bool _80;
+    if (!_70)
     {
-        _79 = c.y >= int(_35.grid.y);
+        _80 = c.y >= int(_36.grid.y);
     }
     else
     {
-        _79 = _69;
+        _80 = _70;
     }
-    if (_79)
+    if (_80)
     {
         return fallback;
     }
     int2 param = c;
-    float d = _88.dist[cellIndex(param, _35)];
+    float d = _89.dist[cellIndex(param, _36)];
     return (d >= 5000000.0) ? fallback : d;
 }
 
-kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[buffer(1)]], device NavDir& _366 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _36 [[buffer(0)]], device Dist& _89 [[buffer(1)]], device NavDir& _367 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     int2 c = int2(gl_GlobalInvocationID.xy);
-    bool _116 = c.x >= int(_35.grid.x);
-    bool _126;
-    if (!_116)
+    bool _117 = c.x >= int(_36.grid.x);
+    bool _127;
+    if (!_117)
     {
-        _126 = c.y >= int(_35.grid.y);
+        _127 = c.y >= int(_36.grid.y);
     }
     else
     {
-        _126 = _116;
+        _127 = _117;
     }
-    if (_126)
+    if (_127)
     {
         return;
     }
     int2 param = c;
-    uint id = cellIndex(param, _35);
-    float d0 = _88.dist[id];
+    uint id = cellIndex(param, _36);
+    float d0 = _89.dist[id];
     float2 dir = float2(0.0);
-    bool _149 = _35.roamP.x > 0.5;
-    bool _156;
-    if (_149)
+    bool _150 = _36.roamP.x > 0.5;
+    bool _157;
+    if (_150)
     {
-        _156 = _35.runnerP.x > 0.0;
+        _157 = _36.runnerP.x > 0.0;
     }
     else
     {
-        _156 = _149;
+        _157 = _150;
     }
-    float _157;
-    if (_156)
+    float _158;
+    if (_157)
     {
-        _157 = _35.goreQ.z * fast::max(_35.runnerP.z, 1.0);
+        _158 = _36.goreQ.z * fast::max(_36.runnerP.z, 1.0);
     }
     else
     {
-        _157 = _35.goreQ.z;
+        _158 = _36.goreQ.z;
     }
-    float gate = _157;
-    bool _174 = d0 < 5000000.0;
-    bool _185;
-    if (_174)
+    float gate = _158;
+    bool _175 = d0 < 5000000.0;
+    bool _186;
+    if (_175)
     {
-        _185 = !((_35.goreQ.z > 0.0) && (d0 > gate));
+        _186 = !((_36.goreQ.z > 0.0) && (d0 > gate));
     }
     else
     {
-        _185 = _174;
+        _186 = _175;
     }
-    if (_185)
+    if (_186)
     {
         if (d0 <= 0.0)
         {
@@ -152,57 +154,57 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
         }
         else
         {
-            float bump = d0 + (_35.world.z * 2.0);
+            float bump = d0 + (_36.world.z * 2.0);
             int2 param_1 = c - int2(1, 0);
             float param_2 = bump;
-            float xm = D(param_1, param_2, _35, _88);
+            float xm = D(param_1, param_2, _36, _89);
             int2 param_3 = c + int2(1, 0);
             float param_4 = bump;
-            float xp = D(param_3, param_4, _35, _88);
+            float xp = D(param_3, param_4, _36, _89);
             int2 param_5 = c - int2(0, 1);
             float param_6 = bump;
-            float zm = D(param_5, param_6, _35, _88);
+            float zm = D(param_5, param_6, _36, _89);
             int2 param_7 = c + int2(0, 1);
             float param_8 = bump;
-            float zp = D(param_7, param_8, _35, _88);
-            float _236;
+            float zp = D(param_7, param_8, _36, _89);
+            float _237;
             if (fast::min(xm, xp) < d0)
             {
-                float _242;
+                float _243;
                 if (xm < xp)
                 {
-                    _242 = d0 - xm;
+                    _243 = d0 - xm;
                 }
                 else
                 {
-                    _242 = xp - d0;
+                    _243 = xp - d0;
                 }
-                _236 = _242;
+                _237 = _243;
             }
             else
             {
-                _236 = 0.0;
+                _237 = 0.0;
             }
-            float gx = _236;
-            float _261;
+            float gx = _237;
+            float _262;
             if (fast::min(zm, zp) < d0)
             {
-                float _267;
+                float _268;
                 if (zm < zp)
                 {
-                    _267 = d0 - zm;
+                    _268 = d0 - zm;
                 }
                 else
                 {
-                    _267 = zp - d0;
+                    _268 = zp - d0;
                 }
-                _261 = _267;
+                _262 = _268;
             }
             else
             {
-                _261 = 0.0;
+                _262 = 0.0;
             }
-            float gz = _261;
+            float gz = _262;
             float2 g = float2(gx, gz);
             float gl = length(g);
             if (gl > 9.9999997473787516355514526367188e-06)
@@ -223,7 +225,7 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
                         float l = length(float2(float(dx), float(dy)));
                         int2 param_9 = c + int2(dx, dy);
                         float param_10 = 10000000.0;
-                        float slope = (d0 - D(param_9, param_10, _35, _88)) / l;
+                        float slope = (d0 - D(param_9, param_10, _36, _89)) / l;
                         if (slope > bestSlope)
                         {
                             bestSlope = slope;
@@ -234,6 +236,6 @@ kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Dist& _88 [[bu
             }
         }
     }
-    _366.navDir[id] = dir;
+    _367.navDir[id] = dir;
 }
 

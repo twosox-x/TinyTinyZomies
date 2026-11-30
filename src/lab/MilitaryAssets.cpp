@@ -730,6 +730,13 @@ bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
         else SDL_Log("military: no vehicles.json / vehicles.ttzm (vehicles skipped)");
         SDL_Log("military: vehicles %zu props, %zu vehicle defs", props.size() - p0, vehicles.size());
     }
+    // [GIANT ASSETS] giants (Giant Lab v2, APPROVED): props giant_tN / giant_tN_damaged, one model per part (sacs included);
+    // the rig, clips and drips of giants.json are read by src/game/GiantsGame.cpp
+    {
+        const size_t p0 = props.size();
+        if (!loadTtzm(dir + "/giants.json", dir + "/giants.ttzm", false, bodyVoxel)) SDL_Log("military: no giants.json / giants.ttzm (giants skipped)");
+        SDL_Log("military: giants %zu props, palette %zu materials", props.size() - p0, palette.size());
+    }
     // R20 abilities (bomber + LOD, HE / incendiary bombs): props, own file
     if (!loadTtzm(dir + "/abilities.json", dir + "/abilities.ttzm", false, bodyVoxel)) SDL_Log("military: no abilities.json / abilities.ttzm (bomber skipped)");
     addStructurePlaceholders();

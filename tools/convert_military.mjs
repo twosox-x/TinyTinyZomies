@@ -32,7 +32,8 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = process.argv[2] || path.join(ROOT, "tools/military_lab/military_lab_v1.html");
+const ARGS = process.argv.slice(2), GIANTS_ONLY = ARGS.includes("--giants-only");   // [GIANT ASSETS] --giants-only: iterate on giants.* only
+const SRC = ARGS.find(a => !a.startsWith("--")) || path.join(ROOT, "tools/military_lab/military_lab_v1.html");
 const FORMAT_VERSION = 1;
 
 const html = fs.readFileSync(SRC, "utf8");
@@ -230,6 +231,7 @@ function bake(models, file, isInfAll, palette, extraManifest) {
 }
 
 const PAL_V1 = lib.PALETTE.slice(0, lib.PAL_V1_COUNT);
+if (!GIANTS_ONLY) {
 bake(infantry, "infantry", true, PAL_V1);
 bake(props, "props", false, PAL_V1);
 bakeAnims(infantry);
@@ -244,6 +246,10 @@ bakeVehicles();
 // R20 abilities (bomber + bombs, tools/r20_lab/bomber_model.js, APPROVED 2026-11-29): evaluated after the vehicles (it
 // appends its colours to the shared PALETTE too); own file assets/military/abilities.{ttzm,json}
 bakeAbilities();
+}
+// [GIANT ASSETS] Giants (Giant Lab v2, APPROVED 2026-11-29, docs/GIANTS_APPROVED.md): evaluated LAST (giant_model.js appends
+// its colours to the shared PALETTE); own files with their own compact palette: giants.ttzm / giants.json / giants_anims.bin
+bakeGiants();
 
 // ------------------------------------------------------------------ animations (docs/MILITARY_ANIMS.md)
 function bakeAnims(infantry) {
@@ -458,6 +464,258 @@ function bakeVehicles() {
   };
   bake(models, "vehicles", false, lib.PALETTE, { vehicleSource: path.relative(ROOT, VEH_SRC), vehicleColoursFrom: V.PAL_VEH_COUNT,
     gunVehicleSource: path.relative(ROOT, GUN_SRC), vehicles });
+}
+// ------------------------------------------------------------------ [GIANT ASSETS] giants (tools/giant_lab/, docs/GIANTS_APPROVED.md)
+// giant_model.js (buildGiant: 9.4 cm voxels, parts relative to their pivot, one part per uranium sac) and the clip pose
+// functions of giant_scene.js (GIANT_CLIPS, procedural with leg / arm IK) are evaluated here, renderer-free:
+//   giants.ttzm + giants.json : per tier a healthy prop "giant_tN" (body parts + sac parts) and a damaged prop
+//                               "giant_tN_damaged" (body parts only: raw patches, scorch, missing chunks grown on the healthy
+//                               voxels, deterministic); own compact palette (the giant colours); "giants" block: rig, parts
+//                               (parent, pivot, sac index), drips, clips (length, loop, footfalls, impacts)
+//   giants_anims.bin          : TTZA header + float frames: per frame root (quat xyzw, pos) + per body part LOCAL (quat, pos
+//                               relative to the parent pivot; pelvis: relative to the model root), 30 Hz, linear
+// Hidden interior faces (the voxel shells are hollow) are not meshed. Checks: greedy == culled (lossless), 10-bit range,
+// per clip the lowest posed voxel (feet on the ground) is reported.
+function bakeGiants() {
+  const GM_SRC = path.join(ROOT, "tools/giant_lab/giant_model.js"), GS_SRC = path.join(ROOT, "tools/giant_lab/giant_scene.js");
+  vm.runInContext(fs.readFileSync(GM_SRC, "utf8"), sandbox, { filename: "giant_model.js" });
+  const GL = vm.runInContext("({ GIANT_TIERS, buildGiant })", sandbox);
+  const sceneSrc = fs.readFileSync(GS_SRC, "utf8");
+  const s0 = sceneSrc.indexOf("function legIK("), s1 = sceneSrc.indexOf("function applyGiant(");
+  if (s0 < 0 || s1 < 0 || s1 < s0) throw new Error("giant_scene.js layout not recognised (legIK .. applyGiant)");
+  const SC = vm.runInContext(`(function () { const PI = Math.PI, gSm = x => smooth(x), gL = lerp;\n${sceneSrc.slice(s0, s1)}\nreturn { GIANT_CLIPS, g_mix }; })()`,
+    sandbox, { filename: "giant_scene.js" });
+  const makeSetG = () => vm.runInContext("makeSet(1)", sandbox);
+  const V = lib.V_M, HZ = 30, tg = Date.now();
+  // ---- small math (quaternions x, y, z, w; Euler XYZ like three.js: R = Rx Ry Rz)
+  const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+                          a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const qax = (i, ang) => { const q = [0, 0, 0, Math.cos(ang / 2)]; q[i] = Math.sin(ang / 2); return q; };
+  const qeul = e => qmul(qmul(qax(0, e[0]), qax(1, e[1])), qax(2, e[2]));
+  const qrot = (q, v) => { const u = [q[0], q[1], q[2]], w = q[3];
+    const t = [2 * (u[1] * v[2] - u[2] * v[1]), 2 * (u[2] * v[0] - u[0] * v[2]), 2 * (u[0] * v[1] - u[1] * v[0])];
+    return [v[0] + w * t[0] + (u[1] * t[2] - u[2] * t[1]), v[1] + w * t[1] + (u[2] * t[0] - u[0] * t[2]), v[2] + w * t[2] + (u[0] * t[1] - u[1] * t[0])]; };
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const hashS = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const hash3 = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  // ---- voxel grid of a part (cells at integer + 0.5, relative to the pivot): filled, exterior (6-connected flood fill)
+  function grid(set) {
+    const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+    for (const c of set.map.values()) { const i = [c.x - 0.5, c.y - 0.5, c.z - 0.5]; for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], i[k]); mx[k] = Math.max(mx[k], i[k]); } }
+    for (let k = 0; k < 3; k++) { mn[k] = Math.round(mn[k]) - 2; mx[k] = Math.round(mx[k]) + 2; }
+    const D = [mx[0] - mn[0] + 1, mx[1] - mn[1] + 1, mx[2] - mn[2] + 1], N = D[0] * D[1] * D[2];
+    const ix = (i, j, k) => { i = Math.round(i); j = Math.round(j); k = Math.round(k);
+      return (i < mn[0] || j < mn[1] || k < mn[2] || i > mx[0] || j > mx[1] || k > mx[2]) ? -1 : ((j - mn[1]) * D[2] + (k - mn[2])) * D[0] + (i - mn[0]); };
+    const filled = new Uint8Array(N), ext = new Uint8Array(N);
+    for (const c of set.map.values()) filled[ix(c.x - 0.5, c.y - 0.5, c.z - 0.5)] = 1;
+    const q = new Int32Array(N); let h = 0, t = 0; q[t++] = 0; ext[0] = 1;
+    while (h < t) {
+      const n = q[h++], i = n % D[0], r = (n - i) / D[0], k = r % D[2], j = (r - k) / D[2];
+      for (const [di, dj, dk] of N6) {
+        const a = i + di, b = j + dj, c = k + dk; if (a < 0 || b < 0 || c < 0 || a >= D[0] || b >= D[1] || c >= D[2]) continue;
+        const m = (b * D[2] + c) * D[0] + a; if (!ext[m] && !filled[m]) { ext[m] = 1; q[t++] = m; }
+      }
+    }
+    return { isExt: (i, j, k) => { const n = ix(i, j, k); return n < 0 || ext[n] === 1; } };
+  }
+  // ---- damaged variant (deterministic): wounds on the surface cells: 0 missing chunk (outer layer gone, raw floor),
+  // 1 raw patch, 2 scorch; ~18 % of the surface. Eyes / core / sac membranes / mouth stay as they are.
+  const KEEP = new Set(["gEye", "gCore", "gSacGlow", "gSacHot", "gMouth", "gTeeth"]);
+  function damageSet(set, G, seed, Q) {
+    const cells = new Map();
+    for (const c of set.map.values()) { const i = Math.round(c.x - 0.5), j = Math.round(c.y - 0.5), k = Math.round(c.z - 0.5); cells.set(i + "," + j + "," + k, { i, j, k, m: c.m }); }
+    const onSurf = c => N6.some(([a, b, d]) => G.isExt(c.i + a, c.j + b, c.k + d));
+    const surf = [...cells.values()].filter(onSurf);
+    const rBase = 1.5 + Q, area = Math.PI * Math.pow(rBase * 1.5, 2);
+    const n = surf.length < 40 ? 0 : Math.max(1, Math.round(0.18 * surf.length / area));
+    const removed = new Set();
+    for (let w = 0; w < n; w++) {
+      const c0 = surf[Math.floor(hash3(seed, w, 1) * surf.length)], kind = w % 3, r = rBase * (1 + hash3(seed, w, 2)), R = Math.ceil(r);
+      for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let d = -R; d <= R; d++) {
+        const key = (c0.i + a) + "," + (c0.j + b) + "," + (c0.k + d), c = cells.get(key);
+        if (!c || KEEP.has(c.m) || removed.has(key)) continue;
+        const dist = Math.hypot(a, b, d) + (hash3(seed + 7, c.i * 31 + c.k, c.j) - 0.5) * 0.9;   // ragged edge
+        if (dist > r) continue;
+        const s = onSurf(c), h = hash3(c.i, c.j, c.k + seed);
+        if (kind === 0 && dist < 0.62 * r && s) { removed.add(key); continue; }
+        if (!s) continue;
+        if (kind === 0) c.m = dist > 0.85 * r ? "gInflamed" : h < 0.5 ? "gRaw" : "gRawDark";
+        else if (kind === 1) c.m = dist > 0.8 * r ? (h < 0.6 ? "gInflamed" : "gRaw") : h < 0.6 ? "gRaw" : "gRawDark";
+        else c.m = dist > 0.75 * r ? (h < 0.5 ? "gShade" : "gBurn") : h < 0.75 ? "gBurn" : "gMouth";
+      }
+    }
+    const res = makeSetG();
+    for (const [key, c] of cells) if (!removed.has(key)) res.set(c.i + 0.5, c.j + 0.5, c.k + 0.5, c.m);
+    for (const key of removed) {   // the wound floor: the next layer turns raw; the hollow interior behind it is filled raw
+      const c = cells.get(key);
+      for (const [a, b, d] of N6) {
+        const i = c.i + a, j = c.j + b, k = c.k + d, kk = i + "," + j + "," + k;
+        if (removed.has(kk)) continue;
+        if (cells.has(kk)) { if (!KEEP.has(cells.get(kk).m)) res.set(i + 0.5, j + 0.5, k + 0.5, hash3(i, j, k) < 0.55 ? "gRawDark" : "gRaw"); }
+        else if (!G.isExt(i, j, k)) res.set(i + 0.5, j + 0.5, k + 0.5, "gRawDark");
+      }
+    }
+    return { set: res, wounds: n, removed: removed.size };
+  }
+  // ---- meshing (local palette), hidden interior faces dropped
+  const palIdx = new Map(), palette = [];
+  const local = g => { if (!palIdx.has(g)) { palIdx.set(g, palette.length); palette.push(lib.PALETTE[g]); } return palIdx.get(g); };
+  const verts = [];
+  function meshPart(set, label) {
+    const G = grid(set);
+    const faces = lib.partFaces(set, []).filter(f => { const d = DIRS[f.di].n; return G.isExt(f.c.x - 0.5 + d[0], f.c.y - 0.5 + d[1], f.c.z - 0.5 + d[2]); })
+      .map(f => Object.assign({}, f, { m: local(f.m) }));
+    const culled = lib.quadsCulled(set, faces), greedy = lib.quadsGreedy(set, faces);
+    verify(culled, greedy, set.size, label);
+    const first = verts.length / 2;
+    for (const q of greedy) emit(verts, q, [0, 0, 0], set.size);
+    if (palette.length > 255) throw new Error("giants: palette over 255 entries");
+    return { first, count: verts.length / 2 - first, tris: (verts.length / 2 - first) / 3 };
+  }
+  const floats = [], models = [], tiersOut = [], stats = [];
+  const CLIPS = [["idle", "idle"], ["walk", "walk"], ["attack", "slam"], ["death", "death"]];
+  const smooth01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  GL.GIANT_TIERS.forEach((T, ti) => {
+    const tb = Date.now(), m = GL.buildGiant(T), tier = T.tier, Q = [1, 2, 3][ti];
+    const P = m.parts, byName = Object.fromEntries(P.map((p, i) => [p.name, i]));
+    const pivM = p => p.pivot.map(v => v * p.unitM);
+    const body = P.filter(p => !p.sac), sacs = P.filter(p => p.sac);
+    // ---- healthy prop + damaged prop
+    const hp = [], dp = [];
+    let tri = 0, dtri = 0, vox = 0, wounds = 0, holes = 0;
+    for (const p of P) {
+      const mp = meshPart(p.set, `giant_t${tier}/${p.name}`); tri += mp.tris; vox += p.set.map.size;
+      hp.push({ name: p.name, parent: p.parent ? byName[p.parent] : -1, slot: null, pivot: vr(pivM(p)), unit: r6(p.set.size * p.unitM), first: mp.first, count: mp.count,
+                rigid: true, voxels: p.set.map.size, ...(p.sac ? { sac: +p.name.slice(3) } : {}) });
+    }
+    for (const p of body) {
+      const D = damageSet(p.set, grid(p.set), hashS(`giant${tier}/${p.name}`) % 100000, p.name === "head" && ti ? Q + 1 : Q);
+      wounds += D.wounds; holes += D.removed;
+      const mp = meshPart(D.set, `giant_t${tier}_damaged/${p.name}`); dtri += mp.tris;
+      dp.push({ name: p.name, parent: p.parent ? body.findIndex(q => q.name === p.parent) : -1, slot: null, pivot: vr(pivM(p)), unit: r6(D.set.size * p.unitM),
+                first: mp.first, count: mp.count, rigid: true, voxels: D.set.map.size });
+    }
+    models.push({ name: `giant_t${tier}`, label: `Giant ${T.name} (${T.h} m)`, class: "giant", parts: hp, sockets: [], triangles: tri, height: T.h, anchor: "ground" });
+    models.push({ name: `giant_t${tier}_damaged`, label: `Giant ${T.name} (${T.h} m), damaged`, class: "giant", parts: dp, sockets: [], triangles: dtri, height: T.h, anchor: "ground" });
+    // ---- forward kinematics of a pose { pel, rot, tilt } (the Lab's outer > tilt > root > part groups)
+    const A = { rig: m.rig, T, m };
+    const fk = Pz => {
+      const tl = Pz.tilt || [0, 0, 0, 0], rq = qeul([tl[0], 0, tl[2] || 0]), piv = [tl[3] || 0, 0, tl[1]];
+      const rt = add(piv, qrot(rq, [-piv[0], -piv[1], -piv[2]]));
+      const W = {}, L = [];
+      for (const p of body) {
+        const q = qeul(Pz.rot[p.name] || [0, 0, 0]);
+        let t;
+        if (p.parent) { const a = pivM(p), b = pivM(P[byName[p.parent]]); t = [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; } else t = Pz.pel.slice();
+        L.push([q, t]);
+        const par = p.parent ? W[p.parent] : [rq, rt];
+        W[p.name] = [qmul(par[0], q), add(par[1], qrot(par[0], t))];
+      }
+      for (const p of sacs) { const h = W[p.parent], a = pivM(p), b = pivM(P[byName[p.parent]]); W[p.name] = [h[0], add(h[1], qrot(h[0], [a[0] - b[0], a[1] - b[1], a[2] - b[2]]))]; }
+      return { root: [rq, rt], W, L };
+    };
+    const at3 = (F, part, at) => { const w = F.W[part]; return add(w[1], qrot(w[0], at)); };
+    const cellsM = Object.fromEntries(P.map(p => [p.name, Float32Array.from([...p.set.map.values()].flatMap(c => [c.x * V, c.y * V, c.z * V]))]));
+    const minY = (F, names) => {   // lowest posed voxel bottom (m)
+      let y = 1e9;
+      for (const n of names) {
+        const w = F.W[n], c = cellsM[n], q = w[0];
+        const r1 = [2 * (q[0] * q[1] + q[3] * q[2]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]), 2 * (q[1] * q[2] - q[3] * q[0])];
+        for (let i = 0; i < c.length; i += 3) { const v = w[1][1] + r1[0] * c[i] + r1[1] * c[i + 1] + r1[2] * c[i + 2]; if (v < y) y = v; }
+      }
+      return y - V / 2;
+    };
+    const allNames = P.map(p => p.name);
+    const clipsOut = {};
+    for (const [cname, src] of CLIPS) {
+      const fn = SC.GIANT_CLIPS[src][ti];
+      const loop = cname === "idle" || cname === "walk";
+      const L = cname === "walk" ? T.cycle : cname === "idle" ? [2 * Math.PI / 0.9, 2 * Math.PI / 0.8, 2 * Math.PI / 0.6][ti]   // idle: the breathing period
+              : cname === "attack" ? T.slam : T.slam * [1.7, 1.6, 1.8][ti];   // death durations of deathPose / death2 / death3
+      const blendS = loop ? Math.min(1.0, 0.25 * L) : 0;   // loops: the last blendS seconds cross-fade into t = 0 (twitches, idle)
+      const pose = t => {
+        const Pz = fn(A, t);
+        if (!loop || t < L - blendS) return Pz;
+        return Object.assign(SC.g_mix(Pz, fn(A, t - L), smooth01((t - (L - blendS)) / blendS)), { tilt: Pz.tilt });
+      };
+      const N = Math.max(1, Math.round(L * HZ)), stride = 7 * (1 + body.length), offset = floats.length;
+      let lo = 1e9, hiLow = -1e9;
+      for (let f = 0; f <= N; f++) {
+        const F = fk(pose(f * L / N));
+        floats.push(...F.root[0], ...F.root[1]);
+        for (const [q, tr] of F.L) floats.push(...q, ...tr);
+        const y = minY(F, allNames); lo = Math.min(lo, y); hiLow = Math.max(hiLow, y);
+      }
+      // events (600 Hz on the raw pose functions; foot strikes = rising edges of the feet flags, like g_footFx)
+      const dt = 1 / 600, footfalls = [], footParts = [], impacts = [];
+      if (cname === "walk") {
+        for (let s = 0; s < Math.round(L / dt); s++) {
+          const t = s * dt, a = fn(A, t).feet || [], b = fn(A, t - dt < 0 ? t - dt + L : t - dt).feet || [];
+          a.forEach((on, i) => {
+            if (!on || b[i]) return;
+            // the Behemoth's flags pair a hind foot and a hand: the striking limb is the one that just came down
+            const side = i ? "R" : "L", cand = tier === 2 ? ["foot" + side, "forearm" + side] : ["foot" + side];
+            const F = fk(fn(A, t)), F0 = fk(fn(A, t - 0.1 < 0 ? t - 0.1 + L : t - 0.1));
+            let best = cand[0], by = -1e9; for (const c of cand) { const d = minY(F0, [c]) - minY(F, [c]); if (d > by) { by = d; best = c; } }
+            footfalls.push(r6(t)); footParts.push(best);
+          });
+        }
+      }
+      const firstT = pred => { for (let s = 0; s * dt <= L + 1e-9; s++) if (pred(fn(A, s * dt))) return s * dt; throw new Error(`giant_t${tier} ${cname}: event never fires`); };
+      const imp = (kind, t, at, r) => impacts.push(Object.assign({ t: r6(t), kind }, at ? { at: vr(at) } : {}, r ? { r: r6(r) } : {}));
+      if (cname === "attack") {   // the slam / stomp impact: centre of the impact points on the ground, splash radius
+        const t = firstT(Pz => Pz.impact), Pz = fn(A, t), F = fk(Pz);
+        const pts = Pz.impactAt.map(s => at3(F, s.part, s.at)), c = pts.reduce(add, [0, 0, 0]).map(v => v / pts.length); c[1] = 0;
+        imp("impact", t, c, T.splash);
+      }
+      if (cname === "death") {
+        const kneel = [0.5, 0.48, 0.46][ti] * L;   // knees down / front buckled (deathPose kn, death2 bk, death3 kn reach 1)
+        imp(tier === 2 ? "buckle" : "kneel", kneel, null, 0);
+        if (tier === 3) { const t = firstT(Pz => Pz.coreBurst), Pz = fn(A, t), F = fk(Pz); imp("coreBurst", t, at3(F, Pz.coreAt.part, Pz.coreAt.at), Pz.coreAt.r); }
+        const t = firstT(Pz => Pz.landed), Pz = fn(A, t), F = fk(Pz);
+        if (Pz.crushAt) { const c = at3(F, Pz.crushAt.part, Pz.crushAt.at); c[1] = 0; imp("land", t, c, Pz.crushAt.r); }
+        else { const c = F.W.torso[1].slice(); c[1] = 0; imp("land", t, c, 0); }
+      }
+      impacts.sort((a, b) => a.t - b.t);
+      clipsOut[cname] = { length: r6(L), loop, frames: N + 1, offset, stride, ...(cname === "walk" ? { speed: T.speed } : {}),
+        footfalls, footfallParts: footParts, impacts, check: { lowestMin: r6(lo), lowestMax: r6(hiLow) } };
+      for (let i = offset; i < floats.length; i++) if (!Number.isFinite(floats[i])) throw new Error(`giant_t${tier} ${cname}: non-finite frame value`);
+      stats.push(`giant_t${tier} ${cname.padEnd(6)} ${L.toFixed(3).padStart(6)} s ${loop ? "loop" : "once"} ${String(N + 1).padStart(4)} fr  lowest voxel ${lo.toFixed(3)}..${hiLow.toFixed(3)} m` +
+        `  footfalls [${footfalls.map((t, i) => t.toFixed(3) + " " + footParts[i]).join(", ")}]  impacts [${impacts.map(e => e.kind + " " + e.t.toFixed(3)).join(", ")}]`);
+    }
+    const rig = Object.fromEntries(Object.entries(m.rig).map(([k, v]) => [k, v === null ? null : Array.isArray(v) ? vr(v) : typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, vr(b)])) : r6(v)]));
+    tiersOut.push({ tier, name: T.name, height: T.h, S: r6(m.rig.S), prop: `giant_t${tier}`, damagedProp: `giant_t${tier}_damaged`, sacCount: m.sacCount,
+      stats: { hp: T.hp, speed: T.speed, cycle: T.cycle, attack: T.slam, splash: T.splash, unitDmg: T.unitDmg, structDmg: T.structDmg, note: "proposal (UNAPPROVED numbers)" },
+      parts: P.map(p => ({ name: p.name, parent: p.parent || null, pivot: vr(pivM(p)), sac: p.sac ? +p.name.slice(3) : -1, anim: p.sac ? -1 : body.indexOf(p) })),
+      animParts: body.map(p => p.name),
+      drips: m.drips.map(d => ({ sac: +d.sac.slice(3), part: d.part, at: vr(d.at), r: r6(d.r) })), rig, clips: clipsOut });
+    console.log(`giant_t${tier} (${T.name}): ${P.length} parts (${sacs.length} sacs), ${vox} voxels, ${tri} tris; damaged ${dtri} tris (${wounds} wounds, ${holes} chunk voxels) in ${((Date.now() - tb) / 1000).toFixed(1)} s`);
+  });
+  // ---- write
+  const outDir = path.join(ROOT, "assets/military");
+  const head = new Uint32Array(8); head[0] = 0x4D5A5454; head[1] = FORMAT_VERSION; head[2] = palette.length; head[3] = verts.length / 2;
+  const pal = new Uint32Array(palette.length * 2);
+  palette.forEach((p, i) => {
+    const n = parseInt(p.rgb.slice(1), 16);
+    pal[i * 2] = (((n >> 16) & 255) | (((n >> 8) & 255) << 8) | ((n & 255) << 16) | (255 << 24)) >>> 0;
+    pal[i * 2 + 1] = (p.flags | (Math.round(p.noise * 255) << 8)) >>> 0;
+  });
+  const vb = Uint32Array.from(verts), buf = Buffer.concat([head, pal, vb].map(x => Buffer.from(x.buffer, x.byteOffset, x.byteLength)));
+  fs.writeFileSync(path.join(outDir, "giants.ttzm"), buf);
+  const ahead = new Uint32Array(8); ahead[0] = 0x415A5454; ahead[1] = 1; ahead[2] = floats.length; ahead[3] = tiersOut.length * CLIPS.length; ahead[4] = HZ;
+  const abuf = Buffer.concat([Buffer.from(ahead.buffer), Buffer.from(Float32Array.from(floats).buffer)]);
+  fs.writeFileSync(path.join(outDir, "giants_anims.bin"), abuf);
+  const manifest = { format: "TTZM", version: FORMAT_VERSION, source: path.relative(ROOT, GM_SRC), clipSource: path.relative(ROOT, GS_SRC), doc: "docs/GIANTS_APPROVED.md",
+    note: "positions in metres, model space, rest pose; Y up, front +Z, left +X; each part's mesh is relative to its pivot. giant_tN = body parts + sac parts (sac = index); giant_tN_damaged = body parts only (the healthy sacs are drawn with it)",
+    palette: palette.map(p => ({ name: p.name, rgb: p.rgb, flags: p.flags, noise: p.noise })), vertexCount: verts.length / 2, models,
+    giants: { anims: "giants_anims.bin", sampleRate: HZ, dataOffsetBytes: 32, floatCount: floats.length,
+      animFormat: "TTZA v1: 32-byte header (magic, version, floatCount, clipCount, sampleRate), float32 frames; clip frame k at t = k * length / (frames - 1); linear",
+      frameLayout: "root quat xyzw + root pos (death tilt about its pivot), then per animParts entry: local quat xyzw + local pos (m, from the parent pivot; the root part from the model root); sacs ride their host part at (pivot - host pivot)",
+      tiers: tiersOut } };
+  fs.writeFileSync(path.join(outDir, "giants.json"), JSON.stringify(manifest, null, 1) + "\n");
+  console.log(`\ngiants: ${models.length} models, ${verts.length / 6} triangles, ${buf.length} bytes (palette ${palette.length}); anims ${floats.length} floats, ${abuf.length} bytes; ${((Date.now() - tg) / 1000).toFixed(1)} s`);
+  for (const s of stats) console.log("  " + s);
 }
 // ------------------------------------------------------------------ R20 abilities (tools/r20_lab/bomber_model.js)
 // The bomber (10 cm cells, hollow shell; parts: body, glass, 4 bay doors hinged on their long edges) and the two bombs

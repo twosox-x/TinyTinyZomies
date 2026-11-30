@@ -168,3 +168,38 @@ Ear check: `python3 tools/audio/ear_check_r20.py` writes `docs/review/ws-d/r20_m
 level, rifle shot / squad MG / car explosion as references; timeline in the script header).
 Sources and processing: docs/SOUND_SOURCES.md (`bomb_whistle`'s falling pitch is imposed by varispeed processing of a
 recorded steam whistle). Not yet heard by the owner: levels are first guesses from the measured mix.
+
+## Giants (irradiated giant zombies; sounds: Session D, sessionD/giants-audio)
+
+Spec: docs/GIANTS_APPROVED.md (session E), contract: src/game/Giants.h (`GiantFxEvent`). D's FX code calls ONE helper per
+event: `audio::giantAudio(const game::GiantFxEvent& e, game::TickEvents& ev)` (src/audio/GiantAudio.{h,cpp}, game side
+only, in TTZ_GAME_CORE). It pushes the cue(s) for that event onto `ev.cues`; GameAudioBridge plays them at the end of the
+tick and the engine does all rate limiting, so never throttle on the game side. Tier selection: one `AudioCueKind` (and one
+`audio::Ev`) per sound and tier, because kMap picks one sound per Ev (variations are random within it).
+
+| GiantFxEvent | AudioCueKind (tier) -> sound | kMap dB / class | min gap / voices | Notes |
+|---|---|---|---|---|
+| `Footfall` | `GiantStepHulk` -> `giant_step_hulk` | -4, Weapon | 0.25 s / 3 | heavy bare-foot thud |
+| | `GiantStepBehemoth` -> `giant_step_behemoth` | -3, Weapon | 0.3 s / 3 | knuckles + foot thump |
+| | `GiantStepColossus` -> `giant_step_colossus` | -3, Big | 0.45 s / 2 | earth-shaking boom + pebble rattle |
+| | (all footfalls) | | shared 0.1 s | across the three tiers: any group of giants is at most ~10 thuds / s |
+| `Roar` | `GiantRoarHulk` / `Behemoth` / `Colossus` -> `giant_roar_*` | -1 / -2 / -1, voice bus | 2 / 2.5 / 3 s, 1 each | pitched down x0.92 / x0.78 / x0.68 |
+| `Stomp` | `GiantSlamHulk` / `Behemoth` / `Colossus` -> `giant_slam_*` | -3 / -2 / -1, Big | 0.3 / 0.4 / 0.5 s, 2 | the attack impact: ground slam + debris |
+| `DeathFall` | `GiantFallHulk` / `Behemoth` / `Colossus` -> `giant_fall_*` | -3 / -2 / -1, Big | 0.3 / 0.5 / 1 s, 2 / 2 / 1 | body lands: thump + debris (Colossus biggest) |
+| `SacBurst` | `GiantSacBurst` -> `giant_sac_burst` + `GiantPool` | -2, Weapon | 0.07 s / 4 | wet pop + sizzle; death pops are staggered 0.09 s |
+| `Drip` | `GiantDrip` -> `giant_drip` | -8, Individual | 0.6 s / 1 | very quiet; drips the listener cannot hear are dropped without using the gap |
+| `Hit` | `GiantHit` -> `giant_hit` (intensity 0.7 + 0.5 x scale, 0.6..1.3) | -6, Individual | 0.08 s / 3 | meaty thwack below the rifle shot (impact_flesh is too small and wet for a giant) |
+| `CoreBurst` | `GiantCoreBurst` -> `giant_core_burst` + `GiantPool` | -2, Big | 1 s / 2 | bigger than bomb_blast through the low end and length, not louder at peak |
+| (pools) | `GiantPool` -> `giant_pool` loop | -4 x intensity | nearest 2 | radiation pool sizzle; intensity 0.8 / 1.0 / 1.2 (sac pool by tier), 1.5 (core); `seconds` 12 (GiantFx::Pool life); 0.4 s rise, last 3 s fade |
+
+Priorities: slams / falls / core burst / Colossus roar are prio 4-5 (never stolen by small sounds). Colossus fall and the
+core burst also feed the music director as explosions.
+Sounds and sources: docs/SOUND_SOURCES.md (`giant_*`), recipes in tools/audio/recipes.py ("GIANTS"): the giants are not
+miniaturised like small zombies; bodies are slowed / pitched down and every weight-bearing sound keeps a low layer at the
+original pitch (Hulk -8 dB, Behemoth -5 dB, Colossus -2 dB), while gravel / debris / crackle stay tabletop-small.
+Test: `TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_sounds.txt`
+fires every giant cue (`cue KIND X Z [INTENSITY] [VX VZ] [SECONDS]`) and every GiantFxEvent kind through the helper
+(TEST HOOK verb `giantfx KIND TIER X Z [SCALE]`), logs `audio-event <Ev> -> <sound>`; at exit `audio: stats ... missing=0`.
+Ear check: `python3 tools/audio/ear_check_giants.py` writes `docs/review/ws-d/giants_mix.wav` (41 s, each sound at its game
+level, rifle shot and HE bomb blast as references; timeline in the script header). Not yet heard by anyone: levels are first
+guesses from the measured mix.

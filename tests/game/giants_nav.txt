@@ -1,0 +1,73 @@
+# Giants G1 (GiantNav / GiantSystem steering): each tier walks a downtown route and a suburban route on the baked city.
+# Footprints = the bounding radius of the approved models (Hulk 3.0 m, Behemoth 5.8 m, Colossus 12.5 m, + 0.5 m margin), so
+# the Hulk takes the side streets, the Behemoth the wider streets and the Colossus only the avenues / plazas.
+#   downtown: 1 Hulk 3rd Street (-120, 92) -> Division Street (-14, 104); 2 Behemoth (-100, 92) -> (-14, 88);
+#             3 Colossus across the Main Street / Division Street plaza (-60, -28) -> (-30, 45) (the side streets are
+#             too narrow for it: 12.5 m footprint)
+#   suburbs : 4 Hulk 16th Street (-240, 420) -> Briar Lane (-230, 505); 5 Behemoth Union Avenue (-240, 535) -> east
+#             (-130, 528); 6 Colossus Union Avenue (-265, 528) -> north up Lincoln Avenue (-175, 455)
+# Goals are far apart: giants never overlap (GiantSystem::separate eases overlapping giants apart, which would move an
+# arrived giant off its goal).
+# Checks: the footprint never enters a building / water cell (maxpen == 0 over every tick), all arrive, never stuck 5 s,
+# yaw rate bounded (60 / 40 / 30 deg/s). Captures at 45 m and 110 m (D's converted models, drawGiants).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_nav.txt
+at 0.0  camera -60 40 0.6 0.9 110
+at 0.2  giant spawn hulk -120 92 90
+at 0.2  giant spawn behemoth -100 92 90
+at 0.2  giant spawn colossus -60 -28 20
+at 0.2  giant spawn hulk -240 420 170
+at 0.2  giant spawn behemoth -240 535 90
+at 0.2  giant spawn colossus -265 528 90
+at 0.3  giant goto 1 -14 104
+at 0.3  giant goto 2 -14 88
+at 0.3  giant goto 3 -30 45
+at 0.3  giant goto 4 -230 505
+at 0.3  giant goto 5 -130 528
+at 0.3  giant goto 6 -175 455
+at 1.0  expect giants count == 6
+at 1.0  expect giants pathfails == 0
+at 1.0  giant log
+at 25   giant camera 1 2.4 0.55 45
+at 25.2 shot docs/review/giants/nav_downtown_hulk_45m.png
+at 26   giant camera 3 0.6 1.0 110
+at 26.2 shot docs/review/giants/nav_downtown_110m.png
+at 40   giant camera 4 0.4 0.55 45
+at 40.2 shot docs/review/giants/nav_suburb_hulk_45m.png
+at 41   giant camera 6 2.0 0.75 110
+at 41.2 shot docs/review/giants/nav_suburb_110m.png
+at 60   giant log
+at 60   expect giants maxpen == 0
+at 90   giant camera 2 0.6 0.9 45
+at 90.2 shot docs/review/giants/nav_downtown_behemoth_45m.png
+at 120  giant log
+at 120  expect giants maxpen == 0
+at 120  expect giant 1 hasgoal == 0
+at 120  expect giant 1 dist -14 104 < 2
+at 120  expect giant 4 hasgoal == 0
+at 120  expect giant 4 dist -230 505 < 2
+at 70   giant camera 3 0.6 0.6 60
+at 70.2 shot docs/review/giants/nav_downtown_colossus_60m.png
+at 260  giant log
+at 260  expect giants maxpen == 0
+at 260  expect giants pathfails == 0
+at 260  expect giant 2 hasgoal == 0
+at 260  expect giant 2 dist -14 88 < 2.5
+at 260  expect giant 3 hasgoal == 0
+at 260  expect giant 3 dist -30 45 < 2.5
+at 260  expect giant 5 hasgoal == 0
+at 260  expect giant 5 dist -130 528 < 2.5
+at 260  expect giant 6 hasgoal == 0
+at 260  expect giant 6 dist -175 455 < 2.5
+at 260  expect giant 1 stuck < 5
+at 260  expect giant 2 stuck < 5
+at 260  expect giant 3 stuck < 5
+at 260  expect giant 4 stuck < 5
+at 260  expect giant 5 stuck < 5
+at 260  expect giant 6 stuck < 5
+at 260  expect giant 1 maxyawrate <= 60.5
+at 260  expect giant 4 maxyawrate <= 60.5
+at 260  expect giant 2 maxyawrate <= 40.5
+at 260  expect giant 5 maxyawrate <= 40.5
+at 260  expect giant 3 maxyawrate <= 30.5
+at 260  expect giant 6 maxyawrate <= 30.5
+at 260.5 end

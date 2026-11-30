@@ -35,6 +35,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Attr
@@ -67,107 +69,107 @@ struct NavSeed
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(64u, 1u, 1u);
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _35)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _36)
 {
-    float2 g = (xz - _35.world.xy) * _35.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_35.grid.x) - 1, int(_35.grid.y) - 1));
+    float2 g = (xz - _36.world.xy) * _36.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_36.grid.x) - 1, int(_36.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _35)
+uint cellIndex(thread const int2& c, constant SimUniforms& _36)
 {
-    return (uint(c.y) * _35.grid.x) + uint(c.x);
+    return (uint(c.y) * _36.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-uint gameFlags(constant SimUniforms& _35)
+uint gameFlags(constant SimUniforms& _36)
 {
-    return uint(_35.goreQ.w);
+    return uint(_36.goreQ.w);
 }
 
-kernel void main0(constant SimUniforms& _35 [[buffer(0)]], device Attrs& _127 [[buffer(1)]], device StaticH& _227 [[buffer(2)]], device NavSeed& _261 [[buffer(3)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _36 [[buffer(0)]], device Attrs& _128 [[buffer(1)]], device StaticH& _228 [[buffer(2)]], device NavSeed& _262 [[buffer(3)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint k = gl_GlobalInvocationID.y;
-    uint side = _35.misc.z;
+    uint side = _36.misc.z;
     uint t = gl_GlobalInvocationID.x;
-    bool _107 = k >= _35.counts.x;
-    bool _116;
-    if (!_107)
+    bool _108 = k >= _36.counts.x;
+    bool _117;
+    if (!_108)
     {
-        _116 = t >= (side * side);
+        _117 = t >= (side * side);
     }
     else
     {
-        _116 = _107;
+        _117 = _108;
     }
-    if (_116)
+    if (_117)
     {
         return;
     }
     Attr at;
-    at.posR = _127.attrs[k].posR;
-    at.info = _127.attrs[k].info;
+    at.posR = _128.attrs[k].posR;
+    at.info = _128.attrs[k].info;
     float2 param = at.posR.xz;
-    int2 c0 = cellCoord(param, _35) - int2(int(side / 2u));
+    int2 c0 = cellCoord(param, _36) - int2(int(side / 2u));
     int2 c = c0 + int2(int(t % side), int(t / side));
-    bool _162 = c.x < 0;
-    bool _169;
-    if (!_162)
+    bool _163 = c.x < 0;
+    bool _170;
+    if (!_163)
     {
-        _169 = c.y < 0;
+        _170 = c.y < 0;
     }
     else
     {
-        _169 = _162;
+        _170 = _163;
     }
-    bool _179;
-    if (!_169)
+    bool _180;
+    if (!_170)
     {
-        _179 = c.x >= int(_35.grid.x);
+        _180 = c.x >= int(_36.grid.x);
     }
     else
     {
-        _179 = _169;
+        _180 = _170;
     }
-    bool _189;
-    if (!_179)
+    bool _190;
+    if (!_180)
     {
-        _189 = c.y >= int(_35.grid.y);
+        _190 = c.y >= int(_36.grid.y);
     }
     else
     {
-        _189 = _179;
+        _190 = _180;
     }
-    if (_189)
+    if (_190)
     {
         return;
     }
-    float2 center = _35.world.xy + ((float2(c) + float2(0.5)) * _35.world.z);
+    float2 center = _36.world.xy + ((float2(c) + float2(0.5)) * _36.world.z);
     float d = distance(center, at.posR.xz);
     if (d > at.posR.w)
     {
         return;
     }
     int2 param_1 = c;
-    uint id = cellIndex(param_1, _35);
-    if (_227.staticH[id] > (at.posR.y + _35.moveP.w))
+    uint id = cellIndex(param_1, _36);
+    if (_228.staticH[id] > (at.posR.y + _36.moveP.w))
     {
         return;
     }
-    bool _243 = (gameFlags(_35) & 8u) != 0u;
-    bool _254;
-    if (_243)
+    bool _244 = (gameFlags(_36) & 8u) != 0u;
+    bool _255;
+    if (_244)
     {
-        _254 = _227.staticH[id] < (at.posR.y - 2.0);
+        _255 = _228.staticH[id] < (at.posR.y - 2.0);
     }
     else
     {
-        _254 = _243;
+        _255 = _244;
     }
-    if (_254)
+    if (_255)
     {
         return;
     }
-    uint _271 = atomic_fetch_min_explicit((device atomic_uint*)&_261.navSeed[id], as_type<uint>(fast::max(at.info.x + d, 0.0)), memory_order_relaxed);
+    uint _272 = atomic_fetch_min_explicit((device atomic_uint*)&_262.navSeed[id], as_type<uint>(fast::max(at.info.x + d, 0.0)), memory_order_relaxed);
 }
 

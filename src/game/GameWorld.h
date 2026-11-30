@@ -47,10 +47,12 @@
 #include "game/FuelLogistics.h"
 #include "game/Structures.h"
 #include "game/Vehicles.h"   // [VEHICLES HOOK] 14f
+#include "game/Giants.h"     // [GIANT ASSETS]
 #include "game/GameEvents.h"
 #include "game/GameRender.h"
 #include "game/GameScript.h"
 #include "game/GameUI.h"
+#include "game/GiantSystem.h"   // Giants (session B)
 #include "game/HordeBridge.h"
 #include "game/HordeVertical.h"
 #include "game/BuildingHorde.h"
@@ -132,6 +134,10 @@ public:
     Abilities& abilities() { return abilities_; }               // R20 bombardment abilities (session C)
     const Abilities& abilities() const { return abilities_; }
     BuildingPlay& buildings() { return buildings_; }            // B3a
+    GiantSystem& giants() { return giants_; }                   // Giants (session B, GiantSystem.h)
+    const GiantSystem& giants() const { return giants_; }
+    GiantFx& giantFx() { return giants_.fx(); }                 // D's name for the giants' pose / FX contract (Giants.h)
+    const GiantFx& giantFx() const { return giants_.fx(); }
     const BuildingPlay& buildings() const { return buildings_; }
     struct SquadStart { int ammo = 0; };          // per squad (purchase order): total rounds when the squad was bought
     const std::vector<SquadStart>& squadStarts() const { return squadStarts_; }
@@ -178,6 +184,7 @@ private:
     FlameAI flame_;                  // 14d: flamethrower squads (corpse burning, flame rounds)
     Structures structures_;          // 14e: towers, generators, floodlights, fuel stores (StructuresGame.cpp: App side)
     Vehicles vehicles_;              // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp: App side)
+    GiantSystem giants_;             // Giants (session B): registry, nav, hooks (GiantSystem.h)
     Abilities abilities_;            // R20: bombardment / flame bombardment (bomber runs, bombs, impacts)
     FuelLogistics fuel_;             // 14e: siphon / disassemble -> jerrycans carried to the fuel store
     bool structUi_ = false;          // 14e hover menus installed after GameUI's built-ins

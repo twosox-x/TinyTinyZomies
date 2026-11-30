@@ -83,6 +83,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct GoreCnt
@@ -183,42 +185,42 @@ struct NavDist
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
-constant spvUnsafeArray<float2, 4> _1131 = spvUnsafeArray<float2, 4>({ float2(0.800000011920928955078125, 0.60000002384185791015625), float2(-0.4469999969005584716796875, 0.893999993801116943359375), float2(0.9700000286102294921875, -0.2430000007152557373046875), float2(-0.7070000171661376953125) });
-constant spvUnsafeArray<float, 4> _1145 = spvUnsafeArray<float, 4>({ 1.0, 1.37000000476837158203125, 0.709999978542327880859375, 1.83000004291534423828125 });
-constant spvUnsafeArray<float, 8> _1306 = spvUnsafeArray<float, 8>({ 0.0, 0.550000011920928955078125, -0.550000011920928955078125, 1.10000002384185791015625, -1.10000002384185791015625, 1.75, -1.75, 3.1415927410125732421875 });
-constant spvUnsafeArray<int, 4> _1381 = spvUnsafeArray<int, 4>({ 1, 2, 4, 7 });
-constant spvUnsafeArray<float, 4> _1402 = spvUnsafeArray<float, 4>({ 1.0, 0.5, 0.449999988079071044921875, 0.4000000059604644775390625 });
-constant spvUnsafeArray<float3, 10> _1812 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<uint, 6> _2340 = spvUnsafeArray<uint, 6>({ 2u, 3u, 4u, 5u, 6u, 8u });
-constant spvUnsafeArray<float, 6> _2360 = spvUnsafeArray<float, 6>({ 0.100000001490116119384765625, 0.2199999988079071044921875, 0.100000001490116119384765625, 0.2199999988079071044921875, 0.07999999821186065673828125, 0.07999999821186065673828125 });
-constant spvUnsafeArray<uint, 7> _2657 = spvUnsafeArray<uint, 7>({ 0u, 2u, 3u, 4u, 5u, 6u, 8u });
-constant spvUnsafeArray<float, 7> _2684 = spvUnsafeArray<float, 7>({ 0.100000001490116119384765625, 0.2199999988079071044921875, 0.300000011920928955078125, 0.2199999988079071044921875, 0.300000011920928955078125, 0.119999997317790985107421875, 0.119999997317790985107421875 });
-constant spvUnsafeArray<uint, 5> _2895 = spvUnsafeArray<uint, 5>({ 2u, 4u, 5u, 6u, 8u });
-constant spvUnsafeArray<int, 10> _3502 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<int, 10> _3504 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
-constant spvUnsafeArray<uint, 10> _3514 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _3515 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<uint, 6> _3516 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 6> _3518 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 37> _3521 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
-constant spvUnsafeArray<uint, 7> _3522 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
-constant spvUnsafeArray<float3, 8> _3555 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
-constant spvUnsafeArray<float3, 9> _3583 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
-constant spvUnsafeArray<float3, 4> _3595 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
-constant spvUnsafeArray<float3, 6> _3609 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
-constant spvUnsafeArray<float3, 6> _3623 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
-constant spvUnsafeArray<float3, 3> _3632 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 5> _3640 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 3> _3646 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
-constant spvUnsafeArray<float3, 9> _3669 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
-constant spvUnsafeArray<uint, 4> _3675 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
-constant spvUnsafeArray<float3, 4> _3686 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
-constant spvUnsafeArray<float3, 4> _3696 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
-constant spvUnsafeArray<float3, 4> _3705 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
-constant spvUnsafeArray<float3, 5> _3710 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
-constant spvUnsafeArray<uint, 4> _3713 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
-constant spvUnsafeArray<uint, 4> _3716 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
-constant spvUnsafeArray<float, 4> _3719 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
+constant spvUnsafeArray<float2, 4> _1132 = spvUnsafeArray<float2, 4>({ float2(0.800000011920928955078125, 0.60000002384185791015625), float2(-0.4469999969005584716796875, 0.893999993801116943359375), float2(0.9700000286102294921875, -0.2430000007152557373046875), float2(-0.7070000171661376953125) });
+constant spvUnsafeArray<float, 4> _1146 = spvUnsafeArray<float, 4>({ 1.0, 1.37000000476837158203125, 0.709999978542327880859375, 1.83000004291534423828125 });
+constant spvUnsafeArray<float, 8> _1307 = spvUnsafeArray<float, 8>({ 0.0, 0.550000011920928955078125, -0.550000011920928955078125, 1.10000002384185791015625, -1.10000002384185791015625, 1.75, -1.75, 3.1415927410125732421875 });
+constant spvUnsafeArray<int, 4> _1382 = spvUnsafeArray<int, 4>({ 1, 2, 4, 7 });
+constant spvUnsafeArray<float, 4> _1403 = spvUnsafeArray<float, 4>({ 1.0, 0.5, 0.449999988079071044921875, 0.4000000059604644775390625 });
+constant spvUnsafeArray<float3, 10> _1813 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
+constant spvUnsafeArray<uint, 6> _2341 = spvUnsafeArray<uint, 6>({ 2u, 3u, 4u, 5u, 6u, 8u });
+constant spvUnsafeArray<float, 6> _2361 = spvUnsafeArray<float, 6>({ 0.100000001490116119384765625, 0.2199999988079071044921875, 0.100000001490116119384765625, 0.2199999988079071044921875, 0.07999999821186065673828125, 0.07999999821186065673828125 });
+constant spvUnsafeArray<uint, 7> _2658 = spvUnsafeArray<uint, 7>({ 0u, 2u, 3u, 4u, 5u, 6u, 8u });
+constant spvUnsafeArray<float, 7> _2685 = spvUnsafeArray<float, 7>({ 0.100000001490116119384765625, 0.2199999988079071044921875, 0.300000011920928955078125, 0.2199999988079071044921875, 0.300000011920928955078125, 0.119999997317790985107421875, 0.119999997317790985107421875 });
+constant spvUnsafeArray<uint, 5> _2896 = spvUnsafeArray<uint, 5>({ 2u, 4u, 5u, 6u, 8u });
+constant spvUnsafeArray<int, 10> _3503 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<int, 10> _3505 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
+constant spvUnsafeArray<uint, 10> _3515 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _3516 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<uint, 6> _3517 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 6> _3519 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 37> _3522 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<uint, 7> _3523 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
+constant spvUnsafeArray<float3, 8> _3556 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
+constant spvUnsafeArray<float3, 9> _3584 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
+constant spvUnsafeArray<float3, 4> _3596 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
+constant spvUnsafeArray<float3, 6> _3610 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
+constant spvUnsafeArray<float3, 6> _3624 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
+constant spvUnsafeArray<float3, 3> _3633 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 5> _3641 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 3> _3647 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
+constant spvUnsafeArray<float3, 9> _3670 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
+constant spvUnsafeArray<uint, 4> _3676 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<float3, 4> _3687 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
+constant spvUnsafeArray<float3, 4> _3697 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
+constant spvUnsafeArray<float3, 4> _3706 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
+constant spvUnsafeArray<float3, 5> _3711 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
+constant spvUnsafeArray<uint, 4> _3714 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
+constant spvUnsafeArray<uint, 4> _3717 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
+constant spvUnsafeArray<float, 4> _3720 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
 
 static inline __attribute__((always_inline))
 uint agentState(thread const Agent& a)
@@ -279,9 +281,9 @@ bool isSoldierZombie(thread const uint& lookY)
 }
 
 static inline __attribute__((always_inline))
-float4 soldierZombieParams(constant SimUniforms& _366)
+float4 soldierZombieParams(constant SimUniforms& _367)
 {
-    return as_type<float4>(_366.forcedLook);
+    return as_type<float4>(_367.forcedLook);
 }
 
 static inline __attribute__((always_inline))
@@ -291,9 +293,9 @@ bool isRunner(thread const uint& lookY)
 }
 
 static inline __attribute__((always_inline))
-uint gameFlags(constant SimUniforms& _366)
+uint gameFlags(constant SimUniforms& _367)
 {
-    return uint(_366.goreQ.w);
+    return uint(_367.goreQ.w);
 }
 
 static inline __attribute__((always_inline))
@@ -305,85 +307,85 @@ float rand01(thread uint& s)
 }
 
 static inline __attribute__((always_inline))
-float bodyHeight(thread const float& prone, constant SimUniforms& _366)
+float bodyHeight(thread const float& prone, constant SimUniforms& _367)
 {
-    return mix(_366.agentP.y, _366.agentP.z, fast::clamp(prone, 0.0, 1.0));
+    return mix(_367.agentP.y, _367.agentP.z, fast::clamp(prone, 0.0, 1.0));
 }
 
 static inline __attribute__((always_inline))
 float3 randDir(thread uint& s)
 {
     uint param = s;
-    float _619 = rand01(param);
+    float _620 = rand01(param);
     s = param;
-    float z = (_619 * 2.0) - 1.0;
+    float z = (_620 * 2.0) - 1.0;
     uint param_1 = s;
-    float _626 = rand01(param_1);
+    float _627 = rand01(param_1);
     s = param_1;
-    float a = _626 * 6.283185482025146484375;
+    float a = _627 * 6.283185482025146484375;
     float r = sqrt(fast::max(0.0, 1.0 - (z * z)));
     return float3(r * cos(a), z, r * sin(a));
 }
 
 static inline __attribute__((always_inline))
-void spawnParticle(thread const float3& pos, thread const float3& vel, thread const float& life, thread const uint& type, thread const float& size, constant SimUniforms& _366, device GoreCnt& _660, device Particles& _679)
+void spawnParticle(thread const float3& pos, thread const float3& vel, thread const float& life, thread const uint& type, thread const float& size, constant SimUniforms& _367, device GoreCnt& _661, device Particles& _680)
 {
-    if (_366.goreP.w < 0.5)
+    if (_367.goreP.w < 0.5)
     {
         return;
     }
-    uint _662 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[0], 1u, memory_order_relaxed);
-    uint slot = _662 % _366.goreCap.x;
+    uint _663 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[0], 1u, memory_order_relaxed);
+    uint slot = _663 % _367.goreCap.x;
     float k = fast::clamp(floor((life * 8.0) + 0.5), 1.0, 127.0);
-    _679.particles[slot].pos = float4(pos, k * 0.125);
-    _679.particles[slot].vel = float4(vel, (float(type) + (8.0 * k)) + fast::clamp(size, 0.00999999977648258209228515625, 0.9900000095367431640625));
+    _680.particles[slot].pos = float4(pos, k * 0.125);
+    _680.particles[slot].vel = float4(vel, (float(type) + (8.0 * k)) + fast::clamp(size, 0.00999999977648258209228515625, 0.9900000095367431640625));
 }
 
 static inline __attribute__((always_inline))
-void spawnBlood(thread const float3& pos, thread const float3& baseVel, thread const float& spread, thread const float& count, thread uint& rng, constant SimUniforms& _366, device GoreCnt& _660, device Particles& _679)
+void spawnBlood(thread const float3& pos, thread const float3& baseVel, thread const float& spread, thread const float& count, thread uint& rng, constant SimUniforms& _367, device GoreCnt& _661, device Particles& _680)
 {
     uint param = rng;
-    float _714 = rand01(param);
+    float _715 = rand01(param);
     rng = param;
-    int n = int((count * _366.goreP.x) + _714);
+    int n = int((count * _367.goreP.x) + _715);
     for (int k = 0; (k < n) && (k < 48); k++)
     {
         uint param_1 = rng;
-        float3 _734 = randDir(param_1);
+        float3 _735 = randDir(param_1);
         rng = param_1;
-        float3 d = _734;
+        float3 d = _735;
         d.y = (abs(d.y) * 0.800000011920928955078125) + 0.20000000298023223876953125;
         uint param_2 = rng;
-        float _756 = rand01(param_2);
+        float _757 = rand01(param_2);
         rng = param_2;
         uint param_3 = rng;
-        float _764 = rand01(param_3);
+        float _765 = rand01(param_3);
         rng = param_3;
         uint param_4 = rng;
-        float _773 = rand01(param_4);
+        float _774 = rand01(param_4);
         rng = param_4;
         float3 param_5 = pos + (d * 0.119999997317790985107421875);
-        float3 param_6 = baseVel + ((d * spread) * (0.300000011920928955078125 + _756));
-        float param_7 = 2.5 + (_764 * 1.5);
+        float3 param_6 = baseVel + ((d * spread) * (0.300000011920928955078125 + _757));
+        float param_7 = 2.5 + (_765 * 1.5);
         uint param_8 = 0u;
-        float param_9 = 0.04500000178813934326171875 + (0.0599999986588954925537109375 * _773);
-        spawnParticle(param_5, param_6, param_7, param_8, param_9, _366, _660, _679);
+        float param_9 = 0.04500000178813934326171875 + (0.0599999986588954925537109375 * _774);
+        spawnParticle(param_5, param_6, param_7, param_8, param_9, _367, _661, _680);
     }
 }
 
 static inline __attribute__((always_inline))
 uint severWithChildren(thread const uint& s)
 {
-    uint _1757;
+    uint _1758;
     if ((((s == 2u) || (s == 4u)) || (s == 6u)) || (s == 8u))
     {
-        _1757 = 3u << s;
+        _1758 = 3u << s;
     }
     else
     {
-        _1757 = 1u << s;
+        _1758 = 1u << s;
     }
-    return _1757;
+    return _1758;
 }
 
 static inline __attribute__((always_inline))
@@ -483,29 +485,29 @@ uint slotModule(thread const uint& lx, thread const uint& ly, thread const uint&
 }
 
 static inline __attribute__((always_inline))
-void spawnGib(thread const float3& pos, thread const float3& vel, thread const float4& rot, thread const float3& angVel, thread const uint& lookX, thread const uint& lookY, thread const uint& slot, thread const bool& stump, thread const uint& blood, constant SimUniforms& _366, device GoreCnt& _660, device Gibs& _840)
+void spawnGib(thread const float3& pos, thread const float3& vel, thread const float4& rot, thread const float3& angVel, thread const uint& lookX, thread const uint& lookY, thread const uint& slot, thread const bool& stump, thread const uint& blood, constant SimUniforms& _367, device GoreCnt& _661, device Gibs& _841)
 {
-    if (_366.goreP.w < 0.5)
+    if (_367.goreP.w < 0.5)
     {
         return;
     }
-    uint _793 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[1], 1u, memory_order_relaxed);
-    uint g = _793 % _366.goreCap.y;
+    uint _794 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[1], 1u, memory_order_relaxed);
+    uint g = _794 % _367.goreCap.y;
     Gib o;
     o.pos = float4(pos, 0.0);
     o.vel = float4(vel, 1.0);
     o.rot = rot;
     o.info = uint4(((lookX & 4294967040u) | slot) | (stump ? 16u : 0u), lookY, as_type<uint>(half2(angVel.xy)), as_type<uint>(half2(float2(angVel.z, float(blood)))));
-    _840.gibs[g].pos = o.pos;
-    _840.gibs[g].vel = o.vel;
-    _840.gibs[g].rot = o.rot;
-    _840.gibs[g].info = o.info;
+    _841.gibs[g].pos = o.pos;
+    _841.gibs[g].vel = o.vel;
+    _841.gibs[g].rot = o.rot;
+    _841.gibs[g].info = o.info;
 }
 
 static inline __attribute__((always_inline))
-void blowOff(thread const uint& mask, thread const float3& p, thread const float3& v, thread const float& yaw, thread const float& f, thread const uint& lx, thread const uint& ly, thread const uint& blood, thread uint& rng, constant SimUniforms& _366, device GoreCnt& _660, device Particles& _679, device Gibs& _840)
+void blowOff(thread const uint& mask, thread const float3& p, thread const float3& v, thread const float& yaw, thread const float& f, thread const uint& lx, thread const uint& ly, thread const uint& blood, thread uint& rng, constant SimUniforms& _367, device GoreCnt& _661, device Particles& _680, device Gibs& _841)
 {
-    float scale = _366.goreQ.y;
+    float scale = _367.goreQ.y;
     float3 param = float3(0.0, 1.0, 0.0);
     float param_1 = yaw;
     float4 qy = qaxis(param, param_1);
@@ -516,108 +518,108 @@ void blowOff(thread const uint& mask, thread const float3& p, thread const float
             continue;
         }
         float4 param_2 = qy;
-        float3 param_3 = _1812[s] * scale;
+        float3 param_3 = _1813[s] * scale;
         float3 joint = p + qrot(param_2, param_3);
-        bool _1829 = (s == 3u) || (s == 5u);
-        bool _1840;
-        if (_1829)
+        bool _1830 = (s == 3u) || (s == 5u);
+        bool _1841;
+        if (_1830)
         {
             uint param_4 = lx;
             uint param_5 = ly;
             uint param_6 = s;
-            _1840 = slotModule(param_4, param_5, param_6) == 5u;
+            _1841 = slotModule(param_4, param_5, param_6) == 5u;
         }
         else
         {
-            _1840 = _1829;
+            _1841 = _1830;
         }
-        if (_1840)
+        if (_1841)
         {
             continue;
         }
         uint param_7 = rng;
-        float3 _1847 = randDir(param_7);
+        float3 _1848 = randDir(param_7);
         rng = param_7;
-        float3 kick = _1847;
+        float3 kick = _1848;
         kick.y = abs(kick.y) + 0.4000000059604644775390625;
         uint param_8 = rng;
-        float _1858 = rand01(param_8);
+        float _1859 = rand01(param_8);
         rng = param_8;
-        float3 gv = (v * (0.60000002384185791015625 + (0.5 * _1858))) + (kick * (2.0 + (4.0 * f)));
+        float3 gv = (v * (0.60000002384185791015625 + (0.5 * _1859))) + (kick * (2.0 + (4.0 * f)));
         uint param_9 = rng;
-        float3 _1871 = randDir(param_9);
+        float3 _1872 = randDir(param_9);
         rng = param_9;
         float3 param_10 = joint;
         float3 param_11 = gv;
         float4 param_12 = qy;
-        float3 param_13 = _1871 * (5.0 + (12.0 * f));
+        float3 param_13 = _1872 * (5.0 + (12.0 * f));
         uint param_14 = lx;
         uint param_15 = ly;
         uint param_16 = s;
         bool param_17 = (s == 2u) || (s == 4u);
         uint param_18 = 3u;
-        spawnGib(param_10, param_11, param_12, param_13, param_14, param_15, param_16, param_17, param_18, _366, _660, _840);
+        spawnGib(param_10, param_11, param_12, param_13, param_14, param_15, param_16, param_17, param_18, _367, _661, _841);
         float3 param_19 = joint;
         float3 param_20 = gv * 0.4000000059604644775390625;
         float param_21 = 2.0;
         float param_22 = 3.0 + (3.0 * f);
         uint param_23 = rng;
-        spawnBlood(param_19, param_20, param_21, param_22, param_23, _366, _660, _679);
+        spawnBlood(param_19, param_20, param_21, param_22, param_23, _367, _661, _680);
         rng = param_23;
     }
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _366)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _367)
 {
-    float2 g = (xz - _366.world.xy) * _366.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_366.grid.x) - 1, int(_366.grid.y) - 1));
+    float2 g = (xz - _367.world.xy) * _367.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_367.grid.x) - 1, int(_367.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _366)
+uint cellIndex(thread const int2& c, constant SimUniforms& _367)
 {
-    return (uint(c.y) * _366.grid.x) + uint(c.x);
+    return (uint(c.y) * _367.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-float corpseAt(thread int2& c, constant SimUniforms& _366, device CorpseH& _867)
+float corpseAt(thread int2& c, constant SimUniforms& _367, device CorpseH& _868)
 {
-    c = clamp(c, int2(0), int2(int(_366.grid.x) - 1, int(_366.grid.y) - 1));
+    c = clamp(c, int2(0), int2(int(_367.grid.x) - 1, int(_367.grid.y) - 1));
     int2 param = c;
-    return float(_867.corpseH[cellIndex(param, _366)]) * 0.001000000047497451305389404296875;
+    return float(_868.corpseH[cellIndex(param, _367)]) * 0.001000000047497451305389404296875;
 }
 
 static inline __attribute__((always_inline))
-float corpseBilinear(thread const float2& xz, constant SimUniforms& _366, device CorpseH& _867)
+float corpseBilinear(thread const float2& xz, constant SimUniforms& _367, device CorpseH& _868)
 {
-    float2 g = ((xz - _366.world.xy) * _366.world.w) - float2(0.5);
+    float2 g = ((xz - _367.world.xy) * _367.world.w) - float2(0.5);
     int2 c0 = int2(floor(g));
     float2 f = g - float2(c0);
     int2 param = c0;
-    float _902 = corpseAt(param, _366, _867);
-    float h00 = _902;
+    float _903 = corpseAt(param, _367, _868);
+    float h00 = _903;
     int2 param_1 = c0 + int2(1, 0);
-    float _908 = corpseAt(param_1, _366, _867);
-    float h10 = _908;
+    float _909 = corpseAt(param_1, _367, _868);
+    float h10 = _909;
     int2 param_2 = c0 + int2(0, 1);
-    float _914 = corpseAt(param_2, _366, _867);
-    float h01 = _914;
+    float _915 = corpseAt(param_2, _367, _868);
+    float h01 = _915;
     int2 param_3 = c0 + int2(1);
-    float _920 = corpseAt(param_3, _366, _867);
-    float h11 = _920;
+    float _921 = corpseAt(param_3, _367, _868);
+    float h11 = _921;
     return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
 
 static inline __attribute__((always_inline))
-float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _366, device CorpseH& _867, device StaticH& _940)
+float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _367, device CorpseH& _868, device StaticH& _941)
 {
     float2 param = xz;
-    int2 param_1 = cellCoord(param, _366);
-    float s = _940.staticH[cellIndex(param_1, _366)];
-    float base = (feetY >= (s - _366.moveP.w)) ? s : 0.0;
+    int2 param_1 = cellCoord(param, _367);
+    float s = _941.staticH[cellIndex(param_1, _367)];
+    float base = (feetY >= (s - _367.moveP.w)) ? s : 0.0;
     float2 param_2 = xz;
-    return base + corpseBilinear(param_2, _366, _867);
+    return base + corpseBilinear(param_2, _367, _868);
 }
 
 static inline __attribute__((always_inline))
@@ -627,64 +629,64 @@ uint agentAlert(thread const uint& z)
 }
 
 static inline __attribute__((always_inline))
-float2 dirAt(thread int2& c, constant SimUniforms& _366, device NavDir& _978)
+float2 dirAt(thread int2& c, constant SimUniforms& _367, device NavDir& _979)
 {
-    c = clamp(c, int2(0), int2(int(_366.grid.x) - 1, int(_366.grid.y) - 1));
+    c = clamp(c, int2(0), int2(int(_367.grid.x) - 1, int(_367.grid.y) - 1));
     int2 param = c;
-    return _978.navDir[cellIndex(param, _366)];
+    return _979.navDir[cellIndex(param, _367)];
 }
 
 static inline __attribute__((always_inline))
-float2 sampleDir(thread const float2& xz, constant SimUniforms& _366, device NavDir& _978)
+float2 sampleDir(thread const float2& xz, constant SimUniforms& _367, device NavDir& _979)
 {
-    float2 g = ((xz - _366.world.xy) * _366.world.w) - float2(0.5);
+    float2 g = ((xz - _367.world.xy) * _367.world.w) - float2(0.5);
     int2 c0 = int2(floor(g));
     float2 f = g - float2(c0);
     int2 param = c0;
-    float2 _1010 = dirAt(param, _366, _978);
+    float2 _1011 = dirAt(param, _367, _979);
     int2 param_1 = c0 + int2(1, 0);
-    float2 _1014 = dirAt(param_1, _366, _978);
+    float2 _1015 = dirAt(param_1, _367, _979);
     int2 param_2 = c0 + int2(0, 1);
-    float2 _1022 = dirAt(param_2, _366, _978);
+    float2 _1023 = dirAt(param_2, _367, _979);
     int2 param_3 = c0 + int2(1);
-    float2 _1026 = dirAt(param_3, _366, _978);
-    float2 d = mix(mix(_1010, _1014, float2(f.x)), mix(_1022, _1026, float2(f.x)), float2(f.y));
+    float2 _1027 = dirAt(param_3, _367, _979);
+    float2 d = mix(mix(_1011, _1015, float2(f.x)), mix(_1023, _1027, float2(f.x)), float2(f.y));
     float l = length(d);
-    float2 _1040;
+    float2 _1041;
     if (l > 0.001000000047497451305389404296875)
     {
-        _1040 = d / float2(l);
+        _1041 = d / float2(l);
     }
     else
     {
-        _1040 = float2(0.0);
+        _1041 = float2(0.0);
     }
-    return _1040;
+    return _1041;
 }
 
 static inline __attribute__((always_inline))
-float sampleDensity(thread const float2& xz, constant SimUniforms& _366, device Density& _1055)
+float sampleDensity(thread const float2& xz, constant SimUniforms& _367, device Density& _1056)
 {
     float2 param = xz;
-    int2 param_1 = cellCoord(param, _366);
-    return ((device float*)&_1055.density[cellIndex(param_1, _366)])[0u];
+    int2 param_1 = cellCoord(param, _367);
+    return ((device float*)&_1056.density[cellIndex(param_1, _367)])[0u];
 }
 
 static inline __attribute__((always_inline))
-uint agentRoamKind(thread const uint& lookY, constant SimUniforms& _366)
+uint agentRoamKind(thread const uint& lookY, constant SimUniforms& _367)
 {
     uint param = (lookY * 2246822519u) + 3266489917u;
     float h = float(pcgHash(param) & 16777215u) / 16777216.0;
-    uint _372;
-    if (h < _366.roamQ.y)
+    uint _373;
+    if (h < _367.roamQ.y)
     {
-        _372 = 1u;
+        _373 = 1u;
     }
     else
     {
-        _372 = (h < (_366.roamQ.y + _366.roamQ.z)) ? 2u : 0u;
+        _373 = (h < (_367.roamQ.y + _367.roamQ.z)) ? 2u : 0u;
     }
-    return _372;
+    return _373;
 }
 
 static inline __attribute__((always_inline))
@@ -700,45 +702,45 @@ float vnoise1(thread const float& x, thread const uint& seed)
 }
 
 static inline __attribute__((always_inline))
-float densAt(thread int2& c, constant SimUniforms& _366, device Density& _1055)
+float densAt(thread int2& c, constant SimUniforms& _367, device Density& _1056)
 {
-    c = clamp(c, int2(0), int2(int(_366.grid.x) - 1, int(_366.grid.y) - 1));
+    c = clamp(c, int2(0), int2(int(_367.grid.x) - 1, int(_367.grid.y) - 1));
     int2 param = c;
-    return ((device float*)&_1055.density[cellIndex(param, _366)])[0u];
+    return ((device float*)&_1056.density[cellIndex(param, _367)])[0u];
 }
 
 static inline __attribute__((always_inline))
-float2 separation(thread const float2& xz, constant SimUniforms& _366, device Density& _1055)
+float2 separation(thread const float2& xz, constant SimUniforms& _367, device Density& _1056)
 {
     float2 param = xz;
-    int2 c = cellCoord(param, _366);
+    int2 c = cellCoord(param, _367);
     float2 g = float2(0.0);
     for (int j = 0; j < 4; j++)
     {
-        int k = _1381[j];
+        int k = _1382[j];
         int2 param_1 = c + int2(k, 0);
-        float _1392 = densAt(param_1, _366, _1055);
+        float _1393 = densAt(param_1, _367, _1056);
         int2 param_2 = c - int2(k, 0);
-        float _1398 = densAt(param_2, _366, _1055);
-        g.x += ((_1392 - _1398) * _1402[j]);
+        float _1399 = densAt(param_2, _367, _1056);
+        g.x += ((_1393 - _1399) * _1403[j]);
         int2 param_3 = c + int2(0, k);
-        float _1417 = densAt(param_3, _366, _1055);
+        float _1418 = densAt(param_3, _367, _1056);
         int2 param_4 = c - int2(0, k);
-        float _1423 = densAt(param_4, _366, _1055);
-        g.y += ((_1417 - _1423) * _1402[j]);
+        float _1424 = densAt(param_4, _367, _1056);
+        g.y += ((_1418 - _1424) * _1403[j]);
     }
-    float2 s = ((-g) * _366.roamQ.x) * 0.25;
+    float2 s = ((-g) * _367.roamQ.x) * 0.25;
     float l = length(s);
-    float2 _1449;
+    float2 _1450;
     if (l > 0.60000002384185791015625)
     {
-        _1449 = s * (0.60000002384185791015625 / l);
+        _1450 = s * (0.60000002384185791015625 / l);
     }
     else
     {
-        _1449 = s;
+        _1450 = s;
     }
-    return _1449;
+    return _1450;
 }
 
 static inline __attribute__((always_inline))
@@ -750,102 +752,102 @@ float2 rot2(thread const float2& d, thread const float& a)
 }
 
 static inline __attribute__((always_inline))
-bool freeAt(thread const float2& q, thread const float& y, constant SimUniforms& _366, device StaticH& _940)
+bool freeAt(thread const float2& q, thread const float& y, constant SimUniforms& _367, device StaticH& _941)
 {
-    int2 c = int2(floor((q - _366.world.xy) * _366.world.w));
-    bool _1200 = c.x < 1;
-    bool _1207;
-    if (!_1200)
+    int2 c = int2(floor((q - _367.world.xy) * _367.world.w));
+    bool _1201 = c.x < 1;
+    bool _1208;
+    if (!_1201)
     {
-        _1207 = c.y < 1;
+        _1208 = c.y < 1;
     }
     else
     {
-        _1207 = _1200;
+        _1208 = _1201;
     }
-    bool _1218;
-    if (!_1207)
+    bool _1219;
+    if (!_1208)
     {
-        _1218 = c.x >= (int(_366.grid.x) - 1);
+        _1219 = c.x >= (int(_367.grid.x) - 1);
     }
     else
     {
-        _1218 = _1207;
+        _1219 = _1208;
     }
-    bool _1229;
-    if (!_1218)
+    bool _1230;
+    if (!_1219)
     {
-        _1229 = c.y >= (int(_366.grid.y) - 1);
+        _1230 = c.y >= (int(_367.grid.y) - 1);
     }
     else
     {
-        _1229 = _1218;
+        _1230 = _1219;
     }
-    if (_1229)
+    if (_1230)
     {
         return false;
     }
     int2 param = c;
-    float s = _940.staticH[cellIndex(param, _366)];
-    bool _1245 = s <= (y + _366.moveP.w);
-    bool _1259;
-    if (_1245)
+    float s = _941.staticH[cellIndex(param, _367)];
+    bool _1246 = s <= (y + _367.moveP.w);
+    bool _1260;
+    if (_1246)
     {
-        bool _1250 = (gameFlags(_366) & 8u) == 0u;
-        bool _1258;
-        if (!_1250)
+        bool _1251 = (gameFlags(_367) & 8u) == 0u;
+        bool _1259;
+        if (!_1251)
         {
-            _1258 = s >= (y - 3.0);
+            _1259 = s >= (y - 3.0);
         }
         else
         {
-            _1258 = _1250;
+            _1259 = _1251;
         }
-        _1259 = _1258;
+        _1260 = _1259;
     }
     else
     {
-        _1259 = _1245;
+        _1260 = _1246;
     }
-    return _1259;
+    return _1260;
 }
 
 static inline __attribute__((always_inline))
-float2 curlField(thread const float2& xz, thread const float& t, constant SimUniforms& _366)
+float2 curlField(thread const float2& xz, thread const float& t, constant SimUniforms& _367)
 {
-    float k = 6.283185482025146484375 / fast::max(_366.roamQ.w, 1.0);
+    float k = 6.283185482025146484375 / fast::max(_367.roamQ.w, 1.0);
     float2 v = float2(0.0);
     for (int j = 0; j < 4; j++)
     {
-        float th = (((dot(_1131[j], xz) * k) / _1145[j]) + (t * (0.02099999971687793731689453125 + (0.007000000216066837310791015625 * float(j))))) + (float(j) * 1.7000000476837158203125);
-        v += (float2(_1131[j].y, -_1131[j].x) * cos(th));
+        float th = (((dot(_1132[j], xz) * k) / _1146[j]) + (t * (0.02099999971687793731689453125 + (0.007000000216066837310791015625 * float(j))))) + (float(j) * 1.7000000476837158203125);
+        v += (float2(_1132[j].y, -_1132[j].x) * cos(th));
     }
     return v * 0.5;
 }
 
 static inline __attribute__((always_inline))
-float2 steerFree(thread const float2& p, thread const float& y, thread const float2& dir, thread const float& side, constant SimUniforms& _366, device StaticH& _940)
+float2 steerFree(thread const float2& p, thread const float& y, thread const float2& dir, thread const float& side, constant SimUniforms& _367, device StaticH& _941)
 {
     for (int k = 0; k < 8; k++)
     {
         float2 param = dir;
-        float param_1 = _1306[k] * side;
+        float param_1 = _1307[k] * side;
         float2 d = rot2(param, param_1);
         float2 param_2 = p + (d * 0.89999997615814208984375);
         float param_3 = y;
-        bool _1326 = freeAt(param_2, param_3, _366, _940);
-        bool _1338;
-        if (_1326)
+        bool _1327 = freeAt(param_2, param_3, _367, _941);
+        bool _1339;
+        if (_1327)
         {
             float2 param_4 = p + (d * 2.099999904632568359375);
             float param_5 = y;
-            _1338 = freeAt(param_4, param_5, _366, _940);
+            _1339 = freeAt(param_4, param_5, _367, _941);
         }
         else
         {
-            _1338 = _1326;
+            _1339 = _1327;
         }
-        if (_1338)
+        if (_1339)
         {
             return d;
         }
@@ -854,12 +856,12 @@ float2 steerFree(thread const float2& p, thread const float& y, thread const flo
 }
 
 static inline __attribute__((always_inline))
-float2 roamVelocity(thread const float3& p, thread const float& vary, thread const uint& seed, thread uint& kind, constant SimUniforms& _366, device StaticH& _940, device Density& _1055)
+float2 roamVelocity(thread const float3& p, thread const float& vary, thread const uint& seed, thread uint& kind, constant SimUniforms& _367, device StaticH& _941, device Density& _1056)
 {
-    float t = _366.timeP.y;
+    float t = _367.timeP.y;
     float y = p.y;
     float side = (vary < 0.5) ? 1.0 : (-1.0);
-    float ws = _366.roamP.y * (0.60000002384185791015625 + (0.800000011920928955078125 * vary));
+    float ws = _367.roamP.y * (0.60000002384185791015625 + (0.800000011920928955078125 * vary));
     float param = (t / 9.0) + (vary * 37.0);
     uint param_1 = seed ^ 1540483477u;
     float g = vnoise1(param, param_1);
@@ -868,8 +870,8 @@ float2 roamVelocity(thread const float3& p, thread const float& vary, thread con
     float th = 12.5659999847412109375 * vnoise1(param_2, param_3);
     float2 ind = float2(cos(th), sin(th));
     float2 param_4 = p.xz;
-    float2 sep = separation(param_4, _366, _1055);
-    if (((gameFlags(_366) & 8u) != 0u) && (y > 3.0))
+    float2 sep = separation(param_4, _367, _1056);
+    if (((gameFlags(_367) & 8u) != 0u) && (y > 3.0))
     {
         kind = 0u;
     }
@@ -891,7 +893,7 @@ float2 roamVelocity(thread const float3& p, thread const float& vary, thread con
                 }
                 float2 param_7 = p.xz + (d * rr);
                 float param_8 = y;
-                if (!freeAt(param_7, param_8, _366, _940))
+                if (!freeAt(param_7, param_8, _367, _941))
                 {
                     bestR = rr;
                     best = d;
@@ -901,63 +903,63 @@ float2 roamVelocity(thread const float3& p, thread const float& vary, thread con
         }
         if ((bestR < 100000000.0) && (g > 0.119999997317790985107421875))
         {
-            float2 _1604;
+            float2 _1605;
             if (bestR > 1.10000002384185791015625)
             {
-                _1604 = ((best * ws) * 0.60000002384185791015625) + sep;
+                _1605 = ((best * ws) * 0.60000002384185791015625) + sep;
             }
             else
             {
-                _1604 = best * 0.02999999932944774627685546875;
+                _1605 = best * 0.02999999932944774627685546875;
             }
-            return _1604;
+            return _1605;
         }
         return (ind * 0.02999999932944774627685546875) + (sep * 0.5);
     }
-    float _1628;
+    float _1629;
     if (kind == 2u)
     {
-        _1628 = 0.699999988079071044921875;
+        _1629 = 0.699999988079071044921875;
     }
     else
     {
-        _1628 = _366.roamP.z;
+        _1629 = _367.roamP.z;
     }
-    float pauseFrac = _1628;
+    float pauseFrac = _1629;
     if (g < pauseFrac)
     {
         return (ind * 0.0599999986588954925537109375) + sep;
     }
     float2 param_9 = p.xz;
     float param_10 = t;
-    float2 cf = curlField(param_9, param_10, _366);
+    float2 cf = curlField(param_9, param_10, _367);
     float cl = length(cf);
-    float2 _1660;
+    float2 _1661;
     if (cl > 0.001000000047497451305389404296875)
     {
-        _1660 = cf / float2(fast::max(cl, 1.0));
+        _1661 = cf / float2(fast::max(cl, 1.0));
     }
     else
     {
-        _1660 = float2(0.0);
+        _1661 = float2(0.0);
     }
-    float2 dir = ind + (_1660 * 0.89999997615814208984375);
+    float2 dir = ind + (_1661 * 0.89999997615814208984375);
     float dl = length(dir);
-    float2 _1677;
+    float2 _1678;
     if (dl > 0.001000000047497451305389404296875)
     {
-        _1677 = dir / float2(dl);
+        _1678 = dir / float2(dl);
     }
     else
     {
-        _1677 = ind;
+        _1678 = ind;
     }
-    dir = _1677;
+    dir = _1678;
     float2 param_11 = p.xz;
     float param_12 = y;
     float2 param_13 = dir;
     float param_14 = side;
-    dir = steerFree(param_11, param_12, param_13, param_14, _366, _940);
+    dir = steerFree(param_11, param_12, param_13, param_14, _367, _941);
     float param_15 = (t / 4.0) + (vary * 53.0);
     uint param_16 = seed ^ 668265263u;
     float sp = ws * (0.64999997615814208984375 + (0.699999988079071044921875 * vnoise1(param_15, param_16)));
@@ -975,28 +977,28 @@ uint packAgentZ(thread const float& health, thread const uint& severed, thread c
     return ((as_type<uint>(half2(float2(fast::clamp(health, -60000.0, 60000.0), 0.0))) & 65535u) | ((severed & 1023u) << uint(16))) | (min(blood, 3u) << uint(26));
 }
 
-kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 [[buffer(1)]], device Density& _1055 [[buffer(2)]], device StaticH& _940 [[buffer(3)]], device NavDist& _2965 [[buffer(4)]], device CorpseH& _867 [[buffer(5)]], device Agents& _1939 [[buffer(6)]], device CellCount& _1986 [[buffer(7)]], device CellLocal& _1979 [[buffer(8)]], device Counters& _1927 [[buffer(9)]], device Particles& _679 [[buffer(10)]], device Gibs& _840 [[buffer(11)]], device GoreCnt& _660 [[buffer(12)]], device GameIO& _2093 [[buffer(13)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _367 [[buffer(0)]], device NavDir& _979 [[buffer(1)]], device Density& _1056 [[buffer(2)]], device StaticH& _941 [[buffer(3)]], device NavDist& _2966 [[buffer(4)]], device CorpseH& _868 [[buffer(5)]], device Agents& _1940 [[buffer(6)]], device CellCount& _1987 [[buffer(7)]], device CellLocal& _1980 [[buffer(8)]], device Counters& _1928 [[buffer(9)]], device Particles& _680 [[buffer(10)]], device Gibs& _841 [[buffer(11)]], device GoreCnt& _661 [[buffer(12)]], device GameIO& _2094 [[buffer(13)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    if (i >= _1927.counters[0])
+    if (i >= _1928.counters[0])
     {
         return;
     }
     Agent a;
-    a.pos = _1939.agents[i].pos;
-    a.vel = _1939.agents[i].vel;
-    a.prev = _1939.agents[i].prev;
-    a.dirs = _1939.agents[i].dirs;
-    a.info = _1939.agents[i].info;
+    a.pos = _1940.agents[i].pos;
+    a.vel = _1940.agents[i].vel;
+    a.prev = _1940.agents[i].prev;
+    a.dirs = _1940.agents[i].dirs;
+    a.info = _1940.agents[i].info;
     Agent param = a;
     uint st = agentState(param);
-    uint param_1 = a.info.y ^ (uint(_366.timeP.z) * 2654435761u);
+    uint param_1 = a.info.y ^ (uint(_367.timeP.z) * 2654435761u);
     uint rng = pcgHash(param_1);
-    float dt = _366.timeP.x;
+    float dt = _367.timeP.x;
     if (st == 4u)
     {
-        uint _1990 = atomic_fetch_add_explicit((device atomic_uint*)&_1986.cellCount[_366.grid.z], 1u, memory_order_relaxed);
-        _1979.cellLocal[i] = uint2(_366.grid.z, _1990);
+        uint _1991 = atomic_fetch_add_explicit((device atomic_uint*)&_1987.cellCount[_367.grid.z], 1u, memory_order_relaxed);
+        _1980.cellLocal[i] = uint2(_367.grid.z, _1991);
         return;
     }
     float3 p = a.pos.xyz;
@@ -1008,16 +1010,16 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     uint sev = agentSevered(param_3);
     uint param_4 = a.info.z;
     uint blood = agentBlood(param_4);
-    float2 _2027;
+    float2 _2028;
     if ((st == 2u) || (st == 3u))
     {
-        _2027 = a.dirs.xy;
+        _2028 = a.dirs.xy;
     }
     else
     {
-        _2027 = float2(0.0);
+        _2028 = float2(0.0);
     }
-    float2 tumble = _2027;
+    float2 tumble = _2028;
     Agent param_5 = a;
     float vary = agentVary(param_5);
     Agent param_6 = a;
@@ -1026,41 +1028,41 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     uint st0 = st;
     uint param_7 = ly;
     bool sz = isSoldierZombie(param_7);
-    float4 szP = soldierZombieParams(_366);
-    float _2058;
+    float4 szP = soldierZombieParams(_367);
+    float _2059;
     if (szP.x > 0.0)
     {
-        _2058 = szP.x;
+        _2059 = szP.x;
     }
     else
     {
-        _2058 = 1.0;
+        _2059 = 1.0;
     }
-    float szArmour = _2058;
-    float _2069;
+    float szArmour = _2059;
+    float _2070;
     if (szP.w > 0.0)
     {
-        _2069 = szP.w;
+        _2070 = szP.w;
     }
     else
     {
-        _2069 = 1.0;
+        _2070 = 1.0;
     }
-    float szSpeed = _2069;
+    float szSpeed = _2070;
     uint param_8 = ly;
     bool runner = isRunner(param_8);
-    bool game = (gameFlags(_366) & 1u) != 0u;
+    bool game = (gameFlags(_367) & 1u) != 0u;
     uint shooter = 0u;
     bool shot = false;
     if (game)
     {
-        uint4 h = uint4(_2093.gameIO[8208u + (4u * i)], _2093.gameIO[(8208u + (4u * i)) + 1u], _2093.gameIO[(8208u + (4u * i)) + 2u], _2093.gameIO[(8208u + (4u * i)) + 3u]);
+        uint4 h = uint4(_2094.gameIO[8208u + (4u * i)], _2094.gameIO[(8208u + (4u * i)) + 1u], _2094.gameIO[(8208u + (4u * i)) + 2u], _2094.gameIO[(8208u + (4u * i)) + 3u]);
         if (h.y != 0u)
         {
-            _2093.gameIO[8208u + (4u * i)] = 0u;
-            _2093.gameIO[(8208u + (4u * i)) + 1u] = 0u;
-            _2093.gameIO[(8208u + (4u * i)) + 2u] = 0u;
-            _2093.gameIO[(8208u + (4u * i)) + 3u] = 0u;
+            _2094.gameIO[8208u + (4u * i)] = 0u;
+            _2094.gameIO[(8208u + (4u * i)) + 1u] = 0u;
+            _2094.gameIO[(8208u + (4u * i)) + 2u] = 0u;
+            _2094.gameIO[(8208u + (4u * i)) + 3u] = 0u;
             if (st < 3u)
             {
                 shot = true;
@@ -1071,81 +1073,81 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                 bool quiet = (h.y & 2u) != 0u;
                 if (sz)
                 {
-                    bool _2185;
+                    bool _2186;
                     if (head)
                     {
                         uint param_9 = rng;
-                        float _2180 = rand01(param_9);
+                        float _2181 = rand01(param_9);
                         rng = param_9;
-                        _2185 = _2180 < szP.z;
+                        _2186 = _2181 < szP.z;
                     }
                     else
                     {
-                        _2185 = head;
+                        _2186 = head;
                     }
-                    if (_2185)
+                    if (_2186)
                     {
                         head = false;
                     }
-                    bool _2189 = !head;
-                    bool _2200;
-                    if (_2189)
+                    bool _2190 = !head;
+                    bool _2201;
+                    if (_2190)
                     {
                         uint param_10 = rng;
-                        float _2194 = rand01(param_10);
+                        float _2195 = rand01(param_10);
                         rng = param_10;
-                        _2200 = !(_2194 < szP.y);
+                        _2201 = !(_2195 < szP.y);
                     }
                     else
                     {
-                        _2200 = _2189;
+                        _2201 = _2190;
                     }
-                    if (_2200)
+                    if (_2201)
                     {
                         dmg *= szArmour;
                     }
                 }
                 float3 dir = unpack_snorm4x8_to_float(h.w).xyz;
-                float3 _2214;
+                float3 _2215;
                 if (length(dir) > 0.001000000047497451305389404296875)
                 {
-                    _2214 = fast::normalize(dir);
+                    _2215 = fast::normalize(dir);
                 }
                 else
                 {
-                    _2214 = float3(0.0, 0.0, 1.0);
+                    _2215 = float3(0.0, 0.0, 1.0);
                 }
-                dir = _2214;
+                dir = _2215;
                 health -= dmg;
-                float3 _2236 = v;
-                float2 _2238 = _2236.xz + (dir.xz * fast::min((0.3499999940395355224609375 * nHits) * (0.5 + (dmg / nHits)), 2.0));
-                v.x = _2238.x;
-                v.z = _2238.y;
+                float3 _2237 = v;
+                float2 _2239 = _2237.xz + (dir.xz * fast::min((0.3499999940395355224609375 * nHits) * (0.5 + (dmg / nHits)), 2.0));
+                v.x = _2239.x;
+                v.z = _2239.y;
                 if (health <= 0.0)
                 {
                     st = 3u;
                     timer = 0.0;
                 }
-                if (_366.goreP.w > 0.5)
+                if (_367.goreP.w > 0.5)
                 {
                     float param_11 = a.pos.w;
-                    float bh = bodyHeight(param_11, _366);
-                    float _2260;
+                    float bh = bodyHeight(param_11, _367);
+                    float _2261;
                     if (head)
                     {
-                        _2260 = bh * 0.920000016689300537109375;
+                        _2261 = bh * 0.920000016689300537109375;
                     }
                     else
                     {
-                        _2260 = bh * 0.62000000476837158203125;
+                        _2261 = bh * 0.62000000476837158203125;
                     }
-                    float3 hp = p + float3(0.0, _2260, 0.0);
+                    float3 hp = p + float3(0.0, _2261, 0.0);
                     float3 param_12 = hp;
                     float3 param_13 = (dir * 1.39999997615814208984375) + (v * 0.300000011920928955078125);
                     float param_14 = 0.89999997615814208984375;
                     float param_15 = fast::min((quiet ? 1.5 : 3.0) * nHits, 12.0);
                     uint param_16 = rng;
-                    spawnBlood(param_12, param_13, param_14, param_15, param_16, _366, _660, _679);
+                    spawnBlood(param_12, param_13, param_14, param_15, param_16, _367, _661, _680);
                     rng = param_16;
                     blood = min((blood + (((dmg / nHits) > 0.800000011920928955078125) ? 2u : 1u)), 3u);
                     uint add = 0u;
@@ -1157,19 +1159,19 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                     uint param_18 = ly;
                     uint param_19 = 8u;
                     uint param_20 = 2u;
-                    float k = (_366.goreP.y * fast::clamp((dmg / nHits) - 0.300000011920928955078125, 0.0, 1.2000000476837158203125)) * (1.0 + (0.5 * float(lookBits(param_18, param_19, param_20))));
+                    float k = (_367.goreP.y * fast::clamp((dmg / nHits) - 0.300000011920928955078125, 0.0, 1.2000000476837158203125)) * (1.0 + (0.5 * float(lookBits(param_18, param_19, param_20))));
                     for (int c = 0; c < 6; c++)
                     {
-                        if (((sev | add) & (1u << _2340[c])) != 0u)
+                        if (((sev | add) & (1u << _2341[c])) != 0u)
                         {
                             continue;
                         }
                         uint param_21 = rng;
-                        float _2354 = rand01(param_21);
+                        float _2355 = rand01(param_21);
                         rng = param_21;
-                        if (_2354 < ((k * _2360[c]) * fast::min(nHits, 3.0)))
+                        if (_2355 < ((k * _2361[c]) * fast::min(nHits, 3.0)))
                         {
-                            uint param_22 = _2340[c];
+                            uint param_22 = _2341[c];
                             add |= severWithChildren(param_22);
                         }
                     }
@@ -1191,9 +1193,9 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                         uint param_29 = ly;
                         uint param_30 = blood;
                         uint param_31 = rng;
-                        blowOff(param_23, param_24, param_25, param_26, param_27, param_28, param_29, param_30, param_31, _366, _660, _679, _840);
+                        blowOff(param_23, param_24, param_25, param_26, param_27, param_28, param_29, param_30, param_31, _367, _661, _680, _841);
                         rng = param_31;
-                        uint _2425 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[4], uint(int(popcount(add))), memory_order_relaxed);
+                        uint _2426 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[4], uint(int(popcount(add))), memory_order_relaxed);
                         sev |= add;
                     }
                 }
@@ -1209,19 +1211,19 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                 if (st == 3u)
                 {
                     uint param_32 = rng;
-                    float _2441 = rand01(param_32);
+                    float _2442 = rand01(param_32);
                     rng = param_32;
-                    tumble.y += ((_2441 - 0.5) * 4.0);
+                    tumble.y += ((_2442 - 0.5) * 4.0);
                 }
             }
         }
     }
-    float3 _2493;
-    uint _2609;
-    for (uint e = 0u; e < _366.counts.y; e++)
+    float3 _2494;
+    uint _2610;
+    for (uint e = 0u; e < _367.counts.y; e++)
     {
-        float3 c_1 = _366.explo[e].xyz;
-        float r = _366.explo[e].w;
+        float3 c_1 = _367.explo[e].xyz;
+        float r = _367.explo[e].w;
         float3 d = (p + float3(0.0, 0.60000002384185791015625, 0.0)) - c_1;
         float dist = length(d);
         if (dist >= r)
@@ -1231,26 +1233,26 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
         float f = 1.0 - (dist / r);
         if (dist > 0.001000000047497451305389404296875)
         {
-            _2493 = d / float3(dist);
+            _2494 = d / float3(dist);
         }
         else
         {
-            _2493 = float3(0.0, 1.0, 0.0);
+            _2494 = float3(0.0, 1.0, 0.0);
         }
-        float3 dir_1 = _2493;
-        dir_1.y = abs(dir_1.y) + _366.exploP[e].z;
+        float3 dir_1 = _2494;
+        dir_1.y = abs(dir_1.y) + _367.exploP[e].z;
         dir_1 = fast::normalize(dir_1);
         uint param_33 = rng;
-        float _2516 = rand01(param_33);
+        float _2517 = rand01(param_33);
         rng = param_33;
-        float rnd = _2516;
-        v += (((dir_1 * _366.exploP[e].x) * f) * (0.550000011920928955078125 + (0.89999997615814208984375 * rnd)));
+        float rnd = _2517;
+        v += (((dir_1 * _367.exploP[e].x) * f) * (0.550000011920928955078125 + (0.89999997615814208984375 * rnd)));
         if (st < 3u)
         {
             uint param_34 = rng;
-            float _2544 = rand01(param_34);
+            float _2545 = rand01(param_34);
             rng = param_34;
-            health -= ((((f * f) * _366.exploP[e].y) * (0.60000002384185791015625 + (0.800000011920928955078125 * _2544))) * (sz ? szArmour : 1.0));
+            health -= ((((f * f) * _367.exploP[e].y) * (0.60000002384185791015625 + (0.800000011920928955078125 * _2545))) * (sz ? szArmour : 1.0));
             if (health <= 0.0)
             {
                 st = 3u;
@@ -1263,39 +1265,39 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
             }
         }
         uint param_35 = rng;
-        float _2568 = rand01(param_35);
+        float _2569 = rand01(param_35);
         rng = param_35;
-        tumble.y += (((_2568 - 0.5) * 2.0) * (3.0 + (9.0 * f)));
-        if (_366.goreP.w > 0.5)
+        tumble.y += (((_2569 - 0.5) * 2.0) * (3.0 + (9.0 * f)));
+        if (_367.goreP.w > 0.5)
         {
             float3 param_36 = p + float3(0.0, 1.10000002384185791015625, 0.0);
             float3 param_37 = v * 0.300000011920928955078125;
             float param_38 = 1.5 + (2.5 * f);
             float param_39 = 0.300000011920928955078125 + ((5.0 * f) * f);
             uint param_40 = rng;
-            spawnBlood(param_36, param_37, param_38, param_39, param_40, _366, _660, _679);
+            spawnBlood(param_36, param_37, param_38, param_39, param_40, _367, _661, _680);
             rng = param_40;
             if (f > 0.550000011920928955078125)
             {
-                _2609 = 3u;
+                _2610 = 3u;
             }
             else
             {
-                _2609 = (f > 0.25) ? 2u : 1u;
+                _2610 = (f > 0.25) ? 2u : 1u;
             }
-            blood = max(blood, _2609);
+            blood = max(blood, _2610);
             uint add_1 = 0u;
-            bool _2620 = st == 3u;
-            bool _2627;
-            if (_2620)
+            bool _2621 = st == 3u;
+            bool _2628;
+            if (_2621)
             {
-                _2627 = f > _366.goreP.z;
+                _2628 = f > _367.goreP.z;
             }
             else
             {
-                _2627 = _2620;
+                _2628 = _2621;
             }
-            if (_2627)
+            if (_2628)
             {
                 add_1 = 1023u;
             }
@@ -1304,19 +1306,19 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                 uint param_41 = ly;
                 uint param_42 = 8u;
                 uint param_43 = 2u;
-                float k_1 = ((_366.goreP.y * f) * f) * (1.0 + (0.5 * float(lookBits(param_41, param_42, param_43))));
+                float k_1 = ((_367.goreP.y * f) * f) * (1.0 + (0.5 * float(lookBits(param_41, param_42, param_43))));
                 for (int c_2 = 0; c_2 < 7; c_2++)
                 {
-                    uint param_44 = _2657[c_2];
+                    uint param_44 = _2658[c_2];
                     uint b = severWithChildren(param_44);
-                    if (((sev | add_1) & (1u << _2657[c_2])) != 0u)
+                    if (((sev | add_1) & (1u << _2658[c_2])) != 0u)
                     {
                         continue;
                     }
                     uint param_45 = rng;
-                    float _2680 = rand01(param_45);
+                    float _2681 = rand01(param_45);
                     rng = param_45;
-                    if (_2680 < (k_1 * _2684[c_2]))
+                    if (_2681 < (k_1 * _2685[c_2]))
                     {
                         add_1 |= b;
                     }
@@ -1343,12 +1345,12 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                 uint param_52 = ly;
                 uint param_53 = blood;
                 uint param_54 = rng;
-                blowOff(param_46, param_47, param_48, param_49, param_50, param_51, param_52, param_53, param_54, _366, _660, _679, _840);
+                blowOff(param_46, param_47, param_48, param_49, param_50, param_51, param_52, param_53, param_54, _367, _661, _680, _841);
                 rng = param_54;
-                uint _2743 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[4], uint(int(popcount(add_1))), memory_order_relaxed);
+                uint _2744 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[4], uint(int(popcount(add_1))), memory_order_relaxed);
                 if ((sev | add_1) == 1023u)
                 {
-                    uint _2752 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[5], 1u, memory_order_relaxed);
+                    uint _2753 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[5], 1u, memory_order_relaxed);
                 }
                 sev |= add_1;
             }
@@ -1356,64 +1358,64 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     }
     if ((st == 2u) && (timer <= (-99.0)))
     {
-        float vy = v.y - (_366.moveP.y * dt);
+        float vy = v.y - (_367.moveP.y * dt);
         float2 param_55 = p.xz;
         float param_56 = p.y;
-        float gnd = groundHeight(param_55, param_56, _366, _867, _940);
-        bool _2791 = (p.y + (vy * dt)) <= (gnd + 0.0500000007450580596923828125);
-        bool _2798;
-        if (_2791)
+        float gnd = groundHeight(param_55, param_56, _367, _868, _941);
+        bool _2792 = (p.y + (vy * dt)) <= (gnd + 0.0500000007450580596923828125);
+        bool _2799;
+        if (_2792)
         {
-            _2798 = (-vy) >= 10.5;
+            _2799 = (-vy) >= 10.5;
         }
         else
         {
-            _2798 = _2791;
+            _2799 = _2792;
         }
-        if (_2798)
+        if (_2799)
         {
             health = fast::min(health, 0.0);
             st = 3u;
             timer = -1.0;
-            uint _2804 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[6], 1u, memory_order_relaxed);
-            if (_366.goreP.w > 0.5)
+            uint _2805 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[6], 1u, memory_order_relaxed);
+            if (_367.goreP.w > 0.5)
             {
                 float3 param_57 = float3(p.x, gnd + 0.300000011920928955078125, p.z);
                 float3 param_58 = float3(0.0, 1.5, 0.0);
                 float param_59 = 4.0;
                 float param_60 = 24.0;
                 uint param_61 = rng;
-                spawnBlood(param_57, param_58, param_59, param_60, param_61, _366, _660, _679);
+                spawnBlood(param_57, param_58, param_59, param_60, param_61, _367, _661, _680);
                 rng = param_61;
                 for (int k_2 = 0; k_2 < 6; k_2++)
                 {
                     uint param_62 = rng;
-                    float3 _2838 = randDir(param_62);
+                    float3 _2839 = randDir(param_62);
                     rng = param_62;
-                    float3 d_1 = _2838;
+                    float3 d_1 = _2839;
                     uint param_63 = rng;
-                    float _2861 = rand01(param_63);
+                    float _2862 = rand01(param_63);
                     rng = param_63;
                     uint param_64 = rng;
-                    float _2866 = rand01(param_64);
+                    float _2867 = rand01(param_64);
                     rng = param_64;
                     float3 param_65 = float3(p.x, gnd + 0.100000001490116119384765625, p.z);
                     float3 param_66 = float3(d_1.x * 3.0, (abs(d_1.y) * 1.2000000476837158203125) + 0.300000011920928955078125, d_1.z * 3.0);
-                    float param_67 = 1.2000000476837158203125 + _2861;
+                    float param_67 = 1.2000000476837158203125 + _2862;
                     uint param_68 = 5u;
-                    float param_69 = 0.300000011920928955078125 + (0.300000011920928955078125 * _2866);
-                    spawnParticle(param_65, param_66, param_67, param_68, param_69, _366, _660, _679);
+                    float param_69 = 0.300000011920928955078125 + (0.300000011920928955078125 * _2867);
+                    spawnParticle(param_65, param_66, param_67, param_68, param_69, _367, _661, _680);
                 }
                 blood = 3u;
                 uint add_2 = 0u;
                 for (int c_3 = 0; c_3 < 5; c_3++)
                 {
                     uint param_70 = rng;
-                    float _2889 = rand01(param_70);
+                    float _2890 = rand01(param_70);
                     rng = param_70;
-                    if (_2889 < 0.449999988079071044921875)
+                    if (_2890 < 0.449999988079071044921875)
                     {
-                        uint param_71 = _2895[c_3];
+                        uint param_71 = _2896[c_3];
                         add_2 |= severWithChildren(param_71);
                     }
                 }
@@ -1429,65 +1431,65 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
                     uint param_78 = ly;
                     uint param_79 = blood;
                     uint param_80 = rng;
-                    blowOff(param_72, param_73, param_74, param_75, param_76, param_77, param_78, param_79, param_80, _366, _660, _679, _840);
+                    blowOff(param_72, param_73, param_74, param_75, param_76, param_77, param_78, param_79, param_80, _367, _661, _680, _841);
                     rng = param_80;
-                    uint _2943 = atomic_fetch_add_explicit((device atomic_uint*)&_660.gore[4], uint(int(popcount(add_2))), memory_order_relaxed);
+                    uint _2944 = atomic_fetch_add_explicit((device atomic_uint*)&_661.gore[4], uint(int(popcount(add_2))), memory_order_relaxed);
                     sev |= add_2;
                 }
             }
             v.y = 0.0;
         }
     }
-    bool roam = _366.roamP.x > 0.5;
+    bool roam = _367.roamP.x > 0.5;
     uint param_81 = a.info.z;
     uint alert = agentAlert(param_81);
     bool aware = true;
     if (roam)
     {
         float2 param_82 = p.xz;
-        int2 param_83 = cellCoord(param_82, _366);
-        float nd = _2965.navDist[cellIndex(param_83, _366)];
-        float _2980;
-        if ((_366.goreQ.z > 0.0) && runner)
+        int2 param_83 = cellCoord(param_82, _367);
+        float nd = _2966.navDist[cellIndex(param_83, _367)];
+        float _2981;
+        if ((_367.goreQ.z > 0.0) && runner)
         {
-            _2980 = _366.goreQ.z * fast::max(_366.runnerP.z, 1.0);
+            _2981 = _367.goreQ.z * fast::max(_367.runnerP.z, 1.0);
         }
         else
         {
-            _2980 = _366.goreQ.z;
+            _2981 = _367.goreQ.z;
         }
-        float gateR = _2980;
-        bool _2995 = nd < 5000000.0;
-        bool _3006;
-        if (_2995)
+        float gateR = _2981;
+        bool _2996 = nd < 5000000.0;
+        bool _3007;
+        if (_2996)
         {
-            _3006 = !((_366.goreQ.z > 0.0) && (nd > gateR));
+            _3007 = !((_367.goreQ.z > 0.0) && (nd > gateR));
         }
         else
         {
-            _3006 = _2995;
+            _3007 = _2996;
         }
-        aware = _3006;
+        aware = _3007;
         if (aware)
         {
             alert = 15u;
         }
         else
         {
-            bool _3013 = alert > 0u;
-            bool _3028;
-            if (_3013)
+            bool _3014 = alert > 0u;
+            bool _3029;
+            if (_3014)
             {
                 uint param_84 = rng;
-                float _3018 = rand01(param_84);
+                float _3019 = rand01(param_84);
                 rng = param_84;
-                _3028 = _3018 < ((dt * 15.0) / fast::max(_366.roamP.w, 0.100000001490116119384765625));
+                _3029 = _3019 < ((dt * 15.0) / fast::max(_367.roamP.w, 0.100000001490116119384765625));
             }
             else
             {
-                _3028 = _3013;
+                _3029 = _3014;
             }
-            if (_3028)
+            if (_3029)
             {
                 alert--;
             }
@@ -1497,55 +1499,55 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     if (aware)
     {
         float2 param_85 = p.xz;
-        float2 flow = sampleDir(param_85, _366, _978);
-        float wob = sin((_366.timeP.y * (0.5 + vary)) + (vary * 40.0)) * _366.extraP.y;
+        float2 flow = sampleDir(param_85, _367, _979);
+        float wob = sin((_367.timeP.y * (0.5 + vary)) + (vary * 40.0)) * _367.extraP.y;
         float cw = cos(wob);
         float sw = sin(wob);
         flow = float2((cw * flow.x) - (sw * flow.y), (sw * flow.x) + (cw * flow.y));
-        float2 param_86 = p.xz + (flow * _366.crowdP.w);
-        float rhoAhead = sampleDensity(param_86, _366, _1055);
-        float speedF = fast::clamp(1.0 - ((rhoAhead - _366.crowdP.x) / fast::max(_366.crowdP.y - _366.crowdP.x, 0.001000000047497451305389404296875)), _366.crowdP.z, 1.0);
-        float _3108;
+        float2 param_86 = p.xz + (flow * _367.crowdP.w);
+        float rhoAhead = sampleDensity(param_86, _367, _1056);
+        float speedF = fast::clamp(1.0 - ((rhoAhead - _367.crowdP.x) / fast::max(_367.crowdP.y - _367.crowdP.x, 0.001000000047497451305389404296875)), _367.crowdP.z, 1.0);
+        float _3109;
         if (runner)
         {
-            _3108 = _366.runnerP.y * (0.9700000286102294921875 + (0.0599999986588954925537109375 * vary));
+            _3109 = _367.runnerP.y * (0.9700000286102294921875 + (0.0599999986588954925537109375 * vary));
         }
         else
         {
-            _3108 = (_366.agentP.w * (0.699999988079071044921875 + (0.60000002384185791015625 * vary))) * (sz ? szSpeed : 1.0);
+            _3109 = (_367.agentP.w * (0.699999988079071044921875 + (0.60000002384185791015625 * vary))) * (sz ? szSpeed : 1.0);
         }
-        float baseSpeed = _3108;
-        float speed = mix(baseSpeed * speedF, _366.extraP.w * (0.800000011920928955078125 + (0.4000000059604644775390625 * vary)), fast::clamp(a.pos.w, 0.0, 1.0));
+        float baseSpeed = _3109;
+        float speed = mix(baseSpeed * speedF, _367.extraP.w * (0.800000011920928955078125 + (0.4000000059604644775390625 * vary)), fast::clamp(a.pos.w, 0.0, 1.0));
         desired = flow * speed;
     }
     else
     {
-        uint _3152;
+        uint _3153;
         if (sz || runner)
         {
-            _3152 = 0u;
+            _3153 = 0u;
         }
         else
         {
             uint param_87 = a.info.y;
-            _3152 = agentRoamKind(param_87, _366);
+            _3153 = agentRoamKind(param_87, _367);
         }
         float3 param_88 = p;
         float param_89 = vary;
         uint param_90 = a.info.y;
-        uint param_91 = _3152;
-        float2 _3169 = roamVelocity(param_88, param_89, param_90, param_91, _366, _940, _1055);
-        float2 wv = _3169;
-        float2 _3176;
+        uint param_91 = _3153;
+        float2 _3170 = roamVelocity(param_88, param_89, param_90, param_91, _367, _941, _1056);
+        float2 wv = _3170;
+        float2 _3177;
         if ((st0 == 0u) || (st0 == 1u))
         {
-            _3176 = a.dirs.xy;
+            _3177 = a.dirs.xy;
         }
         else
         {
-            _3176 = float2(0.0);
+            _3177 = float2(0.0);
         }
-        float2 prevD = _3176;
+        float2 prevD = _3177;
         float pl = length(prevD);
         if (pl > 0.0500000007450580596923828125)
         {
@@ -1553,65 +1555,65 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
             float param_93 = p.y;
             float2 param_94 = prevD / float2(pl);
             float param_95 = (vary < 0.5) ? 1.0 : (-1.0);
-            prevD = steerFree(param_92, param_93, param_94, param_95, _366, _940) * pl;
+            prevD = steerFree(param_92, param_93, param_94, param_95, _367, _941) * pl;
         }
         float m = float(alert) / 15.0;
-        float2 _3215;
+        float2 _3216;
         if (alert == 0u)
         {
-            _3215 = wv;
+            _3216 = wv;
         }
         else
         {
-            _3215 = mix(prevD, wv, float2(fast::min(1.0, dt * (0.039999999105930328369140625 + (1.5 * smoothstep(0.64999997615814208984375, 0.100000001490116119384765625, m))))));
+            _3216 = mix(prevD, wv, float2(fast::min(1.0, dt * (0.039999999105930328369140625 + (1.5 * smoothstep(0.64999997615814208984375, 0.100000001490116119384765625, m))))));
         }
-        desired = _3215;
+        desired = _3216;
     }
     if ((st == 0u) || (st == 1u))
     {
-        float3 _3241 = v;
-        float3 _3250 = v;
-        float2 _3252 = _3250.xz + ((desired - _3241.xz) * fast::min(1.0, _366.moveP.x * dt));
-        v.x = _3252.x;
-        v.z = _3252.y;
+        float3 _3242 = v;
+        float3 _3251 = v;
+        float2 _3253 = _3251.xz + ((desired - _3242.xz) * fast::min(1.0, _367.moveP.x * dt));
+        v.x = _3253.x;
+        v.z = _3253.y;
     }
     else
     {
         desired = float2(0.0);
-        float3 _3262 = v;
-        float2 _3264 = _3262.xz * (1.0 - fast::min(1.0, 0.300000011920928955078125 * dt));
-        v.x = _3264.x;
-        v.z = _3264.y;
+        float3 _3263 = v;
+        float2 _3265 = _3263.xz * (1.0 - fast::min(1.0, 0.300000011920928955078125 * dt));
+        v.x = _3265.x;
+        v.z = _3265.y;
     }
     if (st == 1u)
     {
         float target = as_type<float>(a.info.w);
-        float _3281;
+        float _3282;
         if (p.y < target)
         {
-            _3281 = _366.moveP.z;
+            _3282 = _367.moveP.z;
         }
         else
         {
-            _3281 = fast::min(v.y, 0.0);
+            _3282 = fast::min(v.y, 0.0);
         }
-        v.y = _3281;
+        v.y = _3282;
     }
     else
     {
-        v.y -= (_366.moveP.y * dt);
+        v.y -= (_367.moveP.y * dt);
     }
     float sp = length(v);
-    float _3309;
+    float _3310;
     if (runner && (st == 0u))
     {
-        _3309 = fast::max(_366.extraP.x, _366.runnerP.y * 1.14999997615814208984375);
+        _3310 = fast::max(_367.extraP.x, _367.runnerP.y * 1.14999997615814208984375);
     }
     else
     {
-        _3309 = _366.extraP.x;
+        _3310 = _367.extraP.x;
     }
-    float vCap = _3309;
+    float vCap = _3310;
     if (sp > vCap)
     {
         v *= (vCap / sp);
@@ -1626,9 +1628,9 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     a.vel.x = v.x;
     a.vel.y = v.y;
     a.vel.z = v.z;
-    float2 _3368 = select(desired, tumble, bool2((st == 2u) || (st == 3u)));
-    a.dirs.x = _3368.x;
-    a.dirs.y = _3368.y;
+    float2 _3369 = select(desired, tumble, bool2((st == 2u) || (st == 3u)));
+    a.dirs.x = _3369.x;
+    a.dirs.y = _3369.y;
     a.dirs.w = timer;
     Agent param_96 = a;
     a.info.x = st | agentLookX(param_96);
@@ -1636,56 +1638,56 @@ kernel void main0(constant SimUniforms& _366 [[buffer(0)]], device NavDir& _978 
     uint param_98 = sev;
     uint param_99 = blood;
     a.info.z = packAgentZ(param_97, param_98, param_99) | (alert << uint(28));
-    _1939.agents[i].pos = a.pos;
-    _1939.agents[i].vel = a.vel;
-    _1939.agents[i].prev = a.prev;
-    _1939.agents[i].dirs = a.dirs;
-    _1939.agents[i].info = a.info;
+    _1940.agents[i].pos = a.pos;
+    _1940.agents[i].vel = a.vel;
+    _1940.agents[i].prev = a.prev;
+    _1940.agents[i].dirs = a.dirs;
+    _1940.agents[i].info = a.info;
     if ((game && (st0 < 3u)) && (st == 3u))
     {
-        uint _3416 = atomic_fetch_add_explicit((device atomic_uint*)&_2093.gameIO[1], 1u, memory_order_relaxed);
-        uint seq = _3416 + 1u;
-        uint _3420 = atomic_fetch_add_explicit((device atomic_uint*)&_2093.gameIO[0], 1u, memory_order_relaxed);
-        uint slot = _3420;
+        uint _3417 = atomic_fetch_add_explicit((device atomic_uint*)&_2094.gameIO[1], 1u, memory_order_relaxed);
+        uint seq = _3417 + 1u;
+        uint _3421 = atomic_fetch_add_explicit((device atomic_uint*)&_2094.gameIO[0], 1u, memory_order_relaxed);
+        uint slot = _3421;
         if (slot < 1024u)
         {
             uint b_1 = 16u + (slot * 8u);
-            _2093.gameIO[b_1] = seq;
-            uint _3436;
+            _2094.gameIO[b_1] = seq;
+            uint _3437;
             if (shot)
             {
-                _3436 = 0u;
+                _3437 = 0u;
             }
             else
             {
-                _3436 = (_366.counts.y > 0u) ? 1u : 2u;
+                _3437 = (_367.counts.y > 0u) ? 1u : 2u;
             }
-            _2093.gameIO[b_1 + 1u] = _3436;
-            _2093.gameIO[b_1 + 2u] = shot ? shooter : 0u;
-            uint _3455;
+            _2094.gameIO[b_1 + 1u] = _3437;
+            _2094.gameIO[b_1 + 2u] = shot ? shooter : 0u;
+            uint _3456;
             if (sz)
             {
-                _3455 = 1u;
+                _3456 = 1u;
             }
             else
             {
-                _3455 = runner ? 2u : 0u;
+                _3456 = runner ? 2u : 0u;
             }
-            _2093.gameIO[b_1 + 3u] = _3455;
-            _2093.gameIO[b_1 + 4u] = as_type<uint>(p.x);
-            _2093.gameIO[b_1 + 5u] = as_type<uint>(p.y);
-            _2093.gameIO[b_1 + 6u] = as_type<uint>(p.z);
-            _2093.gameIO[b_1 + 7u] = 0u;
+            _2094.gameIO[b_1 + 3u] = _3456;
+            _2094.gameIO[b_1 + 4u] = as_type<uint>(p.x);
+            _2094.gameIO[b_1 + 5u] = as_type<uint>(p.y);
+            _2094.gameIO[b_1 + 6u] = as_type<uint>(p.z);
+            _2094.gameIO[b_1 + 7u] = 0u;
         }
         else
         {
-            uint _3486 = atomic_fetch_add_explicit((device atomic_uint*)&_2093.gameIO[2], 1u, memory_order_relaxed);
+            uint _3487 = atomic_fetch_add_explicit((device atomic_uint*)&_2094.gameIO[2], 1u, memory_order_relaxed);
         }
     }
     float2 param_100 = p.xz;
-    int2 param_101 = cellCoord(param_100, _366);
-    uint cell = cellIndex(param_101, _366);
-    uint _3498 = atomic_fetch_add_explicit((device atomic_uint*)&_1986.cellCount[cell], 1u, memory_order_relaxed);
-    _1979.cellLocal[i] = uint2(cell, _3498);
+    int2 param_101 = cellCoord(param_100, _367);
+    uint cell = cellIndex(param_101, _367);
+    uint _3499 = atomic_fetch_add_explicit((device atomic_uint*)&_1987.cellCount[cell], 1u, memory_order_relaxed);
+    _1980.cellLocal[i] = uint2(cell, _3499);
 }
 
