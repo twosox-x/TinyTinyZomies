@@ -39,7 +39,7 @@ at 25   spawn 30 -12 150 5                             # zombies on the Hulk's w
 at 25   giant spawn hulk -12 155 180
 at 25.5 expect giants_alive 1 == 1
 at 70   expect giantc_impacts > 0
-at 70   expect wall -12 132 hp < 600                   # slammed (cheap wall 600 hp, Hulk structDmg 400)
+at 70   expect walls_destroyed >= 5                    # slammed: a piece of the cheap wall broken (Behemoth fall: the other wall, 4 pieces)
 at 70   expect giantc_rounds_hit > 0                   # soldiers acquire it and hit its body (the count by t=70 is chaotic: see t=128)
 at 70   expect giant_hp 2 < 400
 at 70   expect giantc_sac_bursts >= 9                  # Behemoth 12 + Hulk threshold bursts
