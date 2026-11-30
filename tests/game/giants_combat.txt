@@ -12,8 +12,10 @@ at 1.0  structure tower -12 124 0
 at 1.0  wall cheap -95 85 -95 99                       # across the street, in the Behemoth's fall path
 at 2.0  cheat build 0
 at 2.5  expect wall -95 92 hp == 600
-# ---- Behemoth: killed at once, falls forward (south) onto the wall
-at 3.0  giant spawn behemoth -100 92 90                 # downtown street (G1 giants_nav route 2), facing east
+# ---- Behemoth: killed at once, falls forward (south) onto the wall and the parked car (car 724, -102.3 86.7): the car
+#      stays outside the footprint + G2's kick margin while it stands (box 6.8 m from the centre > 5.8 + 0.25, so G2's
+#      walking kick never moves it before the fall) and inside the 5.5 m crush circle where it lands (~2 m ahead: 4.8 m)
+at 3.0  giant spawn behemoth -99.5 94 180               # downtown street (G1 giants_nav route 2), facing south
 at 3.2  expect giants_alive 2 == 1
 at 3.3  giant kill 1
 at 3.4  expect giant_state 1 == 3                      # Dying
