@@ -66,6 +66,9 @@ struct StructureNotice { std::string text; bool bad = false; V3 pos; };
 class Structures {
 public:
     // ---- App hooks (StructuresGame.cpp; null in CPU tests)
+    // move-to-while-firing (SoldierAI::commitMove / clearMove, wired by GameWorld): the walk is kept through fights
+    std::function<void(SoldierId, V3)> commitMove;
+    std::function<void(SoldierId)> clearMove;
     std::function<uint32_t(const Structure&)> addObstacle;      // stamp the base (returns an obstacle id)
     std::function<void(uint32_t)> removeObstacle;
     std::function<bool(float x, float z, float r)> blockedAt;   // parked vehicle / building / water under the footprint

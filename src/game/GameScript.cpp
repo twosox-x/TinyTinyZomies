@@ -136,6 +136,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "blasts_taken") { out = (double)w.combat().blastsTaken(); return true; }
     if (m == "fire_damage") { out = w.gas().fireDamage(); return true; }
     if (m == "danger_flees") { out = (double)w.ai().dangerFlees(); return true; }
+    if (m == "commit_shots") { out = (double)w.ai().commitShots(); return true; }   // SoldierAI::commitMove: ticks firing on the move
     if (m == "fire_stepouts") { out = (double)w.flameAI().fireStepOuts(); return true; }
     if (m == "vehicle_repairs") { out = (double)w.engineers().vehicleRepairs(); return true; }   // r17: Humvees repaired to full
     if (m == "cars_shot_down") { out = (double)w.ai().carsShotDown(); return true; }          // r16 #15

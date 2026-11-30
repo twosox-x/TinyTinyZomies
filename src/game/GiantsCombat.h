@@ -23,6 +23,15 @@ struct GiantCombatTuning {
     float deathTime[3] = {3.0f, 3.6f, 5.0f};     // s death clip (until D's giantClipInfo)
     float landFrac[3] = {0.7f, 0.7f, 0.85f};     // fall lands at this fraction of the death clip
     float coreFrac = 0.52f;                      // Colossus core burst at this fraction
+    // Session C (soldiers vs giants): soldiers on foot keep standoff[t] m from a giant (beyond its reach + splash) and
+    // back off to standoff + backoff m; in a wind-up they leave the splash (+ dodgeMargin m); engineers leave the aggro
+    // radius (+ engineerMargin m). Blasts (car explosions, bombs, horde explosions): blastDmg x scale at the centre,
+    // half at the edge of Combat's blast radius (6 m x scale), measured to the body surface. turretMul: x the gun
+    // Humvee round's damage on a giant (heavy MG).
+    float standoff[3] = {11.f, 16.f, 24.f};
+    float backoff = 8.f, dodgeMargin = 2.5f, engineerMargin = 8.f;
+    float blastDmg = 300.f;
+    float turretMul = 1.0f;
 };
 struct GiantSpawnTuning {
     int minDay[3] = {3, 6, 10};                  // first day a tier may appear
@@ -43,6 +52,8 @@ struct GiantCombatStats {
     uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0, carHits = 0;
     double unitDamage = 0, structDamage = 0, damageTaken = 0, rewardPaid = 0, knockMax = 0, fallUnitDamage = 0, fallStructDamage = 0;
     double sacUnitDamage = 0, sacZombieBlasts = 0;
+    uint64_t blastHits = 0, turretHits = 0;
+    double blastDamage = 0, roundDamage = 0;
     bool nan = false;
     uint64_t spawned[3] = {0, 0, 0};
     int firstDay[3] = {0, 0, 0};                // day of the first spawn of a tier (0 none)
@@ -52,6 +63,8 @@ GiantCombatStats& giantCombatStats();
 
 // GameWorld, right after Combat::tick: rounds of this tick vs the giants (giantDamage), noise -> giant targets.
 void giantsAfterCombat(GameContext& ctx, GiantSystem& gs);
-void giantsForceSpawnRoll();   // GiantsSpawn.cpp: roll tonight's spawns at the next tick (script verb `giant spawnroll`)
+void giantsForceSpawnRoll();
+// Combat::onBlast: a blast at p (scale as Combat::addBlast) damages the giants in reach (falloff to the body surface).
+void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale);   // GiantsSpawn.cpp: roll tonight's spawns at the next tick (script verb `giant spawnroll`)
 
 } // namespace ttz::game

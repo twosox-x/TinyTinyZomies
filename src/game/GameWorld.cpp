@@ -174,6 +174,9 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     buildings_.propBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) { app.cityRenderer.propBoxes(x0, z0, x1, z1, o); };
     buildings_.resident = [&app](float x0, float z0, float x1, float z1) { return app.vehicles.windowCovers(x0, z0, x1, z1); };
     ai_.workHook = [this](GameContext& c, uint32_t i) { return engineers_.work(c, i); };
+    // move-to-while-firing: tower ladder walks, Humvee boarding (SoldierAI::commitMove)
+    structures_.commitMove = vehicles_.commitMove = [this](SoldierId s, V3 to) { ai_.commitMove(ctx_, s, to); };
+    structures_.clearMove = vehicles_.clearMove = [this](SoldierId s) { ai_.clearMove(s); };
     ai_.workFirstHook = [this](const GameContext& c, uint32_t i, V3 t, float d) { return engineers_.keepWorking(c, i, t, d); };
     installStructures(*this, app);                             // 14e: tower / generator / light / fuel jobs, car fuel, UI
     installVehicles(*this, app);                               // [VEHICLES HOOK] 14f

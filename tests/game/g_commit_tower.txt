@@ -1,0 +1,17 @@
+# Move-to-while-firing (SoldierAI::commitMove) A: a sniper ordered up a tower ~20 m away with zombies beside the path
+# keeps walking (fires on the move, stops only for a zombie within 2 m) and reaches the deck.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_commit_tower.txt
+at 0.0  camera -11 115 0.6 0.9 40
+at 0.1  cheat build 1
+at 0.2  structure tower -12 124 0
+at 0.5  cheat build 0
+at 0.6  buy sniper -11 105
+at 24   expect landed == 1
+at 25   spawn 6 -5 115 2                  # beside the path to the ladder
+at 25.5 occupy 1 -12 124
+at 30   log
+at 50   log
+at 50   expect tower -12 124 occupants == 1
+at 50   expect squad 1 alive == 1
+at 50   expect commit_shots > 0           # he fired while walking
+at 51   end

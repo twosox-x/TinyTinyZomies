@@ -87,6 +87,13 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
             else { v.lockActive = false; v.hasTarget = false; }
         } else { v.lockActive = true; v.lockPos = tgt; v.hasTarget = true; }
     }
+    {   // [GIANTS HOOK] a giant in range comes first unless a zombie is right at the Humvee (8 m)
+        V3 ga;
+        if (giantAim && (!exact || best > 8.f) && giantAim(ring, cfg.turretRange, ga)) {
+            tgt = ga - V3{0.f, 1.0f, 0.f};   // the bursts aim 1 m above the target point
+            exact = true; v.lockActive = true; v.lockPos = tgt; v.hasTarget = true;
+        }
+    }
     v.exactTarget = exact;
     if (v.hasTarget) v.target = tgt;
     // ---- traverse + elevation (rate-limited)
@@ -179,7 +186,7 @@ void Vehicles::driverJobs(GameContext& ctx, GameVehicle& v) {
             if (v.hp >= v.maxHp) { ++stats_.driverRepairs; notice("Gun Humvee repaired by its driver", false, v.pos); }
             int door = 0;
             if (def.doors.empty() || def.doors[0].jammed || def.doors[0].missing) door = 1;
-            if (door < (int)def.doors.size()) { v.boarding.push_back({r.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); }
+            if (door < (int)def.doors.size()) { v.boarding.push_back({r.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); if (commitMove) commitMove(r.s, doorWorld(v, door)); }
             v.repairing.erase(v.repairing.begin() + (long)k);
             continue;
         }

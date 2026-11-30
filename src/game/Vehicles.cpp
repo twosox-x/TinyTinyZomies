@@ -310,8 +310,9 @@ bool Vehicles::board(GameContext& ctx, SquadId squad, int id, std::string& msg) 
             if (dd < bd) { bd = dd; door = d; }
         }
         if (door < 0) break;
-        v->boarding.push_back({m, door, -1.f});
+        v->boarding.push_back({m, door, -1.f, sq->order.serial});
         walkTo(ctx, m.index, doorWorld(*v, door));
+        if (commitMove) commitMove(m, doorWorld(*v, door));   // fights on the way do not abandon the boarding
         --room; ++sent;
     }
     if (!sent) { msg = room <= 0 ? "The vehicle is full" : "Nobody can board"; return false; }
@@ -504,9 +505,18 @@ void Vehicles::preAi(GameContext& ctx) {
     for (GameVehicle& v : list_) {
         for (const SoldierId& s : v.crew)   // passengers ride along (hidden; position for selection / squad centre)
             if (P.valid(s)) { P.pos[s.index] = toWorld(v, {0.f, 0.f, 0.f}); P.vel[s.index] = {}; P.yaw[s.index] = v.yaw; }
-        // boarders: a new player order for their squad cancels the boarding (it walks where the player said)
+        // boarders: a new player order for their squad (Move / Stop bump the squad's order serial) cancels the boarding (it walks
+        // where the player said). Fighting on the way (engage / reload / hit reaction) does NOT: the soldier shoots from where he
+        // stands and walks on to the door afterwards (tick re-issues the walk if he is left standing).
         v.boarding.erase(std::remove_if(v.boarding.begin(), v.boarding.end(), [&](const GameVehicle::Boarder& b) {
-            return !P.valid(b.s) || !P.alive(b.s.index) || (P.state[b.s.index] != SoldierState::Moving && P.state[b.s.index] != SoldierState::Idle && b.atDoor < 0.f);
+            if (!P.valid(b.s) || !P.alive(b.s.index)) return true;
+            if (b.atDoor >= 0.f) return false;
+            const Squad* sq = ctx.squads ? ctx.squads->get(P.squad[b.s.index]) : nullptr;
+            const SoldierState st = P.state[b.s.index];
+            const bool drop = (sq && sq->order.serial != b.serial) ||
+                              (st != SoldierState::Moving && st != SoldierState::Idle && st != SoldierState::Engaging && st != SoldierState::Reloading && st != SoldierState::Hit);
+            if (drop && clearMove) clearMove(b.s);
+            return drop;
         }), v.boarding.end());
     }
 }
@@ -714,7 +724,7 @@ void Vehicles::tick(GameContext& ctx) {
                 if (back) {   // back to the driver's door and in (the boarding path)
                     int door = 0;
                     if (def.doors.empty() || def.doors[0].jammed || def.doors[0].missing) door = 1;
-                    if (door < (int)def.doors.size()) { v.boarding.push_back({c.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); ++stats_.reboarded; }
+                    if (door < (int)def.doors.size()) { const Squad* sq = ctx.squads ? ctx.squads->get(P->squad[i]) : nullptr; v.boarding.push_back({c.s, door, -1.f, sq ? sq->order.serial : 0u}); walkTo(ctx, i, doorWorld(v, door)); if (commitMove) commitMove(c.s, doorWorld(v, door)); ++stats_.reboarded; }
                     v.clearing.erase(v.clearing.begin() + (long)k);
                     continue;
                 }
@@ -727,8 +737,13 @@ void Vehicles::tick(GameContext& ctx) {
                 GameVehicle::Boarder& b = v.boarding[k];
                 const uint32_t i = b.s.index;
                 const V3 door = doorWorld(v, b.door);
-                if (b.atDoor < 0.f && dist2D(P->pos[i], door) < cfg.boardReach) {
+                // (a fight on the way: SoldierAI::commitMove keeps the walk and fires on the move)
+                // at the door: within boardReach, or at the end of his walk when the door's entry point is not walkable
+                // (the walk goal is the nearest walkable point; q1_soak: 1.6 / 2.5 m off beside a parked Humvee)
+                const bool atWalkEnd = dist2D(P->pos[i], door) < 3.f && dist2D(P->pos[i], P->goal[i]) < 0.7f && P->state[i] == SoldierState::Idle;
+                if (b.atDoor < 0.f && (dist2D(P->pos[i], door) < cfg.boardReach || atWalkEnd)) {
                     b.atDoor = 0.f; P->vel[i] = {}; P->setState(i, SoldierState::Idle);
+                    if (clearMove) clearMove(b.s);
                     if (!v.doorOpen[(size_t)b.door]) { v.doorOpen[(size_t)b.door] = true; v.doorSince[(size_t)b.door] = 0.f; }
                 }
                 if (b.atDoor >= 0.f) {

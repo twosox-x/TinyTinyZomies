@@ -259,6 +259,7 @@ void Combat::tick(GameContext& ctx) {
     cues(ctx);
     // owner r18 #6: blasts of the last frame(s) hurt soldiers in range (falloff), like zombies
     for (const Blast& b : blasts_) {
+        if (onBlast) onBlast(ctx, b.p, b.scale);   // [GIANTS HOOK]
         const float R = kBlastRadius * std::max(0.3f, b.scale);
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
             if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending || P.post[i] == POST_INSIDE) continue;
@@ -282,7 +283,8 @@ void Combat::tick(GameContext& ctx) {
     }
     blasts_.clear();
     auto canFire = [&](uint32_t i) {
-        return P.alive(i) && P.state[i] == SoldierState::Engaging && (P.phase[i] & PH_ACQUIRED) && P.target[i].active && P.mag[i] > 0;
+        return P.alive(i) && (P.state[i] == SoldierState::Engaging || (P.state[i] == SoldierState::Moving && (P.phase[i] & PH_MOVEFIRE)))
+               && (P.phase[i] & PH_ACQUIRED) && P.target[i].active && P.mag[i] > 0;
     };
     // ---- clip events of this tick (fire / reload / collect sync)
     if (ctx.animEvents)

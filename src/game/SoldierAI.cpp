@@ -274,6 +274,47 @@ void SoldierAI::fleeDanger(GameContext& ctx) {
     }
 }
 
+void SoldierAI::commitMove(const GameContext& ctx, SoldierId s, V3 target) {
+    if (!ctx.soldiers || !ctx.soldiers->valid(s)) return;
+    if (commit_.size() <= s.index) commit_.resize(s.index + 1);
+    Commit& c = commit_[s.index];
+    c.active = true; c.gen = s.gen; c.to = target; c.rewalks = 0;
+    const Squad* sq = ctx.squads ? ctx.squads->get(ctx.soldiers->squad[s.index]) : nullptr;
+    c.serial = sq ? sq->order.serial : 0u;
+}
+
+void SoldierAI::clearMove(SoldierId s) {
+    if (s.index < commit_.size() && commit_[s.index].gen == s.gen) commit_[s.index].active = false;
+}
+
+void SoldierAI::fleeGiants(GameContext& ctx) {
+    if (!giantFlee || !ctx.nav || !ctx.nav->ready()) return;
+    SoldierPool& P = *ctx.soldiers;
+    if (giantFleeT_.size() < P.capacity()) giantFleeT_.resize(P.capacity(), 99.f);
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i]) continue;
+        giantFleeT_[i] += ctx.dt;
+        if (!P.alive(i) || P.post[i] != POST_NONE) continue;
+        const SoldierState st = P.state[i];
+        const bool returning = st == SoldierState::Moving && (P.phase[i] & PH_RETURNING);
+        if (st != SoldierState::Idle && st != SoldierState::Engaging && st != SoldierState::Reloading && !returning) continue;
+        V3 to;
+        bool urgent = false;
+        if (!giantFlee(ctx, i, to, urgent)) continue;
+        // a soldier already running back (a flee, a return to his spot) is re-routed only for a wind-up / every 1.5 s
+        if (returning && !urgent && giantFleeT_[i] < 1.5f) continue;
+        if (returning && dist2D(P.goal[i], to) < 2.f) continue;
+        giantFleeT_[i] = 0.f;
+        P.home[i] = to;
+        if (!urgent) P.target[i].active = P.target[i].active && P.target[i].giant != 0;   // keeps the giant lock for when he turns round
+        else P.target[i].active = false;
+        P.setState(i, SoldierState::Moving);
+        P.phase[i] |= PH_RETURNING;
+        startPath(ctx, i, to);
+        if (urgent) ++giantDodges_; else ++giantBackoffs_;
+    }
+}
+
 int SoldierAI::carRoundsFired(SquadId s) const {
     return s.index < shootCar_.size() && shootCar_[s.index].active ? shootCar_[s.index].rounds : -1;
 }
@@ -557,10 +598,15 @@ bool SoldierAI::blockedPath(const GameContext& ctx, V3 z, V3 soldier) const {
     return wall(z) && wall(z + side * 1.2f) && wall(z - side * 1.2f);
 }
 
-float SoldierAI::aimFor(const NavGrid& nav, V3 feet, V3 z, float prone, float margin) const {
+float SoldierAI::aimFor(const NavGrid& nav, V3 feet, V3 z, float prone, float margin, float giantTop) const {
     const float pr = std::clamp(prone, 0.f, 1.f);
     const float torso = tuning.torsoAim - (tuning.torsoAim - 0.25f) * pr;   // crawlers: aim low
     if (shotClear(nav, feet, z + V3{0, torso, 0}, margin)) return torso;
+    if (giantTop > 0.f) {   // [GIANTS HOOK] a giant: up its body until a line is clear
+        for (float h = torso + 0.8f; h <= torso + giantTop + 0.01f; h += 0.8f)
+            if (shotClear(nav, feet, z + V3{0, h, 0}, margin * 0.5f)) return h;
+        return -1.f;
+    }
     if (pr > 0.5f) return -1.f;
     // the torso is hidden (car bonnet / roof between us): the head over it (rays pass above a car lower than the
     // line; the GPU hit test takes the capsule's upper part)
@@ -574,6 +620,11 @@ void SoldierAI::scoreTarget(const GameContext& ctx, uint32_t i, Cand& c, float r
     const bool sniper = P.cls[i] == SoldierClass::Sniper;
     c.dist = dist2D(p, c.pos);
     const float d = c.dist;
+    if (c.giant) {   // [GIANTS HOOK] a giant in weapon range comes first (gatherTargets: unless a zombie is within giantZombieOverride m)
+        c.onSoldier = false; c.blocked = false; c.density = 0;
+        c.score = 40.f - 0.05f * d;
+        return;
+    }
     const V3 to = p - c.pos;
     const float l = std::max(0.1f, std::sqrt(to.x * to.x + to.z * to.z));
     const float closing = (c.vel.x * to.x + c.vel.z * to.z) / l;   // m/s toward this soldier
@@ -623,6 +674,12 @@ int SoldierAI::gatherTargets(const GameContext& ctx, uint32_t i, float range, bo
     const bool sniper = P.cls[i] == SoldierClass::Sniper;
     const V3 p = P.pos[i], feet = P.firePos(i), eye = feet + V3{0, tuning.eyeHeight, 0};
     const bool navOk = ctx.nav && ctx.nav->ready();
+    // [GIANTS HOOK] giants first (their slots reserved: a full nearest list never crowds a giant out); pos from the hook
+    // is the aim point -> lowered by the torso aim height (aimFor / Combat add it back)
+    Cand giants[4];
+    int ng = extraTargets ? extraTargets(ctx, i, range, giants, std::min(4, maxOut / 4)) : 0;
+    for (int k = 0; k < ng; ++k) giants[k].pos.y -= tuning.torsoAim;
+    maxOut -= ng;
     int n = 0;
     if (const SoldierContact* c = contactOf(ctx, i))
         for (uint32_t k = 0; k < c->nNear && n < maxOut; ++k) {
@@ -670,8 +727,11 @@ int SoldierAI::gatherTargets(const GameContext& ctx, uint32_t i, float range, bo
             }
         }
     }
-    if (extraTargets && n < maxOut) n += extraTargets(ctx, i, range, out + n, maxOut - n);   // [GIANTS HOOK] G3
+    for (int k = 0; k < ng; ++k) out[n++] = giants[k];   // [GIANTS HOOK] G3 / C
     for (int k = 0; k < n; ++k) scoreTarget(ctx, i, out[k], range);
+    if (ng > 0)   // a zombie right on him is fought before the giant
+        for (int k = 0; k < n; ++k)
+            if (out[k].exact && out[k].dist <= giantZombieOverride) out[k].score += 60.f;
     std::sort(out, out + n, [](const Cand& a, const Cand& b) { return a.score > b.score; });
     // visibility (2 m eye) and a clear firing line (torso or head), best first; field candidates only until one is
     // hittable (cost), exact ones always (threat count, runner choice)
@@ -679,10 +739,10 @@ int SoldierAI::gatherTargets(const GameContext& ctx, uint32_t i, float range, bo
     for (int k = 0; k < n; ++k) {
         Cand& e = out[k];
         if (!e.exact && haveHit) continue;
-        e.visible = !navOk || ctx.nav->lineOfSight(eye, e.pos + V3{0, 1.2f, 0});
+        e.visible = !navOk || ctx.nav->lineOfSight(eye, e.pos + V3{0, 1.2f, 0}) || (e.giant && ctx.nav->lineOfSight(eye, e.pos + V3{0, tuning.torsoAim + e.giantTop, 0}));
         if (!e.visible && !e.exact) continue;
         if (e.dist > w.range) continue;
-        e.aimY = navOk ? aimFor(*ctx.nav, feet, e.pos, e.prone, sniper ? tuning.sniperMargin : 0.f) : tuning.torsoAim;
+        e.aimY = navOk ? aimFor(*ctx.nav, feet, e.pos, e.prone, sniper ? tuning.sniperMargin : 0.f, e.giantTop) : tuning.torsoAim;
         e.hittable = e.aimY >= 0.f;
         haveHit |= e.hittable;
     }
@@ -1290,15 +1350,17 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
     threats_[i] = (uint8_t)std::min(nThreat, 255);
     auto lockCand = [&](const Cand& e) {
         L = TargetLock{}; L.active = true; L.exact = e.exact; L.pos = e.pos; L.vel = e.vel; L.prone = e.prone;
-        L.aimY = e.aimY; L.score = e.score;
+        L.aimY = e.aimY; L.score = e.score; L.giant = e.giant; L.sac = e.sac; L.giantTop = e.giantTop;
     };
     auto lockExact = [&](V3, V3) { if (threat) lockCand(*threat); };
     if (L.active) {
         const float d0 = dist2D(P.pos[i], L.pos);
         const SoldierContact* C = contactOf(ctx, i);
-        V3 gp, gv;   // [GIANTS HOOK] G3: a lock on a giant follows the giant
-        if (!L.exact && extraFollow && extraFollow(L.pos, gp, gv)) { L.pos = gp; L.vel = gv; L.prone = 0.f; L.age = 0.f; }
-        else if (L.exact && d0 < tuning.scanRadius - 1.f && C) {
+        V3 gp, gv;   // [GIANTS HOOK] G3 / C: a lock on a giant follows the giant (its aim point: sac or body)
+        if (L.giant) {
+            if (extraFollow && extraFollow(ctx, i, L.giant, L.sac, L.giantTop, gp, gv)) { L.pos = gp - V3{0, tuning.torsoAim, 0}; L.vel = gv; L.prone = 0.f; L.age = 0.f; }
+            else { L.giant = 0; L.age = tuning.targetLostTime + 1.f; }   // dead / gone: dropped now
+        } else if (L.exact && d0 < tuning.scanRadius - 1.f && C) {
             // follow the same zombie: the list entry nearest its predicted position
             const V3 pred = L.pos + L.vel * ctx.dt;
             float bd = tuning.lockMatch;
@@ -1330,9 +1392,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
                 if (dist2D(cands[k].pos, L.pos) < (L.exact && cands[k].exact ? 0.3f : 1.2f)) cur = &cands[k];
             Cand self;
             if (!cur) {
-                self.pos = L.pos; self.vel = L.vel; self.prone = L.prone; self.exact = L.exact;
+                self.pos = L.pos; self.vel = L.vel; self.prone = L.prone; self.exact = L.exact; self.giant = L.giant; self.sac = L.sac; self.giantTop = L.giantTop;
                 scoreTarget(ctx, i, self, w.acquireRange);
-                self.aimY = ctx.nav && ctx.nav->ready() ? aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f) : tuning.torsoAim;
+                self.aimY = ctx.nav && ctx.nav->ready() ? aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop) : tuning.torsoAim;
                 self.hittable = self.aimY >= 0.f && self.dist <= w.range;
                 cur = &self;
             }
@@ -1356,6 +1418,22 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
 
     // high-stakes movement: zombies around, under attack, or out of ammo -> sprint while stamina lasts
     const bool highStakes = hasThreat || P.contactAge[i] < 2.f || P.mag[i] + P.reserve[i] == 0;
+    // move-to-while-firing (commitMove): dropped by a new player order / death / arrival (below)
+    bool committed = false;
+    if (i < commit_.size() && commit_[i].active) {
+        Commit& cm = commit_[i];
+        if (cm.gen != P.gen[i] || !P.alive(i) || (sq && sq->order.serial != cm.serial)) cm.active = false;
+        else if (P.state[i] == SoldierState::Idle && (dist2D(P.pos[i], cm.to) < 1.5f || (dist2D(P.pos[i], P.goal[i]) < 0.8f && dist2D(P.goal[i], cm.to) < 3.f)))
+            cm.active = false;   // arrived (the walk's goal is the nearest walkable point to the target)
+        else if (P.state[i] == SoldierState::Idle && P.stateTime[i] > 0.3f) {   // left standing after a fight: walk on (a few times)
+            if (++cm.rewalks > 8) cm.active = false;   // stuck: give up (the caller's own logic takes over)
+            else {
+                P.setState(i, SoldierState::Moving);
+                if (dist2D(P.goal[i], cm.to) > 1.f || (P.path[i].points.empty() && !P.path[i].request)) startPath(ctx, i, cm.to);
+            }
+        }
+        committed = cm.active && P.state[i] == SoldierState::Moving;
+    }
     switch (P.state[i]) {
     case SoldierState::Forming:
     case SoldierState::Moving: {
@@ -1364,7 +1442,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         // (never abandoned). Within mustFight it always wins; farther ones get at most moveStopMax s per stop.
         // owner r18 #7: an engineer walking (back) to his work spot does not stop for zombies unless in self-defence
         const bool toWork = workFirstHook && (P.phase[i] & PH_RETURNING) && workFirstHook(ctx, i, close, closeD);
-        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
+        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (committed ? closeD <= kCommitMelee : (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight))) {
             lockExact(close, closeVel);
             P.resume[i] = P.state[i];
             P.setState(i, SoldierState::Engaging);
@@ -1379,6 +1457,23 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             if (dist2D(P.pos[i], mp) < 1.7f) { P.path[i] = PathFollow{}; P.vel[i] = {}; P.setState(i, SoldierState::Collecting); break; }
             if (dist2D(P.goal[i], mp) > 1.5f) startPath(ctx, i, mp);
         }
+        if (committed) {   // fire on the move at the best hittable target (no stop): Combat fires while PH_MOVEFIRE | PH_ACQUIRED
+            if (!L.active && P.mag[i] > 0) lockNew(false);
+            bool fire = false;
+            if (L.active && P.mag[i] > 0 && !outside) {
+                L.acquire += dt;
+                const float d = dist2D(P.pos[i], L.pos);
+                float ay = tuning.torsoAim;
+                if (ctx.nav && ctx.nav->ready()) ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop);
+                if (ay >= 0.f) L.aimY = ay;
+                fire = ay >= 0.f && d <= w.range && L.acquire >= w.acquireTime;
+            }
+            if (fire) {
+                if (!(P.phase[i] & PH_ACQUIRED)) P.fireCooldown[i] = -1.f;
+                P.phase[i] |= PH_ACQUIRED | PH_MOVEFIRE;
+                ++commitShots_;
+            } else P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+        } else if (P.phase[i] & PH_MOVEFIRE) P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
         const bool ordered = P.state[i] == SoldierState::Moving && sq && !(P.phase[i] & PH_RETURNING);
         bool running = false;
         const float pace = paceFor(ctx, i, ordered && sq->order.run, ordered && sq->order.walk, highStakes, running);
@@ -1413,7 +1508,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             // (torso, else the head over a car roof: zombies wedged between parked cars are killable)
             bool clear = true;
             if (ctx.nav && ctx.nav->ready()) {
-                const float ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f);
+                const float ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop);
                 clear = ay >= 0.f;
                 if (clear) L.aimY = ay;
             }
@@ -1794,6 +1889,7 @@ void SoldierAI::tick(GameContext& ctx) {
         }
     shootCars(ctx);   // owner r16 #15
     fleeDanger(ctx);  // owner r18 #6
+    fleeGiants(ctx);  // [GIANTS HOOK] wind-up splash, standoff, engineers out of the aggro radius
     // Squad status flags (UI markers, GAME_DESIGN 14b).
     for (Squad& s : ctx.squads->squads) {
         uint32_t f = 0;
