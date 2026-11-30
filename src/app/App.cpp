@@ -408,8 +408,11 @@ void App::handleEvent(const SDL_Event& e) {
         switch (e.key.key) {
         case SDLK_ESCAPE: if (!s_.game) s_.quit = true; break;   // --game: Esc opens the pause menu (GameUI), never quits
         case SDLK_SPACE: s_.paused = !s_.paused; break;
+#if !TTZ_PUBLIC_BUILD   // dev / sandbox keys (public builds: the game's own keys only)
         case SDLK_R: s_.resetRequested = true; break;
+#endif
         case SDLK_F1: if (s_.game) s_.hideHud = !s_.hideHud; else s_.showUI = !s_.showUI; break;
+#if !TTZ_PUBLIC_BUILD
         case SDLK_F3: s_.perfHud = !s_.perfHud; break;   // on-screen frame time + per-pass CPU timings
         case SDLK_F2: s_.debugCam = !s_.debugCam; applyCameraRig(); break;   // free debug camera (city RTS rig off)
         case SDLK_1: s_.tool = Tool::Explosion; break;
@@ -418,6 +421,7 @@ void App::handleEvent(const SDL_Event& e) {
         case SDLK_V: s_.renderSettings.debugFlags ^= 1u; break;
         case SDLK_F: s_.renderSettings.debugFlags ^= 2u; break;
         case SDLK_G: s_.renderSettings.debugFlags ^= 4u; break;
+#endif
         case SDLK_EQUALS: s_.simSpeed = std::min(4.f, s_.simSpeed * 1.25f); break;
         case SDLK_MINUS: s_.simSpeed = std::max(0.05f, s_.simSpeed / 1.25f); break;
         case SDLK_F12: {
@@ -716,8 +720,10 @@ void App::frame(double dt) {
         ImGui_ImplSDLGPU3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
+#if !TTZ_PUBLIC_BUILD   // the debug panel and the perf overlay are dev tools
         if (s.showUI) drawDebugUI(s);
         if (s.perfHud) drawPerfHud(s);
+#endif
         if (s.showUI && s.lab) s.lab->drawUI(s);
         if (s.game) s.game->drawUI(s);
         ImGui::Render();

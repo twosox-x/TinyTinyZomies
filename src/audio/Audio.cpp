@@ -1,6 +1,7 @@
 // Tiny Tiny Zombies audio: bank loading (stb_vorbis), software mixer, camera-height mix, horde aggregation.
 // See Audio.h for the API and the mixing rules.
 #include "audio/Audio.h"
+#include "core/DevEnv.h"
 #include "core/Vfs.h"
 #include "audio/Music.h"
 
@@ -751,7 +752,7 @@ void emit(Ev e, V3 pos, float intensity) { emit(e, pos, intensity, V3{}, 0.f); }
 void emit(Ev e, V3 pos, float intensity, V3 vel, float seconds) {
     if (!S || (size_t)e >= (size_t)Ev::Count) return;
     ++S->st.emitted[(size_t)e];
-    static const bool cueLog = std::getenv("TTZ_CUELOG") != nullptr;   // R19 #8: log every sound event and what plays
+    static const bool cueLog = TTZ_DEV_ENV("TTZ_CUELOG") != nullptr;   // R19 #8: log every sound event and what plays
     if (cueLog && e != Ev::Footstep) {
         const bool silent = e == Ev::DayNight || e == Ev::AlertAttack || e == Ev::AlertBreach || e == Ev::AlertAmmo || e == Ev::AlertCasualty;
         SDL_Log("audio-event %s -> %s at %.1f %.1f", kEvNames[(size_t)e], silent ? "(silent)" : kMap[(size_t)e].sound, pos.x, pos.z);
@@ -763,7 +764,7 @@ void emit(Ev e, V3 pos, float intensity, V3 vel, float seconds) {
 
 void ui(const char* name) {
     if (!S) return;
-    static const bool uiLog = std::getenv("TTZ_CUELOG") != nullptr;
+    static const bool uiLog = TTZ_DEV_ENV("TTZ_CUELOG") != nullptr;
     if (uiLog) SDL_Log("audio-ui %s", name);
     ++S->st.uiPlayed;
     if (!S->enabled) return;

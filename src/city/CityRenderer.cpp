@@ -1,4 +1,5 @@
 #include "city/CityRenderer.h"
+#include "core/DevEnv.h"
 
 #include "city/CityVehicles.h"
 #include "city/CityProps.h"   // [VEHICLES HOOK] r18
@@ -121,7 +122,7 @@ bool CityRenderer::init(GpuContext& gpu, CityAsset& asset, SDL_GPUSampleCount sa
             models_[2].push_back(v.lod1.idx.empty() ? GpuMesh{} : uploadMesh(v.lod1, "cityModelLod1"));
             for (int l = 1; l < 3; ++l) models_[l].back().radius = models_[0].back().radius;
         }
-    if (const char* e = SDL_getenv("TTZ_CITY_LOD")) {   // "lod1Dist,lod2Dist" (comparisons / tuning)
+    if (const char* e = TTZ_DEV_ENV("TTZ_CITY_LOD")) {   // "lod1Dist,lod2Dist" (comparisons / tuning)
         float a = 0, b = 0;
         if (SDL_sscanf(e, "%f,%f", &a, &b) == 2) { settings.lod1Dist = a; settings.lod2Dist = b; }
     }

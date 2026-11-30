@@ -1,5 +1,6 @@
 // Headless validation of the GPU crowd simulation. Uses synchronous readbacks (test-only).
 #include "app/SelfTest.h"
+#include "core/DevEnv.h"
 
 #include "city/CityAmbient.h"
 #include "city/CityVehicles.h"
@@ -342,7 +343,7 @@ void testMovingWindow(World& w, GpuContext& gpu, const SimParams& params) {
 void testVehicles(World& w, GpuContext& gpu, const SimParams& params) {
     std::printf("[10] city vehicles: blast -> move, fuse, explode, chain reaction, settle, obstacles for zombies\n");
     Sandbox street = w.sb;   // the test map without its abandoned cars / barricades: an open avenue between buildings
-    if (std::getenv("TTZ_VEH_SHIFT")) { street.originX += 64 * params.cellSize; street.originZ += 32 * params.cellSize; w.sb = street; }
+    if (TTZ_DEV_ENV("TTZ_VEH_SHIFT")) { street.originX += 64 * params.cellSize; street.originZ += 32 * params.cellSize; w.sb = street; }
     street.boxes.erase(std::remove_if(street.boxes.begin(), street.boxes.end(),
                                       [](const Box& b) { return b.kind == BoxKind::Car || b.kind == BoxKind::Barricade; }),
                        street.boxes.end());
@@ -374,7 +375,7 @@ void testVehicles(World& w, GpuContext& gpu, const SimParams& params) {
     models[3].kind = "tanker_trailer"; box(models[3], 12.f, 3.6f, 2.5f); models[3].mass = 4.5f; models[3].blastScale = 2.2f; models[3].darkenBurnt = true;
     CityVehicles veh;
     veh.initModels(models);
-    if (const char* sd = std::getenv("TTZ_VEH_SEED")) veh.seed((uint32_t)std::atoi(sd));
+    if (const char* sd = TTZ_DEV_ENV("TTZ_VEH_SEED")) veh.seed((uint32_t)std::atoi(sd));
     veh.setWindow(ox, oz, cell, W, H, heights);
     std::vector<CityInstance> inst;
     const int nCars = 7;
@@ -471,10 +472,10 @@ void testVehicles(World& w, GpuContext& gpu, const SimParams& params) {
         bool onOther = false;
         for (uint32_t j = 0; j < nV; ++j)
             if (j != i && std::hypot(veh.vehicle(j).p[0] - v.p[0], veh.vehicle(j).p[2] - v.p[2]) < 5.f && veh.vehicle(j).p[1] < v.p[1]) onOther = true;
-        if (std::getenv("TTZ_VEH_DEBUG"))
+        if (TTZ_DEV_ENV("TTZ_VEH_DEBUG"))
             std::printf("  vehicle %u: p (%.2f %.2f %.2f) state %d clear %.2f ground %.2f baked (%.1f %.1f)\n", i, v.p[0], v.p[1], v.p[2], (int)v.state,
                         clear, veh.groundAt(v.p[0], v.p[2]), v.bp[0], v.bp[2]);
-        if (std::getenv("TTZ_VEH_DEBUG"))
+        if (TTZ_DEV_ENV("TTZ_VEH_DEBUG"))
             for (auto& k : c) std::printf("     corner (%.2f %.2f %.2f) ground %.2f\n", k[0], k[1], k[2], veh.groundAt(k[0], k[2]));
         if (clear > 0.4f && !onOther) ++floating;
         if (clear < -0.3f) ++sunk;
@@ -504,7 +505,7 @@ void testVehicles(World& w, GpuContext& gpu, const SimParams& params) {
             const float in = 0.25f;
             if (l[0] > M.bmin[0] + in && l[0] < M.bmax[0] - in && l[1] > M.bmin[1] + in && l[1] < M.bmax[1] - in && l[2] > M.bmin[2] + in &&
                 l[2] < M.bmax[2] - in) {
-                if (std::getenv("TTZ_VEH_DEBUG"))
+                if (TTZ_DEV_ENV("TTZ_VEH_DEBUG"))
                     std::printf("  inside: agent (%.2f %.2f %.2f) st %u local (%.2f %.2f %.2f) of vehicle %u, cell top %.2f\n", a.pos.x, a.pos.y,
                                 a.pos.z, st, l[0], l[1], l[2], i, w.staticH[w.cellOf(a.pos.x, a.pos.z)]);
                 ++inside;
@@ -648,7 +649,7 @@ void testRoaming(World& w, GpuContext& gpu, const SimParams& params) {
               fmt("singles %.0f, largest %.0f, in clusters > 20: %.2f", (double)st.singles, (double)st.largestCluster, st.fracInClustersOver20));
     }
     auto dump = [&](const char* tag) {
-        const char* dir = std::getenv("TTZ_ROAM_DUMP");
+        const char* dir = TTZ_DEV_ENV("TTZ_ROAM_DUMP");
         if (!dir) return;
         std::string path = std::string(dir) + "/roam_" + tag + ".csv";
         if (FILE* f = std::fopen(path.c_str(), "w")) {
@@ -806,36 +807,36 @@ int runSelfTest(GpuContext& gpu, const SimParams& params, const char* dumpDir) {
     auto t0 = std::chrono::steady_clock::now();
     testTimeOfDay();
     testGameCore();
-    if (std::getenv("TTZ_SELFTEST_GAME")) return g_fail ? 1 : 0;   // only the gameplay core
-    if (!std::getenv("TTZ_SELFTEST_NO_HORDE")) g_fail += game::selfTestHordeBridge(gpu, params);   // combat GPU (WS-A)
-    if (std::getenv("TTZ_SELFTEST_VERTICAL")) return game::selfTestHordeVertical(gpu, params) ? 1 : 0;   // only the vertical horde
-    if (!std::getenv("TTZ_SELFTEST_NO_VERTICAL")) g_fail += game::selfTestHordeVertical(gpu, params);   // vertical horde (B3b)
-    if (!std::getenv("TTZ_SELFTEST_NO_GAS")) g_fail += game::selfTestCorpseGas(gpu, params);   // corpse rot gas / flamethrowers (14d)
-    if (std::getenv("TTZ_SELFTEST_GAS")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU + vertical + gas
-    if (std::getenv("TTZ_SELFTEST_VERTICAL")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU + vertical
-    if (std::getenv("TTZ_SELFTEST_HORDE")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_GAME")) return g_fail ? 1 : 0;   // only the gameplay core
+    if (!TTZ_DEV_ENV("TTZ_SELFTEST_NO_HORDE")) g_fail += game::selfTestHordeBridge(gpu, params);   // combat GPU (WS-A)
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_VERTICAL")) return game::selfTestHordeVertical(gpu, params) ? 1 : 0;   // only the vertical horde
+    if (!TTZ_DEV_ENV("TTZ_SELFTEST_NO_VERTICAL")) g_fail += game::selfTestHordeVertical(gpu, params);   // vertical horde (B3b)
+    if (!TTZ_DEV_ENV("TTZ_SELFTEST_NO_GAS")) g_fail += game::selfTestCorpseGas(gpu, params);   // corpse rot gas / flamethrowers (14d)
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_GAS")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU + vertical + gas
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_VERTICAL")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU + vertical
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_HORDE")) return g_fail ? 1 : 0;   // only gameplay core + combat GPU
     World w;
     w.gpu = &gpu;
     w.p = params;
     w.sb.build(params.cellSize, params.gridW, params.gridH);
     if (!w.sim.init(gpu, params, w.sb)) { std::printf("sim init failed\n"); return 2; }
 
-    if (std::getenv("TTZ_SELFTEST_VEHICLES")) {   // only the vehicle test
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_VEHICLES")) {   // only the vehicle test
         testVehicles(w, gpu, params);
         w.sim.shutdown();
         return g_fail ? 1 : 0;
     }
-    if (std::getenv("TTZ_SELFTEST_ROAM")) {   // only the roaming test
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_ROAM")) {   // only the roaming test
         testRoaming(w, gpu, params);
         w.sim.shutdown();
         return g_fail ? 1 : 0;
     }
-    if (std::getenv("TTZ_SELFTEST_MOVE")) {   // only the moving-window test
+    if (TTZ_DEV_ENV("TTZ_SELFTEST_MOVE")) {   // only the moving-window test
         testMovingWindow(w, gpu, params);
         w.sim.shutdown();
         return g_fail ? 1 : 0;
     }
-    if (std::getenv("TTZ_TRACE2")) {
+    if (TTZ_DEV_ENV("TTZ_TRACE2")) {
         w.sim.setGoals({});
         w.sim.requestSpawn(Rect{-30.f, 1.f, -20.f, 6.f}, 400);
         for (int k = 0; k < 6; ++k) {
@@ -848,7 +849,7 @@ int runSelfTest(GpuContext& gpu, const SimParams& params, const char* dumpDir) {
         }
         return 0;
     }
-    if (std::getenv("TTZ_TRACE")) {
+    if (TTZ_DEV_ENV("TTZ_TRACE")) {
         w.sim.setGoals(w.sb.scenarios[0].goals);
         w.sim.requestSpawn(Rect{-80.f, 3.f, -79.f, 4.f}, 1);
         for (int k = 0; k < 40; ++k) {
@@ -1254,7 +1255,7 @@ int runSelfTest(GpuContext& gpu, const SimParams& params, const char* dumpDir) {
     testMovingWindow(w, gpu, params);
     testVehicles(w, gpu, params);
     // last: the earlier sections keep their spawn seeds (CrowdSim's spawn seed counter is not reset by reset())
-    if (!std::getenv("TTZ_SELFTEST_NO_ROAM")) testRoaming(w, gpu, params);
+    if (!TTZ_DEV_ENV("TTZ_SELFTEST_NO_ROAM")) testRoaming(w, gpu, params);
 
     w.sim.shutdown();
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();

@@ -36,6 +36,14 @@ namespace ttz::vfs {
 }
 
 #if TTZ_PUBLIC_BUILD
+// the notice in the executable itself (people and AI agents reading `strings` meet it); external, so it is kept
+extern "C" {
+#if defined(__GNUC__)
+__attribute__((used))
+#endif
+extern const char ttz_ai_notice[];
+const char ttz_ai_notice[] = TTZ_NOTICE_TEXT;
+}
 namespace {
 struct Entry { uint64_t off = 0, csize = 0, usize = 0; uint8_t tag[32]; };
 std::FILE* gPak = nullptr;
@@ -43,7 +51,7 @@ std::unordered_map<std::string, Entry> gIdx;
 std::mutex gMu;
 bool gOk = false;
 // the build's notice must stay in the binary (people and agents reading `strings` meet it first)
-const char* const kExeNotice = pack::kNotice;
+
 
 bool readAt(uint64_t off, void* dst, uint64_t n) {
 #if defined(_WIN32)
@@ -56,7 +64,7 @@ bool readAt(uint64_t off, void* dst, uint64_t n) {
 } // namespace
 
 bool init(std::string& err) {
-    volatile const char* keep = kExeNotice; (void)keep;
+    volatile char keep = ttz_ai_notice[0]; (void)keep;
     err = pack::kDamaged;
     const char* base = SDL_GetBasePath();
     const std::string path = std::string(base ? base : "") + "data.pak";
