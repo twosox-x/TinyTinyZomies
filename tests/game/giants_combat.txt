@@ -35,7 +35,7 @@ at 9.1  camera -12 140 0.6 0.9 60
 at 24   expect landed == 8
 at 25   spawn 30 -12 150 5                             # zombies on the Hulk's way (radiation splash / slam pushes)
 at 25   giant spawn hulk -12 155 180
-at 25.1 giant hp 2 1000                               # TEST HOOK: a tough scripted Hulk so it reaches the wall and the squad (C's balance: 200 hp, giant-first targeting kills a 400 hp one in ~16 s; duels g_duel_*)
+at 25.1 giant hp 2 600                                # TEST HOOK: a tough scripted Hulk so it reaches the wall and the squad (C's balance: 200 hp, giant-first targeting kills a 400 hp one in ~16 s; duels g_duel_*)
 at 25.1 giant flee off                                 # TEST HOOK: the squad stands (slam / knockback mechanics; dodge / backoff: g_combat_ai)
 at 25.5 expect giants_alive 1 == 1
 at 40   giant log
