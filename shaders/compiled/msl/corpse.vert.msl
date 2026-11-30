@@ -90,6 +90,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct main0_out

@@ -33,6 +33,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Counters
@@ -91,9 +93,9 @@ struct PrevS
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
 static inline __attribute__((always_inline))
-float bodyHeight(thread const float& prone, constant SimUniforms& _61)
+float bodyHeight(thread const float& prone, constant SimUniforms& _62)
 {
-    return mix(_61.agentP.y, _61.agentP.z, fast::clamp(prone, 0.0, 1.0));
+    return mix(_62.agentP.y, _62.agentP.z, fast::clamp(prone, 0.0, 1.0));
 }
 
 static inline __attribute__((always_inline))
@@ -108,33 +110,33 @@ float encodeDesired(thread const float2& v)
     return ang + (8.0 * round(fast::min(s, 50.0) * 100.0));
 }
 
-kernel void main0(constant SimUniforms& _61 [[buffer(0)]], device AgentsA& _136 [[buffer(1)]], device CellLocal& _103 [[buffer(2)]], device CellStart& _121 [[buffer(3)]], device Counters& _88 [[buffer(4)]], device AgentsB& _158 [[buffer(5)]], device PosP& _177 [[buffer(6)]], device PrevS& _196 [[buffer(7)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _62 [[buffer(0)]], device AgentsA& _137 [[buffer(1)]], device CellLocal& _104 [[buffer(2)]], device CellStart& _122 [[buffer(3)]], device Counters& _89 [[buffer(4)]], device AgentsB& _159 [[buffer(5)]], device PosP& _178 [[buffer(6)]], device PrevS& _197 [[buffer(7)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    if (i >= _88.counters[0])
+    if (i >= _89.counters[0])
     {
         return;
     }
-    uint2 cl = _103.cellLocal[i];
-    if (cl.x >= _61.grid.z)
+    uint2 cl = _104.cellLocal[i];
+    if (cl.x >= _62.grid.z)
     {
         return;
     }
-    uint dst = _121.cellStart[cl.x] + cl.y;
+    uint dst = _122.cellStart[cl.x] + cl.y;
     Agent a;
-    a.pos = _136.agentsA[i].pos;
-    a.vel = _136.agentsA[i].vel;
-    a.prev = _136.agentsA[i].prev;
-    a.dirs = _136.agentsA[i].dirs;
-    a.info = _136.agentsA[i].info;
-    _158.agentsB[dst].pos = a.pos;
-    _158.agentsB[dst].vel = a.vel;
-    _158.agentsB[dst].prev = a.prev;
-    _158.agentsB[dst].dirs = a.dirs;
-    _158.agentsB[dst].info = a.info;
+    a.pos = _137.agentsA[i].pos;
+    a.vel = _137.agentsA[i].vel;
+    a.prev = _137.agentsA[i].prev;
+    a.dirs = _137.agentsA[i].dirs;
+    a.info = _137.agentsA[i].info;
+    _159.agentsB[dst].pos = a.pos;
+    _159.agentsB[dst].vel = a.vel;
+    _159.agentsB[dst].prev = a.prev;
+    _159.agentsB[dst].dirs = a.dirs;
+    _159.agentsB[dst].info = a.info;
     float param = a.pos.w;
-    _177.posP[dst] = float4(a.pos.xyz, bodyHeight(param, _61));
+    _178.posP[dst] = float4(a.pos.xyz, bodyHeight(param, _62));
     float2 param_1 = a.dirs.xy;
-    _196.prevS[dst] = float4(a.prev.xyz, encodeDesired(param_1));
+    _197.prevS[dst] = float4(a.prev.xyz, encodeDesired(param_1));
 }
 

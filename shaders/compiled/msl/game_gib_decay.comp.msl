@@ -35,6 +35,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct CorpseH
@@ -82,16 +84,16 @@ constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 static inline __attribute__((always_inline))
 float gibDecay(thread const float& velW)
 {
-    float _256;
+    float _257;
     if (velW > 2.2000000476837158203125)
     {
-        _256 = fast::clamp((velW - 2.25) * 2.0, 0.0, 1.0);
+        _257 = fast::clamp((velW - 2.25) * 2.0, 0.0, 1.0);
     }
     else
     {
-        _256 = 0.0;
+        _257 = 0.0;
     }
-    return _256;
+    return _257;
 }
 
 static inline __attribute__((always_inline))
@@ -110,171 +112,171 @@ float hash01(thread const uint& v)
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _93)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _94)
 {
-    float2 g = (xz - _93.world.xy) * _93.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_93.grid.x) - 1, int(_93.grid.y) - 1));
+    float2 g = (xz - _94.world.xy) * _94.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_94.grid.x) - 1, int(_94.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _93)
+uint cellIndex(thread const int2& c, constant SimUniforms& _94)
 {
-    return (uint(c.y) * _93.grid.x) + uint(c.x);
+    return (uint(c.y) * _94.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-float corpseAt(thread int2& c, constant SimUniforms& _93, device CorpseH& _152)
+float corpseAt(thread int2& c, constant SimUniforms& _94, device CorpseH& _153)
 {
-    c = clamp(c, int2(0), int2(int(_93.grid.x) - 1, int(_93.grid.y) - 1));
+    c = clamp(c, int2(0), int2(int(_94.grid.x) - 1, int(_94.grid.y) - 1));
     int2 param = c;
-    return float(_152.corpseH[cellIndex(param, _93)]) * 0.001000000047497451305389404296875;
+    return float(_153.corpseH[cellIndex(param, _94)]) * 0.001000000047497451305389404296875;
 }
 
 static inline __attribute__((always_inline))
-float corpseBilinear(thread const float2& xz, constant SimUniforms& _93, device CorpseH& _152)
+float corpseBilinear(thread const float2& xz, constant SimUniforms& _94, device CorpseH& _153)
 {
-    float2 g = ((xz - _93.world.xy) * _93.world.w) - float2(0.5);
+    float2 g = ((xz - _94.world.xy) * _94.world.w) - float2(0.5);
     int2 c0 = int2(floor(g));
     float2 f = g - float2(c0);
     int2 param = c0;
-    float _188 = corpseAt(param, _93, _152);
-    float h00 = _188;
+    float _189 = corpseAt(param, _94, _153);
+    float h00 = _189;
     int2 param_1 = c0 + int2(1, 0);
-    float _194 = corpseAt(param_1, _93, _152);
-    float h10 = _194;
+    float _195 = corpseAt(param_1, _94, _153);
+    float h10 = _195;
     int2 param_2 = c0 + int2(0, 1);
-    float _200 = corpseAt(param_2, _93, _152);
-    float h01 = _200;
+    float _201 = corpseAt(param_2, _94, _153);
+    float h01 = _201;
     int2 param_3 = c0 + int2(1);
-    float _206 = corpseAt(param_3, _93, _152);
-    float h11 = _206;
+    float _207 = corpseAt(param_3, _94, _153);
+    float h11 = _207;
     return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
 
 static inline __attribute__((always_inline))
-float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _93, device CorpseH& _152, device StaticH& _226)
+float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _94, device CorpseH& _153, device StaticH& _227)
 {
     float2 param = xz;
-    int2 param_1 = cellCoord(param, _93);
-    float s = _226.staticH[cellIndex(param_1, _93)];
-    float base = (feetY >= (s - _93.moveP.w)) ? s : 0.0;
+    int2 param_1 = cellCoord(param, _94);
+    float s = _227.staticH[cellIndex(param_1, _94)];
+    float base = (feetY >= (s - _94.moveP.w)) ? s : 0.0;
     float2 param_2 = xz;
-    return base + corpseBilinear(param_2, _93, _152);
+    return base + corpseBilinear(param_2, _94, _153);
 }
 
-kernel void main0(constant SimUniforms& _93 [[buffer(0)]], constant GasUniforms& _296 [[buffer(1)]], device StaticH& _226 [[buffer(2)]], device CorpseH& _152 [[buffer(3)]], device Gibs& _336 [[buffer(4)]], device Out& _356 [[buffer(5)]], device Counters& _285 [[buffer(6)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _94 [[buffer(0)]], constant GasUniforms& _297 [[buffer(1)]], device StaticH& _227 [[buffer(2)]], device CorpseH& _153 [[buffer(3)]], device Gibs& _337 [[buffer(4)]], device Out& _357 [[buffer(5)]], device Counters& _286 [[buffer(6)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
     if (i == 0u)
     {
-        uint n = min(_285.counters[2], uint(_296.miscP.x));
-        bool _303 = n > 0u;
-        bool _311;
-        if (_303)
+        uint n = min(_286.counters[2], uint(_297.miscP.x));
+        bool _304 = n > 0u;
+        bool _312;
+        if (_304)
         {
-            _311 = _285.counters[11] >= n;
+            _312 = _286.counters[11] >= n;
         }
         else
         {
-            _311 = _303;
+            _312 = _304;
         }
-        bool _318;
-        if (_311)
+        bool _319;
+        if (_312)
         {
-            _318 = _285.counters[11] < 2147483648u;
+            _319 = _286.counters[11] < 2147483648u;
         }
         else
         {
-            _318 = _311;
+            _319 = _312;
         }
-        if (_318)
+        if (_319)
         {
-            _285.counters[2] = 0u;
-            _285.counters[11] = 0u;
+            _286.counters[2] = 0u;
+            _286.counters[11] = 0u;
         }
     }
-    if (i >= _93.goreCap.y)
+    if (i >= _94.goreCap.y)
     {
         return;
     }
-    float4 pos = _336.gibW[i * 4u];
-    float4 vel = _336.gibW[(i * 4u) + 1u];
+    float4 pos = _337.gibW[i * 4u];
+    float4 vel = _337.gibW[(i * 4u) + 1u];
     if (vel.w < 0.5)
     {
         return;
     }
-    uint _362 = atomic_fetch_add_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 8u], 1u, memory_order_relaxed);
+    uint _363 = atomic_fetch_add_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 8u], 1u, memory_order_relaxed);
     if (vel.w < 1.5)
     {
         return;
     }
-    bool _373 = any(isnan(pos));
-    bool _380;
-    if (!_373)
+    bool _374 = any(isnan(pos));
+    bool _381;
+    if (!_374)
     {
-        _380 = any(isinf(pos));
+        _381 = any(isinf(pos));
     }
     else
     {
-        _380 = _373;
+        _381 = _374;
     }
-    if (_380)
+    if (_381)
     {
-        uint _388 = atomic_fetch_add_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 14u], 1u, memory_order_relaxed);
+        uint _389 = atomic_fetch_add_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 14u], 1u, memory_order_relaxed);
     }
     if (vel.w < 2.2000000476837158203125)
     {
-        pos.w = _296.decayP.x + 1.0;
+        pos.w = _297.decayP.x + 1.0;
         vel.w = 2.25;
     }
     float param = vel.w;
     float d0 = gibDecay(param);
     float d = d0;
-    if (_296.decayP.z > 0.0)
+    if (_297.decayP.z > 0.0)
     {
         uint param_1 = (i * 2654435761u) ^ as_type<uint>(pos.w);
-        float jit = 1.0 + (_296.decayP.w * ((hash01(param_1) * 2.0) - 1.0));
-        d = fast::max(d0, fast::clamp(((_296.decayP.x - (pos.w - 1.0)) - (_296.decayP.y * jit)) / fast::max(_296.decayP.z * jit, 9.9999997473787516355514526367188e-05), 0.0, 1.0));
+        float jit = 1.0 + (_297.decayP.w * ((hash01(param_1) * 2.0) - 1.0));
+        d = fast::max(d0, fast::clamp(((_297.decayP.x - (pos.w - 1.0)) - (_297.decayP.y * jit)) / fast::max(_297.decayP.z * jit, 9.9999997473787516355514526367188e-05), 0.0, 1.0));
     }
     if (d > d0)
     {
-        uint _466 = atomic_fetch_max_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 13u], uint(ceil((d - d0) * 127.0)), memory_order_relaxed);
+        uint _467 = atomic_fetch_max_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 13u], uint(ceil((d - d0) * 127.0)), memory_order_relaxed);
     }
     if (d >= 0.999000012874603271484375)
     {
-        _336.gibW[(i * 4u) + 1u] = float4(0.0);
-        uint _482 = atomic_fetch_add_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 11u], 1u, memory_order_relaxed);
+        _337.gibW[(i * 4u) + 1u] = float4(0.0);
+        uint _483 = atomic_fetch_add_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 11u], 1u, memory_order_relaxed);
         return;
     }
     if (d > 0.0)
     {
-        uint _493 = atomic_fetch_add_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 9u], 1u, memory_order_relaxed);
+        uint _494 = atomic_fetch_add_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 9u], 1u, memory_order_relaxed);
     }
     vel.w = 2.25 + (0.5 * d);
-    float2 wlo = _93.world.xy + float2(1.0);
-    float2 whi = (_93.world.xy + (float2(_93.grid.xy) * _93.world.z)) - float2(1.0);
-    bool _524 = all(pos.xz > wlo);
-    bool _532;
-    if (_524)
+    float2 wlo = _94.world.xy + float2(1.0);
+    float2 whi = (_94.world.xy + (float2(_94.grid.xy) * _94.world.z)) - float2(1.0);
+    bool _525 = all(pos.xz > wlo);
+    bool _533;
+    if (_525)
     {
-        _532 = all(pos.xz < whi);
+        _533 = all(pos.xz < whi);
     }
     else
     {
-        _532 = _524;
+        _533 = _525;
     }
-    if (_532)
+    if (_533)
     {
         float2 param_2 = pos.xz;
         float param_3 = pos.y;
-        float target = groundHeight(param_2, param_3, _93, _152, _226) + 0.0900000035762786865234375;
+        float target = groundHeight(param_2, param_3, _94, _153, _227) + 0.0900000035762786865234375;
         if (target < (pos.y - 0.004999999888241291046142578125))
         {
-            pos.y = fast::max(target, pos.y - (_296.decayQ.x * _296.rotP.x));
-            uint _570 = atomic_fetch_add_explicit((device atomic_uint*)&_356.outW[_296.gdim.z + 15u], 1u, memory_order_relaxed);
+            pos.y = fast::max(target, pos.y - (_297.decayQ.x * _297.rotP.x));
+            uint _571 = atomic_fetch_add_explicit((device atomic_uint*)&_357.outW[_297.gdim.z + 15u], 1u, memory_order_relaxed);
         }
     }
-    _336.gibW[i * 4u] = pos;
-    ((device float*)&_336.gibW[(i * 4u) + 1u])[3u] = vel.w;
+    _337.gibW[i * 4u] = pos;
+    ((device float*)&_337.gibW[(i * 4u) + 1u])[3u] = vel.w;
 }
 

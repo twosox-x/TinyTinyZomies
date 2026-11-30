@@ -72,6 +72,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct CellCount
@@ -91,47 +93,47 @@ struct BlockSums
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
-kernel void main0(constant SimUniforms& _19 [[buffer(0)]], device CellCount& _51 [[buffer(1)]], device CellStart& _105 [[buffer(2)]], device BlockSums& _121 [[buffer(3)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]])
+kernel void main0(constant SimUniforms& _20 [[buffer(0)]], device CellCount& _52 [[buffer(1)]], device CellStart& _106 [[buffer(2)]], device BlockSums& _122 [[buffer(3)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]])
 {
     threadgroup spvUnsafeArray<uint, 256> sh;
-    uint n = _19.grid.z + 1u;
+    uint n = _20.grid.z + 1u;
     uint gi = gl_GlobalInvocationID.x;
     uint li = gl_LocalInvocationID.x;
-    uint _45;
+    uint _46;
     if (gi < n)
     {
-        _45 = _51.cellCount[gi];
+        _46 = _52.cellCount[gi];
     }
     else
     {
-        _45 = 0u;
+        _46 = 0u;
     }
-    uint v = _45;
+    uint v = _46;
     sh[li] = v;
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    uint _79;
+    uint _80;
     for (uint off = 1u; off < 256u; off = off << 1u)
     {
         if (li >= off)
         {
-            _79 = sh[li - off];
+            _80 = sh[li - off];
         }
         else
         {
-            _79 = 0u;
+            _80 = 0u;
         }
-        uint t = _79;
+        uint t = _80;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         sh[li] += t;
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
     if (gi < n)
     {
-        _105.cellStart[gi] = sh[li] - v;
+        _106.cellStart[gi] = sh[li] - v;
     }
     if (li == 255u)
     {
-        _121.blockSums[gl_WorkGroupID.x] = sh[255];
+        _122.blockSums[gl_WorkGroupID.x] = sh[255];
     }
 }
 

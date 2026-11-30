@@ -48,6 +48,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct GoreCnt
@@ -149,171 +151,171 @@ float smokeMergeFrac(thread const float& age)
 }
 
 static inline __attribute__((always_inline))
-bool outsideWorld(thread const float2& xz, constant SimUniforms& _219)
+bool outsideWorld(thread const float2& xz, constant SimUniforms& _220)
 {
-    float2 g = (xz - _219.world.xy) * _219.world.w;
-    bool _890 = g.x < 0.0;
-    bool _897;
-    if (!_890)
+    float2 g = (xz - _220.world.xy) * _220.world.w;
+    bool _891 = g.x < 0.0;
+    bool _898;
+    if (!_891)
     {
-        _897 = g.y < 0.0;
+        _898 = g.y < 0.0;
     }
     else
     {
-        _897 = _890;
+        _898 = _891;
     }
-    bool _907;
-    if (!_897)
+    bool _908;
+    if (!_898)
     {
-        _907 = g.x >= float(_219.grid.x);
+        _908 = g.x >= float(_220.grid.x);
     }
     else
     {
-        _907 = _897;
+        _908 = _898;
     }
-    bool _917;
-    if (!_907)
+    bool _918;
+    if (!_908)
     {
-        _917 = g.y >= float(_219.grid.y);
+        _918 = g.y >= float(_220.grid.y);
     }
     else
     {
-        _917 = _907;
+        _918 = _908;
     }
-    return _917;
+    return _918;
 }
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _219)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _220)
 {
-    float2 g = (xz - _219.world.xy) * _219.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_219.grid.x) - 1, int(_219.grid.y) - 1));
+    float2 g = (xz - _220.world.xy) * _220.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_220.grid.x) - 1, int(_220.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _219)
+uint cellIndex(thread const int2& c, constant SimUniforms& _220)
 {
-    return (uint(c.y) * _219.grid.x) + uint(c.x);
+    return (uint(c.y) * _220.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-float staticTop(thread const float2& xz, constant SimUniforms& _219, device StaticH& _845)
+float staticTop(thread const float2& xz, constant SimUniforms& _220, device StaticH& _846)
 {
     float2 param = xz;
-    int2 param_1 = cellCoord(param, _219);
-    return _845.staticH[cellIndex(param_1, _219)];
+    int2 param_1 = cellCoord(param, _220);
+    return _846.staticH[cellIndex(param_1, _220)];
 }
 
 static inline __attribute__((always_inline))
-int2 decalCoord(thread const float2& xz, constant SimUniforms& _219)
+int2 decalCoord(thread const float2& xz, constant SimUniforms& _220)
 {
-    return int2(floor(((xz - _219.world.xy) * _219.world.w) * 3.0));
+    return int2(floor(((xz - _220.world.xy) * _220.world.w) * 3.0));
 }
 
 static inline __attribute__((always_inline))
-bool decalInside(thread const int2& c, constant SimUniforms& _219)
+bool decalInside(thread const int2& c, constant SimUniforms& _220)
 {
-    bool _316 = c.x >= 0;
-    bool _322;
-    if (_316)
+    bool _317 = c.x >= 0;
+    bool _323;
+    if (_317)
     {
-        _322 = c.y >= 0;
+        _323 = c.y >= 0;
     }
     else
     {
-        _322 = _316;
+        _323 = _317;
     }
-    bool _331;
-    if (_322)
+    bool _332;
+    if (_323)
     {
-        _331 = c.x < int(_219.goreCap.z);
+        _332 = c.x < int(_220.goreCap.z);
     }
     else
     {
-        _331 = _322;
+        _332 = _323;
     }
-    bool _340;
-    if (_331)
+    bool _341;
+    if (_332)
     {
-        _340 = c.y < int(_219.goreCap.w);
+        _341 = c.y < int(_220.goreCap.w);
     }
     else
     {
-        _340 = _331;
+        _341 = _332;
     }
-    return _340;
+    return _341;
 }
 
 static inline __attribute__((always_inline))
-uint decalIndex(thread const int2& c, constant SimUniforms& _219)
+uint decalIndex(thread const int2& c, constant SimUniforms& _220)
 {
-    return (uint(c.y) * _219.goreCap.z) + uint(c.x);
+    return (uint(c.y) * _220.goreCap.z) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
-void addGroundBlood(thread const float2& xz, thread const uint& amount, constant SimUniforms& _219, device Decals& _610)
+void addGroundBlood(thread const float2& xz, thread const uint& amount, constant SimUniforms& _220, device Decals& _611)
 {
     float2 param = xz;
-    int2 c = decalCoord(param, _219);
+    int2 c = decalCoord(param, _220);
     int2 param_1 = c;
-    if (!decalInside(param_1, _219))
+    if (!decalInside(param_1, _220))
     {
         return;
     }
     int2 param_2 = c;
-    uint i = decalIndex(param_2, _219);
-    if (_610.decals[i] < 4000u)
+    uint i = decalIndex(param_2, _220);
+    if (_611.decals[i] < 4000u)
     {
-        uint _621 = atomic_fetch_add_explicit((device atomic_uint*)&_610.decals[i], amount, memory_order_relaxed);
+        uint _622 = atomic_fetch_add_explicit((device atomic_uint*)&_611.decals[i], amount, memory_order_relaxed);
     }
 }
 
 static inline __attribute__((always_inline))
-uint decalCount(constant SimUniforms& _219)
+uint decalCount(constant SimUniforms& _220)
 {
-    return _219.goreCap.z * _219.goreCap.w;
+    return _220.goreCap.z * _220.goreCap.w;
 }
 
 static inline __attribute__((always_inline))
-void addWallBlood(thread const float2& xzOutside, thread const float& height, constant SimUniforms& _219, device Decals& _610)
+void addWallBlood(thread const float2& xzOutside, thread const float& height, constant SimUniforms& _220, device Decals& _611)
 {
     float2 param = xzOutside;
-    int2 c = decalCoord(param, _219);
+    int2 c = decalCoord(param, _220);
     int2 param_1 = c;
-    if (!decalInside(param_1, _219))
+    if (!decalInside(param_1, _220))
     {
         return;
     }
     int2 param_2 = c;
-    uint _735 = atomic_fetch_max_explicit((device atomic_uint*)&_610.decals[decalCount(_219) + decalIndex(param_2, _219)], uint(fast::clamp(height, 0.0, 60.0) * 1000.0), memory_order_relaxed);
+    uint _736 = atomic_fetch_max_explicit((device atomic_uint*)&_611.decals[decalCount(_220) + decalIndex(param_2, _220)], uint(fast::clamp(height, 0.0, 60.0) * 1000.0), memory_order_relaxed);
 }
 
 static inline __attribute__((always_inline))
-float corpseAt(thread int2& c, constant SimUniforms& _219, device CorpseH& _772)
+float corpseAt(thread int2& c, constant SimUniforms& _220, device CorpseH& _773)
 {
-    c = clamp(c, int2(0), int2(int(_219.grid.x) - 1, int(_219.grid.y) - 1));
+    c = clamp(c, int2(0), int2(int(_220.grid.x) - 1, int(_220.grid.y) - 1));
     int2 param = c;
-    return float(_772.corpseH[cellIndex(param, _219)]) * 0.001000000047497451305389404296875;
+    return float(_773.corpseH[cellIndex(param, _220)]) * 0.001000000047497451305389404296875;
 }
 
 static inline __attribute__((always_inline))
-float corpseBilinear(thread const float2& xz, constant SimUniforms& _219, device CorpseH& _772)
+float corpseBilinear(thread const float2& xz, constant SimUniforms& _220, device CorpseH& _773)
 {
-    float2 g = ((xz - _219.world.xy) * _219.world.w) - float2(0.5);
+    float2 g = ((xz - _220.world.xy) * _220.world.w) - float2(0.5);
     int2 c0 = int2(floor(g));
     float2 f = g - float2(c0);
     int2 param = c0;
-    float _807 = corpseAt(param, _219, _772);
-    float h00 = _807;
+    float _808 = corpseAt(param, _220, _773);
+    float h00 = _808;
     int2 param_1 = c0 + int2(1, 0);
-    float _813 = corpseAt(param_1, _219, _772);
-    float h10 = _813;
+    float _814 = corpseAt(param_1, _220, _773);
+    float h10 = _814;
     int2 param_2 = c0 + int2(0, 1);
-    float _819 = corpseAt(param_2, _219, _772);
-    float h01 = _819;
+    float _820 = corpseAt(param_2, _220, _773);
+    float h01 = _820;
     int2 param_3 = c0 + int2(1);
-    float _825 = corpseAt(param_3, _219, _772);
-    float h11 = _825;
+    float _826 = corpseAt(param_3, _220, _773);
+    float h11 = _826;
     return mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
 }
 
@@ -324,16 +326,16 @@ float ptSize(thread const Particle& p)
 }
 
 static inline __attribute__((always_inline))
-void updateParticle(thread const uint& i, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487, device Decals& _610, device CorpseH& _772, device StaticH& _845, device PList& _1633)
+void updateParticle(thread const uint& i, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488, device Decals& _611, device CorpseH& _773, device StaticH& _846, device PList& _1634)
 {
     Particle pt;
-    pt.pos = _487.particles[i].pos;
-    pt.vel = _487.particles[i].vel;
+    pt.pos = _488.particles[i].pos;
+    pt.vel = _488.particles[i].vel;
     if (pt.pos.w <= 0.0)
     {
         return;
     }
-    float dt = _219.timeP.x;
+    float dt = _220.timeP.x;
     Particle param = pt;
     uint type = uint(ptType(param));
     float3 p = pt.pos.xyz;
@@ -352,31 +354,31 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
         float hot = 1.0 - smoothstep(0.1500000059604644775390625, 0.3499999940395355224609375, age / life0);
         v.y += (((4.0 + (4.0 * hot)) * (0.699999988079071044921875 + (0.60000002384185791015625 * h))) * dt);
         float sp = length(v.xz);
-        bool _1034 = sp > 0.001000000047497451305389404296875;
-        bool _1040;
-        if (_1034)
+        bool _1035 = sp > 0.001000000047497451305389404296875;
+        bool _1041;
+        if (_1035)
         {
-            _1040 = v.y > 1.0;
+            _1041 = v.y > 1.0;
         }
         else
         {
-            _1040 = _1034;
+            _1041 = _1035;
         }
-        if (_1040)
+        if (_1041)
         {
-            float3 _1043 = v;
-            float _1049 = v.y;
-            float3 _1059 = v;
-            float2 _1061 = _1059.xz + (((((_1043.xz / float2(sp)) * fast::min(_1049, 6.0)) * 0.4000000059604644775390625) * hot) * dt);
-            v.x = _1061.x;
-            v.z = _1061.y;
+            float3 _1044 = v;
+            float _1050 = v.y;
+            float3 _1060 = v;
+            float2 _1062 = _1060.xz + (((((_1044.xz / float2(sp)) * fast::min(_1050, 6.0)) * 0.4000000059604644775390625) * hot) * dt);
+            v.x = _1062.x;
+            v.z = _1062.y;
         }
-        float3 _1073 = v;
-        float2 _1075 = _1073.xz * exp((-dt) * mix(2.5, 3.400000095367431640625, hot));
-        v.x = _1075.x;
-        v.z = _1075.y;
+        float3 _1074 = v;
+        float2 _1076 = _1074.xz * exp((-dt) * mix(2.5, 3.400000095367431640625, hot));
+        v.x = _1076.x;
+        v.z = _1076.y;
         v.y *= exp((-dt) * 1.0);
-        v += (((float3(0.2750000059604644775390625, 0.0, 0.125) * (1.0 - hot)) + (float3(sin((_219.timeP.y * 1.2999999523162841796875) + (h * 40.0)), 0.0, cos((_219.timeP.y * 1.10000002384185791015625) + (h2 * 30.0))) * 0.25)) * dt);
+        v += (((float3(0.2750000059604644775390625, 0.0, 0.125) * (1.0 - hot)) + (float3(sin((_220.timeP.y * 1.2999999523162841796875) + (h * 40.0)), 0.0, cos((_220.timeP.y * 1.10000002384185791015625) + (h2 * 30.0))) * 0.25)) * dt);
         float param_4 = age;
         if (smokeMergeFrac(param_4) > h2)
         {
@@ -388,12 +390,12 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
         if (type == 2u)
         {
             v.y += ((4.5 * (0.699999988079071044921875 + (0.60000002384185791015625 * h))) * dt);
-            float3 _1146 = v;
-            float2 _1148 = _1146.xz * exp((-dt) * 2.5);
-            v.x = _1148.x;
-            v.z = _1148.y;
+            float3 _1147 = v;
+            float2 _1149 = _1147.xz * exp((-dt) * 2.5);
+            v.x = _1149.x;
+            v.z = _1149.y;
             v.y *= exp((-dt) * 1.0);
-            v += ((float3(0.3300000131130218505859375, 0.0, 0.1500000059604644775390625) + (float3(sin((_219.timeP.y * 0.89999997615814208984375) + (h * 50.0)), 0.0, cos((_219.timeP.y * 0.699999988079071044921875) + (h2 * 40.0))) * 0.25)) * dt);
+            v += ((float3(0.3300000131130218505859375, 0.0, 0.1500000059604644775390625) + (float3(sin((_220.timeP.y * 0.89999997615814208984375) + (h * 50.0)), 0.0, cos((_220.timeP.y * 0.699999988079071044921875) + (h2 * 40.0))) * 0.25)) * dt);
             float param_5 = age;
             if (smokeMergeFrac(param_5) > h2)
             {
@@ -406,20 +408,20 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
             {
                 v *= exp((-dt) * 3.2000000476837158203125);
                 v.y += (0.25 * dt);
-                float3 _1214 = v;
-                float2 _1216 = _1214.xz + (float2(0.2750000059604644775390625, 0.125) * dt);
-                v.x = _1216.x;
-                v.z = _1216.y;
+                float3 _1215 = v;
+                float2 _1217 = _1215.xz + (float2(0.2750000059604644775390625, 0.125) * dt);
+                v.x = _1217.x;
+                v.z = _1217.y;
             }
             else
             {
                 if (type == 6u)
                 {
                     v.y += (4.0 * dt);
-                    float3 _1252 = v;
-                    float2 _1254 = _1252.xz + ((float2(sin((_219.timeP.y * 17.0) + (h * 60.0)), cos((_219.timeP.y * 13.0) + (h2 * 60.0))) * 1.5) * dt);
-                    v.x = _1254.x;
-                    v.z = _1254.y;
+                    float3 _1253 = v;
+                    float2 _1255 = _1253.xz + ((float2(sin((_220.timeP.y * 17.0) + (h * 60.0)), cos((_220.timeP.y * 13.0) + (h2 * 60.0))) * 1.5) * dt);
+                    v.x = _1255.x;
+                    v.z = _1255.y;
                     v *= exp((-dt) * 2.2000000476837158203125);
                 }
                 else
@@ -433,25 +435,25 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
                         if ((type == 4u) && (h < 0.449999988079071044921875))
                         {
                             v.y += (((1.7999999523162841796875 * exp((-age) * 0.800000011920928955078125)) - 0.60000002384185791015625) * dt);
-                            float3 _1314 = v;
-                            float2 _1316 = _1314.xz + ((float2(sin((_219.timeP.y * 7.0) + (h * 80.0)), cos((_219.timeP.y * 6.0) + (h2 * 80.0))) * 1.2000000476837158203125) * dt);
-                            v.x = _1316.x;
-                            v.z = _1316.y;
+                            float3 _1315 = v;
+                            float2 _1317 = _1315.xz + ((float2(sin((_220.timeP.y * 7.0) + (h * 80.0)), cos((_220.timeP.y * 6.0) + (h2 * 80.0))) * 1.2000000476837158203125) * dt);
+                            v.x = _1317.x;
+                            v.z = _1317.y;
                             v *= exp((-dt) * 1.7999999523162841796875);
                         }
                         else
                         {
-                            v.y -= (_219.moveP.y * dt);
-                            float _1340;
+                            v.y -= (_220.moveP.y * dt);
+                            float _1341;
                             if (type == 0u)
                             {
-                                _1340 = 0.25;
+                                _1341 = 0.25;
                             }
                             else
                             {
-                                _1340 = (type == 4u) ? 0.89999997615814208984375 : 0.300000011920928955078125;
+                                _1341 = (type == 4u) ? 0.89999997615814208984375 : 0.300000011920928955078125;
                             }
-                            v *= exp((-dt) * _1340);
+                            v *= exp((-dt) * _1341);
                         }
                     }
                 }
@@ -460,12 +462,12 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
     }
     float3 np = p + (v * dt);
     float2 param_6 = np.xz;
-    if (outsideWorld(param_6, _219))
+    if (outsideWorld(param_6, _220))
     {
         life = 0.0;
     }
     float2 param_7 = np.xz;
-    float top = staticTop(param_7, _219, _845);
+    float top = staticTop(param_7, _220, _846);
     bool solid = np.y < (top - 0.0199999995529651641845703125);
     if (solid && (!gas))
     {
@@ -476,21 +478,21 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
             {
                 float2 param_8 = np.xz;
                 uint param_9 = 40u;
-                addGroundBlood(param_8, param_9, _219, _610);
+                addGroundBlood(param_8, param_9, _220, _611);
             }
             else
             {
                 float2 param_10 = p.xz;
                 float param_11 = np.y;
-                addWallBlood(param_10, param_11, _219, _610);
+                addWallBlood(param_10, param_11, _220, _611);
             }
         }
         if (((type == 3u) || (type == 4u)) && (!fromAbove))
         {
-            float3 _1420 = v;
-            float2 _1422 = _1420.xz * (-0.300000011920928955078125);
-            v.x = _1422.x;
-            v.z = _1422.y;
+            float3 _1421 = v;
+            float2 _1423 = _1421.xz * (-0.300000011920928955078125);
+            v.x = _1423.x;
+            v.z = _1423.y;
             np.x = p.xz.x;
             np.z = p.xz.y;
         }
@@ -508,23 +510,23 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
         {
             np.x = p.xz.x;
             np.z = p.xz.y;
-            float3 _1455 = v;
-            float2 _1457 = _1455.xz * (-0.20000000298023223876953125);
-            v.x = _1457.x;
-            v.z = _1457.y;
+            float3 _1456 = v;
+            float2 _1458 = _1456.xz * (-0.20000000298023223876953125);
+            v.x = _1458.x;
+            v.z = _1458.y;
         }
     }
-    float _1470;
-    if (np.y >= (top - _219.moveP.w))
+    float _1471;
+    if (np.y >= (top - _220.moveP.w))
     {
-        _1470 = fast::max(top, 0.0);
+        _1471 = fast::max(top, 0.0);
     }
     else
     {
-        _1470 = 0.0;
+        _1471 = 0.0;
     }
     float2 param_12 = np.xz;
-    float ground = _1470 + corpseBilinear(param_12, _219, _772);
+    float ground = _1471 + corpseBilinear(param_12, _220, _773);
     if ((np.y <= ground) && (life > 0.0))
     {
         if (type == 0u)
@@ -532,7 +534,7 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
             Particle param_13 = pt;
             float2 param_14 = np.xz;
             uint param_15 = uint(40.0 + (600.0 * ptSize(param_13)));
-            addGroundBlood(param_14, param_15, _219, _610);
+            addGroundBlood(param_14, param_15, _220, _611);
             life = 0.0;
         }
         else
@@ -543,19 +545,19 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
                 if (v.y < (-1.5))
                 {
                     v.y *= (-((type == 4u) ? 0.25 : 0.3499999940395355224609375));
-                    float3 _1531 = v;
-                    float _1541 = v.y;
-                    float2 _1545 = (_1531.xz * 0.550000011920928955078125) + ((float2(h - 0.5, h2 - 0.5) * abs(_1541)) * 0.60000002384185791015625);
-                    v.x = _1545.x;
-                    v.z = _1545.y;
+                    float3 _1532 = v;
+                    float _1542 = v.y;
+                    float2 _1546 = (_1532.xz * 0.550000011920928955078125) + ((float2(h - 0.5, h2 - 0.5) * abs(_1542)) * 0.60000002384185791015625);
+                    v.x = _1546.x;
+                    v.z = _1546.y;
                 }
                 else
                 {
                     v.y = 0.0;
-                    float3 _1557 = v;
-                    float2 _1559 = _1557.xz * exp((-dt) * 9.0);
-                    v.x = _1559.x;
-                    v.z = _1559.y;
+                    float3 _1558 = v;
+                    float2 _1560 = _1558.xz * exp((-dt) * 9.0);
+                    v.x = _1560.x;
+                    v.z = _1560.y;
                     if (dot(v.xz, v.xz) < 0.039999999105930328369140625)
                     {
                         v = float3(0.0);
@@ -581,17 +583,17 @@ void updateParticle(thread const uint& i, constant SimUniforms& _219, device Gor
             }
         }
     }
-    _487.particles[i].pos = float4(np, life);
-    ((device float*)&_487.particles[i].vel)[0u] = v.x;
-    ((device float*)&_487.particles[i].vel)[1u] = v.y;
-    ((device float*)&_487.particles[i].vel)[2u] = v.z;
+    _488.particles[i].pos = float4(np, life);
+    ((device float*)&_488.particles[i].vel)[0u] = v.x;
+    ((device float*)&_488.particles[i].vel)[1u] = v.y;
+    ((device float*)&_488.particles[i].vel)[2u] = v.z;
     if (life > 0.0)
     {
-        uint _1623 = atomic_fetch_add_explicit((device atomic_uint*)&_470.gore[2], 1u, memory_order_relaxed);
-        uint k = _1623;
-        if (k < _219.goreCap.x)
+        uint _1624 = atomic_fetch_add_explicit((device atomic_uint*)&_471.gore[2], 1u, memory_order_relaxed);
+        uint k = _1624;
+        if (k < _220.goreCap.x)
         {
-            _1633.plist[k] = i;
+            _1634.plist[k] = i;
         }
     }
 }
@@ -608,44 +610,44 @@ static inline __attribute__((always_inline))
 float3 randDir(thread uint& s)
 {
     uint param = s;
-    float _427 = rand01(param);
+    float _428 = rand01(param);
     s = param;
-    float z = (_427 * 2.0) - 1.0;
+    float z = (_428 * 2.0) - 1.0;
     uint param_1 = s;
-    float _435 = rand01(param_1);
+    float _436 = rand01(param_1);
     s = param_1;
-    float a = _435 * 6.283185482025146484375;
+    float a = _436 * 6.283185482025146484375;
     float r = sqrt(fast::max(0.0, 1.0 - (z * z)));
     return float3(r * cos(a), z, r * sin(a));
 }
 
 static inline __attribute__((always_inline))
-float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _219, device CorpseH& _772, device StaticH& _845)
+float groundHeight(thread const float2& xz, thread const float& feetY, constant SimUniforms& _220, device CorpseH& _773, device StaticH& _846)
 {
     float2 param = xz;
-    int2 param_1 = cellCoord(param, _219);
-    float s = _845.staticH[cellIndex(param_1, _219)];
-    float base = (feetY >= (s - _219.moveP.w)) ? s : 0.0;
+    int2 param_1 = cellCoord(param, _220);
+    float s = _846.staticH[cellIndex(param_1, _220)];
+    float base = (feetY >= (s - _220.moveP.w)) ? s : 0.0;
     float2 param_2 = xz;
-    return base + corpseBilinear(param_2, _219, _772);
+    return base + corpseBilinear(param_2, _220, _773);
 }
 
 static inline __attribute__((always_inline))
-void addBloodPool(thread const float2& xz, thread const float& radius, thread const uint& amount, constant SimUniforms& _219, device Decals& _610)
+void addBloodPool(thread const float2& xz, thread const float& radius, thread const uint& amount, constant SimUniforms& _220, device Decals& _611)
 {
-    float cell = 1.0 / (_219.world.w * 3.0);
+    float cell = 1.0 / (_220.world.w * 3.0);
     int r = int(ceil(radius / cell));
     float2 param = xz;
-    int2 c0 = decalCoord(param, _219);
-    int _639 = -r;
-    for (int y = _639; y <= r; y++)
+    int2 c0 = decalCoord(param, _220);
+    int _640 = -r;
+    for (int y = _640; y <= r; y++)
     {
-        int _650 = -r;
-        for (int x = _650; x <= r; x++)
+        int _651 = -r;
+        for (int x = _651; x <= r; x++)
         {
             int2 c = c0 + int2(x, y);
             int2 param_1 = c;
-            if (!decalInside(param_1, _219))
+            if (!decalInside(param_1, _220))
             {
                 continue;
             }
@@ -655,58 +657,58 @@ void addBloodPool(thread const float2& xz, thread const float& radius, thread co
                 continue;
             }
             int2 param_2 = c;
-            uint i = decalIndex(param_2, _219);
-            if (_610.decals[i] < 4000u)
+            uint i = decalIndex(param_2, _220);
+            if (_611.decals[i] < 4000u)
             {
-                uint _707 = atomic_fetch_add_explicit((device atomic_uint*)&_610.decals[i], uint(float(amount) * (1.2000000476837158203125 - d)), memory_order_relaxed);
+                uint _708 = atomic_fetch_add_explicit((device atomic_uint*)&_611.decals[i], uint(float(amount) * (1.2000000476837158203125 - d)), memory_order_relaxed);
             }
         }
     }
 }
 
 static inline __attribute__((always_inline))
-void spawnParticle(thread const float3& pos, thread const float3& vel, thread const float& life, thread const uint& type, thread const float& size, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487)
+void spawnParticle(thread const float3& pos, thread const float3& vel, thread const float& life, thread const uint& type, thread const float& size, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488)
 {
-    if (_219.goreP.w < 0.5)
+    if (_220.goreP.w < 0.5)
     {
         return;
     }
-    uint _472 = atomic_fetch_add_explicit((device atomic_uint*)&_470.gore[0], 1u, memory_order_relaxed);
-    uint slot = _472 % _219.goreCap.x;
+    uint _473 = atomic_fetch_add_explicit((device atomic_uint*)&_471.gore[0], 1u, memory_order_relaxed);
+    uint slot = _473 % _220.goreCap.x;
     float k = fast::clamp(floor((life * 8.0) + 0.5), 1.0, 127.0);
-    _487.particles[slot].pos = float4(pos, k * 0.125);
-    _487.particles[slot].vel = float4(vel, (float(type) + (8.0 * k)) + fast::clamp(size, 0.00999999977648258209228515625, 0.9900000095367431640625));
+    _488.particles[slot].pos = float4(pos, k * 0.125);
+    _488.particles[slot].vel = float4(vel, (float(type) + (8.0 * k)) + fast::clamp(size, 0.00999999977648258209228515625, 0.9900000095367431640625));
 }
 
 static inline __attribute__((always_inline))
-void spawnBlood(thread const float3& pos, thread const float3& baseVel, thread const float& spread, thread const float& count, thread uint& rng, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487)
+void spawnBlood(thread const float3& pos, thread const float3& baseVel, thread const float& spread, thread const float& count, thread uint& rng, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488)
 {
     uint param = rng;
-    float _521 = rand01(param);
+    float _522 = rand01(param);
     rng = param;
-    int n = int((count * _219.goreP.x) + _521);
+    int n = int((count * _220.goreP.x) + _522);
     for (int k = 0; (k < n) && (k < 48); k++)
     {
         uint param_1 = rng;
-        float3 _541 = randDir(param_1);
+        float3 _542 = randDir(param_1);
         rng = param_1;
-        float3 d = _541;
+        float3 d = _542;
         d.y = (abs(d.y) * 0.800000011920928955078125) + 0.20000000298023223876953125;
         uint param_2 = rng;
-        float _563 = rand01(param_2);
+        float _564 = rand01(param_2);
         rng = param_2;
         uint param_3 = rng;
-        float _571 = rand01(param_3);
+        float _572 = rand01(param_3);
         rng = param_3;
         uint param_4 = rng;
-        float _580 = rand01(param_4);
+        float _581 = rand01(param_4);
         rng = param_4;
         float3 param_5 = pos + (d * 0.119999997317790985107421875);
-        float3 param_6 = baseVel + ((d * spread) * (0.300000011920928955078125 + _563));
-        float param_7 = 2.5 + (_571 * 1.5);
+        float3 param_6 = baseVel + ((d * spread) * (0.300000011920928955078125 + _564));
+        float param_7 = 2.5 + (_572 * 1.5);
         uint param_8 = 0u;
-        float param_9 = 0.04500000178813934326171875 + (0.0599999986588954925537109375 * _580);
-        spawnParticle(param_5, param_6, param_7, param_8, param_9, _219, _470, _487);
+        float param_9 = 0.04500000178813934326171875 + (0.0599999986588954925537109375 * _581);
+        spawnParticle(param_5, param_6, param_7, param_8, param_9, _220, _471, _488);
     }
 }
 
@@ -730,70 +732,70 @@ float4 qaxis(thread const float3& axis, thread const float& ang)
 }
 
 static inline __attribute__((always_inline))
-void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487, device Decals& _610, device CorpseH& _772, device StaticH& _845, device Gibs& _1644)
+void updateGib(thread const uint& i, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488, device Decals& _611, device CorpseH& _773, device StaticH& _846, device Gibs& _1645)
 {
     Gib g;
-    g.pos = _1644.gibs[i].pos;
-    g.vel = _1644.gibs[i].vel;
-    g.rot = _1644.gibs[i].rot;
-    g.info = _1644.gibs[i].info;
+    g.pos = _1645.gibs[i].pos;
+    g.vel = _1645.gibs[i].vel;
+    g.rot = _1645.gibs[i].rot;
+    g.info = _1645.gibs[i].info;
     if (g.vel.w < 0.5)
     {
         return;
     }
-    float dt = _219.timeP.x;
+    float dt = _220.timeP.x;
     float3 p = g.pos.xyz;
     float3 v = g.vel.xyz;
     float3 w = float3(float2(as_type<half2>(g.info.z)), float2(as_type<half2>(g.info.w)).x);
-    uint param = (i * 9781u) ^ (uint(_219.timeP.z) * 6271u);
+    uint param = (i * 9781u) ^ (uint(_220.timeP.z) * 6271u);
     uint rng = pcgHash(param);
     bool resting = g.vel.w > 1.5;
-    float3 _1749;
+    float3 _1750;
     uint e = 0u;
     for (;;)
     {
-        bool _1713 = e < _219.counts.y;
-        bool _1719;
-        if (_1713)
+        bool _1714 = e < _220.counts.y;
+        bool _1720;
+        if (_1714)
         {
-            _1719 = g.pos.w > 0.0;
+            _1720 = g.pos.w > 0.0;
         }
         else
         {
-            _1719 = _1713;
+            _1720 = _1714;
         }
-        if (_1719)
+        if (_1720)
         {
-            float3 d = p - _219.explo[e].xyz;
+            float3 d = p - _220.explo[e].xyz;
             float dist = length(d);
-            if (dist >= _219.explo[e].w)
+            if (dist >= _220.explo[e].w)
             {
-                uint _1796 = e;
-                e = _1796 + uint(1);
+                uint _1797 = e;
+                e = _1797 + uint(1);
                 continue;
             }
-            float f = 1.0 - (dist / _219.explo[e].w);
+            float f = 1.0 - (dist / _220.explo[e].w);
             if (dist > 0.001000000047497451305389404296875)
             {
-                _1749 = d / float3(dist);
+                _1750 = d / float3(dist);
             }
             else
             {
-                _1749 = float3(0.0, 1.0, 0.0);
+                _1750 = float3(0.0, 1.0, 0.0);
             }
-            float3 dir = _1749;
-            dir.y = abs(dir.y) + _219.exploP[e].z;
+            float3 dir = _1750;
+            dir.y = abs(dir.y) + _220.exploP[e].z;
             uint param_1 = rng;
-            float _1778 = rand01(param_1);
+            float _1779 = rand01(param_1);
             rng = param_1;
-            v += (((fast::normalize(dir) * _219.exploP[e].x) * f) * (0.60000002384185791015625 + (0.800000011920928955078125 * _1778)));
+            v += (((fast::normalize(dir) * _220.exploP[e].x) * f) * (0.60000002384185791015625 + (0.800000011920928955078125 * _1779)));
             uint param_2 = rng;
-            float3 _1787 = randDir(param_2);
+            float3 _1788 = randDir(param_2);
             rng = param_2;
-            w += ((_1787 * 14.0) * f);
+            w += ((_1788 * 14.0) * f);
             resting = false;
-            uint _1796 = e;
-            e = _1796 + uint(1);
+            uint _1797 = e;
+            e = _1797 + uint(1);
             continue;
         }
         else
@@ -805,7 +807,7 @@ void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt&
     {
         return;
     }
-    v.y -= (_219.moveP.y * dt);
+    v.y -= (_220.moveP.y * dt);
     v *= exp((-dt) * 0.1500000059604644775390625);
     float sp = length(v);
     if (sp > 16.0)
@@ -814,23 +816,23 @@ void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt&
     }
     float3 np = p + (v * dt);
     float2 param_3 = np.xz;
-    float top = staticTop(param_3, _219, _845);
-    bool _1844 = np.y < (top - 0.0500000007450580596923828125);
-    bool _1852;
-    if (_1844)
+    float top = staticTop(param_3, _220, _846);
+    bool _1845 = np.y < (top - 0.0500000007450580596923828125);
+    bool _1853;
+    if (_1845)
     {
-        _1852 = p.y < (top - 0.0500000007450580596923828125);
+        _1853 = p.y < (top - 0.0500000007450580596923828125);
     }
     else
     {
-        _1852 = _1844;
+        _1853 = _1845;
     }
-    if (_1852)
+    if (_1853)
     {
         float2 param_4 = float2(np.x, p.z);
-        bool bx = staticTop(param_4, _219, _845) > p.y;
+        bool bx = staticTop(param_4, _220, _846) > p.y;
         float2 param_5 = float2(p.x, np.z);
-        bool bz = staticTop(param_5, _219, _845) > p.y;
+        bool bz = staticTop(param_5, _220, _846) > p.y;
         if (bx || (!bz))
         {
             np.x = p.x;
@@ -843,18 +845,18 @@ void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt&
         }
         float2 param_6 = p.xz;
         float param_7 = p.y + 0.20000000298023223876953125;
-        addWallBlood(param_6, param_7, _219, _610);
+        addWallBlood(param_6, param_7, _220, _611);
         w *= 0.60000002384185791015625;
     }
     float2 param_8 = np.xz;
-    if (outsideWorld(param_8, _219))
+    if (outsideWorld(param_8, _220))
     {
-        ((device float*)&_1644.gibs[i].vel)[3u] = 0.0;
+        ((device float*)&_1645.gibs[i].vel)[3u] = 0.0;
         return;
     }
     float2 param_9 = np.xz;
     float param_10 = np.y;
-    float ground = groundHeight(param_9, param_10, _219, _772, _845) + 0.0900000035762786865234375;
+    float ground = groundHeight(param_9, param_10, _220, _773, _846) + 0.0900000035762786865234375;
     bool onGround = np.y <= ground;
     if (onGround)
     {
@@ -864,63 +866,63 @@ void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt&
             float2 param_11 = np.xz;
             float param_12 = 0.25;
             uint param_13 = 60u;
-            addBloodPool(param_11, param_12, param_13, _219, _610);
+            addBloodPool(param_11, param_12, param_13, _220, _611);
             float3 param_14 = np;
             float3 param_15 = float3(v.x, -v.y, v.z) * 0.20000000298023223876953125;
             float param_16 = 1.5;
             float param_17 = 3.0;
             uint param_18 = rng;
-            spawnBlood(param_14, param_15, param_16, param_17, param_18, _219, _470, _487);
+            spawnBlood(param_14, param_15, param_16, param_17, param_18, _220, _471, _488);
             rng = param_18;
             v.y *= (-0.300000011920928955078125);
-            float3 _1979 = v;
-            float2 _1981 = _1979.xz * 0.64999997615814208984375;
-            v.x = _1981.x;
-            v.z = _1981.y;
+            float3 _1980 = v;
+            float2 _1982 = _1980.xz * 0.64999997615814208984375;
+            v.x = _1982.x;
+            v.z = _1982.y;
             uint param_19 = rng;
-            float3 _1990 = randDir(param_19);
+            float3 _1991 = randDir(param_19);
             rng = param_19;
-            w = (w * 0.550000011920928955078125) + (_1990 * 2.0);
+            w = (w * 0.550000011920928955078125) + (_1991 * 2.0);
         }
         else
         {
             v.y = 0.0;
-            float3 _2000 = v;
-            float2 _2002 = _2000.xz * exp((-dt) * 7.0);
-            v.x = _2002.x;
-            v.z = _2002.y;
+            float3 _2001 = v;
+            float2 _2003 = _2001.xz * exp((-dt) * 7.0);
+            v.x = _2003.x;
+            v.z = _2003.y;
             w *= exp((-dt) * 7.0);
         }
     }
     else
     {
-        bool _2016 = g.pos.w < 1.2000000476837158203125;
-        bool _2027;
-        if (_2016)
+        bool _2017 = g.pos.w < 1.2000000476837158203125;
+        bool _2028;
+        if (_2017)
         {
             uint param_20 = rng;
-            float _2021 = rand01(param_20);
+            float _2022 = rand01(param_20);
             rng = param_20;
-            _2027 = _2021 < (dt * 25.0);
+            _2028 = _2022 < (dt * 25.0);
         }
         else
         {
-            _2027 = _2016;
+            _2028 = _2017;
         }
-        if (_2027)
+        if (_2028)
         {
             uint param_21 = rng;
-            float3 _2034 = randDir(param_21);
+            float3 _2035 = randDir(param_21);
             rng = param_21;
             uint param_22 = rng;
-            float _2040 = rand01(param_22);
+            float _2041 = rand01(param_22);
             rng = param_22;
             float3 param_23 = np;
-            float3 param_24 = (v * 0.300000011920928955078125) + (_2034 * 0.4000000059604644775390625);
+            float3 param_24 = (v * 0.300000011920928955078125) + (_2035 * 0.4000000059604644775390625);
             float param_25 = 2.0;
             uint param_26 = 0u;
-            float param_27 = 0.039999999105930328369140625 + (0.039999999105930328369140625 * _2040);
-            spawnParticle(param_23, param_24, param_25, param_26, param_27, _219, _470, _487);
+            float param_27 = 0.039999999105930328369140625 + (0.039999999105930328369140625 * _2041);
+            spawnParticle(param_23, param_24, param_25, param_26, param_27, _220, _471, _488);
         }
     }
     float4 q = g.rot;
@@ -945,51 +947,51 @@ void updateGib(thread const uint& i, constant SimUniforms& _219, device GoreCnt&
         }
     }
     float age = g.pos.w + dt;
-    bool _2131;
+    bool _2132;
     if (onGround)
     {
-        _2131 = length(v) < 0.25;
+        _2132 = length(v) < 0.25;
     }
     else
     {
-        _2131 = onGround;
+        _2132 = onGround;
     }
-    bool _2137;
-    if (_2131)
+    bool _2138;
+    if (_2132)
     {
-        _2137 = length(w) < 0.60000002384185791015625;
+        _2138 = length(w) < 0.60000002384185791015625;
     }
     else
     {
-        _2137 = _2131;
+        _2138 = _2132;
     }
-    bool rest = _2137 && (age > 0.300000011920928955078125);
-    _1644.gibs[i].pos = float4(np, age);
-    _1644.gibs[i].vel = float4(select(v, float3(0.0), bool3(rest)), rest ? 2.0 : 1.0);
-    _1644.gibs[i].rot = q;
-    ((device uint*)&_1644.gibs[i].info)[2u] = as_type<uint>(half2(w.xy));
-    ((device uint*)&_1644.gibs[i].info)[3u] = as_type<uint>(half2(float2(w.z, float2(as_type<half2>(g.info.w)).y)));
+    bool rest = _2138 && (age > 0.300000011920928955078125);
+    _1645.gibs[i].pos = float4(np, age);
+    _1645.gibs[i].vel = float4(select(v, float3(0.0), bool3(rest)), rest ? 2.0 : 1.0);
+    _1645.gibs[i].rot = q;
+    ((device uint*)&_1645.gibs[i].info)[2u] = as_type<uint>(half2(w.xy));
+    ((device uint*)&_1645.gibs[i].info)[3u] = as_type<uint>(half2(float2(w.z, float2(as_type<half2>(g.info.w)).y)));
 }
 
 static inline __attribute__((always_inline))
-void spawnFx(thread const uint& t, thread const float3& c, thread const float& s, thread const uint& e, thread uint& rng, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487)
+void spawnFx(thread const uint& t, thread const float3& c, thread const float& s, thread const uint& e, thread uint& rng, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488)
 {
     uint param = rng;
-    float3 _2183 = randDir(param);
+    float3 _2184 = randDir(param);
     rng = param;
-    float3 d = _2183;
+    float3 d = _2184;
     uint param_1 = rng;
-    float _2188 = rand01(param_1);
+    float _2189 = rand01(param_1);
     rng = param_1;
-    float r1 = _2188;
+    float r1 = _2189;
     uint param_2 = rng;
-    float _2193 = rand01(param_2);
+    float _2194 = rand01(param_2);
     rng = param_2;
-    float r2 = _2193;
+    float r2 = _2194;
     uint param_3 = rng;
-    float _2198 = rand01(param_3);
+    float _2199 = rand01(param_3);
     rng = param_3;
-    float r3 = _2198;
+    float r3 = _2199;
     float ss = sqrt(s);
     uint nDebris = uint(50.0 * s);
     uint nSpark = nDebris + uint(24.0 * s);
@@ -997,21 +999,21 @@ void spawnFx(thread const uint& t, thread const float3& c, thread const float& s
     {
         d.y = abs(d.y) + 0.3499999940395355224609375;
         d = fast::normalize(d);
-        float _2254;
+        float _2255;
         if (r2 < 0.60000002384185791015625)
         {
-            _2254 = 0.125;
+            _2255 = 0.125;
         }
         else
         {
-            _2254 = (r2 < 0.89999997615814208984375) ? 0.25 : 0.375;
+            _2255 = (r2 < 0.89999997615814208984375) ? 0.25 : 0.375;
         }
         float3 param_4 = (c + (float3(d.x, 0.0, d.z) * 0.60000002384185791015625)) + float3(0.0, 0.25, 0.0);
         float3 param_5 = (d * ((4.0 + ((11.0 * r1) * r1)) + (3.0 * r2))) * ss;
         float param_6 = 6.0 + (4.0 * r3);
         uint param_7 = 3u;
-        float param_8 = _2254;
-        spawnParticle(param_4, param_5, param_6, param_7, param_8, _219, _470, _487);
+        float param_8 = _2255;
+        spawnParticle(param_4, param_5, param_6, param_7, param_8, _220, _471, _488);
     }
     else
     {
@@ -1024,73 +1026,73 @@ void spawnFx(thread const uint& t, thread const float3& c, thread const float& s
             float param_11 = 0.800000011920928955078125 + (1.60000002384185791015625 * r2);
             uint param_12 = 4u;
             float param_13 = 0.125;
-            spawnParticle(param_9, param_10, param_11, param_12, param_13, _219, _470, _487);
+            spawnParticle(param_9, param_10, param_11, param_12, param_13, _220, _471, _488);
         }
     }
 }
 
 static inline __attribute__((always_inline))
-void addScorch(thread const float2& xz, thread const uint& v, constant SimUniforms& _219, device Decals& _610)
+void addScorch(thread const float2& xz, thread const uint& v, constant SimUniforms& _220, device Decals& _611)
 {
     float2 param = xz;
-    int2 c = decalCoord(param, _219);
+    int2 c = decalCoord(param, _220);
     int2 param_1 = c;
-    if (!decalInside(param_1, _219))
+    if (!decalInside(param_1, _220))
     {
         return;
     }
     int2 param_2 = c;
-    uint _757 = atomic_fetch_max_explicit((device atomic_uint*)&_610.decals[(2u * decalCount(_219)) + decalIndex(param_2, _219)], min(v, 255u), memory_order_relaxed);
+    uint _758 = atomic_fetch_max_explicit((device atomic_uint*)&_611.decals[(2u * decalCount(_220)) + decalIndex(param_2, _220)], min(v, 255u), memory_order_relaxed);
 }
 
 static inline __attribute__((always_inline))
-void explosionFx(thread const uint& e, thread const uint& t, constant SimUniforms& _219, device GoreCnt& _470, device Particles& _487, device Decals& _610)
+void explosionFx(thread const uint& e, thread const uint& t, constant SimUniforms& _220, device GoreCnt& _471, device Particles& _488, device Decals& _611)
 {
-    float3 c = _219.explo[e].xyz;
-    uint param = ((t * 7919u) ^ (e * 104729u)) ^ (uint(_219.timeP.z) * 31u);
+    float3 c = _220.explo[e].xyz;
+    uint param = ((t * 7919u) ^ (e * 104729u)) ^ (uint(_220.timeP.z) * 31u);
     uint rng = pcgHash(param);
     uint param_1 = rng;
-    float3 _2331 = randDir(param_1);
+    float3 _2332 = randDir(param_1);
     rng = param_1;
-    float3 d = _2331;
-    float s = _219.exploP[e].w;
+    float3 d = _2332;
+    float s = _220.exploP[e].w;
     if (s < 0.0)
     {
         float sz = -s;
         uint param_2 = rng;
-        float _2347 = rand01(param_2);
+        float _2348 = rand01(param_2);
         rng = param_2;
         uint param_3 = rng;
-        float _2354 = rand01(param_3);
+        float _2355 = rand01(param_3);
         rng = param_3;
-        float3 o = float3((_2347 - 0.5) * sz, 0.0, ((_2354 - 0.5) * sz) * 0.449999988079071044921875);
-        bool _2362 = t == 0u;
-        bool _2370;
-        if (_2362)
+        float3 o = float3((_2348 - 0.5) * sz, 0.0, ((_2355 - 0.5) * sz) * 0.449999988079071044921875);
+        bool _2363 = t == 0u;
+        bool _2371;
+        if (_2363)
         {
             uint param_4 = rng;
-            float _2367 = rand01(param_4);
+            float _2368 = rand01(param_4);
             rng = param_4;
-            _2370 = _2367 < 0.25;
+            _2371 = _2368 < 0.25;
         }
         else
         {
-            _2370 = _2362;
+            _2371 = _2363;
         }
-        if (_2370)
+        if (_2371)
         {
             uint param_5 = rng;
-            float _2380 = rand01(param_5);
+            float _2381 = rand01(param_5);
             rng = param_5;
             uint param_6 = rng;
-            float _2389 = rand01(param_6);
+            float _2390 = rand01(param_6);
             rng = param_6;
             float3 param_7 = c + o;
-            float3 param_8 = float3(d.x, 2.0 + (2.0 * _2380), d.z);
-            float param_9 = 1.5 + _2389;
+            float3 param_8 = float3(d.x, 2.0 + (2.0 * _2381), d.z);
+            float param_9 = 1.5 + _2390;
             uint param_10 = 4u;
             float param_11 = 0.125;
-            spawnParticle(param_7, param_8, param_9, param_10, param_11, _219, _470, _487);
+            spawnParticle(param_7, param_8, param_9, param_10, param_11, _220, _471, _488);
         }
         return;
     }
@@ -1099,53 +1101,53 @@ void explosionFx(thread const uint& e, thread const uint& t, constant SimUniform
     float param_14 = s;
     uint param_15 = e;
     uint param_16 = rng;
-    spawnFx(param_12, param_13, param_14, param_15, param_16, _219, _470, _487);
+    spawnFx(param_12, param_13, param_14, param_15, param_16, _220, _471, _488);
     rng = param_16;
-    float cell = 1.0 / (_219.world.w * 3.0);
+    float cell = 1.0 / (_220.world.w * 3.0);
     float rs = 3.2000000476837158203125 * sqrt(fast::max(s, 0.5));
     for (uint k = t; k < 2304u; k += 1024u)
     {
         int2 o_1 = int2(int(k % 48u) - 24, int(k / 48u) - 24);
         float2 xz = c.xz + (float2(o_1) * cell);
         float r = (length(float2(o_1)) * cell) / rs;
-        uint param_17 = uint((o_1.x * 73) + (o_1.y * 977)) ^ ((e * 31u) + uint(_219.timeP.z));
+        uint param_17 = uint((o_1.x * 73) + (o_1.y * 977)) ^ ((e * 31u) + uint(_220.timeP.z));
         float n = hash01(param_17);
         if (r < (0.75 + (0.3499999940395355224609375 * n)))
         {
             float2 param_18 = xz;
             uint param_19 = uint(255.0 * fast::clamp(1.25 - r, 0.0, 1.0));
-            addScorch(param_18, param_19, _219, _610);
+            addScorch(param_18, param_19, _220, _611);
         }
     }
 }
 
-kernel void main0(constant SimUniforms& _219 [[buffer(0)]], device StaticH& _845 [[buffer(1)]], device CorpseH& _772 [[buffer(2)]], device Particles& _487 [[buffer(3)]], device Gibs& _1644 [[buffer(4)]], device GoreCnt& _470 [[buffer(5)]], device Decals& _610 [[buffer(6)]], device PList& _1633 [[buffer(7)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]])
+kernel void main0(constant SimUniforms& _220 [[buffer(0)]], device StaticH& _846 [[buffer(1)]], device CorpseH& _773 [[buffer(2)]], device Particles& _488 [[buffer(3)]], device Gibs& _1645 [[buffer(4)]], device GoreCnt& _471 [[buffer(5)]], device Decals& _611 [[buffer(6)]], device PList& _1634 [[buffer(7)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]])
 {
     uint i = gl_GlobalInvocationID.x;
-    uint mode = _219.misc.y;
+    uint mode = _220.misc.y;
     if (mode == 0u)
     {
         if (i == 0u)
         {
-            _470.gore[2] = 0u;
+            _471.gore[2] = 0u;
         }
         return;
     }
     if (mode == 1u)
     {
-        if (i < _219.goreCap.x)
+        if (i < _220.goreCap.x)
         {
             uint param = i;
-            updateParticle(param, _219, _470, _487, _610, _772, _845, _1633);
+            updateParticle(param, _220, _471, _488, _611, _773, _846, _1634);
         }
         return;
     }
     if (mode == 2u)
     {
-        if (i < _219.goreCap.y)
+        if (i < _220.goreCap.y)
         {
             uint param_1 = i;
-            updateGib(param_1, _219, _470, _487, _610, _772, _845, _1644);
+            updateGib(param_1, _220, _471, _488, _611, _773, _846, _1645);
         }
         return;
     }
@@ -1153,28 +1155,28 @@ kernel void main0(constant SimUniforms& _219 [[buffer(0)]], device StaticH& _845
     {
         if (i == 0u)
         {
-            _470.gore[8] = 36u;
-            _470.gore[9] = min(_470.gore[2], _219.goreCap.x);
-            _470.gore[10] = 0u;
-            _470.gore[11] = 0u;
+            _471.gore[8] = 36u;
+            _471.gore[9] = min(_471.gore[2], _220.goreCap.x);
+            _471.gore[10] = 0u;
+            _471.gore[11] = 0u;
         }
         return;
     }
-    bool _2573 = mode == 4u;
-    bool _2582;
-    if (_2573)
+    bool _2574 = mode == 4u;
+    bool _2583;
+    if (_2574)
     {
-        _2582 = gl_WorkGroupID.y < _219.counts.y;
+        _2583 = gl_WorkGroupID.y < _220.counts.y;
     }
     else
     {
-        _2582 = _2573;
+        _2583 = _2574;
     }
-    if (_2582)
+    if (_2583)
     {
         uint param_2 = gl_WorkGroupID.y;
         uint param_3 = gl_LocalInvocationID.x + (256u * gl_WorkGroupID.x);
-        explosionFx(param_2, param_3, _219, _470, _487, _610);
+        explosionFx(param_2, param_3, _220, _471, _488, _611);
     }
 }
 

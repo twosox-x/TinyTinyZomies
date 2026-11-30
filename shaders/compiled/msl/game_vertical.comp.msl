@@ -44,6 +44,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct OccOut
@@ -139,16 +141,16 @@ struct GameIO
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(64u, 1u, 1u);
 
 static inline __attribute__((always_inline))
-int2 cellCoord(thread const float2& xz, constant SimUniforms& _126)
+int2 cellCoord(thread const float2& xz, constant SimUniforms& _127)
 {
-    float2 g = (xz - _126.world.xy) * _126.world.w;
-    return clamp(int2(floor(g)), int2(0), int2(int(_126.grid.x) - 1, int(_126.grid.y) - 1));
+    float2 g = (xz - _127.world.xy) * _127.world.w;
+    return clamp(int2(floor(g)), int2(0), int2(int(_127.grid.x) - 1, int(_127.grid.y) - 1));
 }
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _126)
+uint cellIndex(thread const int2& c, constant SimUniforms& _127)
 {
-    return (uint(c.y) * _126.grid.x) + uint(c.x);
+    return (uint(c.y) * _127.grid.x) + uint(c.x);
 }
 
 static inline __attribute__((always_inline))
@@ -164,24 +166,24 @@ uint agentAlert(thread const uint& z)
 }
 
 static inline __attribute__((always_inline))
-void pushOcc(thread const uint4& a, thread const uint4& b, constant SimUniforms& _126, device OccOut& _174, device VState& _189)
+void pushOcc(thread const uint4& a, thread const uint4& b, constant SimUniforms& _127, device OccOut& _175, device VState& _190)
 {
-    uint _176 = atomic_fetch_add_explicit((device atomic_uint*)&_174.occOut[0], 1u, memory_order_relaxed);
-    uint k = _176;
-    if (k >= uint(_126.extraP.z))
+    uint _177 = atomic_fetch_add_explicit((device atomic_uint*)&_175.occOut[0], 1u, memory_order_relaxed);
+    uint k = _177;
+    if (k >= uint(_127.extraP.z))
     {
-        uint _192 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[8195], 1u, memory_order_relaxed);
+        uint _193 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[8195], 1u, memory_order_relaxed);
         return;
     }
     uint o = 4u + (k * 8u);
-    _174.occOut[o] = a.x;
-    _174.occOut[o + 1u] = a.y;
-    _174.occOut[o + 2u] = a.z;
-    _174.occOut[o + 3u] = a.w;
-    _174.occOut[o + 4u] = b.x;
-    _174.occOut[o + 5u] = b.y;
-    _174.occOut[o + 6u] = b.z;
-    _174.occOut[o + 7u] = b.w;
+    _175.occOut[o] = a.x;
+    _175.occOut[o + 1u] = a.y;
+    _175.occOut[o + 2u] = a.z;
+    _175.occOut[o + 3u] = a.w;
+    _175.occOut[o + 4u] = b.x;
+    _175.occOut[o + 5u] = b.y;
+    _175.occOut[o + 6u] = b.z;
+    _175.occOut[o + 7u] = b.w;
 }
 
 static inline __attribute__((always_inline))
@@ -206,24 +208,24 @@ float hash01(thread const uint& v)
 }
 
 static inline __attribute__((always_inline))
-bool insideWindow(thread const float2& xz, constant SimUniforms& _126)
+bool insideWindow(thread const float2& xz, constant SimUniforms& _127)
 {
-    float2 g = (xz - _126.world.xy) * _126.world.w;
-    bool _254 = all(g >= float2(1.0));
-    bool _268;
-    if (_254)
+    float2 g = (xz - _127.world.xy) * _127.world.w;
+    bool _255 = all(g >= float2(1.0));
+    bool _269;
+    if (_255)
     {
-        _268 = all(g < (float2(_126.grid.xy) - float2(1.0)));
+        _269 = all(g < (float2(_127.grid.xy) - float2(1.0)));
     }
     else
     {
-        _268 = _254;
+        _269 = _255;
     }
-    return _268;
+    return _269;
 }
 
 static inline __attribute__((always_inline))
-bool emitAgent(thread const float3& pos, thread const uint4& a, thread const uint& rng, constant SimUniforms& _126, device StaticH& _331, device Counters& _378, device Agents& _438)
+bool emitAgent(thread const float3& pos, thread const uint4& a, thread const uint& rng, constant SimUniforms& _127, device StaticH& _332, device Counters& _379, device Agents& _439)
 {
     uint param = rng;
     float an = hash01(param) * 6.283185482025146484375;
@@ -235,24 +237,24 @@ bool emitAgent(thread const float3& pos, thread const uint4& a, thread const uin
         float aa = an + (float(t) * 2.399962902069091796875);
         float2 q = pos.xz + (float2(cos(aa), sin(aa)) * r);
         float2 param_1 = q;
-        if (!insideWindow(param_1, _126))
+        if (!insideWindow(param_1, _127))
         {
             continue;
         }
         float2 param_2 = q;
-        int2 param_3 = cellCoord(param_2, _126);
-        float sh = _331.staticH[cellIndex(param_3, _126)];
-        bool _344 = sh <= (pos.y + 0.5);
-        bool _353;
-        if (_344)
+        int2 param_3 = cellCoord(param_2, _127);
+        float sh = _332.staticH[cellIndex(param_3, _127)];
+        bool _345 = sh <= (pos.y + 0.5);
+        bool _354;
+        if (_345)
         {
-            _353 = sh >= (pos.y - 3.5);
+            _354 = sh >= (pos.y - 3.5);
         }
         else
         {
-            _353 = _344;
+            _354 = _345;
         }
-        if (_353)
+        if (_354)
         {
             p = float3(q.x, fast::max(sh, 0.0) + 0.0500000007450580596923828125, q.y);
             found = true;
@@ -262,10 +264,10 @@ bool emitAgent(thread const float3& pos, thread const uint4& a, thread const uin
     {
         return false;
     }
-    uint _380 = _378.counters[0];
-    uint _382 = atomic_fetch_add_explicit((device atomic_uint*)&_378.counters[1], 1u, memory_order_relaxed);
-    uint slot = _380 + _382;
-    if (slot >= _126.grid.w)
+    uint _381 = _379.counters[0];
+    uint _383 = atomic_fetch_add_explicit((device atomic_uint*)&_379.counters[1], 1u, memory_order_relaxed);
+    uint slot = _381 + _383;
+    if (slot >= _127.grid.w)
     {
         return false;
     }
@@ -276,180 +278,180 @@ bool emitAgent(thread const float3& pos, thread const uint4& a, thread const uin
     g.prev = float4(p, 0.0);
     g.dirs = float4(0.0, 0.0, an, 0.0);
     g.info = uint4(0u | (a.x & 4294967040u), a.y, (a.z & 268435455u) | 4026531840u, as_type<uint>(0.0));
-    _438.agents[slot].pos = g.pos;
-    _438.agents[slot].vel = g.vel;
-    _438.agents[slot].prev = g.prev;
-    _438.agents[slot].dirs = g.dirs;
-    _438.agents[slot].info = g.info;
+    _439.agents[slot].pos = g.pos;
+    _439.agents[slot].vel = g.vel;
+    _439.agents[slot].prev = g.prev;
+    _439.agents[slot].dirs = g.dirs;
+    _439.agents[slot].info = g.info;
     return true;
 }
 
-kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [[buffer(1)]], device Entr& _494 [[buffer(2)]], device CellStart& _589 [[buffer(3)]], device CellCount& _598 [[buffer(4)]], device OccIn& _838 [[buffer(5)]], device StaticH& _331 [[buffer(6)]], device Agents& _438 [[buffer(7)]], device Counters& _378 [[buffer(8)]], device VState& _189 [[buffer(9)]], device OccOut& _174 [[buffer(10)]], device GameIO& _947 [[buffer(11)]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _127 [[buffer(0)]], device Nodes& _563 [[buffer(1)]], device Entr& _495 [[buffer(2)]], device CellStart& _590 [[buffer(3)]], device CellCount& _599 [[buffer(4)]], device OccIn& _839 [[buffer(5)]], device StaticH& _332 [[buffer(6)]], device Agents& _439 [[buffer(7)]], device Counters& _379 [[buffer(8)]], device VState& _190 [[buffer(9)]], device OccOut& _175 [[buffer(10)]], device GameIO& _948 [[buffer(11)]], uint3 gl_WorkGroupID [[threadgroup_position_in_grid]], uint3 gl_LocalInvocationID [[thread_position_in_threadgroup]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
-    float dt = _126.extraP.x;
-    if (_126.misc.y == 0u)
+    float dt = _127.extraP.x;
+    if (_127.misc.y == 0u)
     {
         uint e = gl_WorkGroupID.y;
         uint t = gl_LocalInvocationID.x;
-        if ((e >= _126.counts.x) || (t >= 25u))
+        if ((e >= _127.counts.x) || (t >= 25u))
         {
             return;
         }
         VEntr en;
-        en.p = _494.entr[e].p;
-        en.q = _494.entr[e].q;
+        en.p = _495.entr[e].p;
+        en.q = _495.entr[e].q;
         float2 param = en.p.xz;
-        int2 c = cellCoord(param, _126) + int2(int(t % 5u) - 2, int(t / 5u) - 2);
-        bool _521 = c.x < 0;
-        bool _528;
-        if (!_521)
+        int2 c = cellCoord(param, _127) + int2(int(t % 5u) - 2, int(t / 5u) - 2);
+        bool _522 = c.x < 0;
+        bool _529;
+        if (!_522)
         {
-            _528 = c.y < 0;
+            _529 = c.y < 0;
         }
         else
         {
-            _528 = _521;
+            _529 = _522;
         }
-        bool _538;
-        if (!_528)
+        bool _539;
+        if (!_529)
         {
-            _538 = c.x >= int(_126.grid.x);
+            _539 = c.x >= int(_127.grid.x);
         }
         else
         {
-            _538 = _528;
+            _539 = _529;
         }
-        bool _548;
-        if (!_538)
+        bool _549;
+        if (!_539)
         {
-            _548 = c.y >= int(_126.grid.y);
+            _549 = c.y >= int(_127.grid.y);
         }
         else
         {
-            _548 = _538;
+            _549 = _539;
         }
-        if (_548)
+        if (_549)
         {
             return;
         }
         uint node = en.q.x;
         VNode nd;
-        nd.p = _562.nodes[node].p;
-        nd.q = _562.nodes[node].q;
-        nd.r = _562.nodes[node].r;
+        nd.p = _563.nodes[node].p;
+        nd.q = _563.nodes[node].q;
+        nd.r = _563.nodes[node].r;
         bool barricaded = (en.q.z & 1u) != 0u;
         int2 param_1 = c;
-        uint cid = cellIndex(param_1, _126);
-        uint live = _378.counters[0];
-        uint b = _589.cellStart[cid];
-        uint end = min((b + _598.cellCount[cid]), live);
+        uint cid = cellIndex(param_1, _127);
+        uint live = _379.counters[0];
+        uint b = _590.cellStart[cid];
+        uint end = min((b + _599.cellCount[cid]), live);
         float r2 = en.p.w * en.p.w;
         uint pressing = 0u;
         Agent a;
         uint k = b;
         for (;;)
         {
-            bool _621 = k < end;
-            bool _629;
-            if (_621)
+            bool _622 = k < end;
+            bool _630;
+            if (_622)
             {
-                _629 = k < (b + 48u);
+                _630 = k < (b + 48u);
             }
             else
             {
-                _629 = _621;
+                _630 = _622;
             }
-            if (_629)
+            if (_630)
             {
-                a.pos = _438.agents[k].pos;
-                a.vel = _438.agents[k].vel;
-                a.prev = _438.agents[k].prev;
-                a.dirs = _438.agents[k].dirs;
-                a.info = _438.agents[k].info;
+                a.pos = _439.agents[k].pos;
+                a.vel = _439.agents[k].vel;
+                a.prev = _439.agents[k].prev;
+                a.dirs = _439.agents[k].dirs;
+                a.info = _439.agents[k].info;
                 Agent param_2 = a;
                 uint st = agentState(param_2);
                 if ((st != 0u) && (st != 1u))
                 {
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
                 float2 d = a.pos.xz - en.p.xz;
-                bool _668 = dot(d, d) > r2;
-                bool _680;
-                if (!_668)
+                bool _669 = dot(d, d) > r2;
+                bool _681;
+                if (!_669)
                 {
-                    _680 = abs(a.pos.y - en.p.y) > 1.60000002384185791015625;
+                    _681 = abs(a.pos.y - en.p.y) > 1.60000002384185791015625;
                 }
                 else
                 {
-                    _680 = _668;
+                    _681 = _669;
                 }
-                if (_680)
+                if (_681)
                 {
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
-                bool _687 = _126.roamP.x > 0.5;
-                bool _696;
-                if (_687)
+                bool _688 = _127.roamP.x > 0.5;
+                bool _697;
+                if (_688)
                 {
                     uint param_3 = a.info.z;
-                    _696 = agentAlert(param_3) < 12u;
+                    _697 = agentAlert(param_3) < 12u;
                 }
                 else
                 {
-                    _696 = _687;
+                    _697 = _688;
                 }
-                if (_696)
+                if (_697)
                 {
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
                 if (barricaded)
                 {
                     pressing++;
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
-                uint _709 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[node * 4u], 1u, memory_order_relaxed);
-                if (_709 >= nd.q.y)
+                uint _710 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[node * 4u], 1u, memory_order_relaxed);
+                if (_710 >= nd.q.y)
                 {
-                    uint _719 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[node * 4u], 4294967295u, memory_order_relaxed);
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _720 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[node * 4u], 4294967295u, memory_order_relaxed);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
-                if ((_174.occOut[0] + 8u) >= uint(_126.extraP.z))
+                if ((_175.occOut[0] + 8u) >= uint(_127.extraP.z))
                 {
-                    uint _733 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[node * 4u], 4294967295u, memory_order_relaxed);
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _734 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[node * 4u], 4294967295u, memory_order_relaxed);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
                 uint x0 = a.info.x;
-                uint _744;
+                uint _745;
                 do
                 {
-                    _744 = x0;
-                } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&((device uint*)&_438.agents[k].info)[0u], &_744, (x0 & 4294967040u) | 4u, memory_order_relaxed, memory_order_relaxed) && _744 == x0);
-                if (_744 != x0)
+                    _745 = x0;
+                } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&((device uint*)&_439.agents[k].info)[0u], &_745, (x0 & 4294967040u) | 4u, memory_order_relaxed, memory_order_relaxed) && _745 == x0);
+                if (_745 != x0)
                 {
-                    uint _752 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[node * 4u], 4294967295u, memory_order_relaxed);
-                    uint _775 = k;
-                    k = _775 + uint(1);
+                    uint _753 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[node * 4u], 4294967295u, memory_order_relaxed);
+                    uint _776 = k;
+                    k = _776 + uint(1);
                     continue;
                 }
                 uint4 param_4 = uint4(x0 & 4294967040u, a.info.y, a.info.z, node);
                 uint4 param_5 = uint4(as_type<uint>(0.0), 0u, 0u, 0u);
-                pushOcc(param_4, param_5, _126, _174, _189);
-                uint _769 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[8192], 1u, memory_order_relaxed);
-                uint _774 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(node * 4u) + 2u], 1u, memory_order_relaxed);
-                uint _775 = k;
-                k = _775 + uint(1);
+                pushOcc(param_4, param_5, _127, _175, _190);
+                uint _770 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[8192], 1u, memory_order_relaxed);
+                uint _775 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(node * 4u) + 2u], 1u, memory_order_relaxed);
+                uint _776 = k;
+                k = _776 + uint(1);
                 continue;
             }
             else
@@ -460,12 +462,12 @@ kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [
         if (pressing > 0u)
         {
             uint cap = nd.q.y * 2u;
-            uint _791 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(node * 4u) + 3u], pressing, memory_order_relaxed);
-            uint before = min(_791, cap);
+            uint _792 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(node * 4u) + 3u], pressing, memory_order_relaxed);
+            uint before = min(_792, cap);
             uint n = min(pressing, (cap - before));
             if (n > 0u)
             {
-                uint _819 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(node * 4u) + 1u], uint((((float(n) * _126.extraP.y) * dt) * 256.0) + 0.5), memory_order_relaxed);
+                uint _820 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(node * 4u) + 1u], uint((((float(n) * _127.extraP.y) * dt) * 256.0) + 0.5), memory_order_relaxed);
             }
         }
         return;
@@ -473,52 +475,52 @@ kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [
     uint i = gl_GlobalInvocationID.x;
     if (i < 2048u)
     {
-        _189.vstate[(i * 4u) + 3u] = 0u;
+        _190.vstate[(i * 4u) + 3u] = 0u;
     }
-    if (i >= min(_838.occIn[0], uint(_126.extraP.z)))
+    if (i >= min(_839.occIn[0], uint(_127.extraP.z)))
     {
         return;
     }
     uint o = 4u + (i * 8u);
-    uint4 a_1 = uint4(_838.occIn[o], _838.occIn[o + 1u], _838.occIn[o + 2u], _838.occIn[o + 3u]);
-    float timer = as_type<float>(_838.occIn[o + 4u]);
+    uint4 a_1 = uint4(_839.occIn[o], _839.occIn[o + 1u], _839.occIn[o + 2u], _839.occIn[o + 3u]);
+    float timer = as_type<float>(_839.occIn[o + 4u]);
     uint n_1 = a_1.w;
     VNode nd_1;
-    nd_1.p = _562.nodes[n_1].p;
-    nd_1.q = _562.nodes[n_1].q;
-    nd_1.r = _562.nodes[n_1].r;
-    uint param_6 = (a_1.y ^ (uint(_126.timeP.z) * 2654435761u)) ^ i;
+    nd_1.p = _563.nodes[n_1].p;
+    nd_1.q = _563.nodes[n_1].q;
+    nd_1.r = _563.nodes[n_1].r;
+    uint param_6 = (a_1.y ^ (uint(_127.timeP.z) * 2654435761u)) ^ i;
     uint rng = pcgHash(param_6);
     float defense = as_type<float>(nd_1.q.w);
     if ((defense > 0.0) && (dt > 0.0))
     {
         uint param_7 = a_1.z;
         float hp = agentHealth(param_7);
-        uint occ = max(_189.vstate[n_1 * 4u], 1u);
+        uint occ = max(_190.vstate[n_1 * 4u], 1u);
         hp -= ((defense * dt) / float(occ));
         if (hp <= 0.0)
         {
-            uint _939 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
-            uint _942 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[8194], 1u, memory_order_relaxed);
-            uint _949 = atomic_fetch_add_explicit((device atomic_uint*)&_947.gameIO[1], 1u, memory_order_relaxed);
-            uint seq = _949 + 1u;
-            uint _953 = atomic_fetch_add_explicit((device atomic_uint*)&_947.gameIO[0], 1u, memory_order_relaxed);
-            uint slot = _953;
+            uint _940 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
+            uint _943 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[8194], 1u, memory_order_relaxed);
+            uint _950 = atomic_fetch_add_explicit((device atomic_uint*)&_948.gameIO[1], 1u, memory_order_relaxed);
+            uint seq = _950 + 1u;
+            uint _954 = atomic_fetch_add_explicit((device atomic_uint*)&_948.gameIO[0], 1u, memory_order_relaxed);
+            uint slot = _954;
             if (slot < 1024u)
             {
                 uint kb = 16u + (slot * 8u);
-                _947.gameIO[kb] = seq;
-                _947.gameIO[kb + 1u] = 0u;
-                _947.gameIO[kb + 2u] = nd_1.r.x;
-                _947.gameIO[kb + 3u] = 0u;
-                _947.gameIO[kb + 4u] = as_type<uint>(nd_1.p.x);
-                _947.gameIO[kb + 5u] = as_type<uint>(nd_1.p.y);
-                _947.gameIO[kb + 6u] = as_type<uint>(nd_1.p.z);
-                _947.gameIO[kb + 7u] = 0u;
+                _948.gameIO[kb] = seq;
+                _948.gameIO[kb + 1u] = 0u;
+                _948.gameIO[kb + 2u] = nd_1.r.x;
+                _948.gameIO[kb + 3u] = 0u;
+                _948.gameIO[kb + 4u] = as_type<uint>(nd_1.p.x);
+                _948.gameIO[kb + 5u] = as_type<uint>(nd_1.p.y);
+                _948.gameIO[kb + 6u] = as_type<uint>(nd_1.p.z);
+                _948.gameIO[kb + 7u] = 0u;
             }
             else
             {
-                uint _1001 = atomic_fetch_add_explicit((device atomic_uint*)&_947.gameIO[2], 1u, memory_order_relaxed);
+                uint _1002 = atomic_fetch_add_explicit((device atomic_uint*)&_948.gameIO[2], 1u, memory_order_relaxed);
             }
             return;
         }
@@ -533,12 +535,12 @@ kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [
             float3 param_8 = nd_1.p.xyz;
             uint4 param_9 = a_1;
             uint param_10 = rng;
-            bool _1038 = emitAgent(param_8, param_9, param_10, _126, _331, _378, _438);
-            if (_1038)
+            bool _1039 = emitAgent(param_8, param_9, param_10, _127, _332, _379, _439);
+            if (_1039)
             {
-                uint _1044 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
-                uint _1049 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(n_1 * 4u) + 2u], 1u, memory_order_relaxed);
-                uint _1058 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[8192u + (((nd_1.q.z & 2u) != 0u) ? 4u : 1u)], 1u, memory_order_relaxed);
+                uint _1045 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
+                uint _1050 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(n_1 * 4u) + 2u], 1u, memory_order_relaxed);
+                uint _1059 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[8192u + (((nd_1.q.z & 2u) != 0u) ? 4u : 1u)], 1u, memory_order_relaxed);
                 return;
             }
             timer = nd_1.p.w;
@@ -548,27 +550,27 @@ kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [
             if (nx != 4294967295u)
             {
                 VNode nn;
-                nn.p = _562.nodes[nx].p;
-                nn.q = _562.nodes[nx].q;
-                nn.r = _562.nodes[nx].r;
+                nn.p = _563.nodes[nx].p;
+                nn.q = _563.nodes[nx].q;
+                nn.r = _563.nodes[nx].r;
                 if ((nn.q.z & 1u) != 0u)
                 {
-                    uint _1094 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(nx * 4u) + 1u], uint(((_126.extraP.y * dt) * 256.0) + 0.5), memory_order_relaxed);
+                    uint _1095 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(nx * 4u) + 1u], uint(((_127.extraP.y * dt) * 256.0) + 0.5), memory_order_relaxed);
                     timer = nd_1.p.w;
                 }
                 else
                 {
-                    uint _1101 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[nx * 4u], 1u, memory_order_relaxed);
-                    if (_1101 < nn.q.y)
+                    uint _1102 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[nx * 4u], 1u, memory_order_relaxed);
+                    if (_1102 < nn.q.y)
                     {
-                        uint _1110 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
-                        uint _1115 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[(nx * 4u) + 2u], 1u, memory_order_relaxed);
+                        uint _1111 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[n_1 * 4u], 4294967295u, memory_order_relaxed);
+                        uint _1116 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[(nx * 4u) + 2u], 1u, memory_order_relaxed);
                         a_1.w = nx;
                         timer = 0.0;
                     }
                     else
                     {
-                        uint _1122 = atomic_fetch_add_explicit((device atomic_uint*)&_189.vstate[nx * 4u], 4294967295u, memory_order_relaxed);
+                        uint _1123 = atomic_fetch_add_explicit((device atomic_uint*)&_190.vstate[nx * 4u], 4294967295u, memory_order_relaxed);
                         timer = nd_1.p.w;
                     }
                 }
@@ -581,6 +583,6 @@ kernel void main0(constant SimUniforms& _126 [[buffer(0)]], device Nodes& _562 [
     }
     uint4 param_11 = a_1;
     uint4 param_12 = uint4(as_type<uint>(timer), 0u, 0u, 0u);
-    pushOcc(param_11, param_12, _126, _174, _189);
+    pushOcc(param_11, param_12, _127, _175, _190);
 }
 

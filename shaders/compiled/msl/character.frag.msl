@@ -120,6 +120,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 constant spvUnsafeArray<float3, 4> _1606 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
@@ -139,16 +141,16 @@ constant spvUnsafeArray<float3, 6> _2056 = spvUnsafeArray<float3, 6>({ float3(1.
 constant spvUnsafeArray<uint, 4> _2328 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
 constant spvUnsafeArray<int, 10> _2375 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
 constant spvUnsafeArray<float3, 10> _2413 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<int, 10> _2614 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<uint, 10> _2625 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _2626 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<uint, 6> _2628 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 6> _2630 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 37> _2633 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
-constant spvUnsafeArray<float3, 5> _2634 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
-constant spvUnsafeArray<uint, 4> _2637 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
-constant spvUnsafeArray<uint, 4> _2640 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
-constant spvUnsafeArray<float, 4> _2643 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
+constant spvUnsafeArray<int, 10> _2615 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<uint, 10> _2626 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _2627 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<uint, 6> _2629 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 6> _2631 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 37> _2634 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<float3, 5> _2635 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
+constant spvUnsafeArray<uint, 4> _2638 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
+constant spvUnsafeArray<uint, 4> _2641 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
+constant spvUnsafeArray<float, 4> _2644 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
 
 struct main0_out
 {
