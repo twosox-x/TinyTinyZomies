@@ -155,6 +155,7 @@ bool CityAsset::load(const std::string& dir) {
         SDL_Log("city: %s/city.json is not a ttz-city v1 package", dir.c_str());
         return false;
     }
+    seamStamped = j["collision"]["seamSpill"].i() == 1;   // bake.js stampSpill: no runtime seam patch needed
     const json::Value& b = j["bounds"];
     x0 = b["x0"].f(); z0 = b["z0"].f(); x1 = b["x1"].f(); z1 = b["z1"].f();
     tileSize = j["tile"]["size"].f(128.f);

@@ -5,7 +5,7 @@
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b1_runner.txt
 at 0.0  camera -14 118 0.6 0.9 60
 at 0.1  buy rifle -8 117
-at 0.2  container -26 120 1.57
+at 0.2  container -25 111 1.57         # B polish: -26 120 is inside a building past the x = -33.2 tile seam (open only on old bakes)
 at 26   expect squad 1 alive == 5
 at 26   setammo 1 5 10                  # TEST HOOK: 75 rounds left of 1050 (below runnerTrigger)
 at 28   expect squad 1 has_runner == 1

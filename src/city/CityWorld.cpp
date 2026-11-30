@@ -4,15 +4,20 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <thread>
 
 namespace ttz {
 
+float g_seamRaisedM2 = 0.f;
+
 int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(int, int)>& getTile, float ox, float oz, float cell,
                       int w, int h, std::vector<float>& out) {
     out.assign((size_t)w * h, 0.f);
+    std::vector<float> spill;
+    double spillMs = 0, decodeMs = 0;
     const float W = w * cell, H = h * cell;
     int i0 = (int)std::floor((ox - city.x0) / city.tileSize), i1 = (int)std::floor((ox + W - city.x0) / city.tileSize);
     int j0 = (int)std::floor((oz - city.z0) / city.tileSize), j1 = (int)std::floor((oz + H - city.z0) / city.tileSize);
@@ -22,6 +27,8 @@ int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(
             const TileCPU* t = getTile(i, j);
             if (!t || t->heightCm.empty()) continue;
             ++tiles;
+            spill.insert(spill.end(), t->seamSpill.begin(), t->seamSpill.end());   // copied: getTile may reuse its TileCPU
+            spillMs += t->spillMs; decodeMs += t->decodeMs;
             // every 0.5 m sample raises the sim cell containing its centre (max = conservative: no leaking into walls)
             for (int z = 0; z < t->gh; ++z) {
                 float wz = t->gz0 + (z + 0.5f) * t->gcell;
@@ -40,6 +47,23 @@ int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(
                 }
             }
         }
+    // B polish seam fix: older bakes stamped a building only into its owner tile's HGT0 (tools/city_lab/bake/bake.js
+    // stampQuads, fixed by stampSpill), so its part beyond a tile seam was open ground here (zombies inside the drawn
+    // building). The owner tiles' mesh samples beyond their seams (TileCPU::seamSpill, from the drawn mesh) are stamped
+    // like the HGT0 samples: max, never lowering. On a bake that already stamps across seams they change nothing.
+    static const bool noPatch = std::getenv("TTZ_NO_SEAM_PATCH") != nullptr;   // A/B: the raw bake
+    if (!noPatch && !city.seamStamped) {
+        int raised = 0;
+        for (size_t q = 0; q + 2 < spill.size(); q += 3) {
+            const int cx2 = (int)std::floor((spill[q] - ox) / cell), cz2 = (int)std::floor((spill[q + 1] - oz) / cell);
+            if (cx2 < 0 || cz2 < 0 || cx2 >= w || cz2 >= h) continue;
+            float& c = out[(size_t)cz2 * w + cx2];
+            if (spill[q + 2] > c + 0.05f) { if (spill[q + 2] > c + 0.5f) ++raised; c = spill[q + 2]; }
+        }
+        g_seamRaisedM2 = (float)raised * cell * cell;
+        SDL_Log("city heights: seam spill raised %d cells (%.0f m2) in the %d x %d grid at (%.1f %.1f); %zu samples from %d tiles, computed "
+                "once per tile decode: %.1f ms of %.1f ms decode in all", raised, g_seamRaisedM2, w, h, ox, oz, spill.size() / 3, tiles, spillMs, decodeMs);
+    }
     return tiles;
 }
 

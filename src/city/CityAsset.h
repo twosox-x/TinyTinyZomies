@@ -91,6 +91,11 @@ struct TileCPU {
     uint32_t foliTypes = 0, foliChunks = 0;
     // BLDG (optional, B3): per-building records as stored (parsed by game/Buildings.cpp; empty for older packages)
     std::vector<uint8_t> bldg;
+    // B polish (seam fix): upward-facing LOD0 mesh samples OUTSIDE this tile (x, z, y triples, one per 0.5 m world cell,
+    // max y): the parts of this tile's buildings beyond a seam, which older bakes left out of the neighbour's HGT0
+    // (rasterCityHeights stamps them). Computed by decodeTileNow (meshes may be dropped later).
+    std::vector<float> seamSpill;
+    double spillMs = 0;
     uint64_t fileBytes = 0, rawBytes = 0;  // stored / decompressed section bytes
     double decodeMs = 0;
     bool ok = false;
@@ -118,9 +123,11 @@ public:
     std::vector<CitySpawn> spawns;
     std::vector<std::vector<float>> roads;     // polylines (x,z pairs)
     float collisionCell = 0.5f;
+    bool seamStamped = false;   // city.json collision.seamSpill: HGT0 already has buildings across tile seams (no runtime patch)
 
     // Synchronous decode (sim window setup, tests).
     bool decodeTileNow(int i, int j, TileCPU& out) const;
+    void computeSeamSpill(TileCPU& t, float tx0, float tz0, float ts) const;   // TileCPU::seamSpill (decodeTileNow)
 
     // ---- background decode thread
     void start();
