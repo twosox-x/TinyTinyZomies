@@ -136,6 +136,9 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
     if (m == "blasts_taken") { out = (double)w.combat().blastsTaken(); return true; }
     if (m == "fire_damage") { out = w.gas().fireDamage(); return true; }
     if (m == "danger_flees") { out = (double)w.ai().dangerFlees(); return true; }
+    if (m == "dry_idle_max") { out = (double)w.ai().dryIdleMax(); return true; }     // owner r21: max s a soldier stood at 0|0 doing nothing about it
+    if (m == "noreload_max") { out = (double)w.ai().noReloadMax(); return true; }     // owner r21: max s empty magazine + reserve, not reloading
+    if (m == "ammo_fallbacks") { out = (double)w.ai().ammoFallbacks(); return true; } // owner r21: dry soldiers falling back (no supply in reach)
     if (m == "commit_shots") { out = (double)w.ai().commitShots(); return true; }   // SoldierAI::commitMove: ticks firing on the move
     if (m == "fire_stepouts") { out = (double)w.flameAI().fireStepOuts(); return true; }
     if (m == "vehicle_repairs") { out = (double)w.engineers().vehicleRepairs(); return true; }   // r17: Humvees repaired to full
@@ -261,6 +264,7 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
             if (fld == "alive") out += al ? 1 : 0;
             else if (fld == "ammo") out += al ? P.mag[i] + P.reserve[i] + P.carry[i] : 0;   // incl. an ammo runner's load
             else if (fld == "mag") out += al ? P.mag[i] : 0;
+            else if (fld == "dry") out += al && P.mag[i] + P.reserve[i] + P.carry[i] == 0 ? 1 : 0;   // owner r21: living members at 0|0
             else if (fld == "reserve") out += al ? P.reserve[i] : 0;
             else if (fld == "health") out += al ? P.health[i] : 0;
             else if (fld == "parachuted") out += w.deploy().parachuted(m2) ? 1 : 0;
@@ -694,8 +698,8 @@ bool GameScript::tick(GameWorld& world, double time) {
                 for (const SoldierId& m : s.members) {
                     if (!P.valid(m)) continue;
                     const uint32_t i = m.index;
-                    std::printf("      #%u %-9s %-11s pos (%.1f %.1f %.1f) hp %.0f ammo %d|%d\n", i, className(P.cls[i]), stateName(P.state[i]), P.pos[i].x, P.pos[i].y,
-                                P.pos[i].z, P.health[i], P.mag[i], P.reserve[i]);
+                    std::printf("      #%u %-9s %-11s pos (%.1f %.1f %.1f) hp %.0f ammo %d|%d runner %d carry %d resume %s\n", i, className(P.cls[i]), stateName(P.state[i]), P.pos[i].x, P.pos[i].y,
+                                P.pos[i].z, P.health[i], P.mag[i], P.reserve[i], (int)P.runner[i], P.carry[i], stateName(P.resume[i]));
                 }
             }
             for (const SupplyPoint& p : world.logistics().points())

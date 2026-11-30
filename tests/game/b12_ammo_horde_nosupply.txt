@@ -1,0 +1,19 @@
+# Owner r21, second case: no supply in reach (no container, nothing within resupplySearchRadius). A dry MG squad in a
+# horde must not stand idle in it: dry gunners fall back toward the nearest friendly squad (here a rifle squad 35 m up
+# the street). The "no ammo in reach" badge stays.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b12_ammo_horde_nosupply.txt
+at 0.1  camera -11 95 0.7 0.95 60
+at 0.1  buy mg -11 80
+at 0.2  buy rifle -11 115
+at 22   expect landed == 8
+at 22   setammo 1 10 0                     # TEST HOOK: the MG squad nearly dry
+at 23   spawn 60 -11 66 8                  # a horde on the MG squad
+at 23   noise -11 80 40 40 1
+at 23   expect squad 1 nosupply == 1       # no ammo in reach (the red badge)
+at 28   log
+at 35   log
+at 45   log
+at 45   expect ammo_fallbacks >= 1         # dry gunners fell back ...
+at 45   expect dry_idle_max <= 3           # ... instead of standing dry in the horde
+at 45   expect squad 1 nosupply == 1
+at 46   end

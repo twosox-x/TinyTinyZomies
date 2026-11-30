@@ -1,0 +1,27 @@
+# Owner r21 (Mac build 7d7cf73): "one or more soldiers don't reload and they don't prioritize grabbing ammo; they always
+# get interrupted to shooting". Screenshot: MG squad "Engaging, Low ammo", a gunner "idle, Ammo 0|0 empty", the squad
+# standing in a horde. Repro: an MG squad low on ammo (30|0 each), a horde on it, an ammo container ~41 m away.
+# Pass: every living soldier ends with rounds, nobody stands dry (0|0) for more than 3 s without fetching ammo, and
+# nobody holds an empty magazine with reserve left for more than 3 s without reloading.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b12_ammo_horde.txt
+at 0.1  camera -11 95 0.7 0.95 60
+at 0.1  buy mg -11 80
+at 0.2  container -29 117 1.57
+at 22   expect landed == 3
+at 22   setammo 1 30 0                     # TEST HOOK: every gunner low (30|0): dry after a few bursts
+at 22.5 expect squad 1 lowammo == 1
+at 23   spawn 80 -11 66 8                  # a horde right on them (and more coming)
+at 23   noise -11 80 60 40 1
+at 26   log
+at 30   log
+at 35   log
+at 40   log
+at 50   log
+at 60   log
+at 75   log
+at 75   expect supply 1 delivered > 0      # someone fetched while the fight went on
+at 75   expect squad 1 alive >= 1
+at 75   expect squad 1 dry == 0            # every living soldier has rounds
+at 75   expect dry_idle_max <= 3           # nobody stood at 0|0 doing nothing for more than 3 s
+at 75   expect noreload_max <= 3           # an empty magazine with reserve left is always reloaded
+at 76   end

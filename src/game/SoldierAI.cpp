@@ -1443,15 +1443,54 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         }
         committed = cm.active && P.state[i] == SoldierState::Moving;
     }
+    // owner r21: an ammo trip is a committed move: the walk to the supply point (Resupplying), the ammo runner's way back
+    // and his walk to a dry squad mate. It is not captured by "engage" (before: any zombie within mustFight turned the
+    // trip into Engaging, and Engaging never let go while one stayed within mustFight, i.e. never in a horde); he fires
+    // on the move while he has rounds and stops only for a zombie within kCommitMelee
+    const bool fetchRun = P.state[i] == SoldierState::Resupplying ||
+                          (P.state[i] == SoldierState::Moving && (P.deliverTo[i].valid() || P.runner[i] == 2));
+    auto moveFire = [&]() {   // Combat fires while PH_MOVEFIRE | PH_ACQUIRED (Moving / Resupplying)
+        if (!L.active && P.mag[i] > 0) lockNew(false);
+        bool fire = false;
+        if (L.active && P.mag[i] > 0 && !outside) {
+            L.acquire += dt;
+            const float d = dist2D(P.pos[i], L.pos);
+            float ay = tuning.torsoAim;
+            if (ctx.nav && ctx.nav->ready()) ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop);
+            if (ay >= 0.f) L.aimY = ay;
+            fire = ay >= 0.f && d <= w.range && L.acquire >= w.acquireTime;
+        }
+        if (fire) {
+            if (!(P.phase[i] & PH_ACQUIRED)) P.fireCooldown[i] = -1.f;
+            P.phase[i] |= PH_ACQUIRED | PH_MOVEFIRE;
+            ++commitShots_;
+        } else P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+    };
     switch (P.state[i]) {
     case SoldierState::Forming:
     case SoldierState::Moving: {
         if (P.state[i] == SoldierState::Forming && dist2D(P.goal[i], P.home[i]) > 0.5f) startPath(ctx, i, P.home[i]);
+        // owner r21: an empty magazine with reserve left is reloaded now, then the walk resumes (b12_ammo_horde: back
+        // from the container at 0|400 he walked into the horde with an empty gun and could not even stop to fight).
+        // Not on a committed walk (giant back-off, ladder) and not while getting away from a burning car.
+        if (P.mag[i] <= 0 && P.reserve[i] > 0 && !committed) {
+            bool danger = false;
+            for (const V3& z : danger_) danger |= dist2D(P.pos[i], z) < kDangerRadius + 2.f;
+            if (!danger) {
+                P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+                P.resume[i] = P.state[i];
+                P.vel[i] = {};
+                P.setState(i, SoldierState::Reloading);
+                break;
+            }
+        }
         // threat stop: a visible zombie within threatRadius (any direction) is fought first, then the order resumes
         // (never abandoned). Within mustFight it always wins; farther ones get at most moveStopMax s per stop.
         // owner r18 #7: an engineer walking (back) to his work spot does not stop for zombies unless in self-defence
         const bool toWork = workFirstHook && (P.phase[i] & PH_RETURNING) && workFirstHook(ctx, i, close, closeD);
-        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (committed ? closeD <= kCommitMelee : (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight))) {
+        const bool meleeOnly = committed || fetchRun;
+        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose &&
+            (meleeOnly ? closeD <= kCommitMelee && (committed || P.stopCooldown[i] <= 0.f) : (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight))) {
             lockExact(close, closeVel);
             P.resume[i] = P.state[i];
             P.setState(i, SoldierState::Engaging);
@@ -1466,23 +1505,8 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             if (dist2D(P.pos[i], mp) < 1.7f) { P.path[i] = PathFollow{}; P.vel[i] = {}; P.setState(i, SoldierState::Collecting); break; }
             if (dist2D(P.goal[i], mp) > 1.5f) startPath(ctx, i, mp);
         }
-        if (committed) {   // fire on the move at the best hittable target (no stop): Combat fires while PH_MOVEFIRE | PH_ACQUIRED
-            if (!L.active && P.mag[i] > 0) lockNew(false);
-            bool fire = false;
-            if (L.active && P.mag[i] > 0 && !outside) {
-                L.acquire += dt;
-                const float d = dist2D(P.pos[i], L.pos);
-                float ay = tuning.torsoAim;
-                if (ctx.nav && ctx.nav->ready()) ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop);
-                if (ay >= 0.f) L.aimY = ay;
-                fire = ay >= 0.f && d <= w.range && L.acquire >= w.acquireTime;
-            }
-            if (fire) {
-                if (!(P.phase[i] & PH_ACQUIRED)) P.fireCooldown[i] = -1.f;
-                P.phase[i] |= PH_ACQUIRED | PH_MOVEFIRE;
-                ++commitShots_;
-            } else P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
-        } else if (P.phase[i] & PH_MOVEFIRE) P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+        if (meleeOnly) moveFire();   // fire on the move at the best hittable target (no stop)
+        else if (P.phase[i] & PH_MOVEFIRE) P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
         const bool ordered = P.state[i] == SoldierState::Moving && sq && !(P.phase[i] & PH_RETURNING);
         bool running = false;
         const float pace = paceFor(ctx, i, ordered && sq->order.run, ordered && sq->order.walk, highStakes, running);
@@ -1541,7 +1565,11 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         const bool capped = fromMove && P.stateTime[i] > tuning.moveStopMax && dl > tuning.mustFight && !(hasClose && closeD <= tuning.mustFight);
         // owner #12: the engineer kept on the job only fights a zombie within workerFight m (EngineerAI covers him)
         const bool backToWork = workFirstHook && (!fromMove || (P.phase[i] & PH_RETURNING)) && workFirstHook(ctx, i, close, std::min(closeD, L.active ? dl : 1e9f));
-        if (backToWork || (P.stateTime[i] >= tuning.engageMinDwell && (threatGone || capped))) {
+        // owner r21: a stopped ammo trip resumes once nothing is within kCommitMelee, at the latest after moveStopMax s
+        // (capped above needs nothing within mustFight: never true inside a horde)
+        const bool fetchStop = fromMove && (P.resume[i] == SoldierState::Resupplying || P.deliverTo[i].valid() || P.runner[i] == 2) &&
+                               P.stateTime[i] >= tuning.engageMinDwell && (closeD > kCommitMelee || P.stateTime[i] > tuning.moveStopMax);
+        if (backToWork || fetchStop || (P.stateTime[i] >= tuning.engageMinDwell && (threatGone || capped))) {
             L.active = L.active && !fromMove;
             leave(ctx, sup, i);
         }
@@ -1564,13 +1592,20 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             P.setState(i, SoldierState::Idle);
             break;
         }
-        if (hasClose && P.mag[i] > 0 && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
+        if (P.mag[i] <= 0 && P.reserve[i] > 0) {   // owner r21: an empty magazine is reloaded first, then the trip goes on
+            P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+            P.resume[i] = SoldierState::Resupplying;
+            P.setState(i, SoldierState::Reloading);
+            break;
+        }
+        if (hasClose && P.mag[i] > 0 && closeD <= kCommitMelee && P.stopCooldown[i] <= 0.f) {   // self-defence only
             lockExact(close, closeVel);
             P.resume[i] = SoldierState::Resupplying;
             P.setState(i, SoldierState::Engaging);
             P.stopCooldown[i] = tuning.moveStopCooldown;
             break;
         }
+        moveFire();
         const bool waiting = P.phase[i] & PH_WAITING;
         if (waiting && P.retry[i] <= 0.f) {
             V3 slot;
@@ -1580,6 +1615,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         bool running = false;
         const int r = followPath(ctx, i, paceFor(ctx, i, false, false, highStakes, running));
         if (P.phase[i] & PH_WAITING) { if (r != 0) { P.path[i].points.clear(); P.path[i].failed = false; steer(ctx, i, {}); } break; }
+        if (r != 0) P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
         if (r == 1) P.setState(i, SoldierState::Collecting);
         else if (r == 2) {
             dropSupply(ctx, sup, i);
@@ -1647,6 +1683,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         const int total = P.mag[i] + P.reserve[i];
         const bool low = total < (int)std::ceil(ss.lowAmmoFraction * (float)P.fullLoad(i, cfg));
         if (workFirstHook && workHook && workFirstHook(ctx, i, close, closeD) && workHook(ctx, i)) break;   // owner #12: keeps working
+        if (P.mag[i] <= 0 && P.reserve[i] > 0) { P.setState(i, SoldierState::Reloading); break; }   // owner r21: always reload first
         if (P.mag[i] > 0 && (L.active || lockNew(false))) { P.setState(i, SoldierState::Engaging); if (i < edgeT_.size()) edgeT_[i] = 0.f; break; }
         if (P.post[i] == POST_FIRING) {   // B3a garrison: holds the window / roof edge (BuildingPlay refills ammo)
             if (P.mag[i] < (int)(w.magazine * tuning.tacticalReloadFraction) && P.reserve[i] > 0) P.setState(i, SoldierState::Reloading);
@@ -1714,7 +1751,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             // fighting or far away); before that he waits for the runner's delivery
             if (dryT_.size() < P.capacity()) dryT_.resize(P.capacity(), 0.f);
             dryT_[i] = total == 0 ? dryT_[i] + dt : 0.f;   // idle and dry for that long (not the time in the state)
-            selfTrip = total == 0 && ((!runnerAlive && sq->runnerGrace <= 0.f) || others == 0 || dryT_[i] > 6.f);
+            // owner r21: a runner already loaded and on his way back is waited for longer; otherwise kDryWait s
+            const bool runnerLoaded = runnerAlive && P.runner[sq->runner.index] == 2;
+            selfTrip = total == 0 && ((!runnerAlive && sq->runnerGrace <= 0.f) || others == 0 || dryT_[i] > (runnerLoaded ? 6.f : kDryWait));
             if (others == 0) selfTrip = low;
         }
         // owner r16 #14: ordered onto a crate / container: every member not full fetches there (to full load)
@@ -1724,6 +1763,10 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             ++topUps_;
         }
         if (selfTrip && P.retry[i] <= 0.f) { tryResupply(ctx, sup, i); if (P.state[i] != SoldierState::Idle) break; }
+        // owner r21: dry, in the fight and no supply in reach: fall back toward the nearest friendly squad (else the
+        // nearest supply point farther out, else away from the threat) instead of standing in the horde
+        if (total == 0 && P.carry[i] == 0 && (hasClose || P.contactAge[i] < 2.f) && P.post[i] == POST_NONE &&
+            !sup.findNearest(ctx, P.pos[i], ammoOf(P.cls[i]), ss.resupplySearchRadius).valid() && dryFallback(ctx, sup, i, hasClose ? &close : nullptr)) break;
         if (P.wounded[i] && medicalSeek && medicalSeek(ctx, i)) break;
         if (workHook && workHook(ctx, i)) break;   // GAME_DESIGN 14d engineers: at their work spot (EngineerAI.h)
         break;
@@ -1767,6 +1810,55 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+bool SoldierAI::dryFallback(GameContext& ctx, SupplyAccess& sup, uint32_t i, const V3* threat) {
+    SoldierPool& P = *ctx.soldiers;
+    if (!ctx.nav || !ctx.nav->ready() || !ctx.squads) return false;
+    const NavGrid& nav = *ctx.nav;
+    const uint32_t isl = nav.island(P.pos[i].x, P.pos[i].z);
+    V3 to = P.pos[i];
+    float bd = kFallbackRadius;
+    bool have = false;
+    for (const Squad& s : ctx.squads->squads) {   // the nearest other squad with rounds (its members' centre)
+        if (s.id.index == P.squad[i].index) continue;
+        V3 c{};
+        int n = 0, rounds = 0;
+        for (const SoldierId& m : s.members)
+            if (P.valid(m) && P.alive(m.index) && !deployState(P.state[m.index]) && P.post[m.index] == POST_NONE) { c = c + P.pos[m.index]; ++n; rounds += P.mag[m.index] + P.reserve[m.index]; }
+        if (!n || rounds == 0) continue;
+        c = c * (1.f / (float)n);
+        const float d = dist2D(P.pos[i], c);
+        if (d < bd) { bd = d; to = c; have = true; }
+    }
+    if (!have) {   // a supply point beyond the search radius
+        const SupplyId sp = sup.findNearest(ctx, P.pos[i], ammoOf(P.cls[i]), kFallbackRadius);
+        have = sp.valid() && sup.position(sp, to);
+    }
+    if (!have && threat) {   // nothing friendly anywhere: away from the threat
+        V3 d{P.pos[i].x - threat->x, 0.f, P.pos[i].z - threat->z};
+        const float l = std::sqrt(d.x * d.x + d.z * d.z);
+        if (l < 0.1f) return false;
+        to = P.pos[i] + d * (kFallbackStep / l);
+        have = true;
+    }
+    if (!have) return false;
+    // stop kFallbackShort m short of it, on the soldier's side
+    V3 d{P.pos[i].x - to.x, 0.f, P.pos[i].z - to.z};
+    const float l = std::sqrt(d.x * d.x + d.z * d.z);
+    if (l <= kFallbackShort + 2.f) return false;   // already there
+    to = to + d * (kFallbackShort / l);
+    V3 o;
+    if (!nav.nearestWalkable(to, 4.f, o, isl)) return false;
+    if (dist2D(o, P.pos[i]) < 2.f) return false;
+    P.home[i] = o;   // the leash keeps him there (a new player order resets it)
+    P.target[i].active = false;
+    P.setState(i, SoldierState::Moving);
+    P.phase[i] |= PH_RETURNING;
+    startPath(ctx, i, o);
+    commitMove(ctx, P.idOf(i), o);
+    ++ammoFallbacks_;
+    return true;
+}
+
 void SoldierAI::ammoRunners(GameContext& ctx, SupplyAccess& sup) {
     SoldierPool& P = *ctx.soldiers;
     const BalanceConfig& cfg = *ctx.cfg;
@@ -1922,6 +2014,21 @@ void SoldierAI::tick(GameContext& ctx) {
         if (ammoAlive > 0 && squadRounds == 0) f |= SQ_OUT_OF_AMMO;
         s.flags = f;
         s.deploying = deploying;
+    }
+    // owner r21 (tests): seconds a soldier stood dry (0|0) in the fight (a visible zombie within threatRadius, or contact)
+    // doing nothing about it (not resupplying / collecting / walking to supply or falling back), and seconds with an empty magazine and reserve left but not reloading
+    dryIdleT_.resize(P.capacity(), 0.f);
+    noReloadT_.resize(P.capacity(), 0.f);
+    for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+        if (!P.used[i] || !P.alive(i) || deployState(P.state[i]) || P.post[i] == POST_INSIDE || P.post[i] == POST_ENTERING) { dryIdleT_[i] = noReloadT_[i] = 0.f; continue; }
+        const SoldierState st = P.state[i];
+        const bool busy = st == SoldierState::Resupplying || st == SoldierState::Collecting || st == SoldierState::Moving || st == SoldierState::Forming ||
+                          st == SoldierState::Reloading || P.carry[i] > 0;
+        const bool fight = (i < threats_.size() && threats_[i] > 0) || P.contactAge[i] < 2.f;   // "in the horde"
+        dryIdleT_[i] = P.mag[i] + P.reserve[i] == 0 && !busy && fight ? dryIdleT_[i] + ctx.dt : 0.f;
+        noReloadT_[i] = P.mag[i] == 0 && P.reserve[i] > 0 && st != SoldierState::Reloading && st != SoldierState::Collecting ? noReloadT_[i] + ctx.dt : 0.f;
+        dryIdleMax_ = std::max(dryIdleMax_, dryIdleT_[i]);
+        noReloadMax_ = std::max(noReloadMax_, noReloadT_[i]);
     }
 }
 
