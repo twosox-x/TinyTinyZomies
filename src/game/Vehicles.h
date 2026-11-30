@@ -242,7 +242,7 @@ public:
     // "No route" on a 2nd drive from a tight parking spot)
     bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast = false, const GameVehicle* self = nullptr);   // fast: through parked cars
     bool driveStraight(GameContext& ctx, int vehicle, V3 goal);   // TEST HOOK: straight line, no planner (ram tests)
-    bool randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out);   // TEST HOOK (soak): a reachable street point
+    bool randomGoal(const GameContext& ctx, const GameVehicle& self, float radius, uint32_t& rng, V3& out);   // TEST HOOK (soak): a reachable street point
 private:
     struct VNav { int w = 0, h = 0; float ox = 0, oz = 0, cell = 1.f; double builtAt = -1e9; std::vector<uint8_t> free, near, car; };
     VNav vnav_;
