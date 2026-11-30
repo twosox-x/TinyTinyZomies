@@ -132,6 +132,27 @@ bool GameScript::metric(GameWorld& w, const std::vector<std::string>& a, size_t&
         out = (double)lights.size();
         return true;
     }
+    if (m == "fire_pool_drift") {   // R21: how far (m) a ground-fire puddle moves when only the camera pivot moves (6 m / 4 m):
+        // the puddles within 20 m of both pivots, each against the nearest puddle of the other pivot's list (must stay 0)
+        AppState* app = w.app();
+        out = 0;
+        if (!app) return true;
+        const V3 c = app->camera.target();
+        std::vector<FlameVolume> va, vb;
+        w.flameVolumes(c.x, c.z, app->sim.simTime(), va);
+        w.flameVolumes(c.x + 6.f, c.z + 4.f, app->sim.simTime(), vb);
+        auto near2 = [](const FlameVolume& v, float x, float z) { return (v.x - x) * (v.x - x) + (v.z - z) * (v.z - z) < 20.f * 20.f; };
+        for (const FlameVolume& p : va) {
+            if (p.kind != 3 || !near2(p, c.x, c.z) || !near2(p, c.x + 6.f, c.z + 4.f)) continue;
+            float best = 1e9f;
+            for (const FlameVolume& q : vb)
+                if (q.kind == 3) best = std::min(best, std::sqrt((p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z)) + (p.seed == q.seed ? 0.f : 0.5f));
+            out = std::max(out, (double)best);
+        }
+        va.clear();
+        w.flameVolumes(c.x, c.z, app->sim.simTime(), va);   // the puddle-light cache back to the real pivot
+        return true;
+    }
     if (m == "fire_pools_on_cars") {   // 14e: puddles whose centre sits on a parked car / obstacle (must stay 0)
         AppState* app = w.app();
         if (!app) { out = 0; return true; }
