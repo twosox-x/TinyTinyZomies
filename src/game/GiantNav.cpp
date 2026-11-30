@@ -116,6 +116,7 @@ void GiantNav::beginTick() {
     ++stamp_;
     {
         std::lock_guard<std::mutex> lk(m_);
+        if (!holdDelivery)
         for (auto& [key, t] : done_) {
             auto it = tiles_.find(key);
             if (it == tiles_.end() || it->second.state != TileState::Pending) continue;   // evicted / cancelled meanwhile
@@ -127,7 +128,7 @@ void GiantNav::beginTick() {
             if (t->ok) { e.state = TileState::Resident; e.tile = std::move(t); ++st_.tilesResident; st_.cacheBytes += (double)e.tile->bytes(); }
             else e.state = TileState::Absent;
         }
-        done_.clear();
+        if (!holdDelivery) done_.clear();
         for (PlanResult& r : planDone_) {   // finished searches (picked up by plan() of the same requester)
             inflight_.erase(r.requester);
             ++st_.queries;

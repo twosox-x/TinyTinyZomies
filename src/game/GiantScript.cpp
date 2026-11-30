@@ -91,6 +91,10 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (sub == "navhold") {   // TEST HOOK: decoded nav tiles are held back (giants spawned now stay unplaced) until off
+        gs.nav().holdDelivery = a.size() < 2 || a[1] != "off";
+        return true;
+    }
     if (sub == "navsync") {   // TEST HOOK: blocking nav (the pre-async behaviour) for A/B runs
         gs.nav().syncDebug = a.size() < 2 || a[1] != "off";
         return true;
