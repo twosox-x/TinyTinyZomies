@@ -158,7 +158,7 @@ kbd { font: 11px var(--font-num); background: var(--chip); border: 1px solid var
   <div id="progress" hidden><span id="progressText">Generating…</span><div class="bar"><i id="progressBar"></i></div></div>
 </div>
 
-<script>window.CITY_STREAM_MODE = (function () { const q = new URLSearchParams(location.search); return !q.get('legacy') && q.get('stream') !== '0' && !q.get('tower') && !q.get('vehicles'); })();</script>
+<script>window.CITY_STREAM_MODE = (function () { const q = new URLSearchParams(location.search); return !q.get('legacy') && q.get('stream') !== '0' && !q.get('tower') && !q.get('vehicles') && !q.get('farm'); })();</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="city_core.js"></script>
@@ -1017,6 +1017,52 @@ if (QP.get('vehicles')) {
   if (QP.get('fov')) { persp.fov = +QP.get('fov'); persp.updateProjectionMatrix(); }
   if (QP.get('night')) { S.light = 'night'; applyLighting(); }
   document.title = 'Vehicles (' + tris + ' tris)';
+  window.__previewReady = true;
+  requestAnimationFrame(frame);
+} else if (QP.get('farm')) {
+  // farmstead preview (r21): ?farm=old|new [&fseed=5 farm seed: side / house colourway] [&only=barn|house|shed|silo]
+  // camera like the game's RTS rig: &dist=45 (m) &pitch=0.87 (rad) &yaw=0.5 &fov=43 (deg, vertical) &tx= &tz= (target)
+  S.preview = true;
+  const RF = CityArch.lib.ruralFarm, V2 = QP.get('farm') === 'new', only = QP.get('only');
+  const f = { c: [0, 0], n: [0, 1], hw: 22, hd: 18, seed: +(QP.get('fseed') || 5) };
+  const NV = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];
+  const mb = new C.MeshBuffer();
+  let tris = 0, focus = null;
+  for (const P of RF.farmsteadParts(C, f)) {
+    if (only && P.kind !== only) continue;
+    if (only && focus) continue;
+    const m = (V2 ? RF.farmModelV2 : RF.farmModel)(C, P.kind, P.vr).mesh, yaw = P.rel ? P.dyaw : 0;
+    const x = f.c[0] + P.a, z = f.c[1] + P.b, c = Math.cos(yaw), s = Math.sin(yaw), fh = RF.BV / C.PV, Q = m.pos;
+    focus = focus || [x, z];
+    const X = [], Y = [], Z = [];
+    for (let q = 0; q < m.quads; ++q) {
+      const n = m.nrm[q * 4], o = q * 12;
+      for (let i = 0; i < 4; ++i) { const u = Q[o + i * 3] * fh, v = Q[o + i * 3 + 2] * fh; X[i] = x + u * c - v * s; Y[i] = Q[o + i * 3 + 1] * fh; Z[i] = z + u * s + v * c; }
+      const N = NV[n], nx = N[0] * c - N[2] * s, ny = N[1], nz = N[0] * s + N[2] * c;
+      const ux = X[1] - X[0], uy = Y[1] - Y[0], uz = Z[1] - Z[0], vx = X[2] - X[0], vy = Y[2] - Y[0], vz = Z[2] - Z[0];
+      const cr = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz;
+      if (cr < 0) mb.quadN(X[0], Y[0], Z[0], X[3], Y[3], Z[3], X[2], Y[2], Z[2], X[1], Y[1], Z[1], m.mat[q * 4], nx, ny, nz);
+      else mb.quadN(X[0], Y[0], Z[0], X[1], Y[1], Z[1], X[2], Y[2], Z[2], X[3], Y[3], Z[3], m.mat[q * 4], nx, ny, nz);
+    }
+    tris += m.quads * 2;
+  }
+  const g = geometryFrom(mb.finish(0.002));
+  buildingMesh = new THREE.Mesh(g, MAT_BLOCKS); buildingMesh.castShadow = buildingMesh.receiveShadow = true;
+  world.add(buildingMesh);
+  // ground in the city palette (same shading as the baked ground): pasture, farmyard gravel, the rural road in front
+  const gb = new C.MeshBuffer(), flat = (x0, z0, x1, z1, y, m) => gb.quadN(x0, y, z0, x0, y, z1, x1, y, z1, x1, y, z0, m, 0, 1, 0);
+  flat(-300, -300, 300, 300, -0.01, C.GROUND.PASTURE); flat(-22, -18, 22, 18, 0, C.GROUND.GRAVEL); flat(-300, 26, 300, 33, 0.005, 0);
+  const gm = new THREE.Mesh(geometryFrom(gb.finish(0)), MAT_BLOCKS); gm.receiveShadow = true; world.add(gm);
+  S.net = { bounds: { x0: -100, x1: 100, z0: -100, z1: 100 }, roads: [], areas: [] };
+  S.junctionNodes = [];
+  $('panel').hidden = true;
+  const yaw = +(QP.get('yaw') || -0.6), pitch = +(QP.get('pitch') || 0.87), dist = +(QP.get('dist') || 45);
+  const tx = QP.get('tx') !== null ? +QP.get('tx') : only ? focus[0] : 0, tz = QP.get('tz') !== null ? +QP.get('tz') : only ? focus[1] : 0, ty = +(QP.get('ty') || 0);
+  persp.fov = +(QP.get('fov') || 43); persp.updateProjectionMatrix();
+  controls.target.set(tx, ty, tz);
+  persp.position.set(tx + Math.sin(yaw) * Math.cos(pitch) * dist, ty + Math.sin(pitch) * dist, tz + Math.cos(yaw) * Math.cos(pitch) * dist);
+  if (QP.get('night')) { S.light = 'night'; applyLighting(); }
+  document.title = 'Farm ' + (V2 ? 'v2' : 'v1') + ' (' + tris + ' tris)';
   window.__previewReady = true;
   requestAnimationFrame(frame);
 } else if (QP.get('tower')) {
