@@ -243,13 +243,13 @@ bakeSpecialistAnims(SPEC);
 // Vehicles (Vehicle Lab Humvee, APPROVED 2026-11-28): evaluated AFTER every file above is written, because
 // humvee_model.js appends its colours to the shared PALETTE (structures carry the full palette at bake time)
 bakeVehicles();
+// R20 abilities (bomber + bombs, tools/r20_lab/bomber_model.js, APPROVED 2026-11-29): evaluated after the vehicles (it
+// appends its colours to the shared PALETTE too); own file assets/military/abilities.{ttzm,json}
+bakeAbilities();
 }
 // [GIANT ASSETS] Giants (Giant Lab v2, APPROVED 2026-11-29, docs/GIANTS_APPROVED.md): evaluated LAST (giant_model.js appends
 // its colours to the shared PALETTE); own files with their own compact palette: giants.ttzm / giants.json / giants_anims.bin
 bakeGiants();
-// R20 abilities (bomber + bombs, tools/r20_lab/bomber_model.js, APPROVED 2026-11-29): evaluated after the vehicles (it
-// appends its colours to the shared PALETTE too); own file assets/military/abilities.{ttzm,json}
-bakeAbilities();
 
 // ------------------------------------------------------------------ animations (docs/MILITARY_ANIMS.md)
 function bakeAnims(infantry) {
@@ -716,6 +716,7 @@ function bakeGiants() {
   fs.writeFileSync(path.join(outDir, "giants.json"), JSON.stringify(manifest, null, 1) + "\n");
   console.log(`\ngiants: ${models.length} models, ${verts.length / 6} triangles, ${buf.length} bytes (palette ${palette.length}); anims ${floats.length} floats, ${abuf.length} bytes; ${((Date.now() - tg) / 1000).toFixed(1)} s`);
   for (const s of stats) console.log("  " + s);
+}
 // ------------------------------------------------------------------ R20 abilities (tools/r20_lab/bomber_model.js)
 // The bomber (10 cm cells, hollow shell; parts: body, glass, 4 bay doors hinged on their long edges) and the two bombs
 // (5 cm). bomber_lod1: the same parts at 20 cm (2x2x2 cells merged, majority colour) for far zoom; the full model is
