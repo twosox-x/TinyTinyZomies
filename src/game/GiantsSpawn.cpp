@@ -91,17 +91,26 @@ void giantsSpawnTick(GameContext& ctx, GiantSystem& gs, float dt) {
         gForceRoll = false;
         S.lastNightRolled = st.nights;
         const int day = st.day;
+        // the delay stays inside this night (half of what is left of it at the clock's rate: fast clocks in tests)
+        float delayCap = T.delayMax;
+        if (gs.app) {
+            const TimeOfDaySettings& tod = gs.app->renderSettings.tod;
+            const float h = tod.hours, left = h >= 18.f ? 24.f - h + 6.f : (h < 6.f ? 6.f - h : 0.f);
+            const float rate = tod.paused ? 0.f : tod.speed * tod.hoursPerSecond(h);
+            if (rate > 0.f && left > 0.f) delayCap = std::min(delayCap, 0.5f * left / rate);
+        }
         for (int t = 0; t < 3; ++t) {
             if (day < T.minDay[t]) continue;
             int alive = 0;
             for (const GiantEntity& g : gs.giants()) alive += g.alive() && (int)g.tier == t + 1 ? 1 : 0;
             for (const Pending& p : gPending) alive += (int)p.tier == t + 1 ? 1 : 0;
-            const float chance = std::min(0.95f, T.nightChance[t] + T.perDay[t] * (float)(day - T.minDay[t]));
+            float chance = std::min(0.95f, T.nightChance[t] + T.perDay[t] * (float)(day - T.minDay[t]));
+            if (S.spawned[t] == 0 && day >= T.minDay[t] + T.firstBy) chance = 1.f;   // first appearance at the latest firstBy days late
             for (int n = 0; n < T.perNight[t] && alive < T.cap[t]; ++n) {
                 uint32_t r = (uint32_t)(st.nights * 7919 + t * 104729 + n * 31337) ^ 0xA511E9B3u;
                 const float roll = rand01(r);
                 if (roll >= chance) continue;
-                gPending.push_back({(GiantTier)(t + 1), ctx.time + (double)(rand01(r) * T.delayMax)});
+                gPending.push_back({(GiantTier)(t + 1), ctx.time + (double)(rand01(r) * delayCap)});
                 ++alive;
                 std::printf("  [giants] night %d (day %d): %s scheduled (roll %.2f < %.2f)\n", st.nights, day, giantSpec((GiantTier)(t + 1)).name, roll, chance);
             }

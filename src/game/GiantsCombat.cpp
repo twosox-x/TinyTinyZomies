@@ -77,6 +77,7 @@ void loadTuning() {
         arr3(s, "perDay", gSpawn.perDay);
         arr3i(s, "cap", gSpawn.cap);
         arr3i(s, "perNight", gSpawn.perNight);
+        if (s["firstBy"].type == json::Value::Number) gSpawn.firstBy = (int)s["firstBy"].num;
         num(s, "delayMax", gSpawn.delayMax);
         num(s, "minSoldierDist", gSpawn.minSoldierDist);
     }
@@ -354,7 +355,9 @@ void pickTarget(GameContext& ctx, GiantEntity& g, Per& per) {
 // Something to smash within reach in front: a unit, a solid wall piece or a structure. Returns the impact point.
 bool attackPoint(GameContext& ctx, GiantSystem& gs, const GiantEntity& g, V3& at, bool& structTarget) {
     const GiantTierSpec& sp = g.spec();
-    const float reach = sp.reach + 0.5f * sp.splash;
+    // in reach: the clip's impact point (turned onto the target) lands within 0.6 x splash of it
+    ClipEv ev;
+    const float reach = clipEvent(g.tier, GiantClip::Attack, "impact", ev) ? std::hypot(ev.at.x, ev.at.z) + 0.6f * sp.splash : sp.reach + 0.5f * sp.splash;
     const V3 f = fwdOf(g.yaw);
     float bd = 1e9f;
     auto consider = [&](V3 p, bool st) {

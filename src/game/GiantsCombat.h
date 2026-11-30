@@ -30,7 +30,8 @@ struct GiantSpawnTuning {
     float perDay[3] = {0.08f, 0.06f, 0.05f};
     int cap[3] = {2, 1, 1};                      // alive at once per tier
     int perNight[3] = {1, 1, 1};                 // at most this many of a tier per night (rolled each)
-    float delayMax = 40.f;                       // s after the night starts (stagger)
+    int firstBy = 1;                             // a tier not seen yet comes for sure minDay + firstBy (rare, but it does come)
+    float delayMax = 40.f;                       // s after the night starts (stagger), at most half the night left
     float minSoldierDist = 70.f;                 // m: spawned out of sight of every soldier
 };
 const GiantCombatTuning& giantCombatTuning();
