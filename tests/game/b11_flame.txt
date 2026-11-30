@@ -1,0 +1,30 @@
+# R20 abilities (session C): Flame bombardment on the open ground at (10, 145), heading 105 deg (low: roofline + 3.5 m): 10 incendiary
+# bombs, each a small burst (blast volume s 0.8, knockdown push) and a fire pool of radius 3.4 m burning ~15 s through the
+# engine's ground fire (CorpseGas flame cells: zombies burn, corpses burn to ash; contained, no spread).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_flame.txt
+at 0.1  camera 10 145 0.8 0.95 70
+at 0.5  corpses 40 -4.1 146.3 1.5
+at 0.5  corpses 40 8.7 147.8 1.5
+at 0.5  corpses 40 19.0 140.1 1.5
+at 1    spawn 200 10 145 12
+at 5    expect corpses_near -4.1 146.3 3 + corpses_near 8.7 147.8 3 + corpses_near 19.0 140.1 3 > 60
+at 5    expect zombies_live > 150
+at 5    ability flame 10 145 105
+at 5.5  expect ability_runs == 1
+at 5.5  expect spent == 750
+at 5.5  expect ability_ready flame == 0
+at 5.5  expect ability_ready bomb == 1
+at 13   expect bombs_landed == 10
+at 13   expect ability_pools == 10
+at 14   expect fire_cells > 20
+at 15   shot docs/review/r20_flame.png
+at 33   log
+at 33   expect ability_kills > 0
+at 33   expect corpses_near -4.1 146.3 3 + corpses_near 8.7 147.8 3 + corpses_near 19.0 140.1 3 == 0
+at 33   expect ability_strip_corpses == 0          # every pool zone burnt clean
+at 33   expect burned >= 60
+at 42   expect ability_pools == 0
+at 42   expect fire_cells == 0
+at 42   expect ability_active == 0
+at 42   expect ledger_balanced
+at 43   end

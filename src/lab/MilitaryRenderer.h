@@ -125,6 +125,17 @@ public:
     // [VEHICLES HOOK] r18: a street prop knocked over at `base` along dir (xz unit): flying bits from the impact point
     // (gravity + bounce) and a dust line where the prop lands (length m)
     void fxKnock(V3 base, V3 dir, float length);
+    // [GIANT FX] giant zombie voxel FX (game: src/game/GiantFxRender.cpp simulates them, this draws them): own emissive /
+    // dust / gore materials and models built after the markers. Single voxels (unit cube, centred) are scaled per
+    // instance; the flat models (pool, puddle, ground crack, ring) are 1 m across at scale 1, pivot at the bottom centre.
+    enum GiantFxModel : int {
+        GFX_DUST0 = 0, GFX_DUST1, GFX_DUST2, GFX_CRACK, GFX_RUBBLE, GFX_GLOW_HOT, GFX_GLOW, GFX_GLOW_DIM, GFX_FLESH, GFX_BLOOD,
+        GFX_BONE, GFX_CORE, GFX_POOL0, GFX_POOL1, GFX_POOL2, GFX_PUDDLE0, GFX_PUDDLE1, GFX_CRACK0, GFX_CRACK1, GFX_CRACK2,
+        GFX_RING_DUST, GFX_RING_GREEN, GFX_RING_HOT, GFX_COUNT
+    };
+    int giantFxModel(int k) const { return k >= 0 && k < GFX_COUNT ? giantFx_[k] : -1; }
+    // one FX instance (scene pass, no shadow): xz / y scale, voxel dissolve 0..1 (city.vert deformed-instance path)
+    void addFxInstance(int model, V3 p, const float q[4], float sxz, float sy, float dissolve = 0.f);
     // One round fired along a known ray (game: Combat shot + HordeBridge hit): flash (or suppressor puff + faint glint)
     // at the posed muzzle, optional casing, optional tracer from the posed muzzle to `hit`. Returns the tracer id
     // (0: none) for fxTracerEnd once the GPU resolves where the round stopped.
@@ -169,6 +180,8 @@ private:
     void addGlow(int model, V3 p, const float q[4], float sxz, float sy);
     void buildMarkers();
     void buildFortBags();   // runtime sandbag wall segments (props fort_bags_{lo,hi}_{1..4}_{0..2}), after the markers
+    void buildGiantFx();     // [GIANT FX] giant FX materials + models (after the zombie materials)
+    int giantFx_[GFX_COUNT];
     void buildZombieMaterials();   // R19 #2: zombie skin / eyes / grimy cloth materials, zombieMat_ (before the material buffer)
     std::vector<int> zombieMat_;    // palette index -> zombie variant material (-1: unchanged)
     std::vector<uint8_t> zombieCloth_;   // palette index is cloth / gear fabric (blood patches)

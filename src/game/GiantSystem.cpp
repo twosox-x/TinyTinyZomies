@@ -217,12 +217,12 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     if (nav_->ready() && step > 0.f) {
         const float pen0 = g.pen;
         auto penAt = [&](V3 p) { return nav_->penetration(p.x, p.z, r); };
-        if (penAt(np) > pen0 + 1e-4f) {
+        if (penAt(np) > pen0) {
             okStep = false;
             for (float da : {0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f}) {
                 const float a = g.yaw + (err >= 0 ? da : -da);
                 V3 q{g.pos.x + std::sin(a) * step * 0.8f, g.pos.y, g.pos.z + std::cos(a) * step * 0.8f};
-                if (penAt(q) <= pen0 + 1e-4f) { np = q; okStep = true; break; }
+                if (penAt(q) <= pen0) { np = q; okStep = true; break; }
             }
             if (!okStep) np = g.pos;
         }
@@ -313,7 +313,7 @@ void GiantSystem::separate(float dt) {
             const float push = std::min(0.5f * (minD - d), 1.0f * dt);
             auto tryMove = [&](GiantEntity& g, float sx) {
                 const V3 q{g.pos.x + nx * push * sx, g.pos.y, g.pos.z + nz * push * sx};
-                if (!nav_->ready() || nav_->penetration(q.x, q.z, g.footprintRadius()) <= g.pen + 1e-4f) { g.pos.x = q.x; g.pos.z = q.z; }
+                if (!nav_->ready() || nav_->penetration(q.x, q.z, g.footprintRadius()) <= g.pen) { g.pos.x = q.x; g.pos.z = q.z; }
             };
             tryMove(a, -1.f);
             tryMove(b, 1.f);

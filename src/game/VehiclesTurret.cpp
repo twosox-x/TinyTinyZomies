@@ -117,7 +117,7 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
     v.burstCool = std::max(0.f, v.burstCool - dt);
     if (!v.onTarget) { if (v.burstLeft > 0) { v.burstLeft = 0; v.burstCool = cfg.burstPause; } return; }
     if (v.burstLeft == 0 && v.burstCool <= 0.f) {
-        const uint32_t h = (v.rounds + 1u) * 2654435761u ^ (uint32_t)v.id * 40503u;
+        const uint32_t h = ((v.rounds + 1u) * 2654435761u) ^ ((uint32_t)v.id * 40503u);
         v.burstLeft = cfg.burstMin + (int)(h % (uint32_t)std::max(1, cfg.burstMax - cfg.burstMin + 1));
         ++stats_.turretBursts;
     }
@@ -126,7 +126,7 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         V3 mp, md;
         turretMuzzle(v, mp, md);
         const V3 aim = v.target + V3{0.f, 1.0f, 0.f};
-        uint32_t rng = (v.rounds + 7u) * 747796405u + 2891336453u ^ (uint32_t)v.id;
+        uint32_t rng = ((v.rounds + 7u) * 747796405u + 2891336453u) ^ (uint32_t)v.id;   // same value: explicit parentheses (-Wparentheses)
         const V3 dir = Combat::spreadDir(aim - mp, cfg.turretSpread, rng);
         HitRequest h;
         h.origin = mp; h.dir = dir;

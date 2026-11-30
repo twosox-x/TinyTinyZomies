@@ -30,6 +30,7 @@
 // kMaxHitsPerTick and never waits on the CPU (no synchronous readbacks; --game-sync is a headless test switch).
 // Determinism: game ticks are fixed-step with per-entity seeded RNG; the only nondeterminism is readback latency,
 // removed in tests by --game-sync. Save / load of game state is out of scope.
+#include "game/Abilities.h"
 #include "game/BuildingPlay.h"
 #include "game/Combat.h"
 #include "game/Runners.h"
@@ -130,6 +131,8 @@ public:
     const FuelLogistics& fuel() const { return fuel_; }
     void structureLights(const AppState& app, std::vector<PointLight>& out) const;   // 14e lit floodlights (App)
     void vehicleLights(const AppState& app, std::vector<PointLight>& out) const;     // [VEHICLES HOOK] Humvee head / tail lights (VehiclesGame.cpp)
+    Abilities& abilities() { return abilities_; }               // R20 bombardment abilities (session C)
+    const Abilities& abilities() const { return abilities_; }
     BuildingPlay& buildings() { return buildings_; }            // B3a
     GiantSystem& giants() { return giants_; }                   // Giants (session B, GiantSystem.h)
     const GiantSystem& giants() const { return giants_; }
@@ -182,6 +185,7 @@ private:
     Structures structures_;          // 14e: towers, generators, floodlights, fuel stores (StructuresGame.cpp: App side)
     Vehicles vehicles_;              // [VEHICLES HOOK] 14f vehicles (VehiclesGame.cpp: App side)
     GiantSystem giants_;             // Giants (session B): registry, nav, hooks (GiantSystem.h)
+    Abilities abilities_;            // R20: bombardment / flame bombardment (bomber runs, bombs, impacts)
     FuelLogistics fuel_;             // 14e: siphon / disassemble -> jerrycans carried to the fuel store
     bool structUi_ = false;          // 14e hover menus installed after GameUI's built-ins
     uint64_t gasWarned_ = 0;         // squads (bit per squad index < 64) already warned about gas

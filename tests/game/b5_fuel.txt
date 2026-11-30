@@ -17,7 +17,7 @@ at 1.4  cheat build 0
 at 1.6  expect fuel_stock == 40
 at 2.0  siphon -25.5 135.5
 at 2.2  expect jobs == 1
-at 16   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/st/fuel_siphon.png
+at 16   shot docs/review/shots/st_fuel_siphon.png
 at 40   expect cars_siphoned == 1
 at 40   expect car 1 drained == 1
 at 40   expect car 1 fuel == 0
@@ -38,5 +38,5 @@ at 190  expect car 1 state < 2
 at 190  expect car 1 removed == 0
 at 190  expect car 3 state >= 2
 at 190  expect vehicle_explosions >= 1
-at 190  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/st/fuel_blast.png
+at 190  shot docs/review/shots/st_fuel_blast.png
 at 191  end

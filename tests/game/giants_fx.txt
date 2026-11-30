@@ -1,0 +1,297 @@
+# [GIANT FX] giant zombie FX review (session D): every GiantFxEvent kind fired through the `giantfx` test hook
+# (no giants needed), every tier, screenshots at 25 / 45 / 110 m by day and night into docs/review/giants/.
+# City seed1, open street near -11 125, a rifle squad nearby for scale, a second squad standing in a radiation pool.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_fx.txt
+#   giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE]   giantcam X Z YAW PITCH DIST (closer than the 45 m game minimum)
+at    0.00  tod 12 0
+at    0.10  buy rifle -1.0 117.0    # squad 1: scale reference next to the effects
+at    0.10  buy rifle -11.0 160.0    # squad 2: will stand in a Colossus sac-burst pool
+at    0.20  giantcam -11.0 125.0 0.6 0.9 45
+at   29.90  giantfx clear
+at   30.00  expect squads == 2
+at   30.00  expect squad 2 alive == 5
+at   30.00  giantfx footfall 2 -11.0 125.0
+at   30.45  giantfx footfall 2 -9.8 127.5
+at   30.69  tod 12 0
+at   30.69  giantcam -11.0 125.0 0.6 0.9 25
+at   30.70  shot docs/review/giants/fx_footfall_25_day.png
+at   30.74  tod 22 0
+at   30.74  giantcam -11.0 125.0 0.6 0.9 25
+at   30.75  shot docs/review/giants/fx_footfall_25_night.png
+at   30.79  tod 12 0
+at   30.79  giantcam -11.0 125.0 0.6 0.9 45
+at   30.80  shot docs/review/giants/fx_footfall_45_day.png
+at   30.84  tod 22 0
+at   30.84  giantcam -11.0 125.0 0.6 0.9 45
+at   30.85  shot docs/review/giants/fx_footfall_45_night.png
+at   30.89  tod 12 0
+at   30.89  giantcam -11.0 125.0 0.6 0.9 110
+at   30.90  shot docs/review/giants/fx_footfall_110_day.png
+at   30.94  tod 22 0
+at   30.94  giantcam -11.0 125.0 0.6 0.9 110
+at   30.95  shot docs/review/giants/fx_footfall_110_night.png
+at   31.02  tod 12 0
+at   31.50  giantfx clear
+at   31.60  giantfx footfall 1 -11.0 105.0
+at   31.60  giantfx footfall 2 -11.0 125.0
+at   31.60  giantfx footfall 3 -11.0 145.0
+at   31.89  giantcam -11.0 125.0 0.6 0.9 110
+at   31.90  shot docs/review/giants/fx_footfall_tiers_110_day.png
+at   32.40  giantfx clear
+at   32.50  giantfx stomp 3 -11.0 125.0
+at   32.89  tod 12 0
+at   32.89  giantcam -11.0 125.0 0.6 0.9 25
+at   32.90  shot docs/review/giants/fx_stomp_25_day.png
+at   32.94  tod 22 0
+at   32.94  giantcam -11.0 125.0 0.6 0.9 25
+at   32.95  shot docs/review/giants/fx_stomp_25_night.png
+at   32.99  tod 12 0
+at   32.99  giantcam -11.0 125.0 0.6 0.9 45
+at   33.00  shot docs/review/giants/fx_stomp_45_day.png
+at   33.04  tod 22 0
+at   33.04  giantcam -11.0 125.0 0.6 0.9 45
+at   33.05  shot docs/review/giants/fx_stomp_45_night.png
+at   33.09  tod 12 0
+at   33.09  giantcam -11.0 125.0 0.6 0.9 110
+at   33.10  shot docs/review/giants/fx_stomp_110_day.png
+at   33.14  tod 22 0
+at   33.14  giantcam -11.0 125.0 0.6 0.9 110
+at   33.15  shot docs/review/giants/fx_stomp_110_night.png
+at   33.22  tod 12 0
+at   33.70  giantfx clear
+at   33.80  giantfx stomp 2 -11.0 125.0
+at   34.19  tod 12 0
+at   34.19  giantcam -11.0 125.0 0.6 0.9 25
+at   34.20  shot docs/review/giants/fx_stomp_t2_25_day.png
+at   34.24  tod 22 0
+at   34.24  giantcam -11.0 125.0 0.6 0.9 25
+at   34.25  shot docs/review/giants/fx_stomp_t2_25_night.png
+at   34.29  tod 12 0
+at   34.29  giantcam -11.0 125.0 0.6 0.9 45
+at   34.30  shot docs/review/giants/fx_stomp_t2_45_day.png
+at   34.34  tod 22 0
+at   34.34  giantcam -11.0 125.0 0.6 0.9 45
+at   34.35  shot docs/review/giants/fx_stomp_t2_45_night.png
+at   34.39  tod 12 0
+at   34.39  giantcam -11.0 125.0 0.6 0.9 110
+at   34.40  shot docs/review/giants/fx_stomp_t2_110_day.png
+at   34.44  tod 22 0
+at   34.44  giantcam -11.0 125.0 0.6 0.9 110
+at   34.45  shot docs/review/giants/fx_stomp_t2_110_night.png
+at   34.52  tod 12 0
+at   35.00  giantfx clear
+at   35.10  giantfx stomp 1 -11.0 105.0
+at   35.10  giantfx stomp 2 -11.0 125.0
+at   35.10  giantfx stomp 3 -11.0 145.0
+at   35.49  giantcam -11.0 125.0 0.6 0.9 110
+at   35.50  shot docs/review/giants/fx_stomp_tiers_110_day.png
+at   36.00  giantfx clear
+at   36.10  giantfx drip 2 -12.50 123.30
+at   36.32  giantfx drip 2 -11.77 124.67
+at   36.54  giantfx drip 2 -11.04 126.04
+at   36.76  giantfx drip 2 -10.31 124.01
+at   36.98  giantfx drip 2 -9.58 125.38
+at   37.20  giantfx drip 2 -11.85 123.35
+at   37.42  giantfx drip 2 -11.12 124.72
+at   37.64  giantfx drip 2 -10.39 126.09
+at   37.86  giantfx drip 2 -9.66 124.06
+at   38.08  giantfx drip 2 -11.93 125.43
+at   38.30  giantfx drip 2 -11.20 123.40
+at   38.52  giantfx drip 2 -10.47 124.77
+at   38.74  giantfx drip 2 -9.74 126.14
+at   38.96  giantfx drip 2 -12.01 124.11
+at   39.19  tod 12 0
+at   39.19  giantcam -11.0 125.0 0.6 0.9 25
+at   39.20  shot docs/review/giants/fx_drip_25_day.png
+at   39.24  tod 22 0
+at   39.24  giantcam -11.0 125.0 0.6 0.9 25
+at   39.25  shot docs/review/giants/fx_drip_25_night.png
+at   39.29  tod 12 0
+at   39.29  giantcam -11.0 125.0 0.6 0.9 45
+at   39.30  shot docs/review/giants/fx_drip_45_day.png
+at   39.34  tod 22 0
+at   39.34  giantcam -11.0 125.0 0.6 0.9 45
+at   39.35  shot docs/review/giants/fx_drip_45_night.png
+at   39.39  tod 12 0
+at   39.39  giantcam -11.0 125.0 0.6 0.9 110
+at   39.40  shot docs/review/giants/fx_drip_110_day.png
+at   39.44  tod 22 0
+at   39.44  giantcam -11.0 125.0 0.6 0.9 110
+at   39.45  shot docs/review/giants/fx_drip_110_night.png
+at   39.52  tod 12 0
+at   40.00  giantfx clear
+at   40.10  giantfx sacburst 2 -11.0 125.0 0 1 0
+at   40.39  tod 12 0
+at   40.39  giantcam -11.0 125.0 0.6 0.9 25
+at   40.40  shot docs/review/giants/fx_sacburst_25_day.png
+at   40.44  tod 22 0
+at   40.44  giantcam -11.0 125.0 0.6 0.9 25
+at   40.45  shot docs/review/giants/fx_sacburst_25_night.png
+at   40.49  tod 12 0
+at   40.49  giantcam -11.0 125.0 0.6 0.9 45
+at   40.50  shot docs/review/giants/fx_sacburst_45_day.png
+at   40.54  tod 22 0
+at   40.54  giantcam -11.0 125.0 0.6 0.9 45
+at   40.55  shot docs/review/giants/fx_sacburst_45_night.png
+at   40.59  tod 12 0
+at   40.59  giantcam -11.0 125.0 0.6 0.9 110
+at   40.60  shot docs/review/giants/fx_sacburst_110_day.png
+at   40.64  tod 22 0
+at   40.64  giantcam -11.0 125.0 0.6 0.9 110
+at   40.65  shot docs/review/giants/fx_sacburst_110_night.png
+at   40.72  tod 12 0
+at   41.20  giantfx clear
+at   41.30  giantfx sacburst 3 -11.0 125.0 0 1 1
+at   44.29  tod 12 0
+at   44.29  giantcam -11.0 125.0 0.6 0.9 25
+at   44.30  shot docs/review/giants/fx_pool_25_day.png
+at   44.34  tod 22 0
+at   44.34  giantcam -11.0 125.0 0.6 0.9 25
+at   44.35  shot docs/review/giants/fx_pool_25_night.png
+at   44.39  tod 12 0
+at   44.39  giantcam -11.0 125.0 0.6 0.9 45
+at   44.40  shot docs/review/giants/fx_pool_45_day.png
+at   44.44  tod 22 0
+at   44.44  giantcam -11.0 125.0 0.6 0.9 45
+at   44.45  shot docs/review/giants/fx_pool_45_night.png
+at   44.49  tod 12 0
+at   44.49  giantcam -11.0 125.0 0.6 0.9 110
+at   44.50  shot docs/review/giants/fx_pool_110_day.png
+at   44.54  tod 22 0
+at   44.54  giantcam -11.0 125.0 0.6 0.9 110
+at   44.55  shot docs/review/giants/fx_pool_110_night.png
+at   44.62  tod 12 0
+at   45.10  giantfx clear
+at   45.20  giantfx sacburst 1 -11.0 105.0 0 1 0
+at   45.20  giantfx sacburst 2 -11.0 125.0 0 1 0
+at   45.20  giantfx sacburst 3 -11.0 145.0 0 1 0
+at   45.49  giantcam -11.0 125.0 0.6 0.9 110
+at   45.50  shot docs/review/giants/fx_sacburst_tiers_110_day.png
+at   46.00  giantfx clear
+at   46.10  giantfx roar 1 -11.0 125.0 1 0
+at   46.44  tod 12 0
+at   46.44  giantcam -11.0 125.0 0.6 0.9 25
+at   46.45  shot docs/review/giants/fx_roar_25_day.png
+at   46.49  tod 22 0
+at   46.49  giantcam -11.0 125.0 0.6 0.9 25
+at   46.50  shot docs/review/giants/fx_roar_25_night.png
+at   46.54  tod 12 0
+at   46.54  giantcam -11.0 125.0 0.6 0.9 45
+at   46.55  shot docs/review/giants/fx_roar_45_day.png
+at   46.59  tod 22 0
+at   46.59  giantcam -11.0 125.0 0.6 0.9 45
+at   46.60  shot docs/review/giants/fx_roar_45_night.png
+at   46.64  tod 12 0
+at   46.64  giantcam -11.0 125.0 0.6 0.9 110
+at   46.65  shot docs/review/giants/fx_roar_110_day.png
+at   46.69  tod 22 0
+at   46.69  giantcam -11.0 125.0 0.6 0.9 110
+at   46.70  shot docs/review/giants/fx_roar_110_night.png
+at   46.77  tod 12 0
+at   47.25  giantfx clear
+at   47.35  giantfx hit 2 -11.0 125.0 1 0.2 30
+at   47.42  giantfx hit 2 -11.0 125.3 1 0.2 40
+at   47.49  giantfx hit 2 -11.0 125.6 1 0.2 30
+at   47.56  giantfx hit 2 -11.0 125.0 1 0.2 40
+at   47.63  giantfx hit 2 -11.0 125.3 1 0.2 30
+at   47.70  giantfx hit 2 -11.0 125.6 1 0.2 40
+at   47.84  tod 12 0
+at   47.84  giantcam -11.0 125.0 0.6 0.9 25
+at   47.85  shot docs/review/giants/fx_hit_25_day.png
+at   47.89  tod 22 0
+at   47.89  giantcam -11.0 125.0 0.6 0.9 25
+at   47.90  shot docs/review/giants/fx_hit_25_night.png
+at   47.94  tod 12 0
+at   47.94  giantcam -11.0 125.0 0.6 0.9 45
+at   47.95  shot docs/review/giants/fx_hit_45_day.png
+at   47.99  tod 22 0
+at   47.99  giantcam -11.0 125.0 0.6 0.9 45
+at   48.00  shot docs/review/giants/fx_hit_45_night.png
+at   48.04  tod 12 0
+at   48.04  giantcam -11.0 125.0 0.6 0.9 110
+at   48.05  shot docs/review/giants/fx_hit_110_day.png
+at   48.09  tod 22 0
+at   48.09  giantcam -11.0 125.0 0.6 0.9 110
+at   48.10  shot docs/review/giants/fx_hit_110_night.png
+at   48.17  tod 12 0
+at   48.65  giantfx clear
+at   48.75  giantfx hit 1 -11.0 105.0 1 0 60
+at   48.75  giantfx hit 2 -11.0 125.0 1 0 60
+at   48.75  giantfx hit 3 -11.0 145.0 1 0 60
+at   48.94  giantcam -11.0 125.0 0.6 0.9 110
+at   48.95  shot docs/review/giants/fx_hit_tiers_110_day.png
+at   49.45  giantfx clear
+at   49.55  giantfx deathfall 3 -11.0 125.0 1 0.3
+at   49.99  tod 12 0
+at   49.99  giantcam -11.0 125.0 0.6 0.9 25
+at   50.00  shot docs/review/giants/fx_deathfall_25_day.png
+at   50.04  tod 22 0
+at   50.04  giantcam -11.0 125.0 0.6 0.9 25
+at   50.05  shot docs/review/giants/fx_deathfall_25_night.png
+at   50.09  tod 12 0
+at   50.09  giantcam -11.0 125.0 0.6 0.9 45
+at   50.10  shot docs/review/giants/fx_deathfall_45_day.png
+at   50.14  tod 22 0
+at   50.14  giantcam -11.0 125.0 0.6 0.9 45
+at   50.15  shot docs/review/giants/fx_deathfall_45_night.png
+at   50.19  tod 12 0
+at   50.19  giantcam -11.0 125.0 0.6 0.9 110
+at   50.20  shot docs/review/giants/fx_deathfall_110_day.png
+at   50.24  tod 22 0
+at   50.24  giantcam -11.0 125.0 0.6 0.9 110
+at   50.25  shot docs/review/giants/fx_deathfall_110_night.png
+at   50.32  tod 12 0
+at   50.80  giantfx clear
+at   50.90  giantfx deathfall 1 -11.0 105.0 1 0.3
+at   50.90  giantfx deathfall 2 -11.0 125.0 1 0.3
+at   50.90  giantfx deathfall 3 -11.0 145.0 1 0.3
+at   51.34  giantcam -11.0 125.0 0.6 0.9 110
+at   51.35  shot docs/review/giants/fx_deathfall_tiers_110_day.png
+at   51.85  giantfx clear
+at   51.95  giantfx coreburst 3 -11.0 125.0
+at   52.39  tod 12 0
+at   52.39  giantcam -11.0 125.0 0.6 0.9 25
+at   52.40  shot docs/review/giants/fx_coreburst_25_day.png
+at   52.44  tod 22 0
+at   52.44  giantcam -11.0 125.0 0.6 0.9 25
+at   52.45  shot docs/review/giants/fx_coreburst_25_night.png
+at   52.49  tod 12 0
+at   52.49  giantcam -11.0 125.0 0.6 0.9 45
+at   52.50  shot docs/review/giants/fx_coreburst_45_day.png
+at   52.54  tod 22 0
+at   52.54  giantcam -11.0 125.0 0.6 0.9 45
+at   52.55  shot docs/review/giants/fx_coreburst_45_night.png
+at   52.59  tod 12 0
+at   52.59  giantcam -11.0 125.0 0.6 0.9 110
+at   52.60  shot docs/review/giants/fx_coreburst_110_day.png
+at   52.64  tod 22 0
+at   52.64  giantcam -11.0 125.0 0.6 0.9 110
+at   52.65  shot docs/review/giants/fx_coreburst_110_night.png
+at   52.72  tod 12 0
+at   53.20  giantfx clear
+at   53.25  expect squad 2 health == 500    # untouched before the burst
+at   53.30  log
+at   53.30  giantfx sacburst 3 -11.0 160.0 0 1 2    # a sac bursts over squad 2
+at   53.80  expect giant_pools >= 1
+at   57.30  expect giant_pool_damage > 0
+at   57.30  expect squad 2 health < 500
+at   57.30  expect squad 1 health == 500    # squad 1 stands outside every pool
+at   57.40  giantcam -11.0 160.0 0.6 0.9 25
+at   57.50  shot docs/review/giants/fx_pool_squad_25_day.png
+at   68.30  expect giant_pools == 0    # pools dry up after 12 s
+at   69.20  giantfx clear
+at   69.30  expect giant_fx footfall >= 1
+at   69.30  expect giant_fx stomp >= 1
+at   69.30  expect giant_fx drip >= 1
+at   69.30  expect giant_fx sacburst >= 1
+at   69.30  expect giant_fx roar >= 1
+at   69.30  expect giant_fx hit >= 1
+at   69.30  expect giant_fx deathfall >= 1
+at   69.30  expect giant_fx coreburst >= 1
+at   69.30  log
+at   69.30  explode -11.0 140.0 2
+at   69.74  giantcam -11.0 140.0 0.6 0.9 25
+at   69.75  shot docs/review/giants/ref_car_explosion_25_day.png
+at   69.79  giantcam -11.0 140.0 0.6 0.9 45
+at   69.80  shot docs/review/giants/ref_car_explosion_45_day.png
+at   71.30  end

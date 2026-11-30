@@ -16,7 +16,7 @@ at 1.6  expect gates == 3
 at 1.6  expect walls == 12
 at 1.6  expect regions == 1                            # closed by the gates
 at 2.0  expect same_island -14 129 -14 121 == 1        # soldiers pass the gate in the south wall
-at 2.0  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/gate_placed.png
+at 2.0  shot docs/review/shots/eng_gate_placed.png
 at 2.1  cheat build 0                                  # part 2: engineers clear a car
 at 2.2  expect vehicle_at -25.5 135.5 == 1
 at 2.3  clearcar -25.5 135.5                           # no engineers: refused
@@ -28,10 +28,10 @@ at 3.0  wall cheap -30 135.5 -21 135.5                 # planned through the car
 at 3.4  expect walls == 15
 at 3.4  expect jobs == 4                               # the car + three pieces (blocked by the car)
 at 16   jobs
-at 16   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/car_clearing.png
+at 16   shot docs/review/shots/eng_car_clearing.png
 at 60   jobs
 at 60   expect cars_cleared == 1
 at 60   expect vehicle_at -25.5 135.5 == 0             # gone (instance, collision)
 at 60   expect walls_built == 15                       # the wall through it got built after
-at 60   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/eng/car_cleared.png
+at 60   shot docs/review/shots/eng_car_cleared.png
 at 61   end

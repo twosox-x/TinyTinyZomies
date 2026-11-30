@@ -20,7 +20,7 @@ at 1.6  lights on                                      # forced on (night / debu
 at 2.0  expect lights_lit == 2
 at 2.0  expect generator -10 124 running == 1
 at 2.0  expect generator -10 124 powered == 2
-at 2.5  shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/st/power_lit.png
+at 2.5  shot docs/review/shots/st_power_lit.png
 at 12   expect fuel_burned > 0.3                       # (0.02 + 2 x 0.006) l/s x 10 s
 at 12   expect fuel_burned < 0.4
 at 12   expect generator -10 124 tank < 19.7
@@ -55,7 +55,7 @@ at 23   expect noise_generators -15 127 == 4
 at 23   expect noise_strength -15 127 == 1.5           # capped (noiseCap)
 at 23   expect noise_radius -15 127 > 69.2              # 40 x sqrt(1.5 / 0.5), under noiseRadiusCap 80
 at 23   expect noise_radius -15 127 < 69.4
-at 23   shot /tmp/claude-0/-home-user-tinytinyzomies/00b41016-41f1-510e-86ec-ca9c9d431597/scratchpad/st/power_four.png
+at 23   shot docs/review/shots/st_power_four.png
 at 23.5 lights auto                                    # day again: generators stop, lights off, silence
 at 25   expect lights_lit == 0
 at 25   expect noise_areas == 0
