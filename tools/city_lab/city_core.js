@@ -380,10 +380,26 @@ function tcRiver(rv, x, z) {                    // [u along the valley, signed d
   return [u, (v - c) / Math.sqrt(1 + d * d), d];
 }
 const tcRiverHW = (rv, u) => rv.w * 0.5 * (1 + 0.16 * Math.sin(u / 170 + rv.p1));
-function tcRail(P, x, z) {                      // signed distance to the railway centre line (a smoothed river offset)
+function tcRail(P, x, z) {                      // signed distance to the valley corridor centre line (a smoothed river offset)
   const rv = P.river, u = x * rv.cf + z * rv.sf, v = -x * rv.sf + z * rv.cf, k1 = TAU / rv.L1;
   const c = rv.v0 + P.rail.off + rv.a1 * Math.sin(k1 * u + rv.p1), d = rv.a1 * k1 * Math.cos(k1 * u + rv.p1);
   return (v - c) / Math.sqrt(1 + d * d);
+}
+// point of the valley corridor at valley coordinate u, dv metres off its centre line: [x, z]
+function tcRailPoint(P, u, dv) {
+  const rv = P.river, v = rv.v0 + P.rail.off + rv.a1 * Math.sin(TAU / rv.L1 * u + rv.p1) + (dv || 0);
+  return [u * rv.cf - v * rv.sf, u * rv.sf + v * rv.cf];
+}
+// corridor centre points every `step` m of u (+ du(k), |du| < step / 2) that fall inside a rectangle: [{ k, u, x, z }]
+function corridorPoints(net, x0, z0, x1, z1, step, du) {
+  const P = net.plan, out = [];
+  if (!P || P.kind !== 'tensor' || !P.rail) return out;
+  const rv = P.river, us = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => x * rv.cf + z * rv.sf);
+  for (let k = Math.floor(Math.min(...us) / step) - 1; k * step <= Math.max(...us) + step; ++k) {
+    const u = k * step + (du ? du(k) : 0), p = tcRailPoint(P, u, 0);
+    if (p[0] >= x0 && p[0] < x1 && p[1] >= z0 && p[1] < z1) out.push({ k, u, x: p[0], z: p[1] });
+  }
+  return out;
 }
 function tcElev(P, x, z) {
   let e = 0;
@@ -527,10 +543,10 @@ function tcGround(net, x, z, verge) {
   const P = net.plan, rv = P.river, f = tcRiver(rv, x, z), hw = tcRiverHW(rv, f[0]);
   if (Math.abs(f[1]) < hw + 5) return { kind: Math.abs(f[1]) < hw ? 'water' : 'shore', mat: Math.abs(f[1]) < hw ? GROUND.WATER : GROUND.VERGE };
   for (const l of P.lakes) { const d = Math.hypot(x - l.c[0], z - l.c[1]), r = lakeR(l, x, z); if (d < r + 4) return { kind: d < r ? 'water' : 'shore', mat: d < r ? GROUND.WATER : GROUND.VERGE }; }
-  if (P.rail) {
-    const sr = Math.abs(tcRail(P, x, z));
-    if (sr < 7) return { kind: 'rail', mat: (Math.abs(sr - 0.75) < 0.12 || Math.abs(sr - 2.2) < 0.12) ? MAT.CURB : sr < 4.2 ? GROUND.GRAVEL : GROUND.VERGE };
-  }
+  // the valley corridor (P.rail, kept in the plan so the street network, the industry and every placement stay where
+  // they were): a planted green strip, park lawn like the town's parks, with a row of trees down the middle
+  // (towers/ruralkit.js). It used to be a railway (gravel ballast with curb-coloured rails), dropped on owner feedback.
+  if (P.rail && Math.abs(tcRail(P, x, z)) < 7) return { kind: 'park', mat: parkSurface(x, z) };
   for (const fm of P.farms) if (inFarm(fm, x, z, 0)) return { kind: 'farmyard', mat: GROUND.GRAVEL };
   if (verge < 4) return { kind: 'verge', mat: GROUND.VERGE };
   if (Math.abs(f[1]) < hw + 22) return { kind: 'forest', mat: GROUND.FOREST };          // riparian woods
@@ -616,7 +632,8 @@ function generateTensorCity(seed, opts, scale) {
     const uc = core[0] * rv.cf + core[1] * rv.sf, vc = -core[0] * rv.sf + core[1] * rv.cf, k1 = TAU / rv.L1, k2 = TAU / rv.L2;
     rv.v0 = vc + rside * (0.27 * M + 30 * R() * ku) - (rv.a1 * Math.sin(k1 * uc + rv.p1) + rv.a2 * Math.sin(k2 * uc + rv.p2));
   }
-  // the railway follows the valley on the city side of the river (industry between it and the water)
+  // the valley corridor (a railway until R21, now a planted green strip: tcGround) follows the valley on the city side
+  // of the river (industry between it and the water); the street network still treats it as a barrier
   P.rail = { off: -rside * (rv.w * 0.6 + 40 + rv.a2) };
   const nH = 1 + (R() < 0.6 ? 1 : 0);
   for (let t = 0; t < 80 && P.hills.length < nH; ++t) {
@@ -4716,6 +4733,6 @@ function exportNetwork(net) {
 Object.assign(PROP_PALETTE, VEH_PALETTE);
 // rural ground (city_core GROUND): crop green, furrow, wheat, forest floor, water, farmyard gravel
 Object.assign(PROP_PALETTE, { 202: [112, 146, 74], 203: [128, 104, 78], 204: [204, 182, 116], 205: [86, 100, 66], 206: [76, 114, 138], 207: [166, 156, 138] });
-const CityCore = { parkLayouts, parkAt, parkUnitHas, parkGround, parkPathDist, PARK_GROUND, PG, WATER, waterSD, bankY, bridgePlan, bridgeAt, waterColumn, roadIndex, roadSpans, inSpans, Vehicles, VM, chunkGrid, chunksForCuts, CUT_FLARE, pointAt, chamfer, PV, PM, PROP_PALETTE, PROP_TYPES, buildPropMeshes, placeProps, meshVoxels3D, VoxModel, PROFILES, MAT, MAT_NAMES, PALETTE, generateCity, growOutskirts, ringGeom, landUseAt, ruralGround, ruralParcel, isRural, forestNoise, inFarm, lakeR, GROUND, generateTestArea, FieldSampler, Rasterizer, Plots, meshColumns, MeshBuffer, prepareBuild, buildChunk, buildBlocks, buildCity, runSync, findJunctions, exportNetwork, hash2, mulberry32 };
+const CityCore = { corridorPoints, parkLayouts, parkAt, parkUnitHas, parkGround, parkPathDist, PARK_GROUND, PG, WATER, waterSD, bankY, bridgePlan, bridgeAt, waterColumn, roadIndex, roadSpans, inSpans, Vehicles, VM, chunkGrid, chunksForCuts, CUT_FLARE, pointAt, chamfer, PV, PM, PROP_PALETTE, PROP_TYPES, buildPropMeshes, placeProps, meshVoxels3D, VoxModel, PROFILES, MAT, MAT_NAMES, PALETTE, generateCity, growOutskirts, ringGeom, landUseAt, ruralGround, ruralParcel, isRural, forestNoise, inFarm, lakeR, GROUND, generateTestArea, FieldSampler, Rasterizer, Plots, meshColumns, MeshBuffer, prepareBuild, buildChunk, buildBlocks, buildCity, runSync, findJunctions, exportNetwork, hash2, mulberry32 };
 if (typeof module !== 'undefined' && module.exports) module.exports = CityCore; else root.CityCore = CityCore;
 })(typeof self !== 'undefined' ? self : this);
