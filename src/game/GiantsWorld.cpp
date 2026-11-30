@@ -505,6 +505,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
     // ---- kicked cars: displacement after 1 s, never left inside a building, no NaN
     for (KickTrack& k : g_s.kicks) {
         if (k.settled || k.car >= cv.count()) { k.settled = true; continue; }
+        if (cv.vehicle(k.car).active) cv.vehicle(k.car).giantKick = true;   // in flight: no zombie / shot-grid stamp (CityVehicles)
         const Vehicle& c = cv.vehicle(k.car);
         if (!finite3(c.p) || !finite3(c.v)) { ++g_s.st.carNan; k.settled = true; continue; }
         float cx, cz, hx, hz, yaw;
@@ -547,7 +548,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
             if (cv.groundAt(cx, cz) > k.street + 1.0f) {   // landed in a building cell: kick it back out to the street
                 ++g_s.st.inBuilding;
                 const float bx = k.x0 - cx, bz = k.z0 - cz, bl = std::max(0.1f, std::hypot(bx, bz));
-                cv.ram(k.car, bx / bl, bz / bl, std::min(6.f, 1.5f + bl), 0.f);
+                if (cv.ram(k.car, bx / bl, bz / bl, std::min(6.f, 1.5f + bl), 0.f)) cv.vehicle(k.car).giantKick = true;
                 SDL_Log("giants: car %u ended in a building cell at %.1f %.1f (kicked back toward %.1f %.1f)", k.car, cx, cz, k.x0, k.z0);
             }
         }
