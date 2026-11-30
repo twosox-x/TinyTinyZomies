@@ -1,0 +1,58 @@
+# Giants G3 combat (Session B): a Behemoth death fall crushes a wall in its fall path; a Hulk smashes a wall and a tower
+# (splash + structDmg), slams a rifle squad (splash + knockback), is shot by a rifle squad + an MG team (rounds hit its
+# body, sacs burst at hp thresholds / when hit, radiation splash pushes zombies) and dies; each kill pays its bounty once.
+# Values UNAPPROVED (config/balance.json "giants", GiantSystem.cpp tier table). Spawn schedule: tests/game/giants_spawn.txt.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_combat.txt
+at 0.1  camera -12 140 0.6 0.9 60
+at 0.1  cheat build 1                                  # instant walls / tower (switched off again: no instant repairs)
+at 0.2  buy rifle -12 116
+at 0.3  buy mg -6 112
+at 1.0  wall cheap -19 132 -5 132
+at 1.0  structure tower -12 124 0
+at 1.0  wall cheap -95 85 -95 99                       # across the street, in the Behemoth's fall path
+at 2.0  cheat build 0
+at 2.5  expect wall -95 92 hp == 600
+# ---- Behemoth: killed at once, falls forward (south) onto the wall
+at 3.0  giant spawn behemoth -100 92 90                 # downtown street (G1 giants_nav route 2), facing east
+at 3.2  expect giants_alive 2 == 1
+at 3.3  giant kill 1
+at 3.4  expect giant_state 1 == 3                      # Dying
+at 3.4  expect giantc_rewards == 1
+at 3.4  expect giantc_reward_paid == 2000
+at 3.5  camera -97 92 2.2 0.55 45
+at 5.0  shot docs/review/giants/behemoth_death_45m.png   # rearing in pain (death clip)
+at 7.8  shot docs/review/giants/behemoth_fall_45m.png    # landed on the wall (fall crush at 7.5)
+at 9.0  expect giantc_fall_struct_dmg > 0             # the fall crush hit the wall
+at 9.0  expect wall -95 92 alive == 0                  # 3000 structure damage at the centre: destroyed
+at 9.0  expect walls_destroyed >= 1                    # the 4 m pieces under the body
+at 9.0  expect giant_state 1 == 4                      # Dead (corpse)
+at 9.0  expect giant_sacs 1 == 0                       # every sac burst while dying
+at 9.0  expect giantc_rewards == 1                     # paid once
+at 9.1  camera -12 140 0.6 0.9 60
+# ---- Hulk vs a wall, a tower and two squads
+at 24   expect landed == 8
+at 25   spawn 30 -12 150 5                             # zombies on the Hulk's way (radiation splash / slam pushes)
+at 25   giant spawn hulk -12 155 180
+at 25.5 expect giants_alive 1 == 1
+at 70   expect giantc_impacts > 0
+at 70   expect wall -12 132 hp < 600                   # slammed (cheap wall 600 hp, Hulk structDmg 400)
+at 70   expect giantc_rounds_hit > 20                  # soldiers acquire it and hit its body
+at 70   expect giant_hp 2 < 400
+at 70   expect giantc_sac_bursts >= 9                  # Behemoth 12 + Hulk threshold bursts
+at 70   expect giantc_zombie_pushes > 0
+at 70   expect giantc_targets_unit > 0
+at 72   giant damage 2 120                             # TEST HOOK: shortens the run (C balances the firepower); the soldiers finish it
+at 78   giant camera 2 0.3 1.0 45
+at 79.7 shot docs/review/giants/hulk_slam_45m.png          # the double-fist slam on the rifle squad (impact at 79.6)
+at 100  expect giantc_unit_hits > 0                    # the squad took slams
+at 100  expect giantc_knockbacks > 0
+at 100  expect giantc_knock_max > 0
+at 100  expect squad 1 health < 500
+at 128  giant log
+at 128  expect giantc_deaths == 2                      # shot to death by the soldiers
+at 128  expect giants_alive == 0
+at 128  expect giantc_rewards == 2
+at 128  expect giantc_reward_paid == 2600
+at 128  expect ledger_balanced
+at 128  expect giantc_nan == 0
+at 129  end
