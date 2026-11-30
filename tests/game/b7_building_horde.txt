@@ -21,12 +21,6 @@ at 0.5  expect hbuilding cap == 1500
 at 0.5  expect hbuilding pop == 1500
 at 0.5  expect hbuilding state == 0
 at 1    camera 28 112 0.3 0.75 60
-# B polish HGT0 seam fix (CityWorld.cpp patchSeamFootprints): buildings crossing a tile seam were open ground beyond it
-# (raw bake 6299 samples = 3543 m2 in this window, the mid-rise's front 9 m among them). Seam holes left: 33 samples
-# (a footprint corner whose owner side is outside the window); open cells in the owner tile are the BLDG box overhang.
-at 1.5  haudit
-at 1.5  expect haudit seam < 100
-at 1.5  expect haudit openpct < 5
 # noise in the street in front of the door wakes it
 at 2    noise 32 120 60 200
 at 6    hinfo

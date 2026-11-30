@@ -2,7 +2,6 @@
 #include "game/BuildingHorde.h"
 
 #include "app/App.h"
-#include "city/CityWorld.h"
 #include "game/GameScript.h"
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
@@ -292,7 +291,6 @@ namespace {
 // Optional R X Z: only agents within R m of (X, Z). Results stay for the `hscanv FIELD` metric.
 struct HScan { int count = 0, inwall = 0, inside = 0, riders = 0, pops = 0, bad = 0, infort = 0; float lift = 0, maxstep = 0; };
 HScan g_hscan;
-double g_haudit[3] = {0, 0, 0};   // last haudit: seam hole samples, open samples in the owner tile, % of footprint open
 } // namespace
 
 bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
@@ -335,18 +333,6 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     kindName(b.kind), e->residential ? "residential" : "commercial", c.x, c.z, b.w, b.d, (int)b.floors, b.roofY, e->cap, e->pop);
         return true;
     }
-    if (L.verb == "hdump") {   // hdump FILE: the sim window's static heights (GPU copy) as raw f32, header "ox oz cell w h" in FILE.txt
-        AppState* app = w.app();
-        if (!app || a.empty()) { err = "hdump FILE"; return true; }
-        const Sandbox& sb = app->sandbox;
-        const size_t nc = (size_t)sb.gridW * sb.gridH;
-        std::vector<float> gh(nc);
-        SDL_WaitForGPUIdle(app->gpu.device());
-        if (!app->gpu.downloadNow(app->sim.staticHeight(), gh.data(), (uint32_t)(nc * 4))) { err = "hdump: readback failed"; return true; }
-        if (FILE* fp = std::fopen(a[0].c_str(), "wb")) { std::fwrite(gh.data(), 4, nc, fp); std::fclose(fp); }
-        if (FILE* fp = std::fopen((a[0] + ".txt").c_str(), "w")) { std::fprintf(fp, "%f %f %f %d %d\n", sb.originX, sb.originZ, sb.cellSize, sb.gridW, sb.gridH); std::fclose(fp); }
-        return true;
-    }
     if (L.verb == "hprofile") {   // hprofile X0 X1 Z: nav (sim) heights along a row (diagnostics)
         const NavGrid* nav = w.context().nav && w.context().nav->ready() ? w.context().nav : nullptr;
         if (!nav || a.size() < 3) { err = "hprofile X0 X1 Z"; return true; }
@@ -379,45 +365,31 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
             }
         }
         const float X0 = sb.originX, Z0 = sb.originZ, X1 = X0 + sb.gridW * sb.cellSize, Z1 = Z0 + sb.gridH * sb.cellSize;
-        int nb = 0, bad = 0, seamOpen = 0, ownOpen = 0;   // seam: open cells beyond the owner tile where the building continues
+        int nb = 0, bad = 0;
         double openAll = 0, cellsAll = 0;
-        const CityAsset& city = app->city;
         for (uint32_t i = 0; i < reg.size(); ++i) {
             const Building& b = reg.all()[i];
             const V3 c = b.centre();
             if (c.x - 0.5f * std::max(b.w, b.d) < X0 || c.x + 0.5f * std::max(b.w, b.d) > X1 || c.z - 0.5f * std::max(b.w, b.d) < Z0 || c.z + 0.5f * std::max(b.w, b.d) > Z1) continue;
-            const uint32_t tix = b.bakeId >> 12;
-            const float tx0 = city.x0 + (float)(tix & 0xFFu) * city.tileSize, tz0 = city.z0 + (float)(tix >> 8) * city.tileSize, ts = city.tileSize;
-            int cells = 0, open = 0, seam = 0;
+            int cells = 0, open = 0;
             float vMin = 1e9f, vMax = -1e9f;   // open cells' depth range (along e2, into the lot)
             for (float u = 1.f; u < b.w - 1.f; u += 0.75f)
                 for (float v = 1.f; v < b.d - 1.f; v += 0.75f) {
                     const V3 p = b.toWorld(u, v, 0.f);
                     ++cells;
-                    if (nav->surface(p.x, p.z) < b.y0 + 1.f) {
-                        ++open; vMin = std::min(vMin, v); vMax = std::max(vMax, v);
-                        const bool inOwner = p.x >= tx0 && p.x < tx0 + ts && p.z >= tz0 && p.z < tz0 + ts;
-                        if (inOwner) { ++ownOpen; continue; }
-                        // the owner tile's cell across the seam: a building there (it continues past the seam) = a seam hole
-                        const float sx = std::clamp(p.x, tx0 + 0.4f, tx0 + ts - 0.4f), sz = std::clamp(p.z, tz0 + 0.4f, tz0 + ts - 0.4f);
-                        float su, sv; b.toLocal(sx, sz, su, sv);
-                        if (su >= 0.f && su <= b.w && sv >= 0.f && sv <= b.d && nav->surface(sx, sz) > b.y0 + 1.f) { ++seam; ++seamOpen; }
-                    }
+                    if (nav->surface(p.x, p.z) < b.y0 + 1.f) { ++open; vMin = std::min(vMin, v); vMax = std::max(vMax, v); }
                 }
             if (!cells) continue;
             ++nb; openAll += open; cellsAll += cells;
             const float f = (float)open / (float)cells;
             if (f > 0.05f) {
                 ++bad;
-                std::printf("    haudit building %u (%s, %.0fx%.0f, %d floors) centre (%.1f %.1f): %.0f %% of the footprint open (%.0f m2), depth %.1f..%.1f of %.1f m, seam holes %.0f m2\n", i,
-                            kindName(b.kind), b.w, b.d, (int)b.floors, c.x, c.z, 100.f * f, open * 0.5625f, vMin, vMax, b.d, seam * 0.5625f);
+                std::printf("    haudit building %u (%s, %.0fx%.0f, %d floors) centre (%.1f %.1f): %.0f %% of the footprint open, depth %.1f..%.1f of %.1f m\n", i,
+                            kindName(b.kind), b.w, b.d, (int)b.floors, c.x, c.z, 100.f * f, vMin, vMax, b.d);
             }
         }
-        std::printf("  haudit: %d buildings in the window, %d with > 5 %% open footprint cells, %.1f %% of all footprint cells open; "
-                    "seam holes %d samples (%.0f m2), open in the owner tile %d samples (%.0f m2: the drawn building's own plazas / arcades)\n", nb, bad,
-                    cellsAll > 0 ? 100.0 * openAll / cellsAll : 0.0, seamOpen, seamOpen * 0.5625f, ownOpen, ownOpen * 0.5625f);
-        std::printf("  haudit: runtime seam patch raised %.0f m2 in the last window raster\n", g_seamRaisedM2);
-        g_haudit[0] = seamOpen; g_haudit[1] = ownOpen; g_haudit[2] = cellsAll > 0 ? 100.0 * openAll / cellsAll : 0.0;
+        std::printf("  haudit: %d buildings in the window, %d with > 5 %% open footprint cells, %.1f %% of all footprint cells open\n", nb, bad,
+                    cellsAll > 0 ? 100.0 * openAll / cellsAll : 0.0);
         return true;
     }
     if (L.verb == "hscan") {
@@ -526,14 +498,6 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else { err = "unknown hstat " + f; return false; }
         return true;
     }
-    if (m == "haudit") {   // the last `haudit`: seam | own | openpct
-        if (k >= a.size()) { err = "haudit seam|own|openpct"; return false; }
-        const std::string f = a[k++];
-        if (f == "seam") out = g_haudit[0]; else if (f == "own") out = g_haudit[1]; else if (f == "openpct") out = g_haudit[2];
-        else if (f == "patched") out = g_seamRaisedM2;   // m2 the runtime seam patch raised in the last window raster
-        else { err = "unknown haudit " + f; return false; }
-        return true;
-    }
     if (m == "hscanv") {   // the last `hscan` (see above)
         if (k >= a.size()) { err = "hscanv count|inwall|inside|riders|lift|maxstep|pops|bad"; return false; }
         const std::string f = a[k++];
@@ -557,7 +521,7 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         std::vector<GpuAgent> ag(live);
         SDL_WaitForGPUIdle(app->gpu.device());
         if (!app->gpu.downloadNow(app->sim.agents(), ag.data(), live * (uint32_t)sizeof(GpuAgent))) { err = "hnear: readback failed"; return false; }
-        int n = 0, bad = 0, stack = 0, atDoor = 0; float maxy = -1e9f, maxv = 0.f, lift = 0.f;
+        int n = 0, bad = 0, stack = 0; float maxy = -1e9f, maxv = 0.f, lift = 0.f;
         static thread_local std::vector<V3> walk;   // walkers near the building (stack: pairs on top of each other)
         walk.clear();
         for (const GpuAgent& g : ag) {
@@ -566,11 +530,6 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
             for (int q = 0; q < 16; ++q) ok = ok && std::isfinite(fv[q]);
             if (!ok) { ++bad; continue; }
             if ((g.info.x & 0xFFu) >= 3u) continue;          // dying / dead bodies are not walkers
-            if (f == "door") {   // walkers within R m of one of its doors (arrivals: the nav leads them there)
-                for (const Opening& o : b->openings)
-                    if (o.type == OpeningType::Door && std::hypot(g.pos.x - o.pos.x, g.pos.z - o.pos.z) < R && std::fabs(g.pos.y - o.pos.y) < 2.f) { ++atDoor; break; }
-                continue;
-            }
             if (!b->contains(g.pos.x, g.pos.z, R)) continue;   // within R m of the footprint
             if (f == "dump" && n < 24) std::printf("    hnear agent state %u pos (%.2f %.2f %.2f) vel (%.2f %.2f %.2f)\n", g.info.x & 0xFFu, g.pos.x, g.pos.y, g.pos.z, g.vel.x, g.vel.y, g.vel.z);
             ++n;
@@ -586,7 +545,7 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
             for (size_t j = i + 1; j < walk.size(); ++j)
                 if (std::hypot(walk[i].x - walk[j].x, walk[i].z - walk[j].z) < 0.5f && std::fabs(walk[i].y - walk[j].y) > 0.6f) ++stack;
         if (f == "count" || f == "dump") out = n; else if (f == "maxy") out = n ? maxy : 0; else if (f == "maxspeed") out = maxv; else if (f == "bad") out = bad;
-        else if (f == "stack") out = stack; else if (f == "lift") out = lift; else if (f == "door") out = atDoor;
+        else if (f == "stack") out = stack; else if (f == "lift") out = lift;
         else { err = "unknown hnear " + f; return false; }
         return true;
     }

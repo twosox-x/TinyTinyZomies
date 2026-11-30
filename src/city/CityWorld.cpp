@@ -4,49 +4,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <thread>
 
 namespace ttz {
 
-namespace {
-// B polish (HGT0 seam fix): a building footprint from the tile's BLDG section (FORMAT.md 3: u32 n, u32 record bytes,
-// records: u32 id, u8 kind, floors, flat, doors, f32 ox oz e1x e1z w d y0 roofY top, 4 doors x 6 f32) and its owner
-// tile's rectangle
-struct SeamFoot { float ox, oz, e1x, e1z, e2x, e2z, w, d, y0, tx0, tz0, tx1, tz1; };
-template <class T> T rdLE(const uint8_t* p) { T v; std::memcpy(&v, p, sizeof(T)); return v; }
-void readFootprints(const TileCPU& t, float tx0, float tz0, float ts, std::vector<SeamFoot>& out) {
-    const std::vector<uint8_t>& b = t.bldg;
-    if (b.size() < 8) return;
-    const uint32_t n = rdLE<uint32_t>(b.data()), rb = rdLE<uint32_t>(b.data() + 4);
-    if (rb < 140 || 8 + (size_t)n * rb > b.size()) return;
-    for (uint32_t k = 0; k < n; ++k) {
-        const uint8_t* r = b.data() + 8 + (size_t)k * rb;
-        float f[9];
-        for (int q = 0; q < 9; ++q) f[q] = rdLE<float>(r + 8 + q * 4);
-        const float l = std::sqrt(f[2] * f[2] + f[3] * f[3]);
-        if (l < 1e-3f || f[4] < 1.f || f[5] < 1.f) continue;
-        if (r[4] == 1) continue;   // houses: the BLDG box takes in porch / yard dressing above 2.2 m (over-fills a seam-cut lot)
-        SeamFoot s{f[0], f[1], f[2] / l, f[3] / l, 0, 0, f[4], f[5], f[6], tx0, tz0, tx0 + ts, tz0 + ts};
-        s.e2x = -s.e1z; s.e2z = s.e1x;   // into the lot: the side the first door does not face (Buildings.cpp parseBldg)
-        if (r[7] > 0) {
-            const uint8_t* q = r + 44;
-            if (rdLE<float>(q + 12) * s.e2x + rdLE<float>(q + 16) * s.e2z > 0.f) { s.e2x = -s.e2x; s.e2z = -s.e2z; }
-        }
-        out.push_back(s);
-    }
-}
-int patchSeamFootprints(const std::vector<SeamFoot>& foots, float ox, float oz, float cell, int w, int h, std::vector<float>& out);
-} // namespace
-
-float g_seamRaisedM2 = 0.f;
-
 int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(int, int)>& getTile, float ox, float oz, float cell,
                       int w, int h, std::vector<float>& out) {
     out.assign((size_t)w * h, 0.f);
-    std::vector<SeamFoot> foots;
     const float W = w * cell, H = h * cell;
     int i0 = (int)std::floor((ox - city.x0) / city.tileSize), i1 = (int)std::floor((ox + W - city.x0) / city.tileSize);
     int j0 = (int)std::floor((oz - city.z0) / city.tileSize), j1 = (int)std::floor((oz + H - city.z0) / city.tileSize);
@@ -56,7 +22,6 @@ int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(
             const TileCPU* t = getTile(i, j);
             if (!t || t->heightCm.empty()) continue;
             ++tiles;
-            readFootprints(*t, city.x0 + i * city.tileSize, city.z0 + j * city.tileSize, city.tileSize, foots);
             // every 0.5 m sample raises the sim cell containing its centre (max = conservative: no leaking into walls)
             for (int z = 0; z < t->gh; ++z) {
                 float wz = t->gz0 + (z + 0.5f) * t->gcell;
@@ -75,70 +40,8 @@ int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(
                 }
             }
         }
-    static const bool noPatch = std::getenv("TTZ_NO_SEAM_PATCH") != nullptr;   // A/B: the raw bake
-    if (!noPatch) {
-        const int raised = patchSeamFootprints(foots, ox, oz, cell, w, h, out);
-        g_seamRaisedM2 = (float)raised * cell * cell;
-        SDL_Log("city heights: seam footprint patch raised %d cells (%.0f m2) in the %d x %d grid at (%.1f %.1f)", raised, g_seamRaisedM2, w, h, ox, oz);
-    }
     return tiles;
 }
-
-// The bake rasterises a building's top surfaces into its OWNER tile's HGT0 only (tools/city_lab/bake/bake.js
-// stampQuads drops samples outside the tile), so the part of a building that crosses a tile seam is open ground in the
-// neighbour tile (13 % of the footprint cells in the default window; zombies walked inside the drawn building). Each
-// footprint cell beyond its owner tile takes the height of the owner tile's cell across the seam (the building
-// continues: same wall / roof profile; a setback / plaza at the seam stays open), never lowering a cell. Works on the
-// existing bake; a building the bake already stamped across the seam (most of its cells beyond the seam are building-
-// high: tools/city_lab/bake/bake.js stampSpill) is left as baked, so on a fixed bake this is a no-op. Returns the
-// number of cells raised.
-namespace {
-int patchSeamFootprints(const std::vector<SeamFoot>& foots, float ox, float oz, float cell, int w, int h, std::vector<float>& out) {
-    if (foots.empty()) return 0;
-    const std::vector<float> orig = out;   // sources are always read from the unpatched grid
-    const float eps = 0.26f;               // the source sample sits half a 0.5 m collision cell inside the owner tile
-    int raised = 0;
-    for (const SeamFoot& f : foots) {
-        float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
-        for (int k = 0; k < 4; ++k) {
-            const float u = (k & 1) ? f.w : 0.f, v = (k & 2) ? f.d : 0.f;
-            const float x = f.ox + f.e1x * u + f.e2x * v, z = f.oz + f.e1z * u + f.e2z * v;
-            x0 = std::min(x0, x); z0 = std::min(z0, z); x1 = std::max(x1, x); z1 = std::max(z1, z);
-        }
-        if (x0 >= f.tx0 && x1 <= f.tx1 && z0 >= f.tz0 && z1 <= f.tz1) continue;   // inside its own tile: nothing to do
-        const int i0 = std::max(0, (int)std::floor((x0 - ox) / cell)), i1 = std::min(w - 1, (int)std::floor((x1 - ox) / cell));
-        const int j0 = std::max(0, (int)std::floor((z0 - oz) / cell)), j1 = std::min(h - 1, (int)std::floor((z1 - oz) / cell));
-        // pass 1: the footprint cells beyond the owner tile with a building cell across the seam. When most of them are
-        // building-high (> 20 %), the bake stamped this building across the seam (fixed bake.js): leave it as baked.
-        std::vector<std::pair<size_t, float>> todo;
-        int beyond = 0, high = 0;
-        for (int j = j0; j <= j1; ++j)
-            for (int i = i0; i <= i1; ++i) {
-                const float x = ox + (i + 0.5f) * cell, z = oz + (j + 0.5f) * cell;
-                if (x >= f.tx0 && x < f.tx1 && z >= f.tz0 && z < f.tz1) continue;   // the owner tile: the bake is right
-                const float u = (x - f.ox) * f.e1x + (z - f.oz) * f.e1z, v = (x - f.ox) * f.e2x + (z - f.oz) * f.e2z;
-                if (u < 0.25f || u > f.w - 0.25f || v < 0.25f || v > f.d - 0.25f) continue;   // the footprint (0.25 m in)
-                const float sx = std::clamp(x, f.tx0 + eps, f.tx1 - eps), sz = std::clamp(z, f.tz0 + eps, f.tz1 - eps);
-                const int si = (int)std::floor((sx - ox) / cell), sj = (int)std::floor((sz - oz) / cell);
-                if (si < 0 || sj < 0 || si >= w || sj >= h) continue;   // the owner side is outside this grid
-                const float su = (sx - f.ox) * f.e1x + (sz - f.oz) * f.e1z, sv = (sx - f.ox) * f.e2x + (sz - f.oz) * f.e2z;
-                if (su < 0.f || su > f.w || sv < 0.f || sv > f.d) continue;   // the seam point is not on this building
-                const float src = orig[(size_t)sj * w + si];   // the owner cell across the seam (a wider max over-fills stepped towers: b1_rooftops)
-                const float cur = orig[(size_t)j * w + i];
-                if (src < f.y0 + 2.f) continue;   // no building across the seam there (setback / plaza / passage)
-                ++beyond;
-                if (cur > f.y0 + 2.f) { ++high; continue; }
-                if (src > cur + 0.5f) todo.push_back({(size_t)j * w + i, src});
-            }
-        if (beyond == 0 || high * 5 > beyond) continue;   // stamped by the bake (or another building there)
-        for (const auto& [k, src] : todo) {
-            float& c = out[k];
-            if (src > c) { c = src; ++raised; }
-        }
-    }
-    return raised;
-}
-} // namespace
 
 bool buildCityWindow(const CityAsset& city, float cx, float cz, float cell, int gw, int gh, Sandbox& sb) {
     sb = Sandbox{};
