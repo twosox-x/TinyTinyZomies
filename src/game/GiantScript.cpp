@@ -7,9 +7,11 @@
 //   giant state ID walk|attack|stunned|dying|dead   TEST HOOK
 //   giant camera ID [YAW PITCH DIST]  camera on the giant
 //   giant log                         print every giant and the nav stats
+//   giant navbudget MB                TEST HOOK: nav tile cache budget
 //   giant debugdraw on|off            placeholder boxes (GiantRender.cpp) until D's drawGiants
 // Metrics:
-//   giants count | alive | maxpen | repaths | pathfails | unsticks | navms (max plan ms)
+//   giants count | alive | maxpen | repaths | pathfails | unsticks | navms (max plan ms) | tickms (max GiantSystem::tick ms)
+//     | spawnms (max spawn() ms) | navtickms (max G1 nav + steering ms per tick, hooks excluded) | cachemb / cachemaxmb (nav tile cache now / peak) | tiles (resident nav tiles)
 //   giant ID x|z|y|yaw|hp|state (0 walk 1 attack 2 stunned 3 dying 4 dead, -1 none)|stuck (s, max)|pen|maxpen|maxyawrate
 //     (deg/s)|moving (1/0)|hasgoal|dist X Z|pathlen (waypoints)|repaths|unsticks|clip (GiantClip)
 #include "game/GameScript.h"
@@ -48,7 +50,7 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (a.size() < 4 || !tierOf(a[1], t)) { err = "giant spawn TIER X Z [YAW_DEG]"; return true; }
         const uint32_t id = gs.spawn(t, {fa(a, 2), 0.f, fa(a, 3)}, fa(a, 4) * 0.01745329f);
         const GiantEntity* g = gs.get(id);
-        if (g) std::printf("  giant %u: %s at %.1f %.1f\n", id, g->spec().name, g->pos.x, g->pos.z);
+        if (g) std::printf("  giant %u: %s at %.1f %.1f%s\n", id, g->spec().name, g->pos.x, g->pos.z, g->placed ? "" : " (placing: nav tiles decoding)");
         else std::printf("  giant spawn refused\n");
         return true;
     }
@@ -78,6 +80,7 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     }
     if (sub == "map") {   // debug: ASCII map of clearance around X Z (R m, STEP m): '#' solid, digits = clearance / 2 m
         const float x0 = fa(a, 1), z0 = fa(a, 2), R = fa(a, 3, 60.f), st = fa(a, 4, 2.f);
+        gs.nav().loadNow(x0 - R - 20.f, z0 - R - 20.f, x0 + R + 20.f, z0 + R + 20.f);
         for (float z = z0 - R; z <= z0 + R; z += st) {
             std::string row;
             for (float x = x0 - R; x <= x0 + R; x += st) {
@@ -86,6 +89,11 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
             }
             std::printf("  %7.1f %s\n", z, row.c_str());
         }
+        return true;
+    }
+    if (sub == "navbudget") {   // TEST HOOK: nav tile cache budget (MB)
+        if (a.size() < 2) { err = "giant navbudget MB"; return true; }
+        gs.nav().budgetBytes = (size_t)(fa(a, 1) * 1048576.f);
         return true;
     }
     if (sub == "debugdraw") {
@@ -99,8 +107,10 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                         e.id, e.spec().name, (int)e.state, e.pos.x, e.pos.z, e.yaw * 57.2958f, e.hp, e.hpMax, e.pathNext, e.path.size(), e.pen, e.maxPen,
                         e.maxStuck, e.maxYawRate * 57.2958f, e.repaths, e.unsticks, e.pathFailed ? " (no route)" : "");
         const GiantNav::Stats& n = gs.nav().stats();
-        std::printf("  giant nav: %llu queries (%llu failed), %llu expanded, %llu tiles (%.0f ms), plan last %.1f ms max %.1f ms\n",
-                    (unsigned long long)n.queries, (unsigned long long)n.failed, (unsigned long long)n.expanded, (unsigned long long)n.tilesLoaded, n.tileMs, n.lastMs, n.maxMs);
+        std::printf("  giant nav: %llu queries (%llu failed, %llu waits for tiles), %llu expanded, %llu tiles decoded on the worker (%.0f ms, max %.1f), %llu resident %.1f MB (peak %.1f, budget %.0f), %llu evicted, plan last %.1f ms max %.1f ms, GiantSystem::tick max %.2f ms (G1 nav + steering share max %.2f ms, %llu of %llu ticks > 2 ms), spawn max %.2f ms\n",
+                    (unsigned long long)n.queries, (unsigned long long)n.failed, (unsigned long long)n.pending, (unsigned long long)n.expanded, (unsigned long long)n.tilesLoaded, n.tileMs, n.tileMaxMs,
+                    (unsigned long long)n.tilesResident, n.cacheBytes / 1048576.0, n.cacheMaxBytes / 1048576.0, gs.nav().budgetBytes / 1048576.0, (unsigned long long)n.tilesEvicted, n.lastMs, n.maxMs,
+                    gs.stats().maxTickMs, gs.stats().maxNavTickMs, (unsigned long long)gs.stats().navSlowTicks, (unsigned long long)gs.stats().navTicks, gs.stats().maxSpawnMs);
         return true;
     }
     if (giantsWorldVerb(w, L, err) || giantsCombatVerb(w, L, err)) return true;
@@ -120,6 +130,12 @@ bool giantsCoreMetric(GameWorld& w, const std::string& m, const std::vector<std:
         else if (f == "pathfails") out = (double)gs.stats().pathFails;
         else if (f == "unsticks") out = (double)gs.stats().unsticks;
         else if (f == "navms") out = gs.nav().stats().maxMs;
+        else if (f == "tickms") out = gs.stats().maxTickMs;          // max CPU ms of one GiantSystem::tick (hooks included)
+        else if (f == "spawnms") out = gs.stats().maxSpawnMs;        // max CPU ms of one spawn()
+        else if (f == "navtickms") out = gs.stats().maxNavTickMs;    // max CPU ms of G1's nav / steering per tick (hooks excluded)
+        else if (f == "cachemb") out = gs.nav().stats().cacheBytes / 1048576.0;      // nav tile cache now (MB)
+        else if (f == "cachemaxmb") out = gs.nav().stats().cacheMaxBytes / 1048576.0;   // ... its peak
+        else if (f == "tiles") out = (double)gs.nav().stats().tilesResident;
         else err = "unknown giants field " + f;
         return true;
     }
@@ -146,6 +162,7 @@ bool giantsCoreMetric(GameWorld& w, const std::string& m, const std::vector<std:
         else if (f == "repaths") out = g->repaths;
         else if (f == "unsticks") out = g->unsticks;
         else if (f == "clip") out = (double)(int)g->clip;
+        else if (f == "placed") out = g->placed ? 1 : 0;
         else if (f == "dist") {
             if (k + 1 >= a.size()) { err = "giant ID dist X Z"; return true; }
             out = std::hypot(g->pos.x - fa(a, k), g->pos.z - fa(a, k + 1));

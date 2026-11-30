@@ -74,8 +74,8 @@ namespace {
 struct WorldCfg {   // balance.json "giantsWorld" (UNAPPROVED)
     float discMargin = 0.2f;                  // m added to the footprint in the sim (the disc lags the giant by a tick)
     float pushInterval = 0.4f, pushStrength[3] = {3.f, 4.f, 5.f}, pushLethality = 0.02f, pushUp = 0.25f;
-    float kickSpeed[3] = {8.f, 9.f, 11.f};    // m/s (CityVehicles::ram caps the car at 12 m/s)
-    float kickHop[3] = {1.5f, 2.f, 2.5f};     // m/s extra lift (airborne: less ground friction, the car flies a few metres)
+    float kickSpeed[3] = {10.f, 9.f, 11.f};    // m/s (CityVehicles::ram caps the car at 12 m/s)
+    float kickHop[3] = {2.f, 2.f, 2.5f};      // m/s extra lift (airborne: less ground friction, the car flies a few metres)
     float kickSpin[3] = {2.5f, 3.f, 3.5f};    // rad/s extra yaw spin
     float kickDamage = 20.f;                  // car health off per kick (capped: a kick alone never ignites)
     float explodeChance[3] = {0.f, 0.15f, 0.15f};

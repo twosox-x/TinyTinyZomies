@@ -33,31 +33,158 @@ void edt1(const float* f, float* d, int n, int* v, float* z) {
 }
 } // namespace
 
+// ---- tile cache ---------------------------------------------------------------------------------------------------
+bool GiantNav::decodeTile(const CityAsset& city, int ti, int tj, Tile& t) {   // worker thread
+    const double t0 = nowMs();
+    TileCPU c;
+    t.ok = false;
+    if (city.decodeTileNow(ti, tj, c) && c.gw > 0 && c.heightCm.size() == (size_t)c.gw * c.gh && c.flags.size() == c.heightCm.size()) {
+        t.gw = c.gw; t.gh = c.gh; t.gx0 = c.gx0; t.gz0 = c.gz0; t.cell = c.gcell;
+        const size_t n = (size_t)c.gw * c.gh;
+        t.solid.resize(n); t.groundCm.resize(n);
+        for (size_t k = 0; k < n; ++k) {
+            const uint8_t f = c.flags[k];
+            t.solid[k] = (f & (CELL_BUILDING | CELL_WATER)) ? 1 : 0;
+            t.groundCm[k] = (f & CELL_BLOCKED) ? (int16_t)0 : std::max<int16_t>(0, c.heightCm[k]);
+        }
+        // 4 m blocks (kBlock x kBlock cells) holding any solid cell: clearance scans skip the empty ones
+        const int bw = (t.gw + Tile::kBlock - 1) / Tile::kBlock, bh = (t.gh + Tile::kBlock - 1) / Tile::kBlock;
+        t.block.assign((size_t)bw * bh, 0);
+        for (int j = 0; j < t.gh; ++j)
+            for (int i = 0; i < t.gw; ++i)
+                if (t.solid[(size_t)j * t.gw + i]) t.block[(size_t)(j / Tile::kBlock) * bw + (size_t)(i / Tile::kBlock)] = 1;
+        t.ok = true;
+    }
+    t.decodeMs = nowMs() - t0;
+    return t.ok;
+}
+
+void GiantNav::setCity(const CityAsset* city) {
+    city_ = city;
+    if (!city_ || worker_.joinable()) return;
+    worker_ = std::thread([this] {
+        for (;;) {
+            int key = -1;
+            std::unique_ptr<PlanJob> job;
+            {
+                std::unique_lock<std::mutex> lk(m_);
+                cv_.wait(lk, [&] { return quit_ || !queue_.empty() || !plans_.empty(); });
+                if (quit_) return;
+                if (!plans_.empty()) { job = std::move(plans_.front()); plans_.pop_front(); }   // searches before decodes
+                else { key = queue_.front(); queue_.pop_front(); }
+            }
+            if (job) {
+                PlanResult res;
+                compute(*job, scratch_, res);
+                job.reset();   // drop the tile references here, not on the main thread
+                std::lock_guard<std::mutex> lk(m_);
+                planDone_.push_back(std::move(res));
+                continue;
+            }
+            auto t = std::make_shared<Tile>();
+            decodeTile(*city_, key % 4096, key / 4096, *t);
+            std::lock_guard<std::mutex> lk(m_);
+            done_.emplace_back(key, std::move(t));
+        }
+    });
+}
+
+GiantNav::~GiantNav() {
+    if (worker_.joinable()) {
+        { std::lock_guard<std::mutex> lk(m_); quit_ = true; queue_.clear(); plans_.clear(); }
+        cv_.notify_all();
+        worker_.join();
+    }
+}
+
+void GiantNav::request(int ti, int tj) {
+    const int key = tileKey(ti, tj);
+    if (tiles_.count(key)) return;
+    Entry& e = tiles_[key];
+    e.lastUse = stamp_;
+    if ((size_t)ti + (size_t)tj * city_->ni >= city_->tilePresent.size() || !city_->tilePresent[(size_t)ti + (size_t)tj * city_->ni]) {
+        e.state = TileState::Absent;   // no tile file: open ground / outside the baked area (solid for giants, like before)
+        return;
+    }
+    e.state = TileState::Pending;
+    { std::lock_guard<std::mutex> lk(m_); queue_.push_back(key); }
+    cv_.notify_one();
+}
+
+void GiantNav::beginTick() {
+    ++stamp_;
+    {
+        std::lock_guard<std::mutex> lk(m_);
+        for (auto& [key, t] : done_) {
+            auto it = tiles_.find(key);
+            if (it == tiles_.end() || it->second.state != TileState::Pending) continue;   // evicted / cancelled meanwhile
+            Entry& e = it->second;
+            e.lastUse = stamp_;
+            ++st_.tilesLoaded;
+            st_.tileMs += t->decodeMs;
+            st_.tileMaxMs = std::max(st_.tileMaxMs, t->decodeMs);
+            if (t->ok) { e.state = TileState::Resident; e.tile = std::move(t); ++st_.tilesResident; st_.cacheBytes += (double)e.tile->bytes(); }
+            else e.state = TileState::Absent;
+        }
+        done_.clear();
+        for (PlanResult& r : planDone_) {   // finished searches (picked up by plan() of the same requester)
+            inflight_.erase(r.requester);
+            ++st_.queries;
+            if (!r.found) ++st_.failed;
+            st_.expanded += r.expanded;
+            st_.lastMs = r.ms; st_.maxMs = std::max(st_.maxMs, r.ms);
+            const uint32_t id = r.requester;
+            results_[id] = std::move(r);
+        }
+        planDone_.clear();
+    }
+    st_.cacheMaxBytes = std::max(st_.cacheMaxBytes, st_.cacheBytes);
+    // LRU eviction over the budget; tiles touched in the previous tick (or loaded now) are in use and stay
+    while (st_.cacheBytes > (double)budgetBytes) {
+        auto victim = tiles_.end();
+        for (auto it = tiles_.begin(); it != tiles_.end(); ++it)
+            if (it->second.state == TileState::Resident && it->second.lastUse + 1 < stamp_ && (victim == tiles_.end() || it->second.lastUse < victim->second.lastUse))
+                victim = it;
+        if (victim == tiles_.end()) break;   // everything resident is in use
+        st_.cacheBytes -= (double)victim->second.tile->bytes();
+        --st_.tilesResident;
+        ++st_.tilesEvicted;
+        tiles_.erase(victim);
+    }
+}
+
+bool GiantNav::require(float x0, float z0, float x1, float z1) {
+    if (!city_) return true;
+    const int i0 = std::max(0, (int)std::floor((x0 - city_->x0) / city_->tileSize)), i1 = std::min(city_->ni - 1, (int)std::floor((x1 - city_->x0) / city_->tileSize));
+    const int j0 = std::max(0, (int)std::floor((z0 - city_->z0) / city_->tileSize)), j1 = std::min(city_->nj - 1, (int)std::floor((z1 - city_->z0) / city_->tileSize));
+    bool all = true;
+    for (int j = j0; j <= j1; ++j)
+        for (int i = i0; i <= i1; ++i) {
+            auto it = tiles_.find(tileKey(i, j));
+            if (it == tiles_.end()) { request(i, j); it = tiles_.find(tileKey(i, j)); }
+            it->second.lastUse = stamp_;
+            if (it->second.state == TileState::Pending) all = false;
+        }
+    return all;
+}
+
+void GiantNav::loadNow(float x0, float z0, float x1, float z1) {
+    if (!city_) return;
+    while (!require(x0, z0, x1, z1)) {   // debug only: wait for the worker
+        SDL_Delay(2);
+        --stamp_;                        // same tick: nothing becomes evictable while waiting
+        beginTick();
+    }
+}
+
 const GiantNav::Tile* GiantNav::tileAt(float x, float z) {
     if (!city_) return nullptr;
     const int ti = (int)std::floor((x - city_->x0) / city_->tileSize), tj = (int)std::floor((z - city_->z0) / city_->tileSize);
     if (ti < 0 || tj < 0 || ti >= city_->ni || tj >= city_->nj) return nullptr;
-    const int key = ti + tj * 4096;
-    auto it = tiles_.find(key);
-    if (it != tiles_.end()) return it->second.ok ? &it->second : nullptr;
-    Tile& t = tiles_[key];
-    if ((size_t)(ti + tj * city_->ni) < city_->tilePresent.size() && !city_->tilePresent[(size_t)ti + (size_t)tj * city_->ni]) return nullptr;
-    const double t0 = nowMs();
-    TileCPU c;
-    if (city_->decodeTileNow(ti, tj, c) && c.gw > 0 && c.heightCm.size() == (size_t)c.gw * c.gh) {
-        t.gw = c.gw; t.gh = c.gh; t.gx0 = c.gx0; t.gz0 = c.gz0; t.cell = c.gcell;
-        const size_t n = (size_t)c.gw * c.gh;
-        t.solid.resize(n); t.ground.resize(n);
-        for (size_t k = 0; k < n; ++k) {
-            const uint8_t f = c.flags[k];
-            t.solid[k] = (f & (CELL_BUILDING | CELL_WATER)) ? 1 : 0;
-            t.ground[k] = (f & CELL_BLOCKED) ? 0.f : std::max(0.f, c.heightCm[k] * 0.01f);
-        }
-        t.ok = true;
-    }
-    ++st_.tilesLoaded;
-    st_.tileMs += nowMs() - t0;
-    return t.ok ? &t : nullptr;
+    auto it = tiles_.find(tileKey(ti, tj));
+    if (it == tiles_.end()) { request(ti, tj); return nullptr; }
+    it->second.lastUse = stamp_;
+    return it->second.tile.get();
 }
 
 int GiantNav::solidAt(float x, float z) {
@@ -68,8 +195,10 @@ int GiantNav::solidAt(float x, float z) {
     return t->solid[(size_t)j * t->gw + i];
 }
 
-float GiantNav::ground(float x, float z) {
-    const Tile* t = tileAt(x, z);
+namespace {
+// street level at (x, z) / clearance around it, over any tile source (main thread: the cache; worker: a plan job's tiles)
+template <class Lookup> float groundAt(Lookup&& at, float x, float z) {
+    const GiantNav::Tile* t = at(x, z);
     if (!t) return 0.f;
     const int i = std::clamp((int)std::floor((x - t->gx0) / t->cell), 0, t->gw - 1), j = std::clamp((int)std::floor((z - t->gz0) / t->cell), 0, t->gh - 1);
     // street level: the lowest non-solid of the 3 x 3 cells (curbs, car roofs and props never lift a giant)
@@ -78,33 +207,55 @@ float GiantNav::ground(float x, float z) {
         for (int di = -1; di <= 1; ++di) {
             const int a = std::clamp(i + di, 0, t->gw - 1), b = std::clamp(j + dj, 0, t->gh - 1);
             const size_t k = (size_t)b * t->gw + a;
-            if (!t->solid[k]) g = std::min(g, t->ground[k]);
+            if (!t->solid[k]) g = std::min(g, t->groundCm[k] * 0.01f);
         }
     return g > 1e8f ? 0.f : std::min(g, 0.3f);
 }
-
-float GiantNav::clearance(float x, float z, float cap) {
-    const float c = 0.5f;   // fine cell
-    const int n = (int)std::ceil(cap / c) + 1;
+// Distance from (x, z) to the nearest solid (or missing) fine cell square, capped. Walks the tiles overlapping the cap
+// square (tile grid origin ox, oz and size ts), in each the 4 m blocks (Tile::kBlock cells, tile-aligned) overlapping it,
+// skipping blocks farther than the best so far and blocks without any solid cell, then the cells of the others.
+template <class Lookup> float clearanceAt(Lookup&& at, float ox, float oz, float ts, float x, float z, float cap) {
+    constexpr int B = GiantNav::Tile::kBlock;
     float best = cap * cap;
-    const Tile* t = nullptr;
-    for (int dj = -n; dj <= n; ++dj)
-        for (int di = -n; di <= n; ++di) {
-            // fine cell centre near (x, z)
-            const float cx = (std::floor(x / c) + di + 0.5f) * c, cz = (std::floor(z / c) + dj + 0.5f) * c;
-            const float ex = std::max(0.f, std::fabs(cx - x) - 0.5f * c), ez = std::max(0.f, std::fabs(cz - z) - 0.5f * c);
-            const float d2 = ex * ex + ez * ez;
-            if (d2 >= best) continue;
-            if (!t || cx < t->gx0 || cz < t->gz0 || cx >= t->gx0 + t->gw * t->cell || cz >= t->gz0 + t->gh * t->cell) t = tileAt(cx, cz);
-            int s;
-            if (!t) s = -1;
-            else {
-                const int i = (int)std::floor((cx - t->gx0) / t->cell), j = (int)std::floor((cz - t->gz0) / t->cell);
-                s = (i < 0 || j < 0 || i >= t->gw || j >= t->gh) ? -1 : t->solid[(size_t)j * t->gw + i];
-            }
-            if (s != 0) best = d2;
+    auto rectD2 = [&](float rx0, float rz0, float rx1, float rz1) {
+        const float ex = std::max({0.f, rx0 - x, x - rx1}), ez = std::max({0.f, rz0 - z, z - rz1});
+        return ex * ex + ez * ez;
+    };
+    const int ti0 = (int)std::floor((x - cap - ox) / ts), ti1 = (int)std::floor((x + cap - ox) / ts);
+    const int tj0 = (int)std::floor((z - cap - oz) / ts), tj1 = (int)std::floor((z + cap - oz) / ts);
+    for (int tj = tj0; tj <= tj1; ++tj)
+        for (int ti = ti0; ti <= ti1; ++ti) {
+            const float tx0 = ox + ti * ts, tz0 = oz + tj * ts;
+            const float d2t = rectD2(tx0, tz0, tx0 + ts, tz0 + ts);
+            if (d2t >= best) continue;
+            const GiantNav::Tile* t = at(tx0 + 0.5f * ts, tz0 + 0.5f * ts);
+            if (!t) { best = d2t; continue; }   // missing tile: solid
+            const float c = t->cell, bs = B * c;
+            const int bw = (t->gw + B - 1) / B, bh = (t->gh + B - 1) / B;
+            const int bi0 = std::max(0, (int)std::floor((x - cap - t->gx0) / bs)), bi1 = std::min(bw - 1, (int)std::floor((x + cap - t->gx0) / bs));
+            const int bj0 = std::max(0, (int)std::floor((z - cap - t->gz0) / bs)), bj1 = std::min(bh - 1, (int)std::floor((z + cap - t->gz0) / bs));
+            for (int bj = bj0; bj <= bj1; ++bj)
+                for (int bi = bi0; bi <= bi1; ++bi) {
+                    if (!t->block[(size_t)bj * bw + bi]) continue;
+                    const float bx = t->gx0 + bi * bs, bz = t->gz0 + bj * bs;
+                    if (rectD2(bx, bz, bx + bs, bz + bs) >= best) continue;
+                    const int i1 = std::min(t->gw, (bi + 1) * B), j1 = std::min(t->gh, (bj + 1) * B);
+                    for (int j = bj * B; j < j1; ++j)
+                        for (int i = bi * B; i < i1; ++i) {
+                            if (!t->solid[(size_t)j * t->gw + i]) continue;
+                            const float cx0 = t->gx0 + i * c, cz0 = t->gz0 + j * c;
+                            best = std::min(best, rectD2(cx0, cz0, cx0 + c, cz0 + c));
+                        }
+                }
         }
     return std::sqrt(best);
+}
+} // namespace
+
+float GiantNav::ground(float x, float z) { return groundAt([this](float a, float b) { return tileAt(a, b); }, x, z); }
+float GiantNav::clearance(float x, float z, float cap) {
+    if (!city_) return 0.f;
+    return clearanceAt([this](float a, float b) { return tileAt(a, b); }, city_->x0, city_->z0, city_->tileSize, x, z, cap);
 }
 
 float GiantNav::penetration(float x, float z, float r) {
@@ -134,11 +285,20 @@ bool GiantNav::nearestFit(V3 p, float r, float maxR, V3& out) {
     return false;
 }
 
-bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
+GiantNav::Plan GiantNav::plan(uint32_t requester, V3 from, V3 to, float r, std::vector<V3>& out) {
     out.clear();
-    if (!city_) { out.push_back(to); return false; }
-    const double t0 = nowMs();
-    ++st_.queries;
+    if (!city_) { out.push_back(to); return Plan::NoRoute; }
+    // a finished job for this request (same goal and radius; the giant may have moved a little while it waited)
+    auto rit = results_.find(requester);
+    if (rit != results_.end()) {
+        PlanResult res = std::move(rit->second);
+        results_.erase(rit);
+        if (std::hypot(res.to.x - to.x, res.to.z - to.z) < 0.5f && res.r == r && std::hypot(res.from.x - from.x, res.from.z - from.z) < 8.f) {
+            out = std::move(res.path);
+            return res.found ? Plan::Ok : Plan::NoRoute;
+        }
+    }
+    if (inflight_.count(requester)) { ++st_.pending; return Plan::Pending; }
     const float need = r + kMargin;
     const float dist = std::hypot(to.x - from.x, to.z - from.z);
     const float pad = std::clamp(dist * 0.35f, 48.f, 256.f) + need;
@@ -146,6 +306,45 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
     float bx1 = std::max(from.x, to.x) + pad, bz1 = std::max(from.z, to.z) + pad;
     bx0 = std::max(bx0, city_->x0); bz0 = std::max(bz0, city_->z0); bx1 = std::min(bx1, city_->x1); bz1 = std::min(bz1, city_->z1);
     bx0 = std::floor(bx0); bz0 = std::floor(bz0);
+    // every tile of the search box resident first (decoded on the worker), then the search itself runs on the worker on
+    // shared, immutable tiles (eviction on the main thread cannot pull them away)
+    if (!require(bx0 - 1.f, bz0 - 1.f, bx1 + 1.f, bz1 + 1.f)) { ++st_.pending; return Plan::Pending; }
+    auto job = std::make_unique<PlanJob>();
+    job->requester = requester; job->from = from; job->to = to; job->r = r;
+    job->bx0 = bx0; job->bz0 = bz0; job->bx1 = bx1; job->bz1 = bz1;
+    job->x0 = city_->x0; job->z0 = city_->z0; job->tileSize = city_->tileSize;
+    const int i0 = std::max(0, (int)std::floor((bx0 - 1.f - city_->x0) / city_->tileSize)), i1 = std::min(city_->ni - 1, (int)std::floor((bx1 + 1.f - city_->x0) / city_->tileSize));
+    const int j0 = std::max(0, (int)std::floor((bz0 - 1.f - city_->z0) / city_->tileSize)), j1 = std::min(city_->nj - 1, (int)std::floor((bz1 + 1.f - city_->z0) / city_->tileSize));
+    for (int j = j0; j <= j1; ++j)
+        for (int i = i0; i <= i1; ++i) {
+            auto it = tiles_.find(tileKey(i, j));
+            if (it != tiles_.end() && it->second.tile) job->tiles[tileKey(i, j)] = it->second.tile;
+        }
+    inflight_.insert(requester);
+    ++st_.pending;
+    { std::lock_guard<std::mutex> lk(m_); plans_.push_back(std::move(job)); }
+    cv_.notify_one();
+    return Plan::Pending;
+}
+
+// worker thread: the search of one job (only the job's tiles and this function's scratch are touched)
+void GiantNav::compute(const PlanJob& job, PlanScratch& S, PlanResult& res) {
+    const double t0 = nowMs();
+    res.requester = job.requester; res.from = job.from; res.to = job.to; res.r = job.r; res.found = false;
+    auto at = [&job](float x, float z) -> const Tile* {
+        const int ti = (int)std::floor((x - job.x0) / job.tileSize), tj = (int)std::floor((z - job.z0) / job.tileSize);
+        auto it = job.tiles.find(ti + tj * 4096);
+        return it == job.tiles.end() ? nullptr : it->second.get();
+    };
+    const V3 from = job.from, to = job.to;
+    const float r = job.r, need = r + kMargin;
+    const float bx0 = job.bx0, bz0 = job.bz0, bx1 = job.bx1, bz1 = job.bz1;
+    std::vector<float>& clr_ = S.clr;
+    std::vector<float>& g_ = S.g;
+    std::vector<uint32_t>& parent_ = S.parent;
+    std::vector<uint8_t>& closed_ = S.closed;
+    std::vector<V3>& out = res.path;
+    auto finish = [&](bool ok) { res.found = ok; res.ms = nowMs() - t0; };
     const int W = std::max(2, (int)std::ceil((bx1 - bx0) / kCell)), H = std::max(2, (int)std::ceil((bz1 - bz0) / kCell));
     const size_t N = (size_t)W * H;
     // blocked coarse cells (any of the 2 x 2 fine cells solid / outside) -> squared EDT
@@ -154,11 +353,18 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
         std::vector<float> f(std::max(W, H)), d(std::max(W, H)), z(std::max(W, H) + 1);
         std::vector<int> v(std::max(W, H));
         const float INF = 1e12f;
+        const Tile* t = nullptr;   // cached while the samples stay inside it (no per-sample hash lookup)
+        auto solid = [&](float x, float z) -> bool {
+            if (!t || x < t->gx0 || z < t->gz0 || x >= t->gx0 + t->gw * t->cell || z >= t->gz0 + t->gh * t->cell) t = at(x, z);
+            if (!t) return true;
+            const int i = (int)((x - t->gx0) / t->cell), j = (int)((z - t->gz0) / t->cell);
+            return i < 0 || j < 0 || i >= t->gw || j >= t->gh || t->solid[(size_t)j * t->gw + i];
+        };
         for (int j = 0; j < H; ++j)
             for (int i = 0; i < W; ++i) {
                 const float x = bx0 + i * kCell, zz = bz0 + j * kCell;
                 bool b = false;
-                for (int q = 0; q < 4 && !b; ++q) b = solidAt(x + 0.25f + 0.5f * (q & 1), zz + 0.25f + 0.5f * (q >> 1)) != 0;
+                for (int q = 0; q < 4 && !b; ++q) b = solid(x + 0.25f + 0.5f * (q & 1), zz + 0.25f + 0.5f * (q >> 1));
                 clr_[(size_t)j * W + i] = b ? 0.f : INF;
             }
         for (int i = 0; i < W; ++i) {   // columns
@@ -197,11 +403,7 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
             }
         return bd < 1e17f;
     };
-    if (clr_[(size_t)gj * W + gi] < need && !nearestCell(gi, gj, std::max(40.f, 4.f * r), need, gi, gj)) {
-        ++st_.failed;
-        st_.lastMs = nowMs() - t0; st_.maxMs = std::max(st_.maxMs, st_.lastMs);
-        return false;
-    }
+    if (clr_[(size_t)gj * W + gi] < need && !nearestCell(gi, gj, std::max(40.f, 4.f * r), need, gi, gj)) { finish(false); return; }
     // start: where the giant stands may be tighter than `need` (spawned at a corner, pushed): accept the start cell and let
     // the search leave through cells at least as clear as the start (never tighter), until it reaches a fitting cell
     const float startClr = clr_[(size_t)sj * W + si];
@@ -244,12 +446,8 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
             if (ng < g_[nc]) { g_[nc] = ng; parent_[nc] = o.c; open.push({ng + h(ni, nj), nc}); }
         }
     }
-    st_.expanded += (uint64_t)expanded;
-    if (!found) {
-        ++st_.failed;
-        st_.lastMs = nowMs() - t0; st_.maxMs = std::max(st_.maxMs, st_.lastMs);
-        return false;
-    }
+    res.expanded = (uint64_t)expanded;
+    if (!found) { finish(false); return; }
     std::vector<uint32_t> cells;
     for (uint32_t c = gc; c != UINT32_MAX; c = parent_[c]) cells.push_back(c);
     std::reverse(cells.begin(), cells.end());
@@ -280,13 +478,12 @@ bool GiantNav::plan(V3 from, V3 to, float r, std::vector<V3>& out) {
     }
     for (size_t k = 1; k < keep.size(); ++k) {
         V3 p = centre((int)(keep[k] % W), (int)(keep[k] / W));
-        if (k + 1 == keep.size() && std::hypot(to.x - p.x, to.z - p.z) < 1.0f && clearance(to.x, to.z, need) >= r) p = to;
-        p.y = ground(p.x, p.z);
+        if (k + 1 == keep.size() && std::hypot(to.x - p.x, to.z - p.z) < 1.0f && clearanceAt(at, job.x0, job.z0, job.tileSize, to.x, to.z, need) >= r) p = to;
+        p.y = groundAt(at, p.x, p.z);
         out.push_back(p);
     }
-    if (out.empty()) out.push_back({to.x, ground(to.x, to.z), to.z});
-    st_.lastMs = nowMs() - t0; st_.maxMs = std::max(st_.maxMs, st_.lastMs);
-    return true;
+    if (out.empty()) out.push_back({to.x, groundAt(at, to.x, to.z), to.z});
+    finish(true);
 }
 
 } // namespace ttz::game
