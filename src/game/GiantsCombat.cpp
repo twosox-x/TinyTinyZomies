@@ -525,7 +525,7 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
     V3 from;
     float want = 0.f, yawHint = 0.f;
     for (const GiantEntity& g : gs.giants()) {
-        if (!g.alive()) continue;
+        if (!giantActive(g)) continue;
         if (p.y - g.pos.y > std::max(3.f, 0.6f * g.height())) continue;   // on a roof above its reach
         const int t = ti(g);
         const float d = d2D(p, g.pos);
@@ -554,7 +554,7 @@ void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c) {
     if (!finite3(c.origin) || !finite3(c.dir) || !(c.range > 0.f) || !(c.seconds > 0.f)) return;
     const float tanA = std::tan(std::clamp(c.coneDeg, 1.f, 80.f) * 0.0174533f);
     std::vector<uint32_t> ids;
-    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
+    for (const GiantEntity& g : gs.giants()) if (giantActive(g)) ids.push_back(g.id);
     for (uint32_t id : ids) {
         GiantEntity* g = gs.get(id);
         if (!g || !g->alive()) continue;
@@ -578,7 +578,7 @@ void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale, bool car)
     if (!(scale > 0.f) || !finite3(p)) return;
     const float R = 6.f * std::max(0.3f, scale);   // Combat::kBlastRadius x scale
     std::vector<uint32_t> ids;
-    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
+    for (const GiantEntity& g : gs.giants()) if (giantActive(g)) ids.push_back(g.id);
     for (uint32_t id : ids) {
         GiantEntity* g = gs.get(id);
         if (!g || !g->alive()) continue;
@@ -604,7 +604,7 @@ GiantCombatStats& giantCombatStats() { return gStats; }
 bool giantDamage(GameContext& ctx, GiantSystem& gs, uint32_t id, float dmg, V3 hitPos, bool* sacHit) {
     if (sacHit) *sacHit = false;
     GiantEntity* gp = gs.get(id);
-    if (!gp || !gp->alive() || !(dmg > 0.f) || !std::isfinite(dmg)) return false;
+    if (!gp || !giantActive(*gp) || !(dmg > 0.f) || !std::isfinite(dmg)) return false;   // [G1 gate] placed giants only
     GiantEntity& g = *gp;
     if (g.combatFlags & F_GOD) return false;   // TEST HOOK `giant god ID on` (nav / look scripts: combat never ends them)
     const GiantCombatTuning& T = giantCombatTuning();
@@ -642,6 +642,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
     for (Noise& n : gNoise) n.age += dt;
     gNoise.erase(std::remove_if(gNoise.begin(), gNoise.end(), [](const Noise& n) { return n.age >= n.life; }), gNoise.end());
     for (GiantEntity& g : gs.giants()) {
+        if (!g.placed) continue;   // [G1 gate] not placed yet (nav tiles decoding): no targeting / attacks
         if (!finite3(g.pos) || !std::isfinite(g.hp)) gStats.nan = true;
         Per& per = perOf(g);
         const GiantTierSpec& sp = g.spec();
@@ -786,7 +787,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
             const bool wantSac = cls == SoldierClass::Sniper || cls == SoldierClass::MachineGunner;   // weak points
             for (const GiantEntity& g : G->giants()) {
                 if (n >= maxOut) break;
-                if (!g.alive()) continue;
+                if (!giantActive(g)) continue;   // [G1 gate] placed giants only
                 const float d = d2D(p, g.pos);
                 if (d > range + bodyRadius(g)) continue;
                 SoldierAI::Cand e;
@@ -802,7 +803,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         };
         ai.extraFollow = [G](const GameContext& c, uint32_t i, uint32_t id, int& sac, float& top, V3& pos, V3& vel) {
             const GiantEntity* g = G->get(id);
-            if (!g || !g->alive()) return false;
+            if (!g || !giantActive(*g)) return false;   // [G1 gate] placed giants only
             const SoldierClass cls = c.soldiers->cls[i];
             pos = aimPoint(*g, c.soldiers->pos[i], cls == SoldierClass::Sniper || cls == SoldierClass::MachineGunner, sac);
             top = std::max(0.f, g->pos.y + bodyHeight(*g) - 0.5f - pos.y);
@@ -813,13 +814,13 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         ai.giantFlee = [G](const GameContext& c, uint32_t i, V3& to, bool& urgent) { return giantFleeFor(c, *G, i, to, urgent); };
         gs.world->engineers().giantDanger = [G](V3 p, float margin) {
             for (const GiantEntity& g : G->giants())
-                if (g.alive() && d2D(p, g.pos) < giantCombatTuning().aggro[ti(g)] + margin && p.y - g.pos.y < std::max(3.f, 0.6f * g.height())) return true;
+                if (giantActive(g) && d2D(p, g.pos) < giantCombatTuning().aggro[ti(g)] + margin && p.y - g.pos.y < std::max(3.f, 0.6f * g.height())) return true;
             return false;
         };
         gs.world->vehicles().giantAim = [G](V3 from, float range, V3& aim) {
             float bd = 1e9f;
             for (const GiantEntity& g : G->giants()) {
-                if (!g.alive()) continue;
+                if (!giantActive(g)) continue;
                 const float d = d2D(from, g.pos);
                 if (d > range + bodyRadius(g) || d >= bd) continue;
                 int sac = -1;
@@ -852,7 +853,7 @@ void giantsAfterCombat(GameContext& ctx, GiantSystem& gs) {
         V3 bp;
         int bsac = -1;
         for (GiantEntity& g : gs.giants()) {
-            if (!g.alive()) continue;
+            if (!giantActive(g)) continue;   // [G1 gate] placed giants only
             if (d2D(s.origin, g.pos) > s.maxDist + bodyRadius(g) + 2.f) continue;
             float t = rayCylinder(s.origin, s.dir, s.maxDist, g.pos, bodyRadius(g), bodyHeight(g));
             int sk = -1;
@@ -978,7 +979,7 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
         if (k < a.size() && std::atoi(a[k].c_str()) >= 1 && std::atoi(a[k].c_str()) <= 3) t = std::atoi(a[k++].c_str());
         if (m == "giants_alive") {
             int n = 0;
-            if (gs) for (const GiantEntity& g : gs->giants()) n += g.alive() && (t == 0 || (int)g.tier == t) ? 1 : 0;
+            if (gs) for (const GiantEntity& g : gs->giants()) n += giantActive(g) && (t == 0 || (int)g.tier == t) ? 1 : 0;   // [G1 gate] placed giants only
             out = n;
         } else if (m == "giants_spawned") out = t ? (double)S.spawned[t - 1] : (double)(S.spawned[0] + S.spawned[1] + S.spawned[2]);
         else out = t ? S.firstDay[t - 1] : 0;

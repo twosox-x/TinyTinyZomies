@@ -6,6 +6,8 @@
 #include "game/GameContext.h"
 #include "game/GameWorld.h"
 #include "game/GiantNav.h"
+#include "game/Structures.h"
+#include "game/Walls.h"
 
 #include <SDL3/SDL_log.h>
 #include <SDL3/SDL_timer.h>
@@ -137,6 +139,7 @@ void GiantSystem::tick(GameContext& ctx, float dt) {
 
 void GiantSystem::tickBody(GameContext& ctx, float dt) {
     planBudget_ = 1;
+    ctx_ = &ctx;
     double navT = nowMsG();   // G1's own share of the tick (nav cache, placement, steering, separation; hooks excluded)
     if (nav_->ready()) {
         nav_->beginTick();
@@ -144,7 +147,10 @@ void GiantSystem::tickBody(GameContext& ctx, float dt) {
             const Sandbox& sb = app->sandbox;
             nav_->require(sb.originX - 64.f, sb.originZ - 64.f, sb.originX + sb.gridW * sb.cellSize + 64.f, sb.originZ + sb.gridH * sb.cellSize + 64.f);
         }
+        const double tp = nowMsG();
+        stats_.maxCacheMs = std::max(stats_.maxCacheMs, tp - navT);
         placePending();
+        stats_.maxPlaceMs = std::max(stats_.maxPlaceMs, nowMsG() - tp);
     }
     if (fx_.events.size() > 8192) fx_.events.clear();   // nobody consumed them (D's GiantFx::tick not wired yet)
     double navMs = nowMsG() - navT;
@@ -167,15 +173,21 @@ void GiantSystem::tickBody(GameContext& ctx, float dt) {
             }
         }
         if (!here) { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; continue; }
+        const double tm = nowMsG();
         if (g.state == GiantEntity::State::Walk) move(g, dt);
         else { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; }
+        const double tq = nowMsG();
+        stats_.maxMoveMs = std::max(stats_.maxMoveMs, tq - tm);
         if (nav_->ready()) {
             g.pen = g.state == GiantEntity::State::Dead || g.state == GiantEntity::State::Dying ? 0.f : nav_->penetration(g.pos.x, g.pos.z, g.footprintRadius());
             g.maxPen = std::max(g.maxPen, g.pen);
             stats_.maxPen = std::max(stats_.maxPen, g.pen);
         }
+        stats_.maxPenMs = std::max(stats_.maxPenMs, nowMsG() - tq);
     }
+    const double ts = nowMsG();
     separate(dt);
+    stats_.maxSepMs = std::max(stats_.maxSepMs, nowMsG() - ts);
     navMs += nowMsG() - navT;
     stats_.maxNavTickMs = std::max(stats_.maxNavTickMs, navMs);
     ++stats_.navTicks;
@@ -300,6 +312,14 @@ void GiantSystem::move(GiantEntity& g, float dt) {
             if (!okStep) np = g.pos;
         }
     }
+    // player walls / gates and structures are not nav obstacles (a giant smashes them, G3), but it never walks through
+    // them: it stops at its body core (0.6 x footprint) in front of a solid piece until the slam has broken it
+    bool fortBlocked = false;
+    if (step > 0.f) {
+        const float core = 0.6f * r;
+        const float before = fortGap(g.pos), after = fortGap(np);
+        if (after < core && after < before) { np = g.pos; fortBlocked = true; ++stats_.fortStops; }
+    }
     const V3 old = g.pos;
     g.pos = np;
     if (nav_->ready()) g.pos.y = nav_->ground(g.pos.x, g.pos.z);
@@ -307,7 +327,8 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     g.vel = {(g.pos.x - old.x) / dt, 0.f, (g.pos.z - old.z) / dt};
     // stuck detection: no 0.5 m of progress towards the current waypoint in 2 s -> repath; > 5 s -> unstick
     const float dNow = std::hypot(w.x - g.pos.x, w.z - g.pos.z);
-    if (dNow < g.progressBest - 0.5f) { g.progressBest = dNow; g.progressT = 0.f; g.stuckFor = 0.f; }
+    if (fortBlocked) { g.progressT = 0.f; g.stuckFor = 0.f; }   // waiting to smash a wall: not stuck
+    else if (dNow < g.progressBest - 0.5f) { g.progressBest = dNow; g.progressT = 0.f; g.stuckFor = 0.f; }
     else {
         g.progressT += dt;
         if (g.progressT > 2.f) {
@@ -371,6 +392,27 @@ void GiantSystem::move(GiantEntity& g, float dt) {
         if (g.clip != GiantClip::Idle) { g.clip = GiantClip::Idle; g.clipT = 0.f; }
         g.clipT += dt; g.clipSpeed = 1.f;
     }
+}
+
+// distance from p to the nearest solid player wall piece (its surface) or structure (2 m radius): 1e9 when none near
+float GiantSystem::fortGap(V3 p) const {
+    float best = 1e9f;
+    if (ctx_ && ctx_->walls) {
+        const Walls& W = *ctx_->walls;
+        for (const WallPiece& wp : W.pieces()) {
+            if (!wp.solid()) continue;
+            const WallNode &a = W.nodes()[wp.a], &b = W.nodes()[wp.b];
+            if (std::fabs(a.x - p.x) > 40.f && std::fabs(b.x - p.x) > 40.f) continue;
+            if (std::fabs(a.y - p.y) > 3.f) continue;   // on a roof: not in its way (and out of its reach)
+            const float ex = b.x - a.x, ez = b.z - a.z, L2 = ex * ex + ez * ez;
+            const float t = L2 > 1e-6f ? std::clamp(((p.x - a.x) * ex + (p.z - a.z) * ez) / L2, 0.f, 1.f) : 0.f;
+            best = std::min(best, std::hypot(a.x + ex * t - p.x, a.z + ez * t - p.z) - 0.5f * Walls::width(wp.type));
+        }
+    }
+    if (world)
+        for (const Structure& st : world->structures().all())
+            if (st.solid() && std::fabs(st.pos.y - p.y) <= 3.f) best = std::min(best, std::hypot(st.pos.x - p.x, st.pos.z - p.z) - 2.f);
+    return best;
 }
 
 // giants spawned while their tiles were decoding: placed (nearest fit within 30 m) once resident, or refused (removed)

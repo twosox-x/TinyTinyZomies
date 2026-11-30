@@ -60,9 +60,10 @@ bool GiantNav::decodeTile(const CityAsset& city, int ti, int tj, Tile& t) {   //
 }
 
 void GiantNav::setCity(const CityAsset* city) {
+    if (worker_.joinable()) return;   // once per GameWorld (a new game relaunches the process; the city outlives the world)
     city_ = city;
-    if (!city_ || worker_.joinable()) return;
-    worker_ = std::thread([this] {
+    if (!city_) return;
+    worker_ = std::thread([this, city] {   // the worker only reads `city` (const decode), its queues under m_ and its own scratch
         for (;;) {
             int key = -1;
             std::unique_ptr<PlanJob> job;
@@ -82,7 +83,7 @@ void GiantNav::setCity(const CityAsset* city) {
                 continue;
             }
             auto t = std::make_shared<Tile>();
-            decodeTile(*city_, key % 4096, key / 4096, *t);
+            decodeTile(*city, key % 4096, key / 4096, *t);
             std::lock_guard<std::mutex> lk(m_);
             done_.emplace_back(key, std::move(t));
         }
@@ -308,6 +309,7 @@ GiantNav::Plan GiantNav::plan(uint32_t requester, V3 from, V3 to, float r, std::
     bx0 = std::floor(bx0); bz0 = std::floor(bz0);
     // every tile of the search box resident first (decoded on the worker), then the search itself runs on the worker on
     // shared, immutable tiles (eviction on the main thread cannot pull them away)
+    if (syncDebug) loadNow(bx0 - 1.f, bz0 - 1.f, bx1 + 1.f, bz1 + 1.f);   // TEST HOOK: blocking (A/B against the async path)
     if (!require(bx0 - 1.f, bz0 - 1.f, bx1 + 1.f, bz1 + 1.f)) { ++st_.pending; return Plan::Pending; }
     auto job = std::make_unique<PlanJob>();
     job->requester = requester; job->from = from; job->to = to; job->r = r;
@@ -320,6 +322,13 @@ GiantNav::Plan GiantNav::plan(uint32_t requester, V3 from, V3 to, float r, std::
             auto it = tiles_.find(tileKey(i, j));
             if (it != tiles_.end() && it->second.tile) job->tiles[tileKey(i, j)] = it->second.tile;
         }
+    if (syncDebug) {   // TEST HOOK: search on the calling thread (the worker never touches this job)
+        PlanResult res;
+        compute(*job, syncScratch_, res);
+        ++st_.queries; if (!res.found) ++st_.failed;
+        out = std::move(res.path);
+        return res.found ? Plan::Ok : Plan::NoRoute;
+    }
     inflight_.insert(requester);
     ++st_.pending;
     { std::lock_guard<std::mutex> lk(m_); plans_.push_back(std::move(job)); }
