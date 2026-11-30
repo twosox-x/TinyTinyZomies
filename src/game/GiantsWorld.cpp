@@ -505,6 +505,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
     // ---- kicked cars: displacement after 1 s, never left inside a building, no NaN
     for (KickTrack& k : g_s.kicks) {
         if (k.settled || k.car >= cv.count()) { k.settled = true; continue; }
+        if (cv.vehicle(k.car).active) cv.vehicle(k.car).giantKick = true;   // in flight: no zombie / shot-grid stamp (CityVehicles)
         const Vehicle& c = cv.vehicle(k.car);
         if (!finite3(c.p) || !finite3(c.v)) { ++g_s.st.carNan; k.settled = true; continue; }
         float cx, cz, hx, hz, yaw;
@@ -526,7 +527,14 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
                 if (t >= 30.f && t <= 150.f && k.fixes < 3) {   // wake it with a small hop: the righting above stands it up
                     ++k.fixes; k.t0 = now - 2.5;
                     Vehicle& cm = cv.vehicle(k.car);
-                    if (!cm.active) cv.ram(k.car, 0.f, 1.f, 0.01f, 0.f);
+                    // resting tilted on something (a pile / kerb): hop it off toward the side it leans to, set wheels-down
+                    const float up0[3] = {0.f, 1.f, 0.f};
+                    float u[3]; qrot3(cm.q, up0, u);
+                    const float ul = std::hypot(u[0], u[2]);
+                    const float sx = ul > 1e-3f ? u[0] / ul : 1.f, sz = ul > 1e-3f ? u[2] / ul : 0.f;
+                    if (!cm.active) cv.ram(k.car, sx, sz, 0.01f, 0.f);
+                    rightCar(cm, 1.f);
+                    cm.v[0] += sx * 2.5f; cm.v[2] += sz * 2.5f;
                     cm.v[1] = std::max(cm.v[1], 2.5f);
                     if (g_s.verbose) SDL_Log("giants: kicked car %u settled at %.0f deg tilt: righting (%d)", k.car, t, k.fixes);
                     continue;
@@ -540,7 +548,7 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
             if (cv.groundAt(cx, cz) > k.street + 1.0f) {   // landed in a building cell: kick it back out to the street
                 ++g_s.st.inBuilding;
                 const float bx = k.x0 - cx, bz = k.z0 - cz, bl = std::max(0.1f, std::hypot(bx, bz));
-                cv.ram(k.car, bx / bl, bz / bl, std::min(6.f, 1.5f + bl), 0.f);
+                if (cv.ram(k.car, bx / bl, bz / bl, std::min(6.f, 1.5f + bl), 0.f)) cv.vehicle(k.car).giantKick = true;
                 SDL_Log("giants: car %u ended in a building cell at %.1f %.1f (kicked back toward %.1f %.1f)", k.car, cx, cz, k.x0, k.z0);
             }
         }
