@@ -186,7 +186,7 @@ void Vehicles::driverJobs(GameContext& ctx, GameVehicle& v) {
             if (v.hp >= v.maxHp) { ++stats_.driverRepairs; notice("Gun Humvee repaired by its driver", false, v.pos); }
             int door = 0;
             if (def.doors.empty() || def.doors[0].jammed || def.doors[0].missing) door = 1;
-            if (door < (int)def.doors.size()) { v.boarding.push_back({r.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); }
+            if (door < (int)def.doors.size()) { v.boarding.push_back({r.s, door, -1.f}); walkTo(ctx, i, doorWorld(v, door)); if (commitMove) commitMove(r.s, doorWorld(v, door)); }
             v.repairing.erase(v.repairing.begin() + (long)k);
             continue;
         }

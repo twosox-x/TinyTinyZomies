@@ -156,6 +156,9 @@ private:
     std::vector<V3> danger_;
     void fleeDanger(GameContext& ctx);
     void fleeGiants(GameContext& ctx);   // [GIANTS HOOK] giantFlee
+    struct Commit { bool active = false; uint32_t gen = 0, serial = 0; int rewalks = 0; V3 to; };
+    std::vector<Commit> commit_;          // per soldier slot (commitMove)
+    uint64_t commitShots_ = 0;
     uint64_t giantDodges_ = 0, giantBackoffs_ = 0;
     std::vector<float> giantFleeT_;      // per soldier slot: s since the last giant flee (no thrash)
     struct ShootCar { bool active = false; uint32_t vehicle = 0, serial = 0; V3 pos; int rounds = 0; };
@@ -207,6 +210,14 @@ public:
     // standoff distance, engineers out of the aggro radius): true + a walkable point to run to. urgent = the wind-up.
     std::function<bool(const GameContext&, uint32_t i, V3& fleeTo, bool& urgent)> giantFlee;
     static constexpr float giantZombieOverride = 3.f;   // m: a zombie this close is fought before a giant
+    // Move-to-while-firing (tower ladder walk, Humvee boarding): the soldier keeps walking to `target` and shoots on the
+    // move; he stops only for a zombie within kCommitMelee m (self-defence), then walks on. Cleared by clearMove, a new
+    // player order for his squad (order serial), arrival, or death. Call right after the walk was issued (Moving).
+    void commitMove(const GameContext& ctx, SoldierId s, V3 target);
+    void clearMove(SoldierId s);
+    bool moveCommitted(uint32_t i) const { return i < commit_.size() && commit_[i].active; }
+    static constexpr float kCommitMelee = 2.f;
+    uint64_t commitShots() const { return commitShots_; }   // ticks a committed walker was cleared to fire on the move
     uint64_t giantDodges() const { return giantDodges_; }
     uint64_t giantBackoffs() const { return giantBackoffs_; }
     // Clear firing line from a soldier standing at `feet` to a zombie standing at z: the aim height (torso, else the

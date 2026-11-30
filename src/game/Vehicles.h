@@ -104,7 +104,7 @@ struct GameVehicle {
     AirdropState drop;
     // crew
     std::vector<SoldierId> crew;       // aboard (hidden)
-    struct Boarder { SoldierId s; int door = 0; float atDoor = -1.f; uint32_t serial = 0; float idleT = 0.f; };   // serial: squad order serial at the board order
+    struct Boarder { SoldierId s; int door = 0; float atDoor = -1.f; uint32_t serial = 0; float idleT = 0.f; };   // idleT unused since commitMove   // serial: squad order serial at the board order
     std::vector<Boarder> boarding;     // walking to a door / climbing in
     struct Leaver { SoldierId s; int door = 0; float t = 0.f; };
     std::vector<Leaver> leaving;       // stepping out (staggered)
@@ -172,6 +172,9 @@ struct GameVehicle {
 class Vehicles {
 public:
     // ---- App hooks (VehiclesGame.cpp; null in CPU tests)
+    // move-to-while-firing (SoldierAI::commitMove / clearMove, wired by GameWorld): the walk is kept through fights
+    std::function<void(SoldierId, V3)> commitMove;
+    std::function<void(SoldierId)> clearMove;
     std::function<uint32_t(const GameVehicle&)> addObstacle;   // stamp the parked footprint (returns an obstacle id)
     // [GIANTS HOOK] the turret's giant target: the nearest live giant within range of `from` (true: aim = its body point)
     std::function<bool(V3 from, float range, V3& aim)> giantAim;

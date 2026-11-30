@@ -361,6 +361,7 @@ bool Structures::occupy(GameContext& ctx, SquadId squad, int t, std::string& msg
         tower_[i] = t; slot_[i] = slot; phase_[i] = 1; t_[i] = 0.f; serial_[i] = sq->order.serial;
         P.building[i] = kStructurePost | (uint32_t)t;
         walkTo(ctx, i, ladderFoot(t, S));
+        if (commitMove) commitMove(P.idOf(i), ladderFoot(t, S));   // fights on the way do not abandon the climb
         ++sent;
     }
     if (!sent) { msg = occupants(t) >= cap ? "the tower is full" : "no free soldier in the squad"; return false; }
@@ -377,6 +378,7 @@ void Structures::release(GameContext& ctx, uint32_t i) {
     if (!ctx.soldiers || i >= tower_.size() || tower_[i] < 0) return;
     SoldierPool& P = *ctx.soldiers;
     const int t = tower_[i];
+    if (clearMove) clearMove(P.idOf(i));
     if ((size_t)t < list_.size()) {
         Structure& T = list_[(size_t)t];
         for (SoldierId& o : T.occ) if (o == P.idOf(i)) o = {};
@@ -499,7 +501,7 @@ void Structures::tick(GameContext& ctx) {
             if (phase_[i] == 4) {   // owner r18 #10: the squad's ammo runner, down at the crate; his post is kept for him
                 if (P.state[i] == SoldierState::Idle && P.runner[i] != 1) {   // loaded (2) or done / gave up (0): back up
                     phase_[i] = 1;
-                    if (d2D(P.pos[i], foot) >= 3.0f) walkTo(ctx, i, foot);
+                    if (d2D(P.pos[i], foot) >= 3.0f) { walkTo(ctx, i, foot); if (commitMove) commitMove(P.idOf(i), foot); }
                 }
                 continue;
             }
@@ -513,10 +515,11 @@ void Structures::tick(GameContext& ctx) {
                     P.target[i].active = false;
                     P.setState(i, SoldierState::Idle);
                     P.post[i] = POST_ENTERING;
+                    if (clearMove) clearMove(P.idOf(i));
                     phase_[i] = 2; t_[i] = 0.f; from_[i] = P.pos[i];
                     if (ctx.events) ctx.events->cues.push_back({AudioCueKind::TowerClimb, P.pos[i], 1.f});   // [SOUND HOOK]
                     P.yaw[i] = T.yaw;   // faces the ladder (tower front = +Z, ladder on -Z)
-                } else if (st == SoldierState::Idle && P.stateTime[i] > 3.f && d >= 3.0f) walkTo(ctx, i, foot);
+                } else if (st == SoldierState::Idle && P.stateTime[i] > 3.f && d >= 3.0f) { walkTo(ctx, i, foot); if (commitMove) commitMove(P.idOf(i), foot); }
                 continue;
             }
             if (phase_[i] == 2) {   // up the ladder: rise at the ladder, then step onto the post

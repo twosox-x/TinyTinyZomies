@@ -274,6 +274,19 @@ void SoldierAI::fleeDanger(GameContext& ctx) {
     }
 }
 
+void SoldierAI::commitMove(const GameContext& ctx, SoldierId s, V3 target) {
+    if (!ctx.soldiers || !ctx.soldiers->valid(s)) return;
+    if (commit_.size() <= s.index) commit_.resize(s.index + 1);
+    Commit& c = commit_[s.index];
+    c.active = true; c.gen = s.gen; c.to = target; c.rewalks = 0;
+    const Squad* sq = ctx.squads ? ctx.squads->get(ctx.soldiers->squad[s.index]) : nullptr;
+    c.serial = sq ? sq->order.serial : 0u;
+}
+
+void SoldierAI::clearMove(SoldierId s) {
+    if (s.index < commit_.size() && commit_[s.index].gen == s.gen) commit_[s.index].active = false;
+}
+
 void SoldierAI::fleeGiants(GameContext& ctx) {
     if (!giantFlee || !ctx.nav || !ctx.nav->ready()) return;
     SoldierPool& P = *ctx.soldiers;
@@ -1405,6 +1418,22 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
 
     // high-stakes movement: zombies around, under attack, or out of ammo -> sprint while stamina lasts
     const bool highStakes = hasThreat || P.contactAge[i] < 2.f || P.mag[i] + P.reserve[i] == 0;
+    // move-to-while-firing (commitMove): dropped by a new player order / death / arrival (below)
+    bool committed = false;
+    if (i < commit_.size() && commit_[i].active) {
+        Commit& cm = commit_[i];
+        if (cm.gen != P.gen[i] || !P.alive(i) || (sq && sq->order.serial != cm.serial)) cm.active = false;
+        else if (P.state[i] == SoldierState::Idle && (dist2D(P.pos[i], cm.to) < 1.5f || (dist2D(P.pos[i], P.goal[i]) < 0.8f && dist2D(P.goal[i], cm.to) < 3.f)))
+            cm.active = false;   // arrived (the walk's goal is the nearest walkable point to the target)
+        else if (P.state[i] == SoldierState::Idle && P.stateTime[i] > 0.3f) {   // left standing after a fight: walk on (a few times)
+            if (++cm.rewalks > 8) cm.active = false;   // stuck: give up (the caller's own logic takes over)
+            else {
+                P.setState(i, SoldierState::Moving);
+                if (dist2D(P.goal[i], cm.to) > 1.f || (P.path[i].points.empty() && !P.path[i].request)) startPath(ctx, i, cm.to);
+            }
+        }
+        committed = cm.active && P.state[i] == SoldierState::Moving;
+    }
     switch (P.state[i]) {
     case SoldierState::Forming:
     case SoldierState::Moving: {
@@ -1413,7 +1442,7 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
         // (never abandoned). Within mustFight it always wins; farther ones get at most moveStopMax s per stop.
         // owner r18 #7: an engineer walking (back) to his work spot does not stop for zombies unless in self-defence
         const bool toWork = workFirstHook && (P.phase[i] & PH_RETURNING) && workFirstHook(ctx, i, close, closeD);
-        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight)) {
+        if (!toWork && !tuning.fireOnMove && P.mag[i] > 0 && !outside && hasClose && (committed ? closeD <= kCommitMelee : (P.stopCooldown[i] <= 0.f || closeD <= tuning.mustFight))) {
             lockExact(close, closeVel);
             P.resume[i] = P.state[i];
             P.setState(i, SoldierState::Engaging);
@@ -1428,6 +1457,23 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             if (dist2D(P.pos[i], mp) < 1.7f) { P.path[i] = PathFollow{}; P.vel[i] = {}; P.setState(i, SoldierState::Collecting); break; }
             if (dist2D(P.goal[i], mp) > 1.5f) startPath(ctx, i, mp);
         }
+        if (committed) {   // fire on the move at the best hittable target (no stop): Combat fires while PH_MOVEFIRE | PH_ACQUIRED
+            if (!L.active && P.mag[i] > 0) lockNew(false);
+            bool fire = false;
+            if (L.active && P.mag[i] > 0 && !outside) {
+                L.acquire += dt;
+                const float d = dist2D(P.pos[i], L.pos);
+                float ay = tuning.torsoAim;
+                if (ctx.nav && ctx.nav->ready()) ay = aimFor(*ctx.nav, P.firePos(i), L.pos, L.prone, P.cls[i] == SoldierClass::Sniper ? tuning.sniperMargin : 0.f, L.giantTop);
+                if (ay >= 0.f) L.aimY = ay;
+                fire = ay >= 0.f && d <= w.range && L.acquire >= w.acquireTime;
+            }
+            if (fire) {
+                if (!(P.phase[i] & PH_ACQUIRED)) P.fireCooldown[i] = -1.f;
+                P.phase[i] |= PH_ACQUIRED | PH_MOVEFIRE;
+                ++commitShots_;
+            } else P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
+        } else if (P.phase[i] & PH_MOVEFIRE) P.phase[i] &= (uint8_t)~(PH_ACQUIRED | PH_MOVEFIRE);
         const bool ordered = P.state[i] == SoldierState::Moving && sq && !(P.phase[i] & PH_RETURNING);
         bool running = false;
         const float pace = paceFor(ctx, i, ordered && sq->order.run, ordered && sq->order.walk, highStakes, running);

@@ -1,0 +1,15 @@
+# Move-to-while-firing (SoldierAI::commitMove) B: a rifle squad ordered into a Humvee with zombies coming at it keeps
+# walking to the doors (fires on the move, stops only for a zombie within 2 m) and all five board.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_commit_board.txt
+at 0.0  camera -11 115 0.6 0.9 40
+at 0.1  humvee -11 125 180
+at 0.1  buy rifle -5 102
+at 24   expect vehicle 1 phase == 1
+at 24.5 spawn 10 -2 118 2                 # beside the walk to the doors
+at 25   board 1 -11 125
+at 30   log
+at 50   log
+at 50   expect vehicle 1 aboard == 5
+at 50   expect vehicles_board_rewalks == 0
+at 50   expect commit_shots > 0
+at 51   end

@@ -283,7 +283,8 @@ void Combat::tick(GameContext& ctx) {
     }
     blasts_.clear();
     auto canFire = [&](uint32_t i) {
-        return P.alive(i) && P.state[i] == SoldierState::Engaging && (P.phase[i] & PH_ACQUIRED) && P.target[i].active && P.mag[i] > 0;
+        return P.alive(i) && (P.state[i] == SoldierState::Engaging || (P.state[i] == SoldierState::Moving && (P.phase[i] & PH_MOVEFIRE)))
+               && (P.phase[i] & PH_ACQUIRED) && P.target[i].active && P.mag[i] > 0;
     };
     // ---- clip events of this tick (fire / reload / collect sync)
     if (ctx.animEvents)
