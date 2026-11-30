@@ -796,6 +796,7 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "vehicles_clear_orders") { out = st.clearOrders; return true; }  // 2c: driver out to clear a car
     if (m == "vehicles_cars_cleared") { out = st.carsCleared; return true; }
     if (m == "vehicles_reboarded") { out = st.reboarded; return true; }
+    if (m == "vehicles_board_rewalks") { out = st.boardRewalks; return true; }   // boarders sent on to the door again after a fight
     if (m == "vehicles_reverses") { out = st.reverses; return true; }          // backing out of a tight spot
     if (m == "vehicles_squeezes") { out = st.squeezes; return true; }          // last-resort escapes (wedged)
     if (m == "vehicles_props") { out = st.propsKnocked; return true; }

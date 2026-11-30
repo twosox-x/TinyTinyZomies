@@ -55,7 +55,7 @@ at 52   structure tower -12 124 0
 at 53   cheat build 0
 at 54   expect tower -12 124 built == 1
 at 54   occupy 4 -12 124
-at 55   spawn 60 -5 119 6                # zombies in the street in front of the mid-rise
+at 62   spawn 60 -5 119 6                # zombies in the street in front of the mid-rise (after the sniper is on the tower deck, t~60)
 at 55   spawn 40 -10 60 8                # and behind it
 at 60   tod 8 40                         # clock x40 from here (08:00)
 at 60   expect supply 1 delivered > 0
