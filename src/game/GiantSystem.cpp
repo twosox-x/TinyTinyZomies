@@ -187,7 +187,8 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     const float adv = std::max(1.2f, r * 0.4f);
     while (g.pathNext < g.path.size()) {
         const V3& w = g.path[g.pathNext];
-        if (std::hypot(w.x - g.pos.x, w.z - g.pos.z) > adv) break;
+        const bool last = g.pathNext + 1 == g.path.size();   // the goal itself: reached within the stop radius, not the corner radius
+        if (std::hypot(w.x - g.pos.x, w.z - g.pos.z) > (last && !toTarget ? std::min(adv, stop) : adv)) break;
         ++g.pathNext; g.progressBest = 1e9f; g.progressT = 0.f;
     }
     if (g.pathNext >= g.path.size()) { idle(); return; }
