@@ -526,7 +526,14 @@ void giantsWorldTick(GameContext& ctx, GiantSystem& gs, float dt) {
                 if (t >= 30.f && t <= 150.f && k.fixes < 3) {   // wake it with a small hop: the righting above stands it up
                     ++k.fixes; k.t0 = now - 2.5;
                     Vehicle& cm = cv.vehicle(k.car);
-                    if (!cm.active) cv.ram(k.car, 0.f, 1.f, 0.01f, 0.f);
+                    // resting tilted on something (a pile / kerb): hop it off toward the side it leans to, set wheels-down
+                    const float up0[3] = {0.f, 1.f, 0.f};
+                    float u[3]; qrot3(cm.q, up0, u);
+                    const float ul = std::hypot(u[0], u[2]);
+                    const float sx = ul > 1e-3f ? u[0] / ul : 1.f, sz = ul > 1e-3f ? u[2] / ul : 0.f;
+                    if (!cm.active) cv.ram(k.car, sx, sz, 0.01f, 0.f);
+                    rightCar(cm, 1.f);
+                    cm.v[0] += sx * 2.5f; cm.v[2] += sz * 2.5f;
                     cm.v[1] = std::max(cm.v[1], 2.5f);
                     if (g_s.verbose) SDL_Log("giants: kicked car %u settled at %.0f deg tilt: righting (%d)", k.car, t, k.fixes);
                     continue;
