@@ -918,6 +918,7 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_blast_dmg") out = S.blastDamage;
     else if (m == "giantc_turret_hits") out = (double)S.turretHits;
     else if (m == "giantc_round_dmg") out = S.roundDamage;
+    else if (m == "giantc_eng_pauses") out = (double)w.engineers().giantPauses();
     else if (m == "giantc_dodges") out = (double)w.ai().giantDodges();
     else if (m == "giantc_backoffs") out = (double)w.ai().giantBackoffs();
     else return false;

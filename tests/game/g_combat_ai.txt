@@ -1,0 +1,52 @@
+# Giants, Session C: soldiers vs giants AI (seed1, street at x -11). UNAPPROVED values (config/balance.json "giants").
+#  A  a Hulk right on a rifle squad winds up a slam: the soldiers in its splash step out (dodge), then back off to the
+#     standoff distance and keep firing (no soldier frozen under it)
+#  B  a sniper on the street aims at the Behemoth's sacs (weak points): sacs shot -> +8 % hpMax each
+#  C  an engineer squad does not work within a giant's aggro radius: it pauses and leaves it
+#  D  a blast (bomb / car explosion) beside a giant damages it with falloff
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_combat_ai.txt
+at 0.0  camera -11 120 0.6 0.9 40
+at 0.05 soak grant 6000
+at 0.1  buy rifle -11 105
+at 0.2  buy sniper -11 60
+at 0.3  buy engineer -11 175
+at 24   expect landed == 9
+# A: the dodge
+at 25   giant spawn hulk -11 111 180
+at 25.3 giant attack 1
+at 27   giant soldiers
+at 27   expect giantc_dodges >= 1
+at 32   giant soldiers
+at 32   expect giantc_backoffs >= 2
+at 40   expect squad 1 alive == 5
+at 40   expect giantc_unit_dmg < 120
+at 40   expect squad 1 engaging + squad 1 running >= 1    # fighting / repositioning, not frozen
+at 45   giant kill 1
+# B: sniper vs Behemoth sacs (60 m up the street from the sniper)
+at 50   giant spawn behemoth -11 118 180
+at 50.5 giant target 2 off
+at 80   giant log
+at 80   expect giantc_sac_shot >= 2
+at 80   expect giant_sacs 2 < 12
+at 81   giant kill 2
+# C: a Hulk 30 m from the engineers -> they leave its aggro radius (45 m) and do not work
+at 90   giant spawn hulk -11 145 0
+at 90.3 giant target 3 off
+at 91   expect giantc_eng_pauses >= 1
+at 110  giant soldiers
+at 110  expect squad 3 dist -11 145 > 40
+at 111  giant kill 3
+# D: a bomb-sized blast 3 m from a Hulk's body
+at 115  giant spawn hulk -11 200 0
+at 115.3 giant target 4 off
+at 116  blast -8 196 1.6
+at 117  expect giantc_blast_hits == 1
+at 117  expect giant_state 4 >= 3                  # one HE bomb (1.6) 3 m off kills a Hulk
+at 118  giant spawn behemoth -11 230 0
+at 118.3 giant target 5 off
+at 119  blast -11 240 1.0
+at 120  expect giantc_blast_hits == 2
+at 120  expect giant_hp 5 > 900 - 300
+at 120  expect giant_hp 5 < 900 - 150
+at 121  expect giantc_nan == 0
+at 122  end
