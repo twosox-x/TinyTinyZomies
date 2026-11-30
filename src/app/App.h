@@ -133,6 +133,7 @@ struct AppState {
     float simSpeed = 1.0f;
     double simAccumulator = 0.0;
     double renderTime = 0.0;
+    double realTime = 0.0;        // real seconds since start (every frame; scripts measure the clock rate against it)
     int scenario = 0;
     int spawnCount = 1000;
     Tool tool = Tool::Explosion;
