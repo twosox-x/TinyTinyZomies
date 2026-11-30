@@ -388,7 +388,8 @@ bool Vehicles::unload(GameContext& ctx, int id, const std::vector<SoldierId>& wh
     return true;
 }
 
-bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out) {   // TEST HOOK (soak)
+bool Vehicles::randomGoal(const GameContext& ctx, const GameVehicle& self, float radius, uint32_t& rng, V3& out) {   // TEST HOOK (soak)
+    const V3 from = self.pos;
     if (!ctx.nav || !ctx.nav->ready()) return false;
     if (vnav_.builtAt < ctx.time - 3.0 || vnav_.w == 0) buildVNav(ctx);
     const VNav& g = vnav_;
@@ -400,7 +401,7 @@ bool Vehicles::randomGoal(const GameContext& ctx, V3 from, float radius, uint32_
         if (i < 2 || j < 2 || i >= g.w - 2 || j >= g.h - 2 || !g.free[(size_t)j * g.w + i]) continue;
         out = {x, ctx.nav->surface(x, z), z};
         std::vector<V3> pth;
-        if (!planPath(ctx, from, out, pth, false) || pth.empty()) continue;   // cut off: another one
+        if (!planPath(ctx, from, out, pth, false, &self) || pth.empty()) continue;   // cut off: another one (its own parked stamp is free for it, as in drive())
         return true;
     }
     return false;
