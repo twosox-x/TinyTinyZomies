@@ -12,8 +12,24 @@
 #else
 #include <unistd.h>
 #endif
+#if !defined(_WIN32)
+#include <ctime>
+#endif
 
 namespace ttz {
+
+double threadCpuMs() {
+#if defined(_WIN32)
+    FILETIME c, e, k, u;
+    if (!GetThreadTimes(GetCurrentThread(), &c, &e, &k, &u)) return nowMs();
+    auto t = [](const FILETIME& f) { return ((uint64_t)f.dwHighDateTime << 32 | f.dwLowDateTime) * 1e-4; };   // 100 ns units
+    return t(k) + t(u);
+#else
+    timespec ts{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec * 1e-6;
+#endif
+}
 
 double nowMs() { return (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency(); }
 

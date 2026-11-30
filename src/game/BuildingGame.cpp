@@ -90,7 +90,7 @@ void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h,
         for (int i = i0; i <= i1; ++i)
             if (!reg.hasTile(i, j)) {   // decoded once per tile (the sim window's cache belongs to its worker thread)
                 TileCPU t;
-                app.city.decodeTileNow(i, j, t);
+                if (!app.simWindow.takeTile(i, j, t)) app.city.decodeTileNow(i, j, t);   // R21: prefetched by the window's worker
                 t.i = i; t.j = j;
                 reg.addTile(t);
                 if (onTile) onTile(t);

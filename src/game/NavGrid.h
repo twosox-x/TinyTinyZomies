@@ -37,6 +37,9 @@ public:
     // Update rows [z0, z0 + rows) after vehicles moved (cheap, local).
     void updateRows(const std::vector<float>& heights, int z0, int rows);
     bool ready() const { return gw_ > 0; }
+    // R21: take the grid of `built` (a build() made on another thread, e.g. after a window move) and keep this grid's
+    // queries (restarted, as build() does), statistics, cost layer and tuning.
+    void adoptGrid(NavGrid&& built);
 
     bool walkable(float x, float z) const;
     float surface(float x, float z) const;           // walkable surface height (ground, roof)
