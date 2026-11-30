@@ -13,7 +13,11 @@
 //   1 giantsSpawnTick     (G3) may call spawn()
 //   2 giantsCombatTick    (G3) picks target / hasTarget, switches state Walk <-> Attack, Dying, Dead; sets clip / clipT for
 //                              Attack / Death (G1 sets them for Walk / Idle)
+//   0 nav cache           (G1) GiantNav::beginTick (decoded tiles in, LRU eviction), the sim window + every giant's
+//                              surroundings / path kept resident, giants spawned on decoding tiles placed when resident
 //   3 movement            (G1) state Walk: path to `target` (hasTarget) else `goal` (hasGoal); smooth yaw, stuck repath;
+//                              searches run on the GiantNav worker (a giant waits, or keeps its current path, until its
+//                              search is done; goals beyond kPlanHorizon are planned in legs);
 //                              never into a building footprint; stops `stopDist` m short of the target
 //   4 giantsWorldTick     (G2) shove zombies / cars with the final positions of this tick
 //   5 poses               (G1) fx().poses refilled; Dead giants are removed kDeadLinger s after they died
@@ -87,11 +91,13 @@ struct GiantEntity {
     // ---- G1 navigation state (read-only for others)
     std::vector<V3> path;            // smoothed waypoints to the current destination
     uint32_t pathNext = 0;
-    V3 pathDest; bool pathValid = false, pathFailed = false;
+    V3 pathDest; bool pathValid = false, pathFailed = false, pathPartial = false;   // partial: a kPlanHorizon leg of a farther goal
+    V3 planTo; bool planPending = false, planPartial = false;   // the search queued on the nav worker (GiantNav::plan)
     float repathIn = 0.f, stuckFor = 0.f, maxStuck = 0.f, progressBest = 1e9f, progressT = 0.f;
     float yawRate = 0.f, maxYawRate = 0.f;   // rad/s (actual), max seen
     float pen = 0.f, maxPen = 0.f;   // m, current / max footprint penetration into building cells
     uint32_t repaths = 0, unsticks = 0;
+    bool placed = true;              // false: spawned while its nav tiles were decoding (not drawn / moving until placed)
     float walkPhase = 0.f;           // 0..1 within the walk cycle (footfalls)
 
     const GiantTierSpec& spec() const { return giantSpec(tier); }
@@ -119,14 +125,20 @@ public:
     // set by init (hooks reach the rest of the game through these: world->vehicles(), app->vehicles, app->sim ...)
     GameWorld* world = nullptr;
     AppState* app = nullptr;
+    static constexpr float kPlanHorizon = 300.f;   // m: farther goals are planned in legs (bounded plan cost)
     static constexpr float kDeadLinger = 30.f;   // s a Dead giant stays (corpse) before it is removed
-    struct Stats { uint64_t spawned = 0, removed = 0, repaths = 0, pathFails = 0, unsticks = 0; float maxPen = 0.f; };
+    struct Stats { uint64_t spawned = 0, removed = 0, repaths = 0, pathFails = 0, unsticks = 0; float maxPen = 0.f;
+                   double tickMs = 0, maxTickMs = 0, maxSpawnMs = 0, maxNavTickMs = 0; uint64_t navTicks = 0, navSlowTicks = 0; };   // CPU ms of GiantSystem::tick (hooks included) / spawn() / G1's nav + steering share of a tick
     const Stats& stats() const { return stats_; }
 
 private:
     void move(GiantEntity& g, float dt);
+    void tickBody(GameContext& ctx, float dt);
+    uint32_t spawnBody(GiantTier tier, V3 pos, float yaw);
     void fillPoses();
     void separate(float dt);
+    void placePending();
+    int planBudget_ = 1;   // plans computed this tick
     std::vector<GiantEntity> giants_;
     GiantFx fx_;
     std::unique_ptr<GiantNav> nav_;

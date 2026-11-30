@@ -8,6 +8,7 @@
 #include "game/GiantNav.h"
 
 #include <SDL3/SDL_log.h>
+#include <SDL3/SDL_timer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,8 @@
 #include <sstream>
 
 namespace ttz::game {
+
+namespace { double nowMsG() { return (double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency(); } }
 
 namespace {
 // docs/GIANTS_APPROVED.md (numbers marked open are UNAPPROVED proposals; balance.json "giants" overrides)
@@ -77,21 +80,32 @@ const GiantEntity* GiantSystem::get(uint32_t id) const { for (const GiantEntity&
 bool GiantSystem::setGoal(uint32_t id, V3 goal) {
     GiantEntity* g = get(id);
     if (!g) return false;
-    g->goal = goal; g->hasGoal = true; g->pathValid = false; g->stuckFor = 0.f;
+    g->goal = goal; g->hasGoal = true; g->pathValid = false; g->stuckFor = 0.f; g->planPending = false;
     return true;
 }
 
 uint32_t GiantSystem::spawn(GiantTier tier, V3 pos, float yaw) {
+    const double t0 = nowMsG();
+    const uint32_t id = spawnBody(tier, pos, yaw);
+    stats_.maxSpawnMs = std::max(stats_.maxSpawnMs, nowMsG() - t0);
+    return id;
+}
+
+uint32_t GiantSystem::spawnBody(GiantTier tier, V3 pos, float yaw) {
     GiantEntity g;
     g.id = nextId_++;
     g.tier = tier;
     const GiantTierSpec& s = giantSpec(tier);
-    // never inside a building: the nearest spot within 30 m where the footprint fits
+    // never inside a building: the nearest spot within 30 m where the footprint fits. Its tiles may still be decoding
+    // (nav worker): then the giant is placed by placePending() on a later tick (not drawn, not moving until then)
     if (nav_->ready()) {
-        V3 fit;
-        if (!nav_->nearestFit(pos, s.footprint, 30.f, fit)) { SDL_Log("giants: spawn refused at %.1f %.1f (no room for a %s)", pos.x, pos.z, s.name); return 0; }
-        pos = fit;
-        pos.y = nav_->ground(pos.x, pos.z);
+        const float m = 30.f + s.footprint + 1.f;
+        if (nav_->require(pos.x - m, pos.z - m, pos.x + m, pos.z + m)) {
+            V3 fit;
+            if (!nav_->nearestFit(pos, s.footprint, 30.f, fit)) { SDL_Log("giants: spawn refused at %.1f %.1f (no room for a %s)", pos.x, pos.z, s.name); return 0; }
+            pos = fit;
+            pos.y = nav_->ground(pos.x, pos.z);
+        } else g.placed = false;
     }
     g.pos = pos; g.yaw = yaw;
     g.hp = g.hpMax = s.hp;
@@ -115,11 +129,44 @@ uint32_t GiantSystem::spawn(GiantTier tier, V3 pos, float yaw) {
 }
 
 void GiantSystem::tick(GameContext& ctx, float dt) {
+    const double t0 = nowMsG();
+    tickBody(ctx, dt);
+    stats_.tickMs = nowMsG() - t0;
+    stats_.maxTickMs = std::max(stats_.maxTickMs, stats_.tickMs);
+}
+
+void GiantSystem::tickBody(GameContext& ctx, float dt) {
+    planBudget_ = 1;
+    double navT = nowMsG();   // G1's own share of the tick (nav cache, placement, steering, separation; hooks excluded)
+    if (nav_->ready()) {
+        nav_->beginTick();
+        if (app) {   // the sim window (+ 64 m) stays resident: director spawn points, giants walking in
+            const Sandbox& sb = app->sandbox;
+            nav_->require(sb.originX - 64.f, sb.originZ - 64.f, sb.originX + sb.gridW * sb.cellSize + 64.f, sb.originZ + sb.gridH * sb.cellSize + 64.f);
+        }
+        placePending();
+    }
     if (fx_.events.size() > 8192) fx_.events.clear();   // nobody consumed them (D's GiantFx::tick not wired yet)
+    double navMs = nowMsG() - navT;
     giantsSpawnTick(ctx, *this, dt);
     giantsCombatTick(ctx, *this, dt);
+    navT = nowMsG();
     for (GiantEntity& g : giants_) {
         g.stateTime += dt;
+        if (!g.placed) continue;
+        // its surroundings (and the rest of its path) resident, else it waits this tick (tiles decoding)
+        bool here = true;
+        if (nav_->ready()) {
+            const float m = g.footprintRadius() + 24.f;
+            here = nav_->require(g.pos.x - m, g.pos.z - m, g.pos.x + m, g.pos.z + m);
+            if (g.pathValid && g.pathNext < g.path.size()) {
+                float x0 = g.pos.x, z0 = g.pos.z, x1 = g.pos.x, z1 = g.pos.z;
+                for (size_t k = g.pathNext; k < g.path.size(); ++k) { x0 = std::min(x0, g.path[k].x); z0 = std::min(z0, g.path[k].z); x1 = std::max(x1, g.path[k].x); z1 = std::max(z1, g.path[k].z); }
+                const float e = g.footprintRadius() + 2.f;
+                nav_->require(x0 - e, z0 - e, x1 + e, z1 + e);
+            }
+        }
+        if (!here) { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; continue; }
         if (g.state == GiantEntity::State::Walk) move(g, dt);
         else { g.vel = {}; g.yawRate = 0.f; g.clipT += dt; }
         if (nav_->ready()) {
@@ -129,6 +176,10 @@ void GiantSystem::tick(GameContext& ctx, float dt) {
         }
     }
     separate(dt);
+    navMs += nowMsG() - navT;
+    stats_.maxNavTickMs = std::max(stats_.maxNavTickMs, navMs);
+    ++stats_.navTicks;
+    if (navMs > 2.0) ++stats_.navSlowTicks;
     giantsWorldTick(ctx, *this, dt);
     const size_t before = giants_.size();
     giants_.erase(std::remove_if(giants_.begin(), giants_.end(), [](const GiantEntity& g) { return g.state == GiantEntity::State::Dead && g.stateTime > kDeadLinger; }), giants_.end());
@@ -164,20 +215,41 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     const bool moved = g.pathValid && std::hypot(dest.x - g.pathDest.x, dest.z - g.pathDest.z) > std::max(4.f, 0.15f * distDest);
     if (!g.pathValid || moved || (toTarget && g.repathIn <= 0.f)) {
         std::vector<V3> pts;
-        const bool ok = nav_->ready() ? nav_->plan(g.pos, dest, r, pts) : (pts.push_back(dest), true);
-        ++g.repaths; ++stats_.repaths;
-        if (!ok) ++stats_.pathFails;
-        g.pathFailed = !ok;
-        g.path = std::move(pts);
-        g.pathNext = 0;
-        g.pathValid = true;
-        g.pathDest = dest;
-        g.repathIn = ok ? 3.f : 2.f;
-        g.progressBest = 1e9f; g.progressT = 0.f;
-        if (!ok) {   // no route: stay put (G3 may pick another target); retried every 2 s
-            g.path.clear();
+        // one plan computed per tick (no spikes from several giants replanning together); Pending = the search box's
+        // tiles are still decoding on the nav worker or the tick's plan is taken: retried next tick
+        GiantNav::Plan res = GiantNav::Plan::Pending;
+        if (!nav_->ready()) { pts.push_back(dest); res = GiantNav::Plan::Ok; }
+        // far destinations are planned in legs of at most kPlanHorizon m (bounded search box: no long-plan spikes); the
+        // leg's end is a waypoint, the giant replans from it towards the real destination
+        const bool partial = distDest > kPlanHorizon;
+        const V3 legTo = partial ? V3{g.pos.x + (dest.x - g.pos.x) * kPlanHorizon / distDest, 0.f, g.pos.z + (dest.z - g.pos.z) * kPlanHorizon / distDest} : dest;
+        if (!g.planPending) { g.planTo = legTo; g.planPartial = partial; }   // one request at a time: its goal is kept while it runs
+        if (nav_->ready() && planBudget_ > 0) {
+            res = nav_->plan(g.id, g.pos, g.planTo, r, pts);
+            if (res != GiantNav::Plan::Pending) --planBudget_;
+        }
+        g.planPending = res == GiantNav::Plan::Pending;
+        if (res != GiantNav::Plan::Pending) g.pathPartial = g.planPartial;
+        if (res == GiantNav::Plan::Pending) {
+            // keep following the current path towards a moved / refreshed target; a new goal waits standing
+            if (!g.pathValid || g.pathNext >= g.path.size()) { idle(); return; }
+        } else {
+            const bool ok = res == GiantNav::Plan::Ok;
+            ++g.repaths; ++stats_.repaths;
+            if (!ok) ++stats_.pathFails;
+            g.pathFailed = !ok;
+            g.path = std::move(pts);
+            g.pathNext = 0;
+            g.pathValid = true;
+            g.pathDest = dest;
+            g.repathIn = ok ? 3.f : 2.f;
+            g.progressBest = 1e9f; g.progressT = 0.f;
+            if (!ok) {   // no route: stay put (G3 may pick another target); retried every 2 s
+                g.path.clear();
+            }
         }
     }
+    if (g.pathNext >= g.path.size() && g.pathPartial && !g.pathFailed) { g.pathValid = false; idle(); return; }   // leg done: next leg
     if (g.pathNext >= g.path.size()) {
         if (!g.pathFailed && !toTarget) { g.hasGoal = false; g.pathValid = false; }
         idle();
@@ -188,12 +260,12 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     while (g.pathNext < g.path.size()) {
         const V3& w = g.path[g.pathNext];
         const bool last = g.pathNext + 1 == g.path.size();   // the goal itself: reached within the stop radius, not the corner radius
-        if (std::hypot(w.x - g.pos.x, w.z - g.pos.z) > (last && !toTarget ? std::min(adv, stop) : adv)) break;
+        if (std::hypot(w.x - g.pos.x, w.z - g.pos.z) > (last && !toTarget && !g.pathPartial ? std::min(adv, stop) : adv)) break;
         ++g.pathNext; g.progressBest = 1e9f; g.progressT = 0.f;
     }
     if (g.pathNext >= g.path.size()) { idle(); return; }
     V3 w = g.path[g.pathNext];
-    if (g.pathNext + 1 == g.path.size() && toTarget) w = dest;   // the last leg aims at the live target
+    if (g.pathNext + 1 == g.path.size() && toTarget && !g.pathPartial) w = dest;   // the last leg aims at the live target
     const float dw = std::hypot(w.x - g.pos.x, w.z - g.pos.z);
     // steering: bounded yaw rate, slow down while the heading error is large (turn almost on the spot)
     const float want = std::atan2(w.x - g.pos.x, w.z - g.pos.z);
@@ -301,13 +373,32 @@ void GiantSystem::move(GiantEntity& g, float dt) {
     }
 }
 
+// giants spawned while their tiles were decoding: placed (nearest fit within 30 m) once resident, or refused (removed)
+void GiantSystem::placePending() {
+    for (GiantEntity& g : giants_) {
+        if (g.placed) continue;
+        const float r = g.footprintRadius(), m = 30.f + r + 1.f;
+        if (!nav_->require(g.pos.x - m, g.pos.z - m, g.pos.x + m, g.pos.z + m)) continue;
+        V3 fit;
+        if (!nav_->nearestFit(g.pos, r, 30.f, fit)) {
+            SDL_Log("giants: spawn refused at %.1f %.1f (no room for a %s)", g.pos.x, g.pos.z, g.spec().name);
+            g.placed = true; g.state = GiantEntity::State::Dead; g.stateTime = kDeadLinger + 1.f; g.hp = 0.f;   // removed this tick
+            continue;
+        }
+        g.pos = fit;
+        g.pos.y = nav_->ground(fit.x, fit.z);
+        g.goal = g.hasGoal ? g.goal : g.pos;
+        g.placed = true;
+    }
+}
+
 // giants never stand inside each other: overlapping pairs are eased apart (only where the footprint stays clear of buildings)
 void GiantSystem::separate(float dt) {
     for (size_t i = 0; i < giants_.size(); ++i)
         for (size_t j = i + 1; j < giants_.size(); ++j) {
             GiantEntity& a = giants_[i];
             GiantEntity& b = giants_[j];
-            if (!a.alive() || !b.alive()) continue;
+            if (!a.alive() || !b.alive() || !a.placed || !b.placed) continue;
             const float dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = std::hypot(dx, dz), minD = a.footprintRadius() + b.footprintRadius();
             if (d >= minD) continue;
             const float nx = d > 1e-3f ? dx / d : 1.f, nz = d > 1e-3f ? dz / d : 0.f;
@@ -325,6 +416,7 @@ void GiantSystem::fillPoses() {
     // D's giantshow TEST HOOK poses (ids 0x7000..0x7fff) stay; ours are rebuilt
     fx_.poses.erase(std::remove_if(fx_.poses.begin(), fx_.poses.end(), [](const GiantPose& p) { return p.id < 0x7000u || p.id >= 0x8000u; }), fx_.poses.end());
     for (const GiantEntity& g : giants_) {
+        if (!g.placed) continue;   // spawn pending (tiles decoding)
         GiantPose p;
         p.id = g.id; p.tier = g.tier; p.pos = g.pos; p.yaw = g.yaw;
         p.clip = g.state == GiantEntity::State::Dying || g.state == GiantEntity::State::Dead ? GiantClip::Death
@@ -342,7 +434,7 @@ void GiantSystem::fillPoses() {
 void giantsHudList(const GiantSystem& gs, std::vector<GiantHudRow>& out) {
     out.clear();
     for (const GiantEntity& g : gs.giants()) {
-        if (g.state == GiantEntity::State::Dead) continue;
+        if (g.state == GiantEntity::State::Dead || !g.placed) continue;
         GiantHudRow r;
         r.id = g.id; r.tier = (int)g.tier; r.name = g.spec().name;
         r.head = {g.pos.x, g.pos.y + g.height(), g.pos.z};
