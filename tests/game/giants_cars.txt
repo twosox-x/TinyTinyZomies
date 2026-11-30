@@ -1,0 +1,76 @@
+# Giants G2 (docs/GIANTS_APPROVED.md 2 "Cars", balance.json "giantsWorld" UNAPPROVED): giants kick parked cars aside (an
+# impulse + hop + spin, then the rigid body settles; displaced >= 2 m within 1 s of the contact, never left in a building)
+# and plough through the horde (a disc of body capsules in the GPU crowd sim: no living zombie inside the footprint,
+# zombies in the path displaced / knocked down). Behemoth / Colossus set a car off 15 % of the time per car per contact
+# (the existing car-explosion path); the Hulk never. City seed1 (pivot -17 117).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_cars.txt
+# Phase A (Hulk, t 1-40): along the row of parked cars south of the pivot street (6 129 .. 37 122): kicks, 0 explosions.
+# Phase B (rate, synthetic): 4000 car hits per tier through the same roll as a real contact (seeded): ~15 % / 0 %.
+# Phase C (Behemoth, t 41-75): up the parked street north of the pivot (cars 34-37 / 43-46, -11 139 .. -7.5 157) into a crowd
+#   of 150 zombies spawned in its path; probes: zombies inside the footprint, displaced, NaN.
+at 0.5  gcarseed 12345
+at 0.5  gcarlog on
+at 1    giant spawn hulk 0 129.5 90
+at 1.5  giant goto 1 42 121
+at 1.5  giant camera 1 200 0.6 45
+at 2    gworldlog
+at 11.8 giant camera 1 200 0.6 45
+at 12   shot docs/review/giants/hulk_kick_45m.png
+at 38   giant log
+at 38   gworldlog
+at 38   expect gcar_kicks >= 3
+at 38   expect gcar_explosions == 0                    # the Hulk never sets a car off
+at 38   expect gcar_rolls == 0
+at 38   expect gcar_disp1_mean hulk >= 2.5             # kicked, not pushed: furthest within 1 s of each contact's first kick
+at 38   expect gcar_disp1_frac2 hulk >= 0.75           # >= 2 m (a car boxed in by parked cars / a wall moves less)
+at 38   expect gcar_in_building == 0
+at 38   expect gcar_nan == 0
+at 39   gcarrolls hulk 4000
+at 39   gcarrolls behemoth 4000
+at 39   gcarrolls colossus 4000
+at 39   expect gcar_roll_rate hulk == 0
+at 39   expect gcar_roll_rate behemoth >= 0.13
+at 39   expect gcar_roll_rate behemoth <= 0.17
+at 39   expect gcar_roll_rate colossus >= 0.13
+at 39   expect gcar_roll_rate colossus <= 0.17
+at 40   giant state 1 dead
+at 41   giant spawn behemoth -13.5 126 15
+at 41   spawn 150 -8 162 5
+at 41.5 giant camera 2 210 0.6 45
+at 44   gzsnap
+at 44   gzprobe on
+at 44.5 giant goto 2 -5 185
+at 55.8 giant camera 2 20 0.7 45
+at 56   shot docs/review/giants/behemoth_kick_45m.png
+at 75   gzprobe off
+at 75   giant log
+at 75   gworldlog
+at 75   expect gcar_kicks >= 8
+at 75   expect gcar_rolls >= 4                         # Behemoth contacts roll (once per car per contact)
+at 75   expect gcar_explosions <= gcar_rolls
+at 75   expect gcar_disp1_mean behemoth >= 3.5
+at 75   expect gcar_disp1_frac2 behemoth >= 0.75       # three parked lanes: a middle-lane car boxed in by the others moves less
+at 75   expect gcar_in_building == 0
+at 75   expect gcar_nan == 0
+at 75   expect gz_inside == 0
+at 75   expect gz_inside_max == 0                     # never a living zombie inside the footprint after the first contact
+at 75   expect gz_pen_max < 0.05
+at 75   expect gz_probe_ticks >= 50
+at 75   expect gz_displaced > 0
+at 75   expect gz_nan == 0
+at 75   expect gz_pushes >= 1
+# Phase D (Colossus, footprint 12.5 m, t 77-110): the wide street east of the pivot: kicks, no car in a building, no NaN
+at 76   giant state 2 dead
+at 77   giant spawn colossus 25 130 90
+at 77.5 giant goto 3 90 118
+at 78   giant camera 3 200 0.6 60
+at 95   giant camera 3 200 0.6 45
+at 95.2 shot docs/review/giants/colossus_kick_45m.png
+at 110  giant log
+at 110  gworldlog
+at 110  expect gcar_disp1_mean colossus >= 3.5
+at 110  expect gcar_disp1_frac2 colossus >= 0.75
+at 110  expect gcar_in_building == 0
+at 110  expect gcar_nan == 0
+at 110  expect gz_nan == 0
+at 111  end

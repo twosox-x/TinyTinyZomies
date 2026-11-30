@@ -1,0 +1,25 @@
+# Giants G1 review captures: each tier standing (idle) and walking at 45 m in daylight, D's converted models (drawGiants).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_look.txt --time 12 --tod-paused
+at 0.0  camera -110 92 0.6 0.6 45
+at 0.2  giant spawn hulk -240 420 170
+at 0.2  giant spawn behemoth -240 535 90
+at 0.2  giant spawn colossus -60 -28 20
+at 2.0  giant camera 1 0.4 0.55 45
+at 2.2  shot docs/review/giants/look_hulk_idle_45m.png
+at 3.0  giant camera 2 2.4 0.5 45
+at 3.2  shot docs/review/giants/look_behemoth_idle_45m.png
+at 4.0  giant camera 3 0.6 0.7 45
+at 4.2  shot docs/review/giants/look_colossus_idle_45m.png
+at 4.5  giant goto 1 -230 505
+at 4.5  giant goto 2 -130 528
+at 4.5  giant goto 3 -30 45
+at 14   giant camera 1 0.4 0.55 45
+at 14.2 shot docs/review/giants/look_hulk_walk_45m.png
+at 15   giant camera 2 2.4 0.5 45
+at 15.2 shot docs/review/giants/look_behemoth_walk_45m.png
+at 16   giant camera 3 0.6 0.7 45
+at 16.2 shot docs/review/giants/look_colossus_walk_45m.png
+at 16.5 expect giant 1 moving == 1
+at 16.5 expect giant 2 moving == 1
+at 16.5 expect giant 3 moving == 1
+at 17   end

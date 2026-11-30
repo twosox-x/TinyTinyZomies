@@ -9,6 +9,12 @@ back with a falling speed curve (varispeed x2.1 -> x1.15 over 1.6 s, like a slow
 bomb whistle was found on OpenGameArt (searched 2026-11-29: bomb, falling, whistle, incoming, artillery, mortar, missile).
 Also searched and rejected: "Gunshot sounds" (tabasco) ships a CC-BY 3.0 notice inside its zip despite the CC0 tag (unclear
 licence, not used). The doppler of the bomber flyover is applied live by the engine (src/audio/Audio.cpp, playMoving).
+Giants note (sessionD/giants-audio, 2026-11-29): 18 new CC0 packs (giant_* sounds), each pack page checked (CC0 only, single
+licence) and every downloaded zip / 7z searched for licence or readme files: "Bear Growls" ships a README stating CC0 (US
+Fish & Wildlife Service recording); the others ship none. Rejected: "40 wet towel club/pound/hit/attack sounds" (qubodup)
+ships an info file inside its 7z that licenses it MIT / zlib / BSD / Z Works instead of CC0 (unclear, not used). NOTE for
+review: the already-used "12 wet towel hitting/falling/punching floor sounds" (runner_step, R20) ships the same kind of
+info file (MIT / zlib / BSD / Z Works) inside its 7z while its page says CC0; it was not changed here.
 
 Machine-readable version: `assets/audio/sources.json` (per pack: URL, author, licence, download URLs, which files fed which sound).
 Reproduce: `python3 tools/audio/fetch_sources.py /tmp/ttz_raw` then `TTZ_AUDIO_RAW=/tmp/ttz_raw python3 tools/audio/build.py /tmp/ttz_preview --repo .`
@@ -18,42 +24,53 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 
 | Pack | Author | Licence | Used for |
 |---|---|---|---|
-| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 | bomb_blast, chain_explosion, container_land, crate_thud, debris_rain, gabion_done, gear_rattle, sledgehammer, tower_climb, tower_collapse, tower_creak, ui_place_confirm, ui_squad_engineer, ui_squad_flame, zombie_reanimate |
+| [10 Slime/Water Monster/Water](https://opengameart.org/content/10-slimewater-monsterwater) | starninjas | CC0 | giant_sac_burst |
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | rubberduck | CC0 | bomb_blast, chain_explosion, container_land, crate_thud, debris_rain, gabion_done, gear_rattle, giant_core_burst, giant_fall_behemoth, giant_fall_colossus, giant_slam_behemoth, giant_slam_colossus, sledgehammer, tower_climb, tower_collapse, tower_creak, ui_place_confirm, ui_squad_engineer, ui_squad_flame, zombie_reanimate |
 | [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | qubodup | CC0 | runner_step |
 | [15 vocal male strain/hurt/pain/jump sounds](https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds) | qubodup | CC0 | vo_hurt |
 | [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects) | owlishmedia | CC0 | alert_attack, chute_flutter, ui_order_attack, ui_order_garrison, ui_purchase, ui_select, ui_squad_mg, ui_upgrade_done |
-| [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | bart | CC0 | bomb_blast, chain_explosion, container_land, debris_rain, impact_metal, zattack_metal |
-| [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions) | qubodup | CC0 | bomb_blast, chain_explosion, container_land, debris_rain, impact_wood, roof_fall, tower_collapse, zattack_wood |
-| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 | burning_puddle, fuel_siphon, gas_bubble, zombie_reanimate |
+| [25 CC0 mud sfx](https://opengameart.org/content/25-cc0-mud-sfx) | rubberduck | CC0 | giant_step_behemoth |
+| [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | bart | CC0 | bomb_blast, chain_explosion, container_land, debris_rain, giant_core_burst, giant_fall_behemoth, giant_fall_colossus, giant_slam_behemoth, giant_slam_colossus, impact_metal, zattack_metal |
+| [35 wooden cracks/hits/destructions](https://opengameart.org/content/35-wooden-crackshitsdestructions) | qubodup | CC0 | bomb_blast, chain_explosion, container_land, debris_rain, giant_core_burst, giant_fall_behemoth, giant_fall_colossus, giant_slam_behemoth, giant_slam_colossus, impact_wood, roof_fall, tower_collapse, zattack_wood |
+| [37 hits/punches](https://opengameart.org/content/37-hitspunches) | qubodup | CC0 | giant_fall_behemoth, giant_fall_colossus, giant_fall_hulk, giant_hit, giant_slam_behemoth, giant_slam_colossus, giant_slam_hulk, giant_step_behemoth, giant_step_colossus, giant_step_hulk |
+| [40 CC0 water / splash / slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | rubberduck | CC0 | burning_puddle, fuel_siphon, gas_bubble, giant_core_burst, giant_pool, giant_sac_burst, zombie_reanimate |
 | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | kenney | CC0 | gear_rattle, sandbag_place, ui_purchase, ui_squad_rifle, zattack_sandbag |
-| [51 UI sound effects (buttons, switches and clicks)](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | kenney | CC0 | ui_order_move, ui_pause_close, ui_pause_open, ui_squad_sniper, ui_tab |
+| [51 UI sound effects (buttons, switches and clicks)](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | kenney | CC0 | power_click, ui_order_move, ui_pause_close, ui_pause_open, ui_squad_sniper, ui_tab |
 | [68 Workshop Sounds](https://opengameart.org/content/68-workshop-sounds) | bart | CC0 | alert_breach, car_dismantle, gabion_done, gabion_place, pry_bar, sledgehammer, ui_order_garrison, ui_place_invalid, ui_place_valid, ui_rotate, ui_upgrade_done |
-| [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | qubodup | CC0 | gore_splat, impact_flesh, roof_fall, zattack_flesh |
-| [85 Short music jingles](https://opengameart.org/content/85-short-music-jingles) | kenney | CC0 | sting_daynight |
+| [75 CC0 breaking / falling / hit sfx](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | rubberduck | CC0 | giant_fall_behemoth, giant_fall_colossus, giant_fall_hulk, giant_slam_behemoth, giant_slam_colossus, giant_slam_hulk, giant_step_behemoth, giant_step_colossus, giant_step_hulk |
+| [8 wet squish, slurp impacts](https://opengameart.org/content/8-wet-squish-slurp-impacts) | qubodup | CC0 | giant_core_burst, giant_hit, giant_sac_burst, gore_splat, impact_flesh, roof_fall, zattack_flesh |
+| [85 Short music jingles](https://opengameart.org/content/85-short-music-jingles) | kenney | CC0 | sting_daynight, sting_gameover |
 | [Air whoosh](https://opengameart.org/content/air-whoosh) | pyranostudios | CC0 | bomb_whistle |
-| [Battle at sea](https://opengameart.org/content/battle-at-sea) | thimras | CC0 | bomb_blast, chain_explosion |
+| [Battle at sea](https://opengameart.org/content/battle-at-sea) | thimras | CC0 | bomb_blast, chain_explosion, giant_core_burst |
+| [Bear Growls](https://opengameart.org/content/bear-growls) | antumdeluge | CC0 | giant_roar_behemoth, giant_roar_colossus |
+| [Big scary troll sounds](https://opengameart.org/content/big-scary-troll-sounds) | darsycho | CC0 | giant_roar_behemoth, giant_roar_colossus, giant_roar_hulk |
 | [Bird,cricket,frog and mosquito sounds](https://opengameart.org/content/birdcricketfrog-and-mosquito-sounds) | aj-0 | CC0 | amb_night |
+| [Bubble Sound Effects](https://opengameart.org/content/bubble-sound-effects) | bmaczero | CC0 | giant_pool |
 | [Car engine start 01](https://opengameart.org/content/car-engine-start-01) | looneybits | CC0 | gen_start |
 | [Car signal](https://opengameart.org/content/car-signal) | yaroslavnovikov | CC0 | amb_day, car_alarm |
 | [Car Sound Effects Pack (Low Quality)](https://opengameart.org/content/car-sound-effects-pack-low-quality) | ggbotnet | CC0 | veh_door_close, veh_door_open, veh_engine, veh_engine_start, veh_engine_stop |
 | [Catching fire](https://opengameart.org/content/catching-fire) | themightyglider | CC0 | flame_ignite |
+| [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar) | trazzz123 | CC0 | giant_roar_colossus |
 | [Cheers](https://opengameart.org/content/cheers-0) | nocturnalvanguard | CC0 | vo_kill |
+| [Chunky Explosion](https://opengameart.org/content/chunky-explosion) | joth | CC0 | giant_fall_behemoth, giant_fall_colossus, giant_slam_behemoth, giant_slam_colossus |
 | [Come on, let's run!](https://opengameart.org/content/come-on-lets-run) | nocturnalvanguard | CC0 | vo_panic |
 | [Compressed Gas Leak SFX](https://opengameart.org/content/compressed-gas-leak-sfx) | 0new4y | CC0 | cutting_torch, flame_pilot, flame_roar, flame_stop |
 | [Crickets Ambient Noise - loopable](https://opengameart.org/content/crickets-ambient-noise-loopable) | wolfgang | CC0 | amb_night |
-| [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | tinyworlds | CC0 | bomb_blast, chain_explosion, container_land, crate_thud, debris_rain, gabion_done, gabion_place, impact_concrete, shovel, squad_march, steps_grass, steps_gravel_roof, tower_climb |
+| [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | tinyworlds | CC0 | bomb_blast, chain_explosion, container_land, crate_thud, debris_rain, gabion_done, gabion_place, giant_core_burst, giant_fall_behemoth, giant_fall_colossus, giant_fall_hulk, giant_slam_behemoth, giant_slam_colossus, giant_slam_hulk, giant_step_behemoth, giant_step_colossus, giant_step_hulk, impact_concrete, shovel, squad_march, steps_grass, steps_gravel_roof, tower_climb |
+| [Dull explosion](https://opengameart.org/content/dull-explosion) | qubodup | CC0 | giant_fall_behemoth, giant_fall_colossus, giant_fall_hulk, giant_slam_behemoth, giant_slam_colossus, giant_slam_hulk |
+| [Earthquake and Open sesame](https://opengameart.org/content/earthquake-and-open-sesame) | mieki256 | CC0 | giant_fall_colossus, giant_slam_colossus, giant_step_colossus |
 | [Electric Buzz](https://opengameart.org/content/electric-buzz) | themightyglider | CC0 | floodlight_hum |
 | [Electricity Sound Effects](https://opengameart.org/content/electricity-sound-effects-0) | bmaczero | CC0 | cutting_torch |
 | [Equipment Clicks II](https://opengameart.org/content/equipment-clicks-ii) | lfa | CC0 | empty_click |
 | [equipment clicks III](https://opengameart.org/content/equipment-clicks-iii) | lfa | CC0 | sniper_suppressed |
 | [Evil Screech 1](https://opengameart.org/content/evil-screech-1) | nocturnalvanguard | CC0 | runner_shriek |
-| [Explosion](https://opengameart.org/content/explosion-0) | tinyworlds | CC0 | bomb_blast, car_explosion, chain_explosion, incendiary_whoosh |
+| [Explosion](https://opengameart.org/content/explosion-0) | tinyworlds | CC0 | bomb_blast, car_explosion, chain_explosion, giant_core_burst, incendiary_whoosh |
 | [Explosions](https://opengameart.org/content/explosions-4) | ezduzziteh | CC0 | bomb_blast, car_explosion, chain_explosion, incendiary_whoosh |
 | [Fantozzi's Footsteps (Grass/Sand & Stone)](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | qubodup | CC0 | runner_step, sandbag_place, squad_march, steps_asphalt_run, steps_asphalt_walk, steps_grass, zattack_sandbag |
 | [Female Scream 1](https://opengameart.org/content/female-scream-1) | nocturnalvanguard | CC0 | amb_day, distant_scream |
 | [Fire Crackling](https://opengameart.org/content/fire-crackling) | antumdeluge | CC0 | corpse_fire, fire_pool |
 | [Fireball](https://opengameart.org/content/fireball-1) | diligentcircle | CC0 | incendiary_whoosh |
-| [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | pagdev | CC0 | burning_puddle, corpse_fire, fire_pool, fire_whoosh, flame_pilot, flame_roar, flame_stop, incendiary_whoosh |
+| [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop) | pagdev | CC0 | burning_puddle, corpse_fire, fire_pool, fire_whoosh, flame_pilot, flame_roar, flame_stop, giant_core_burst, incendiary_whoosh |
 | [Flare ignition](https://opengameart.org/content/flare-ignition) | qubodup | CC0 | fire_whoosh, flame_ignite, incendiary_whoosh |
 | [Fly Swatter Squish sound](https://opengameart.org/content/fly-swatter-squish-sound) | qubodup | CC0 | zombie_death |
 | [Gastric Distress](https://opengameart.org/content/gastric-distress) | lfa | CC0 | gas_bubble |
@@ -65,9 +82,13 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | [Hungry ghoul](https://opengameart.org/content/hungry-ghoul) | darsycho | CC0 | runner_shriek |
 | [Impact](https://opengameart.org/content/impact) | qubodup | CC0 | impact_concrete, impact_flesh |
 | [Interface Sounds](https://opengameart.org/content/interface-sounds) | kenney | CC0 | alert_ammo, alert_breach, alert_casualty, ui_hover, ui_pause_close, ui_pause_open, ui_place_invalid, ui_place_valid, ui_refused, ui_squad_engineer, ui_squad_flame, ui_squad_mg, ui_squad_rifle, ui_squad_sniper, ui_upgrade_done |
+| [Jump Landing Sound](https://opengameart.org/content/jump-landing-sound) | qubodup | CC0 | giant_step_hulk |
 | [Liquid Bottle Drink Set](https://opengameart.org/content/liquid-bottle-drink-set) | qubodup | CC0 | jerrycan_slosh |
+| [Lo Fi Squelching noise](https://opengameart.org/content/lo-fi-squelching-noise) | some-weirdo | CC0 | giant_core_burst |
 | [Machine shutting down](https://opengameart.org/content/machine-shutting-down) | cough-e | CC0 | gen_out_of_fuel, gen_stop |
-| [Muffled Distant Explosion](https://opengameart.org/content/muffled-distant-explosion) | nenadsimic | CC0 | bomb_blast, container_land |
+| [Mech Stomp / Step Sound](https://opengameart.org/content/mech-stomp-step-sound) | hc | CC0 | giant_fall_behemoth, giant_fall_colossus, giant_fall_hulk, giant_slam_behemoth, giant_slam_colossus, giant_slam_hulk, giant_step_behemoth, giant_step_colossus, giant_step_hulk |
+| [Monster or beast sounds](https://opengameart.org/content/monster-or-beast-sounds) | pauliuw | CC0 | giant_roar_behemoth |
+| [Muffled Distant Explosion](https://opengameart.org/content/muffled-distant-explosion) | nenadsimic | CC0 | bomb_blast, container_land, giant_core_burst, giant_fall_colossus, giant_slam_colossus, giant_step_colossus |
 | [oh alright!](https://opengameart.org/content/oh-alright) | nocturnalvanguard | CC0 | vo_kill |
 | [Park ambiences](https://opengameart.org/content/park-ambiences) | thimras | CC0 | amb_day |
 | [Please help somebody!](https://opengameart.org/content/please-help-somebody) | nocturnalvanguard | CC0 | vo_panic |
@@ -76,27 +97,30 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude | CC0 | chute_deploy, gear_rattle, sandbag_place, squad_march, steps_asphalt_run, ui_purchase, zattack_flesh |
 | [Shovel Sound](https://opengameart.org/content/shovel-sound) | themightyglider | CC0 | shovel |
 | [Silencers - By EmoPreben](https://opengameart.org/content/silencers-by-emopreben) | emopreben | CC0 | sniper_suppressed |
+| [Simple Fuse Sound](https://opengameart.org/content/simple-fuse-sound) | themightyglider | CC0 | giant_core_burst, giant_drip, giant_pool, giant_roar_behemoth, giant_roar_colossus, giant_roar_hulk, giant_sac_burst |
 | [Sirens and Alarm Noise](https://opengameart.org/content/sirens-and-alarm-noise) | aquinn | CC0 | alert_attack, car_alarm |
 | [Static](https://opengameart.org/content/static) | xhunterko | CC0 | radio_chirp |
-| [Steam release sounds](https://opengameart.org/content/steam-release-sounds) | bart | CC0 | flame_stop, gas_hiss |
+| [Steam release sounds](https://opengameart.org/content/steam-release-sounds) | bart | CC0 | flame_stop, gas_hiss, giant_core_burst, giant_drip, giant_pool, giant_roar_behemoth, giant_roar_colossus, giant_roar_hulk, giant_sac_burst |
 | [Steam whistle](https://opengameart.org/content/steam-whistle) | bart | CC0 | bomb_whistle |
 | [Swishes Sound Pack](https://opengameart.org/content/swishes-sound-pack) | artisticdude | CC0 | chute_deploy, fire_whoosh, incendiary_whoosh, roof_fall |
+| [T-rex Calls](https://opengameart.org/content/t-rex-calls) | caveboytup | CC0 | giant_roar_colossus |
 | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | bart | CC0 | carbine_shot, mg_sustained, rifle_burst, rifle_shot, turret_mg |
 | [Thruster](https://opengameart.org/content/thruster) | ezduzziteh | CC0 | bomber_flyover |
-| [Thwack Sounds](https://opengameart.org/content/thwack-sounds) | antumdeluge | CC0 | alert_ammo, alert_attack, alert_breach, alert_casualty, crate_thud, roof_fall, sting_daynight, ui_order_attack, ui_order_garrison, ui_order_move, ui_pause_close, ui_pause_open, ui_place_confirm, ui_place_invalid, ui_purchase, ui_refused, ui_select, ui_squad_engineer, ui_squad_flame, ui_squad_mg, ui_squad_rifle, ui_squad_sniper, ui_tab, ui_upgrade_done |
+| [Thwack Sounds](https://opengameart.org/content/thwack-sounds) | antumdeluge | CC0 | alert_ammo, alert_attack, alert_breach, alert_casualty, crate_thud, roof_fall, sting_daynight, sting_gameover, ui_order_attack, ui_order_garrison, ui_order_move, ui_pause_close, ui_pause_open, ui_place_confirm, ui_place_invalid, ui_purchase, ui_refused, ui_select, ui_squad_engineer, ui_squad_flame, ui_squad_mg, ui_squad_rifle, ui_squad_sniper, ui_tab, ui_upgrade_done |
 | [Tiny Naval Battle Sounds Set](https://opengameart.org/content/tiny-naval-battle-sounds-set) | qubodup | CC0 | turret_mg |
-| [tree chop fall thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor | CC0 | crate_thud |
+| [tree chop fall thud](https://opengameart.org/content/tree-chop-fall-thud) | kheetor | CC0 | crate_thud, giant_fall_hulk |
 | [Tree Creaking](https://opengameart.org/content/tree-creaking) | antumdeluge | CC0 | tower_creak |
 | [Undead Moans](https://opengameart.org/content/undead-moans) | antumdeluge | CC0 | zombie_idle |
 | [underwater or space engine rumble](https://opengameart.org/content/underwater-or-space-engine-rumble) | gmason | CC0 | bomber_flyover |
 | [Voiceover Pack (40+ lines)](https://opengameart.org/content/voiceover-pack-40-lines) | kenney | CC0 | vo_ammo, vo_contact, vo_kill, vo_orders |
-| [War on Water: SNDFX](https://opengameart.org/content/war-on-water-sndfx) | yd | CC0 | alert_ammo, bomb_blast, car_explosion, chain_explosion, distant_scream, empty_click, plane_flyover, radio_chirp |
+| [War on Water: SNDFX](https://opengameart.org/content/war-on-water-sndfx) | yd | CC0 | alert_ammo, bomb_blast, car_explosion, chain_explosion, distant_scream, empty_click, giant_core_burst, plane_flyover, radio_chirp |
+| [Water Drops](https://opengameart.org/content/water-drops) | ceoxblackj | CC0 | giant_drip |
 | [What, no no that can't happen!](https://opengameart.org/content/what-no-no-that-cant-happen) | nocturnalvanguard | CC0 | vo_panic |
 | [Wind](https://opengameart.org/content/wind) | ignasd | CC0 | amb_day, amb_night |
 | [Wolf Monster Sound](https://opengameart.org/content/wolf-monster-sound) | caveboytup | CC0 | amb_night |
 | [Zombie / Skeleton / Monster Voice Effects](https://opengameart.org/content/zombie-skeleton-monster-voice-effects) | arcadeparty | CC0 | horde_large, horde_medium, horde_small, roof_fall, vo_death, vo_panic, zombie_aggro, zombie_death |
 | [Zombie Moans 01 - By EmoPreben](https://opengameart.org/content/zombie-moans-01-by-emopreben) | emopreben | CC0 | zombie_idle |
-| [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) | artisticdude | CC0 | amb_night, horde_large, horde_medium, horde_small, zattack_flesh, zattack_metal, zattack_sandbag, zattack_wood, zombie_idle, zombie_reanimate |
+| [Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) | artisticdude | CC0 | amb_night, giant_roar_hulk, horde_large, horde_medium, horde_small, zattack_flesh, zattack_metal, zattack_sandbag, zattack_wood, zombie_idle, zombie_reanimate |
 
 ## Sounds and processing
 
@@ -219,3 +243,20 @@ Raw downloads are not committed (about 400 MB). Processing for every sound is in
 | `bomb_blast` | Explosions | 3 | R20 HE bomb: bigger than the car blast - crack + body at tape x1.3 (car x1.45), ship-hit body (thimras), muffled-explosion sub thump and a low layer at original pitch -4 dB (car -12, chain -3), 2.4 s tail, debris rain. |
 | `incendiary_whoosh` | Explosions | 3 | R20 incendiary impact: fireball whoosh (julien-matthey via diligentcircle) x1.2 + flare ignition + swish + a small pop (car-blast crack, low -12 dB) + the first second of fire roar. |
 | `fire_pool` | Abilities | 1 | R20 burning pool (3.4 m): fireplace fire x1.15 + crackling x1.25 + a low roar (rocket-launch roar lowpassed 500 Hz) - bigger and deeper than the flamer's burning_puddle. |
+| `giant_step_hulk` | Giants | 4 | Heavy bare-foot thud of a 5.25 m brute: mech stomp (hc) x0.95 + a low punch hit (qubodup) x0.9 + jump landing (qubodup), low layer at original pitch -8 dB, a pinch of tabletop gravel. |
+| `giant_step_behemoth` | Giants | 4 | A 10.5 m knuckle-walker's step: the knuckles land (mud slap, rubberduck + low punch, qubodup, x0.9) then the foot thump 90 ms later (mech stomp x0.85 + low punch x0.8), low layer at original pitch -5 dB, gravel settling. |
+| `giant_step_colossus` | Giants | 4 | A 21 m walking reactor's footfall: an earth-shaking boom - mech stomp x0.75 + low punch x0.72 + muffled distant explosion (nenadsimic) sub at original pitch, low layer -2 dB, a short ground shake (mieki256 earthquake) and a pebble / debris rattle (rubberduck, x1.7). |
+| `giant_roar_hulk` | Giants | 4 | Troll roars (darsycho) at rubberband pitch x0.92 + a zombie growl (zombies sound pack) x0.85 underneath, faint irradiated crackle (steam hiss + fuse), ~1.3 s. Deeper than any small zombie (those are x1.3 up). |
+| `giant_roar_behemoth` | Giants | 3 | Beast / demon growls (pauliuw) pitched down x0.78 (rubberband), a bear growl (antumdeluge, US FWS recording) x0.8 and a troll roar (darsycho) x0.72 layered, low layer at original pitch -6 dB, irradiated crackle, ~2.4 s. |
+| `giant_roar_colossus` | Giants | 3 | The deep monster roar (trazzz123) / t-rex calls (caveboytup, made from CC0 alligator / lion / elk) pitched down x0.68 (rubberband), a troll roar x0.6 and a bear growl x0.65 layered, low layer at original pitch -3 dB, the hiss-crackle of the open reactor core, ~3.4 s. |
+| `giant_slam_hulk` | Giants | 3 | The Hulk's double-fist ground slam: low punch hits + dull explosion (qubodup) + mech stomp at tape x0.9, low layer -6 dB at original pitch, rock breaking (rubberduck) x1.5 and tabletop pebbles. |
+| `giant_slam_behemoth` | Giants | 3 | Both fists of a 10.5 m beast slam down: two slam cores 40 ms apart at tape x0.8, chunky explosion body (joth) x0.9, low layer -4 dB at original pitch, rock breaking + debris rain (x1.7) + pebbles. |
+| `giant_slam_colossus` | Giants | 3 | The Colossus sumo stomp: slam core at tape x0.7, muffled explosion sub (original pitch), chunky explosion body x0.85, low layer -2 dB, earthquake shake tail (mieki256), debris rain + pebbles. |
+| `giant_sac_burst` | Giants | 4 | A uranium sac pops: wet impact splat (qubodup) + slime squelches (rubberduck / starninjas) at tape x1.1, a splash of ichor (rubberduck) x1.2, then a sizzling hiss (steam release, bart) + crackle (fuse, themightyglider) fading over ~1 s; small low layer -12 dB. |
+| `giant_drip` | Giants | 4 | A glowing drop lands and sizzles: a water drop (ceoxblackj) x1.3 + a tiny steam hiss / crackle puff (bart / themightyglider) x1.2, 0.4 s; very quiet in game. |
+| `giant_hit` | Giants | 4 | A meaty thwack on giant flesh: punch hit (qubodup) x1.15 + wet splat (qubodup) x1.3, 0.3 s; quieter than the gun shot (impact_flesh is too small and wet for a 400-6000 hp body). |
+| `giant_fall_hulk` | Giants | 2 | A 5.25 m body lands on its face: the knees (low punch x0.9), then the torso (slam core x0.85: punch + dull explosion + mech stomp) with the low layer at original pitch -6 dB, tree-fall thud (kheetor) and settling pebbles. |
+| `giant_fall_behemoth` | Giants | 2 | A 10.5 m body buckles and rolls onto its side: front thump (slam core x0.85), then the big roll-over landing (slam core x0.75 + chunky explosion body x0.8), low layer -3 dB at original pitch, debris rain + pebbles. |
+| `giant_fall_colossus` | Giants | 2 | A 21 m body crashes face down: slam core x0.65, chunky explosion body x0.8, muffled explosion sub at original pitch, low layer -1 dB, earthquake rumble tail (mieki256), the heaviest debris rain; the biggest landing in the game. |
+| `giant_core_burst` | Giants | 2 | The Colossus' uranium core bursts: explosion crack x1.2 (tinyworlds / war-on-water) + ship-hit body (thimras) x1.1, a deep wet splash (rubberduck splash x0.8 + qubodup splat x0.85 + lo-fi squelch), muffled sub (+3 dB) + low layer at original pitch 0 dB (bigger than bomb_blast through the low end, not louder at peak), then a crackling radioactive hiss (steam release + fuse + fireplace crackle) fading over 2.5 s. |
+| `giant_pool` | Giants | 1 | A glowing radiation pool sizzling and bubbling: bubble loop (bmaczero) x0.9 band-limited 160 Hz-3 kHz + small bubbles (rubberduck) x1.1 + a soft steam hiss / crackle (bart / themightyglider) with a slow tremolo; quiet. |

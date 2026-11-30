@@ -36,6 +36,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Counters
@@ -45,15 +47,15 @@ struct Counters
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(1u);
 
-kernel void main0(constant SimUniforms& _24 [[buffer(0)]], device Counters& _35 [[buffer(1)]], device Indirect& _10 [[buffer(2)]])
+kernel void main0(constant SimUniforms& _25 [[buffer(0)]], device Counters& _36 [[buffer(1)]], device Indirect& _10 [[buffer(2)]])
 {
-    _10.ind[8] = _24.misc.z;
-    _10.ind[9] = _35.counters[0];
+    _10.ind[8] = _25.misc.z;
+    _10.ind[9] = _36.counters[0];
     _10.ind[10] = 0u;
     _10.ind[11] = 0u;
     _10.ind[12] = 0u;
-    _10.ind[16] = _24.misc.z;
-    _10.ind[17] = min(_35.counters[2], uint(_24.corpseP.w));
+    _10.ind[16] = _25.misc.z;
+    _10.ind[17] = min(_36.counters[2], uint(_25.corpseP.w));
     _10.ind[18] = 0u;
     _10.ind[19] = 0u;
     _10.ind[20] = 0u;

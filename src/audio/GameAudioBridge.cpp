@@ -48,6 +48,15 @@ Ev cueEv(game::AudioCueKind k) {
         case K::BombWhistle: return Ev::BombWhistle;         case K::BombBlast: return Ev::BombBlast;
         case K::IncendiaryBlast: return Ev::IncendiaryBlast; case K::FirePool: return Ev::FirePool;
         case K::RunnerBite: return Ev::RunnerBite;
+        case K::GiantStepHulk: return Ev::GiantStepHulk;           case K::GiantStepBehemoth: return Ev::GiantStepBehemoth;   // giants
+        case K::GiantStepColossus: return Ev::GiantStepColossus;   case K::GiantRoarHulk: return Ev::GiantRoarHulk;
+        case K::GiantRoarBehemoth: return Ev::GiantRoarBehemoth;   case K::GiantRoarColossus: return Ev::GiantRoarColossus;
+        case K::GiantSlamHulk: return Ev::GiantSlamHulk;           case K::GiantSlamBehemoth: return Ev::GiantSlamBehemoth;
+        case K::GiantSlamColossus: return Ev::GiantSlamColossus;   case K::GiantFallHulk: return Ev::GiantFallHulk;
+        case K::GiantFallBehemoth: return Ev::GiantFallBehemoth;   case K::GiantFallColossus: return Ev::GiantFallColossus;
+        case K::GiantSacBurst: return Ev::GiantSacBurst;           case K::GiantDrip: return Ev::GiantDrip;
+        case K::GiantHit: return Ev::GiantHit;                     case K::GiantCoreBurst: return Ev::GiantCoreBurst;
+        case K::GiantPool: return Ev::GiantPool;
     }
     return Ev::Count;   // unmapped cue: silent (never a stray radio chirp)
 }

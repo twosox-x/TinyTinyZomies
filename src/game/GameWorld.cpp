@@ -467,6 +467,7 @@ void GameWorld::tick(AppState& app) {
         vehicles_.preCombat(ctx_, combat_.extraCapsules, combat_.extraHits);   // [VEHICLES HOOK] 14f: body capsules, run-over rays
     }
     giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
+    giants_.fx().tick(ctx_);                                   // [GIANT FX] (D) events -> draw queue / audio, radiation pools hurt soldiers
     buildings_.preCombat(ctx_);
     abilities_.tick();                                         // R20 bomber runs, falling bombs, impacts (blasts reach Combat now)
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
@@ -493,7 +494,6 @@ void GameWorld::tick(AppState& app) {
             gasWarned_ = g ? gasWarned_ | (1ull << k) : gasWarned_ & ~(1ull << k);
         }
     }
-    giantFx().tick(ctx_);                                    // f4 [GIANT FX] giant FX events -> draw queue, radiation pools hurt soldiers
     logistics_.tick(ctx_);                                     // g
     fort_.tick(app, ctx_);                                     // g' B2: walls, breaches, obstacles, territory, income rate
     {

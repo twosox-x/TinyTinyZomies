@@ -83,6 +83,7 @@ void loadTuning() {
         arr3(s, "perDay", gSpawn.perDay);
         arr3i(s, "cap", gSpawn.cap);
         arr3i(s, "perNight", gSpawn.perNight);
+        if (s["firstBy"].type == json::Value::Number) gSpawn.firstBy = (int)s["firstBy"].num;
         num(s, "delayMax", gSpawn.delayMax);
         num(s, "minSoldierDist", gSpawn.minSoldierDist);
     }
@@ -180,7 +181,7 @@ void zombiePush(GiantSystem& gs, V3 at, float r, float strength, float lethality
 
 // Area damage (full at the centre, half at the edge): soldiers (+ knockback), walls, structures. Returns units hit.
 struct AreaOut { int units = 0, structs = 0; double unitDmg = 0, structDmg = 0; };
-AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitDmg, float structDmg, float knock) {
+AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitDmg, float structDmg, float knock, const GiantEntity* src = nullptr) {
     AreaOut out;
     if (!(R > 0.f)) return out;
     if (ctx.soldiers && unitDmg > 0.f) {
@@ -247,6 +248,22 @@ AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitD
             ++out.structs;
         }
     }
+    // cars in the area: kicked away + G2's explosion roll (once per car per contact; Behemoth / Colossus 15 %, Hulk never)
+    if (src && structDmg > 0.f && gs.app) {
+        CityVehicles& cv = gs.app->vehicles;
+        for (uint32_t i = 0; i < cv.count(); ++i) {
+            const Vehicle& v = cv.vehicle(i);
+            if (v.removed || !v.inWindow) continue;
+            if (std::fabs(v.p[0] - c.x) > R + 4.f || std::fabs(v.p[2] - c.z) > R + 4.f) continue;
+            if (v.p[1] > c.y + 4.f || v.p[1] < c.y - 3.f) continue;
+            float cx, cz, hx, hz, yaw;
+            cv.groundBox(i, cx, cz, hx, hz, yaw);
+            const float d = std::max(0.f, std::hypot(cx - c.x, cz - c.z) - std::min(hx, hz));
+            if (d >= R) continue;
+            giantHitCar(ctx, gs, *src, i, V3{cx - c.x, 0.f, cz - c.z}, 12.f * (1.f - 0.5f * d / R));
+            ++gStats.carHits;
+        }
+    }
     gStats.unitHits += (uint64_t)out.units;
     gStats.structHits += (uint64_t)out.structs;
     gStats.unitDamage += out.unitDmg;
@@ -264,7 +281,7 @@ void burstSac(GameContext& ctx, GiantSystem& gs, GiantEntity& g, int k, bool sho
     V3 at = sacWorld(g, s);
     pushFx(gs, GiantFxKind::SacBurst, g, at, {}, 1.f, k);
     V3 ground{at.x, g.pos.y, at.z};
-    const AreaOut o = areaDamage(ctx, gs, ground, sp.sacBurstR, sp.sacUnitDmg, sp.sacStructDmg, 0.f);
+    const AreaOut o = areaDamage(ctx, gs, ground, sp.sacBurstR, sp.sacUnitDmg, sp.sacStructDmg, 0.f, &g);
     gStats.sacUnitDamage += o.unitDmg;
     zombiePush(gs, ground, sp.sacBurstR, 4.f, giantCombatTuning().sacZombieLethality);
     gStats.sacZombieBlasts += 1;
@@ -351,7 +368,9 @@ void pickTarget(GameContext& ctx, GiantEntity& g, Per& per) {
 // Something to smash within reach in front: a unit, a solid wall piece or a structure. Returns the impact point.
 bool attackPoint(GameContext& ctx, GiantSystem& gs, const GiantEntity& g, V3& at, bool& structTarget) {
     const GiantTierSpec& sp = g.spec();
-    const float reach = sp.reach + 0.5f * sp.splash;
+    // in reach: the clip's impact point (turned onto the target) lands within 0.6 x splash of it
+    ClipEv ev;
+    const float reach = clipEvent(g.tier, GiantClip::Attack, "impact", ev) ? std::hypot(ev.at.x, ev.at.z) + 0.6f * sp.splash : sp.reach + 0.5f * sp.splash;
     const V3 f = fwdOf(g.yaw);
     float bd = 1e9f;
     auto consider = [&](V3 p, bool st) {
@@ -632,7 +651,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
                 else { const float dAt = std::clamp(d2D(per.attackAt, g.pos), sp.footprint * 0.6f, sp.reach); c = {g.pos.x + f.x * dAt, g.pos.y, g.pos.z + f.z * dAt}; }
                 c.y = g.pos.y;
                 pushFx(gs, GiantFxKind::Stomp, g, c, f);
-                const AreaOut o = areaDamage(ctx, gs, c, sp.splash, sp.unitDmg, sp.structDmg, T.knockSpeed);
+                const AreaOut o = areaDamage(ctx, gs, c, sp.splash, sp.unitDmg, sp.structDmg, T.knockSpeed, &g);
                 zombiePush(gs, c, sp.splash, 9.f + 2.f * (float)t, 1.2f);
                 if (g.tier == GiantTier::Colossus) {   // stomp radiation pulse: an immediate hit on the ring (pools: D)
                     areaDamage(ctx, gs, c, sp.splash * T.pulseMul, T.pulseUnitDmg, 0.f, 0.f);
@@ -670,7 +689,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
                 const V3 cp = hasCore ? modelToWorld(g, core.at) : g.pos + V3{0.f, g.height() * 0.53f, 0.f} + f * (sp.footprint * 0.4f);
                 const float R = sp.coreR > 0.f ? sp.coreR : core.r;
                 pushFx(gs, GiantFxKind::CoreBurst, g, cp);
-                const AreaOut o = areaDamage(ctx, gs, {cp.x, g.pos.y, cp.z}, R, sp.coreUnitDmg, sp.coreStructDmg, T.knockSpeed);
+                const AreaOut o = areaDamage(ctx, gs, {cp.x, g.pos.y, cp.z}, R, sp.coreUnitDmg, sp.coreStructDmg, T.knockSpeed, &g);
                 gStats.coreHits += (uint64_t)(o.units + o.structs);
                 zombiePush(gs, {cp.x, g.pos.y, cp.z}, R, 14.f, 2.f);
                 std::printf("  [giants] %s #%u core burst at (%.1f %.1f) r %.1f: %d units, %d structures\n", sp.name, g.id, cp.x, cp.z, R, o.units, o.structs);
@@ -682,7 +701,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
                 c.y = g.pos.y;
                 pushFx(gs, GiantFxKind::DeathFall, g, c, f);
                 if (sp.fallR > 0.f) {   // the Hulk: no fall damage (owner)
-                    const AreaOut o = areaDamage(ctx, gs, c, sp.fallR, sp.fallUnitDmg, sp.fallStructDmg, 0.f);
+                    const AreaOut o = areaDamage(ctx, gs, c, sp.fallR, sp.fallUnitDmg, sp.fallStructDmg, 0.f, &g);
                     gStats.fallHits += (uint64_t)(o.units + o.structs);
                     gStats.fallUnitDamage += o.unitDmg;
                     gStats.fallStructDamage += o.structDmg;
@@ -808,7 +827,7 @@ void giantsAfterCombat(GameContext& ctx, GiantSystem& gs) {
 //   giant damage ID HP [X Y Z]   apply damage (a hit at X Y Z: sac test)      giant kill ID     hp -> 0
 //   giant sacshot ID K           a round on sac K (bursts it)                   giant attack ID   force an attack now
 //   giant spawnroll              roll tonight's spawns now (GiantsSpawn.cpp)
-// metrics: giant_hp ID, giant_hpmax ID, giant_state ID (0 walk 1 attack 2 stunned 3 dying 4 dead), giant_sacs ID (intact),
+// metrics: giant_hp ID, giant_hpmax ID, giant_state ID (0 walk 1 attack 2 stunned 3 dying 4 dead), giant_sacs_left ID (intact),
 //   giant_target ID (1 has a target), giantc_attacks impacts unit_hits struct_hits knockbacks sac_bursts sac_shot rounds_hit
 //   deaths rewards reward_paid fall_hits fall_unit_dmg fall_struct_dmg core_hits unit_dmg struct_dmg knock_max nan
 //   targets_unit targets_noise zombie_pushes, giants_spawned T, giants_first_day T, giants_alive [T]
@@ -857,7 +876,7 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     if (m.rfind("giantc_", 0) != 0 && m.rfind("giant_", 0) != 0 && m.rfind("giants_", 0) != 0) return false;
     const GiantCombatStats& S = gStats;
     GiantSystem* gs = &w.giants();
-    if (m == "giant_hp" || m == "giant_hpmax" || m == "giant_state" || m == "giant_sacs" || m == "giant_target" || m == "giant_x" || m == "giant_z") {
+    if (m == "giant_hp" || m == "giant_hpmax" || m == "giant_state" || m == "giant_sacs_left" || m == "giant_target" || m == "giant_x" || m == "giant_z") {
         if (k >= a.size()) { err = m + " ID"; return true; }
         const GiantEntity* g = gs ? gs->get((uint32_t)std::atoi(a[k++].c_str())) : nullptr;
         if (!g) { out = -1; return true; }
@@ -912,6 +931,7 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_targets_noise") out = (double)S.targetsNoise;
     else if (m == "giantc_zombie_pushes") out = (double)S.zombiePushes;
     else if (m == "giantc_roars") out = (double)S.roars;
+    else if (m == "giantc_car_hits") out = (double)S.carHits;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
     else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
     else if (m == "giantc_blast_hits") out = (double)S.blastHits;

@@ -306,6 +306,26 @@ void drawGiants(MilitaryRenderer& mil, const GiantFx& fx, float alpha) {
 //                                                        SACMASK = sacsAlive (decimal, or 0x.. hex; default all); DAMAGE 0..1)
 // giantshow clear                                        removes them
 bool giantVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
+    if (L.verb == "giantview") {   // TEST HOOK (review shots of 5..21 m giants down a street):
+        //   giantview free|rts                  free: close / low views allowed (min distance 3 m, min pitch 0.1 rad) and the
+        //                                      RTS camera's facade avoidance off; rts: back to the game's rig limits
+        //   giantview X Y Z YAW PITCH DIST      camera pivot at height Y (the `camera` verb pivots on the ground)
+        AppState* app = w.app();
+        const std::vector<std::string>& a = L.args;
+        if (!app || a.empty()) { err = "giantview free|rts | giantview X Y Z YAW PITCH DIST"; return true; }
+        static float rig[3] = {-1.f, 0.f, 0.f};
+        if (a[0] == "free" || a[0] == "rts") {
+            CameraSettings& c = app->camera.settings;
+            if (rig[0] < 0.f) { rig[0] = c.minDistance; rig[1] = c.minPitch; rig[2] = c.maxPitch; }
+            const bool fr = a[0] == "free";
+            c.minDistance = fr ? 3.f : rig[0]; c.minPitch = fr ? 0.1f : rig[1]; c.maxPitch = fr ? 1.45f : rig[2];
+            app->debugCam = fr;
+            return true;
+        }
+        if (a.size() < 6) { err = "giantview X Y Z YAW PITCH DIST"; return true; }
+        app->camera.setImmediate({fa(a, 0), fa(a, 1), fa(a, 2)}, fa(a, 3), fa(a, 4), fa(a, 5));
+        return true;
+    }
     if (L.verb != "giantshow") return false;
     const std::vector<std::string>& a = L.args;
     if (!a.empty() && a[0] == "clear") {

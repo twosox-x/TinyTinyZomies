@@ -35,6 +35,8 @@ struct SimUniforms
     float4 roamP;
     float4 roamQ;
     float4 runnerP;
+    float4 giantD[4];
+    float4 giantH;
 };
 
 struct Stamped
@@ -50,60 +52,60 @@ struct GameSolid
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(64u, 1u, 1u);
 
 static inline __attribute__((always_inline))
-uint cellIndex(thread const int2& c, constant SimUniforms& _29)
+uint cellIndex(thread const int2& c, constant SimUniforms& _30)
 {
-    return (uint(c.y) * _29.grid.x) + uint(c.x);
+    return (uint(c.y) * _30.grid.x) + uint(c.x);
 }
 
-kernel void main0(constant SimUniforms& _29 [[buffer(0)]], device GameSolid& _83 [[buffer(1)]], device Stamped& _69 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant SimUniforms& _30 [[buffer(0)]], device GameSolid& _84 [[buffer(1)]], device Stamped& _70 [[buffer(2)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    if (i >= _29.misc.z)
+    if (i >= _30.misc.z)
     {
         return;
     }
-    if (_29.misc.y == 0u)
+    if (_30.misc.y == 0u)
     {
-        uint c = _69.stamped[i];
-        if (c < _29.grid.z)
+        uint c = _70.stamped[i];
+        if (c < _30.grid.z)
         {
-            _83.gameSolid[16384u + c] = 0u;
-            _83.gameSolid[(16384u + _29.grid.z) + c] = 0u;
+            _84.gameSolid[16384u + c] = 0u;
+            _84.gameSolid[(16384u + _30.grid.z) + c] = 0u;
         }
-        _69.stamped[i] = 4294967295u;
+        _70.stamped[i] = 4294967295u;
         return;
     }
-    float2 g = (float2(as_type<float>(_83.gameSolid[i * 8u]), as_type<float>(_83.gameSolid[(i * 8u) + 2u])) - _29.world.xy) * _29.world.w;
-    bool _128 = any(g < float2(0.0));
-    bool _141;
-    if (!_128)
+    float2 g = (float2(as_type<float>(_84.gameSolid[i * 8u]), as_type<float>(_84.gameSolid[(i * 8u) + 2u])) - _30.world.xy) * _30.world.w;
+    bool _129 = any(g < float2(0.0));
+    bool _142;
+    if (!_129)
     {
-        _141 = any(g >= float2(_29.grid.xy));
+        _142 = any(g >= float2(_30.grid.xy));
     }
     else
     {
-        _141 = _128;
+        _142 = _129;
     }
-    if (_141)
+    if (_142)
     {
-        _69.stamped[i] = 4294967295u;
+        _70.stamped[i] = 4294967295u;
         return;
     }
     int2 param = int2(floor(g));
-    uint c_1 = cellIndex(param, _29);
-    uint _158;
+    uint c_1 = cellIndex(param, _30);
+    uint _159;
     do
     {
-        _158 = 0u;
-    } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&_83.gameSolid[16384u + c_1], &_158, i + 1u, memory_order_relaxed, memory_order_relaxed) && _158 == 0u);
-    if (_158 != 0u)
+        _159 = 0u;
+    } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&_84.gameSolid[16384u + c_1], &_159, i + 1u, memory_order_relaxed, memory_order_relaxed) && _159 == 0u);
+    if (_159 != 0u)
     {
-        uint _170;
+        uint _171;
         do
         {
-            _170 = 0u;
-        } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&_83.gameSolid[(16384u + _29.grid.z) + c_1], &_170, i + 1u, memory_order_relaxed, memory_order_relaxed) && _170 == 0u);
+            _171 = 0u;
+        } while (!atomic_compare_exchange_weak_explicit((device atomic_uint*)&_84.gameSolid[(16384u + _30.grid.z) + c_1], &_171, i + 1u, memory_order_relaxed, memory_order_relaxed) && _171 == 0u);
     }
-    _69.stamped[i] = c_1;
+    _70.stamped[i] = c_1;
 }
 

@@ -39,7 +39,8 @@ struct GiantSpawnTuning {
     float perDay[3] = {0.08f, 0.06f, 0.05f};
     int cap[3] = {2, 1, 1};                      // alive at once per tier
     int perNight[3] = {1, 1, 1};                 // at most this many of a tier per night (rolled each)
-    float delayMax = 40.f;                       // s after the night starts (stagger)
+    int firstBy = 1;                             // a tier not seen yet comes for sure minDay + firstBy (rare, but it does come)
+    float delayMax = 40.f;                       // s after the night starts (stagger), at most half the night left
     float minSoldierDist = 70.f;                 // m: spawned out of sight of every soldier
 };
 const GiantCombatTuning& giantCombatTuning();
@@ -48,7 +49,7 @@ const GiantSpawnTuning& giantSpawnTuning();
 struct GiantCombatStats {
     uint64_t attacks = 0, impacts = 0, unitHits = 0, structHits = 0, knockbacks = 0, sacBursts = 0, sacShot = 0;
     uint64_t roundsHit = 0, roundsTested = 0, deaths = 0, rewards = 0, fallHits = 0, coreHits = 0, zombiePushes = 0;
-    uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0;
+    uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0, carHits = 0;
     double unitDamage = 0, structDamage = 0, damageTaken = 0, rewardPaid = 0, knockMax = 0, fallUnitDamage = 0, fallStructDamage = 0;
     double sacUnitDamage = 0, sacZombieBlasts = 0;
     uint64_t blastHits = 0, turretHits = 0;

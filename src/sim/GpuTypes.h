@@ -9,6 +9,7 @@ struct alignas(16) UVec4 { uint32_t x = 0, y = 0, z = 0, w = 0; };
 
 constexpr int kMaxGoals = 4;
 constexpr int kMaxExplosions = 8;
+constexpr int kMaxGiantDiscs = 4;   // giant zombies pushing the horde aside (CrowdSim::setGiantDiscs, sim_solve)
 
 enum AgentState : uint32_t { ST_WALK = 0, ST_CLIMB = 1, ST_FALL = 2, ST_DYING = 3, ST_DEAD = 4 };
 
@@ -51,6 +52,8 @@ struct SimUniforms {        // std140, all vec4 members
     Vec4 roamP;       // ambient roaming: x enabled, y wander speed, z pause fraction, w alert memory (s)
     Vec4 roamQ;       // x separation, y lurker fraction, z crawler fraction, w noise-field wavelength (m)
     Vec4 runnerP;     // R20 runner zombies: x spawn share, y sprint m/s, z hearing multiplier, w attack reach m (common.glsl)
+    Vec4 giantD[kMaxGiantDiscs];   // Giants (G2): moving repulsor discs: x, z centre, radius (0 = unused), base height
+    Vec4 giantH;                   // their heights (m above the base): agents in [base - 1, base + h] are pushed out
 };
 // gore buffers: counters (uint) and per-element layouts (see shaders/include/gore.glsl)
 enum : uint32_t { G_PARTICLE_HEAD = 0, G_GIB_HEAD = 1, G_PARTICLES_ALIVE = 2, G_GIBS_ALIVE = 3, G_SEVERED = 4, G_GIBBED = 5,
