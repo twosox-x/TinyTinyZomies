@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <ctime>
 
 namespace ttz::game {
 // 14e structures + fuel (StructuresGame.cpp: App side of Structures / FuelLogistics)
@@ -166,6 +167,16 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
+    buildings_.carBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) {   // parkedAt's set
+        o.clear();
+        for (uint32_t i = 0; i < app.vehicles.count(); ++i) {
+            const Vehicle& v = app.vehicles.vehicle(i);
+            if (v.removed || v.active || v.health < -1e8f || v.p[0] < x0 - 8.f || v.p[0] > x1 + 8.f || v.p[2] < z0 - 8.f || v.p[2] > z1 + 8.f) continue;
+            float cx, cz, hx, hz, yaw;
+            app.vehicles.groundBox(i, cx, cz, hx, hz, yaw);
+            o.push_back({cx, cz, hx, hz, yaw});
+        }
+    };
     buildings_.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
     buildings_.bakedTop = [&app](float x, float z) { return app.vehicles.groundAt(x, z); };
     buildings_.propBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) { app.cityRenderer.propBoxes(x0, z0, x1, z1, o); };
@@ -390,9 +401,12 @@ const char* const GameWorld::kTickSectionNames[GameWorld::kTickSections] = {
 
 void GameWorld::tick(AppState& app) {
     const double t0 = nowMs();
-    double tl = t0;
-    auto lap = [&](int k) {   // B polish: per-section CPU (max since the last tickSectionsReset; spike hunting)
-        const double t = nowMs();
+    // B polish: per-section CPU (max since the last tickSectionsReset; spike hunting). Thread CPU time, not wall clock:
+    // on a shared machine a preempted thread shows wall-clock spikes that are not game cost.
+    auto cpuMs = []() { timespec ts{}; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts); return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec * 1e-6; };
+    double tl = cpuMs();
+    auto lap = [&](int k) {
+        const double t = cpuMs();
         secLast_[k] = t - tl;
         secMax_[k] = std::max(secMax_[k], secLast_[k]);
         tl = t;

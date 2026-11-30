@@ -58,6 +58,9 @@ public:
     std::function<uint32_t(float cx, float cz, float hx, float hz, float yaw, float top)> addObstacle;
     std::function<void(uint32_t id)> removeObstacle;   // L2 replaces the L1 flank pieces by the whole run
     std::function<bool(float x, float z, float r)> carNear;
+    // B polish (perf): parked car ground boxes (cx, cz, hx, hz, yaw) in a rect, read once per placement (carNear per
+    // candidate scanned every window vehicle: ~45 % of an L3 tower placement). Unset: carNear.
+    std::function<void(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out)> carBoxes;
     std::function<bool(float x0, float z0, float x1, float z1)> resident;   // baked height grid streamed over the rect
     std::function<float(float x, float z)> bakedTop;
     std::function<void(float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& out)> propBoxes;   // street furniture ground boxes   // baked HGT0 top (m): props, walls, curbs (no vehicles)
@@ -96,6 +99,8 @@ public:
     int fortStuck(const GameContext& ctx) const;
     uint32_t fortPushed() const { return fortPushed_; }
     uint32_t fortRepaths() const { return fortRepaths_; }
+    uint32_t fortFullFloods() const { return fullFloods_; }
+    uint32_t fortLocalChecks() const { return localChecks_; }
     bool fortLane(const GameContext& ctx, const Building& B) const;
     int fortPockets(const GameContext& ctx, const Building& B) const;   // walkable cells beside pieces cut off the way in
 
@@ -143,6 +148,7 @@ private:
     std::vector<float> repathT_;
     int fortInsideMax_ = 0;
     uint32_t fortPushed_ = 0, fortRepaths_ = 0;
+    uint32_t fullFloods_ = 0, localChecks_ = 0;   // fort placement way-in checks: full local floods / local reroute shortcuts
 };
 
 } // namespace ttz::game

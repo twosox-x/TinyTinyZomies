@@ -296,6 +296,26 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         }
         propBoxes(x0, z0, x1, z1, props);
     }
+    std::vector<std::array<float, 5>> cars;   // parked cars around the lot (carBoxes), same test as CityVehicles::parkedAt
+    const bool carCache = (bool)carBoxes && !std::getenv("TTZ_FORT_REF");
+    if (carCache) {
+        float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
+        for (int k = 0; k < 4; ++k) {
+            const V3 p = B.toWorld((k & 1) ? B.w + 20.f : -20.f, (k & 2) ? B.d + 20.f : -20.f, B.y0);
+            x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z);
+        }
+        carBoxes(x0, z0, x1, z1, cars);
+    }
+    auto carAt = [&](float x, float z, float r) {
+        if (!carCache) return carNear && carNear(x, z, r);
+        for (const auto& cb : cars) {
+            const float c = std::cos(cb[4]), s = std::sin(cb[4]), dx = x - cb[0], dz = z - cb[1];
+            const float u = std::fabs(dx * c - dz * s) - cb[2], w = std::fabs(dx * s + dz * c) - cb[3];
+            const float d = std::hypot(std::max(0.f, u), std::max(0.f, w));
+            if (d < r || (d == 0.f && r == 0.f)) return true;
+        }
+        return false;
+    };
     std::vector<const Building*> nearB;
     const V3 bc0 = B.centre();
     for (uint32_t k = 0; k < (uint32_t)reg_.size(); ++k) {
@@ -347,7 +367,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             }
             if (!sep) { ++why[4]; return false; }
         }
-        if (carNear && carNear(b.cx, b.cz, std::max(b.hx, b.hz) + 0.3f)) { ++why[5]; return false; }
+        if (carAt(b.cx, b.cz, std::max(b.hx, b.hz) + 0.3f)) { ++why[5]; return false; }
         // baked street props, garden walls, bins, curbs (HGT0 'top' = prop / wall tops): the footprint + 0.15 m must
         // stay within 0.12 m of the base height, sampled every 0.25 m (the grid is 0.5 m)
         if (bakedTop) {
@@ -577,6 +597,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         }
         if (kPreventPockets && pocketsNow < 0) pocketsNow = pocketCells(std::vector<uint8_t>(lc.base.size(), 0));
         std::vector<uint8_t> extra(lc.base.size(), 0);
+        std::vector<uint32_t> cellsS;   // the open cells the piece newly blocks
         const Box b = boxOf(p);
         {
             const float cell = ctx.nav->cell(), step = 0.5f * cell;
@@ -585,15 +606,68 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 for (int q = 0; q <= nv; ++q) {
                     const float u = -b.hx + 2.f * b.hx * (float)a / (float)nu, v = -b.hz + 2.f * b.hz * (float)q / (float)nv;
                     const int ci = (int)std::floor((b.cx + u * b.c + v * b.s - ctx.nav->originX()) / cell) - lc.i0, cj = (int)std::floor((b.cz - u * b.s + v * b.c - ctx.nav->originZ()) / cell) - lc.j0;
-                    if (ci >= 0 && cj >= 0 && ci < lc.W && cj < lc.H) extra[(size_t)cj * lc.W + ci] = 1;
+                    if (ci >= 0 && cj >= 0 && ci < lc.W && cj < lc.H) {
+                        const size_t k = (size_t)cj * lc.W + ci;
+                        if (!extra[k] && lc.base[k] && !lc.blk[k]) cellsS.push_back((uint32_t)k);
+                        extra[k] = 1;
+                    }
                 }
         }
+        // B polish (perf: L3 of a tower re-flooded the ~110 x 110 local grid once per piece, ~25 ms): when every open
+        // cell next to the newly blocked cells still reaches the others around them (a small local search), any path
+        // through them can go round, so reachability (the way in, every unit cell) is exactly what it was before this
+        // piece: no full flood. Otherwise (or a cell on the door / the local edge) the exact full flood below.
+        auto stepOk = [&](size_t k0, size_t k1) { return lc.under[k0] || lc.under[k1] || std::fabs(lc.h[k0] - lc.h[k1]) <= 0.5f; };
+        auto locallyRerouted = [&]() {
+            if (cellsS.empty()) return true;   // nothing open newly blocked: nothing changes
+            int i0 = lc.W, j0 = lc.H, i1 = -1, j1 = -1;
+            for (uint32_t k : cellsS) {
+                const int i = (int)(k % lc.W), j = (int)(k / lc.W);
+                if (i == 0 || j == 0 || i == lc.W - 1 || j == lc.H - 1 || k == door) return false;   // a seed / the door itself
+                i0 = std::min(i0, i); j0 = std::min(j0, j); i1 = std::max(i1, i); j1 = std::max(j1, j);
+            }
+            const int m = 6;
+            i0 = std::max(0, i0 - m); j0 = std::max(0, j0 - m); i1 = std::min(lc.W - 1, i1 + m); j1 = std::min(lc.H - 1, j1 + m);
+            auto open = [&](size_t k) { return lc.base[k] && !lc.blk[k] && !extra[k]; };
+            const int d4[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            std::vector<uint32_t> ring;
+            for (uint32_t k : cellsS) {
+                const int i = (int)(k % lc.W), j = (int)(k / lc.W);
+                for (auto& d : d4) {
+                    const int a = i + d[0], c = j + d[1];
+                    if (a < 0 || c < 0 || a >= lc.W || c >= lc.H) continue;
+                    const size_t k1 = (size_t)c * lc.W + a;
+                    if (open(k1) && stepOk(k, k1)) ring.push_back((uint32_t)k1);
+                }
+            }
+            if (ring.size() <= 1) return ring.empty() ? false : true;   // a dead end (one way in): nothing went through it
+            const int ww = i1 - i0 + 1, hh = j1 - j0 + 1;
+            std::vector<uint8_t> seen((size_t)ww * hh, 0);
+            std::vector<uint32_t> q;
+            auto mark = [&](uint32_t k) { const size_t l = (size_t)((int)(k / lc.W) - j0) * ww + ((int)(k % lc.W) - i0); if (seen[l]) return; seen[l] = 1; q.push_back(k); };
+            mark(ring[0]);
+            for (size_t h = 0; h < q.size(); ++h) {
+                const int i = (int)(q[h] % lc.W), j = (int)(q[h] / lc.W);
+                for (auto& d : d4) {
+                    const int a = i + d[0], c = j + d[1];
+                    if (a < i0 || c < j0 || a > i1 || c > j1) continue;
+                    const size_t k1 = (size_t)c * lc.W + a;
+                    if (open(k1) && stepOk(q[h], k1)) mark((uint32_t)k1);
+                }
+            }
+            for (uint32_t k : ring) if (!seen[(size_t)((int)(k / lc.W) - j0) * ww + ((int)(k % lc.W) - i0)]) return false;
+            return true;
+        };
         // always: never seal the way in, nor a soldier / his slot (such a piece is dropped; the run moves on / tries a
         // shorter segment, which opens the chicane / gate there)
-        const std::vector<uint8_t> r1 = doorReached(extra);
-        bool sealsUnit = false;   // a unit cell the piece itself covers is not sealed: he steps aside (deferral / walk-out)
-        for (size_t u = 0; u < unitCells.size() && !sealsUnit; ++u) sealsUnit = unitReach[u] && !extra[unitCells[u]] && !r1[unitCells[u]];
-        if ((doorOk == 1 && !r1[door]) || sealsUnit) { ++laneRejects; return false; }
+        static const bool refMode = std::getenv("TTZ_FORT_REF") != nullptr;
+        if (refMode || !locallyRerouted()) {
+            ++fullFloods_;
+            const std::vector<uint8_t> r1 = doorReached(extra);
+            bool sealsUnit = false;   // a unit cell the piece itself covers is not sealed: he steps aside (deferral / walk-out)
+            for (size_t u = 0; u < unitCells.size() && !sealsUnit; ++u) sealsUnit = unitReach[u] && !extra[unitCells[u]] && !r1[unitCells[u]];
+            if ((doorOk == 1 && !r1[door]) || sealsUnit) { ++laneRejects; return false; }
+        } else ++localChecks_;
         if (kPreventPockets) {
             const int pk = pocketCells(extra);
             if (pk > pocketsNow) { ++pocketRejects; return false; }

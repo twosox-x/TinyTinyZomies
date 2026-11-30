@@ -127,7 +127,8 @@ void soakTick(GameWorld& w) {
     d.sum[0] += tick; d.sum[1] += app->cpuSim.last; d.sum[2] += app->cpuRender.last; d.sum[3] += app->cpuFrame.last;
     ++d.n;
     if (tick > g_soak.tickMax) g_soak.tickMax = tick;
-    const double game = tick - w.tickSectionLast(11);   // previous tick's script verbs (sync GPU scans) are test cost
+    double game = 0;   // thread CPU of the previous tick without its script verbs (sync GPU scans are test cost)
+    for (int s = 0; s < GameWorld::kTickSections; ++s) if (s != 11) game += w.tickSectionLast(s);
     if (game > g_soak.gameMax) { g_soak.gameMax = game; g_soak.gameMaxAt = w.context().time; }
 }
 
@@ -147,7 +148,7 @@ bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                 w.context().time, g_soak.days.size(), app ? app->renderSettings.tod.hours : 0.f, app ? app->sim.stats().live : 0u,
                 app ? app->sim.stats().corpses : 0u, (unsigned)w.context().soldiers->liveCount(), w.economy().funding(), w.economy().ledger().size(),
                 nf, g_firstBad.empty() ? "" : " first: ", g_firstBad.c_str(), ba, dayAvg(d, 0), dayAvg(d, 1), dayAvg(d, 2), dayAvg(d, 3), (unsigned long long)d.n, g_soak.tickMax);
-    std::printf("  [soak] game tick max %.2f ms at t=%.1f (without script verbs); section max since last log:", g_soak.gameMax, g_soak.gameMaxAt);
+    std::printf("  [soak] game tick max %.2f ms thread CPU at t=%.1f (without script verbs); section max since last log:", g_soak.gameMax, g_soak.gameMaxAt);
     for (int s = 0; s < GameWorld::kTickSections; ++s) std::printf(" %s %.2f", GameWorld::kTickSectionNames[s], w.tickSectionMax(s));
     std::printf("\n");
     w.tickSectionsReset();
