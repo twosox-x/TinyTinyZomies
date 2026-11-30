@@ -259,7 +259,7 @@ void Combat::tick(GameContext& ctx) {
     cues(ctx);
     // owner r18 #6: blasts of the last frame(s) hurt soldiers in range (falloff), like zombies
     for (const Blast& b : blasts_) {
-        if (onBlast) onBlast(ctx, b.p, b.scale);   // [GIANTS HOOK]
+        if (onBlast) onBlast(ctx, b.p, b.scale, b.car);   // [GIANTS HOOK]
         const float R = kBlastRadius * std::max(0.3f, b.scale);
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
             if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending || P.post[i] == POST_INSIDE) continue;

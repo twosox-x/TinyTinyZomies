@@ -34,7 +34,8 @@ struct GiantCombatTuning {
     float turretMul = 1.0f;
     float flameDps = 12.f;                       // hp / s a flame cone (flamethrower, incendiary pool) does to a giant in it
     float vehicleMul = 0.5f;                     // x structDmg: a splash on a Humvee (the crew inside is spared while it stands)
-    float flamerStandoff = 7.f;                  // m: flamethrowers close in (range 9) instead of the full standoff
+    float flamerStandoff = 7.f;
+    float carBlastCapFrac = 0.10f;               // a car / vehicle fuel explosion: at most this x hpMax per blast (A, UNAPPROVED)                  // m: flamethrowers close in (range 9) instead of the full standoff
 };
 struct GiantSpawnTuning {
     int minDay[3] = {3, 6, 10};                  // first day a tier may appear
@@ -69,7 +70,7 @@ GiantCombatStats& giantCombatStats();
 void giantsAfterCombat(GameContext& ctx, GiantSystem& gs);
 void giantsForceSpawnRoll();
 // Combat::onBlast: a blast at p (scale as Combat::addBlast) damages the giants in reach (falloff to the body surface).
-void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale);
+void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale, bool car = false);
 // CorpseGas::onFlame: a flame cone (flamethrower spray, incendiary pool) burns the giants it reaches (flameDps x seconds).
 struct FlameCone;
 void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c);   // GiantsSpawn.cpp: roll tonight's spawns at the next tick (script verb `giant spawnroll`)

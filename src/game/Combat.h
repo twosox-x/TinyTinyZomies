@@ -54,9 +54,10 @@ public:
     // HordeBridge::requestExplosion); applied at the next tick. Soldiers inside buildings / vehicles are spared.
     static constexpr float kBlastRadius = 6.f;     // m x scale (UNAPPROVED)
     static constexpr float kBlastDamage = 120.f;   // hp at the centre x scale, quadratic falloff (UNAPPROVED)
-    void addBlast(V3 p, float scale) { if (blasts_.size() < 64) blasts_.push_back({p, scale}); }
+    // car = a parked car / vehicle fuel explosion (giants take at most carBlastCapFrac of their hpMax from it)
+    void addBlast(V3 p, float scale, bool car = false) { if (blasts_.size() < 64) blasts_.push_back({p, scale, car}); }
     std::function<bool(uint32_t)> sheltered;       // in a building / vehicle (no blast damage)
-    std::function<void(GameContext&, V3, float)> onBlast;   // [GIANTS HOOK] each blast applied (giants take it with falloff)
+    std::function<void(GameContext&, V3, float, bool car)> onBlast;   // [GIANTS HOOK] each blast applied (giants take it with falloff)
     double blastDamage() const { return blastDamage_; }
     uint64_t blastsTaken() const { return blastsTaken_; }
     // owner r16 #7: a parked car on a shot's line gets ONE explosion roll (carShotChance) the first time it takes fire
@@ -96,7 +97,7 @@ private:
     std::vector<Noise> noise_;
     uint64_t roundsFired_ = 0, roundsAtDead_ = 0, carsIgnited_ = 0, blastsTaken_ = 0;
     double blastDamage_ = 0;
-    struct Blast { V3 p; float scale; };
+    struct Blast { V3 p; float scale; bool car = false; };
     std::vector<Blast> blasts_;
     std::unordered_set<uint32_t> carRolled_;
     struct RecentKill { V3 pos; double t; };
