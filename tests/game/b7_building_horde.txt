@@ -63,6 +63,31 @@ at 75   expect hbuilding emitted <= 1500
 at 75   expect hbuilding emitted >= 1450
 at 75   expect hbuilding pop < 50
 at 75   expect fall_splats > 20
+# B polish jank scan (hscan, every live walker): no pops (step > 0.6 m), nobody inside a wall / car / fort piece, no NaN
+at 20.2 hscan
+at 20.2 expect hscanv pops == 0
+at 20.2 expect hscanv inwall == 0
+at 20.2 expect hscanv infort == 0
+at 20.2 expect hscanv bad == 0
+at 20.2 expect hscanv maxstep < 0.5
+at 40.2 hscan
+at 40.2 expect hscanv pops == 0
+at 40.2 expect hscanv inwall == 0
+at 40.2 expect hscanv infort == 0
+at 40.2 expect hscanv bad == 0
+at 40.2 expect hscanv maxstep < 0.5
+at 60.2 hscan
+at 60.2 expect hscanv pops == 0
+at 60.2 expect hscanv inwall == 0
+at 60.2 expect hscanv infort == 0
+at 60.2 expect hscanv bad == 0
+at 60.2 expect hscanv maxstep < 0.5
+at 75.2 hscan
+at 75.2 expect hscanv pops == 0
+at 75.2 expect hscanv inwall == 0
+at 75.2 expect hscanv infort == 0
+at 75.2 expect hscanv bad == 0
+at 75.2 expect hscanv maxstep < 0.5
 # regeneration after clearing (TEST HOOK: 300x refill speed = 10 % of the cap per second)
 at 76   hregen 300
 at 86   hinfo

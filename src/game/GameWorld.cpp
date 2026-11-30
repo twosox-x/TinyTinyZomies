@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <ctime>
 
 namespace ttz::game {
 // 14e structures + fuel (StructuresGame.cpp: App side of Structures / FuelLogistics)
@@ -169,6 +170,16 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     flame_.carOnLine = carOnLine; flame_.igniteCar = igniteCar;
     buildings_.addObstacle = [&app](float cx, float cz, float hx, float hz, float yaw, float top) { return app.vehicles.addObstacle(cx, cz, hx, hz, yaw, top); };
     buildings_.carNear = [&app](float x, float z, float r) { return app.vehicles.parkedAt(x, z, r) != UINT32_MAX; };
+    buildings_.carBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) {   // parkedAt's set
+        o.clear();
+        for (uint32_t i = 0; i < app.vehicles.count(); ++i) {
+            const Vehicle& v = app.vehicles.vehicle(i);
+            if (v.removed || v.active || v.health < -1e8f || v.p[0] < x0 - 8.f || v.p[0] > x1 + 8.f || v.p[2] < z0 - 8.f || v.p[2] > z1 + 8.f) continue;
+            float cx, cz, hx, hz, yaw;
+            app.vehicles.groundBox(i, cx, cz, hx, hz, yaw);
+            o.push_back({cx, cz, hx, hz, yaw});
+        }
+    };
     buildings_.removeObstacle = [&app](uint32_t id) { app.vehicles.removeObstacle(id); };
     buildings_.bakedTop = [&app](float x, float z) { return app.vehicles.groundAt(x, z); };
     buildings_.propBoxes = [&app](float x0, float z0, float x1, float z1, std::vector<std::array<float, 5>>& o) { app.cityRenderer.propBoxes(x0, z0, x1, z1, o); };
@@ -403,8 +414,22 @@ namespace {
 constexpr float kWakeNoise = 0.9f;
 }
 
+const char* const GameWorld::kTickSectionNames[GameWorld::kTickSections] = {
+    "orders+ai", "animator", "buildings", "structures+vehicles", "combat", "vertical", "bhorde", "postcombat+gas",
+    "logistics", "fort", "economy+progression", "script", "audio"};
+
 void GameWorld::tick(AppState& app) {
     const double t0 = nowMs();
+    // B polish: per-section CPU (max since the last tickSectionsReset; spike hunting). Thread CPU time, not wall clock:
+    // on a shared machine a preempted thread shows wall-clock spikes that are not game cost.
+    auto cpuMs = []() { timespec ts{}; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts); return (double)ts.tv_sec * 1e3 + (double)ts.tv_nsec * 1e-6; };
+    double tl = cpuMs();
+    auto lap = [&](int k) {
+        const double t = cpuMs();
+        secLast_[k] = t - tl;
+        secMax_[k] = std::max(secMax_[k], secLast_[k]);
+        tl = t;
+    };
     events_.shots.clear(); events_.kills.clear(); events_.noise.clear();   // per tick (fx: per frame, see preSim)
     animEvents_.clear();
     applyCommands(app);                                        // a
@@ -425,6 +450,7 @@ void GameWorld::tick(AppState& app) {
     engineers_.postAi(ctx_);                                   // d2 14d: work clip for engineers at work
     flame_.tick(ctx_);                                         // d3 14d: flamethrowers seek / spray corpse piles
     reanim_.tick(ctx_, &animator_);                            // d': dead soldiers rise as zombies (GAME_DESIGN 14c)
+    lap(0);
     for (uint32_t i = 0; i < (uint32_t)soldiers_.capacity(); ++i) {   // e
         if (!soldiers_.used[i]) continue;
         float root[3] = {0, 0, 0};
@@ -439,12 +465,14 @@ void GameWorld::tick(AppState& app) {
         }
     }
     deploy_.onAnimEvents(ctx_);                                // c': touchdown / canopy_ground / weapon_draw of this tick
+    lap(1);
     buildings_.tick(ctx_);                                     // e' B3a: capture, entering, posts pinned, hospital, barricades
     {
         std::vector<BuildingNotice> bn;
         buildings_.takeNotices(bn);
         for (const BuildingNotice& n : bn) ui_.notify(n.text, n.bad, ctx_.time);
     }
+    lap(2);
     {   // 14e: towers (climb, posts, base pressure), generators / lights / noise, fuel carriers
         const float h = app.renderSettings.tod.hours;
         structures_.night = h >= 18.f || h < 6.f;
@@ -466,6 +494,7 @@ void GameWorld::tick(AppState& app) {
         structures_.preCombat(ctx_, combat_.extraCapsules);
         vehicles_.preCombat(ctx_, combat_.extraCapsules, combat_.extraHits);   // [VEHICLES HOOK] 14f: body capsules, run-over rays
     }
+    lap(3);
     giants_.tick(ctx_, (float)ctx_.dt);                       // Giants (session B): spawn / combat / movement / world hooks, poses
     giants_.fx().tick(ctx_);                                   // [GIANT FX] (D) events -> draw queue / audio, radiation pools hurt soldiers
     buildings_.preCombat(ctx_);
@@ -473,10 +502,13 @@ void GameWorld::tick(AppState& app) {
     combat_.tick(ctx_);                                        // f (also j: uploads soldiers / hits / attractors)
     giantsAfterCombat(ctx_, giants_);                         // [GIANTS HOOK] G3: this tick's rounds vs giants, noise they hear
     runners_.tick(ctx_);                                       // f' R20: runner shriek events (harvested runner list)
+    lap(4);
     vertical_.tick(horde_.uploadedSoldiers(), ctx_.time);     // f'' B3b: active buildings, door attractors, interior fights
+    lap(5);
     // R16 #13: gunfire wakes infested buildings (r18: not landings, construction, crates, car clearing, suppressed sniper)
     for (const NoiseEvent& n : events_.noise) if (n.intensity >= kWakeNoise) bhorde_.noise(n);
     bhorde_.tick(buildings_.registry(), app.sim, app.camera.target(), (float)ctx_.dt, ctx_.time);
+    lap(6);
     buildings_.postCombat(ctx_);                               // f' nests: contact damage scaled (defence value)
     for (const NoiseEvent& n : flame_.noise()) { combat_.addNoise(n); if (n.intensity >= kWakeNoise) bhorde_.noise(n); }   // f3 14d: flamethrower noise, gas damage / warnings
     flame_.noise().clear();
@@ -494,7 +526,9 @@ void GameWorld::tick(AppState& app) {
             gasWarned_ = g ? gasWarned_ | (1ull << k) : gasWarned_ & ~(1ull << k);
         }
     }
+    lap(7);
     logistics_.tick(ctx_);                                     // g
+    lap(8);
     fort_.tick(app, ctx_);                                     // g' B2: walls, breaches, obstacles, territory, income rate
     {
         std::vector<TerritoryNotice> tn;
@@ -502,6 +536,7 @@ void GameWorld::tick(AppState& app) {
         for (const TerritoryNotice& n : tn) ui_.notify(n.text, n.bad, ctx_.time);
         for (const TerritoryNotice& n : tn) if (n.bad && n.text.find("reach") != std::string::npos) events_.cues.push_back({AudioCueKind::AlertBreach, {n.x, 0.f, n.z}, 1.f});   // [SOUND HOOK] real breaches only (R16 #18)
     }
+    lap(9);
     economy_.tick(ctx_);                                       // h
     progression_.tick(app, ctx_, events_, horde_, cfg_);       // h' owner R16 #10 / #15: nights, heat map, hordes, sirens
     {
@@ -518,8 +553,11 @@ void GameWorld::tick(AppState& app) {
         for (const Structure& st : structures_.all()) if (st.kind == StructureKind::Generator && st.running) gens.push_back({st.pos.x, st.pos.y + 0.5f, st.pos.z});
         audio::setGenerators(gens);
     }
+    lap(10);
     if (script_.loaded() && !script_.tick(*this, ctx_.time)) finished_ = true;   // i
+    lap(11);
     audio::bridgeTick(app, events_, soldiers_, horde_.contacts());                           // [SOUND HOOK] TickEvents -> audio (consumes cues)
+    lap(12);
     ctx_.time += kTickDt;
     ++ctx_.tick;
     tickMs_ = nowMs() - t0;

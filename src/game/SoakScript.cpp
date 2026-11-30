@@ -29,7 +29,7 @@ struct DayCpu { double sum[kCols] = {0, 0, 0, 0}; uint64_t n = 0; };
 struct SoakState {
     std::vector<DayCpu> days{1};
     float lastHours = -1.f;
-    double tickMax = 0;
+    double tickMax = 0, gameMax = 0, gameMaxAt = 0;   // gameMax: tick minus the script section (test readbacks)
     uint64_t ticks = 0;
 };
 SoakState g_soak;
@@ -127,6 +127,9 @@ void soakTick(GameWorld& w) {
     d.sum[0] += tick; d.sum[1] += app->cpuSim.last; d.sum[2] += app->cpuRender.last; d.sum[3] += app->cpuFrame.last;
     ++d.n;
     if (tick > g_soak.tickMax) g_soak.tickMax = tick;
+    double game = 0;   // thread CPU of the previous tick without its script verbs (sync GPU scans are test cost)
+    for (int s = 0; s < GameWorld::kTickSections; ++s) if (s != 11) game += w.tickSectionLast(s);
+    if (game > g_soak.gameMax) { g_soak.gameMax = game; g_soak.gameMaxAt = w.context().time; }
 }
 
 bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
@@ -145,6 +148,10 @@ bool soakVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                 w.context().time, g_soak.days.size(), app ? app->renderSettings.tod.hours : 0.f, app ? app->sim.stats().live : 0u,
                 app ? app->sim.stats().corpses : 0u, (unsigned)w.context().soldiers->liveCount(), w.economy().funding(), w.economy().ledger().size(),
                 nf, g_firstBad.empty() ? "" : " first: ", g_firstBad.c_str(), ba, dayAvg(d, 0), dayAvg(d, 1), dayAvg(d, 2), dayAvg(d, 3), (unsigned long long)d.n, g_soak.tickMax);
+    std::printf("  [soak] game tick max %.2f ms thread CPU at t=%.1f (without script verbs); section max since last log:", g_soak.gameMax, g_soak.gameMaxAt);
+    for (int s = 0; s < GameWorld::kTickSections; ++s) std::printf(" %s %.2f", GameWorld::kTickSectionNames[s], w.tickSectionMax(s));
+    std::printf("\n");
+    w.tickSectionsReset();
     std::fflush(stdout);
     return true;
 }
@@ -157,6 +164,7 @@ bool soakMetric(GameWorld& w, const std::string& m, const std::vector<std::strin
     if (m == "soak_zcap") { out = w.app() ? (double)w.app()->sim.params().agentCapacity : 0.0; return true; }
     if (m == "soak_ledger") { out = (double)w.economy().ledger().size(); return true; }
     if (m == "soak_cpu_max") { out = g_soak.tickMax; return true; }
+    if (m == "soak_game_max") { out = g_soak.gameMax; return true; }   // tick max without the script section
     if (m == "soak_cpu") {
         if (k + 2 > a.size()) { err = "soak_cpu tick|sim|render|frame first|last|ratio"; return true; }
         const int c = colOf(a[k]);

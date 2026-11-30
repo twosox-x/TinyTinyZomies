@@ -143,6 +143,12 @@ public:
     const std::vector<SquadStart>& squadStarts() const { return squadStarts_; }
     uint64_t purchasesRefused() const { return refused_; }
     double tickCpuMs() const { return tickMs_; }
+    // B polish: tick CPU per section (script = test verbs incl. their sync GPU readbacks: not game cost)
+    static constexpr int kTickSections = 13;
+    static const char* const kTickSectionNames[kTickSections];
+    double tickSectionMax(int k) const { return secMax_[k]; }
+    double tickSectionLast(int k) const { return secLast_[k]; }
+    void tickSectionsReset() { for (double& m : secMax_) m = 0; }
     std::string takeScriptShot() { return script_.takeShot(); }
     bool shotPending() const { return script_.shotPending(); }
     const GameScript& script() const { return script_; }
@@ -205,6 +211,7 @@ private:
     float navOx_ = 1e9f, navOz_ = 1e9f;
     bool navDirty_ = false;
     double navBuiltAt_ = -1e9, tickMs_ = 0;
+    double secMax_[kTickSections] = {}, secLast_[kTickSections] = {};
 };
 
 } // namespace ttz::game
