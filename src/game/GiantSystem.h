@@ -132,7 +132,7 @@ public:
     static constexpr float kPlanHorizon = 300.f;   // m: farther goals are planned in legs (bounded plan cost)
     static constexpr float kDeadLinger = 30.f;   // s a Dead giant stays (corpse) before it is removed
     struct Stats { uint64_t spawned = 0, removed = 0, repaths = 0, pathFails = 0, unsticks = 0; float maxPen = 0.f;
-                   double tickMs = 0, maxTickMs = 0, maxSpawnMs = 0, maxNavTickMs = 0; uint64_t navTicks = 0, navSlowTicks = 0;
+                   double tickMs = 0, maxTickMs = 0, maxSpawnMs = 0, maxNavTickMs = 0; uint64_t navTicks = 0, navSlowTicks = 0, fortStops = 0;
                    double maxCacheMs = 0, maxPlaceMs = 0, maxMoveMs = 0, maxPenMs = 0, maxSepMs = 0; };   // per-phase maxima (one giant for move / pen)   // CPU ms of GiantSystem::tick (hooks included) / spawn() / G1's nav + steering share of a tick
     const Stats& stats() const { return stats_; }
 
@@ -143,6 +143,8 @@ private:
     void fillPoses();
     void separate(float dt);
     void placePending();
+    float fortGap(V3 p) const;
+    GameContext* ctx_ = nullptr;   // this tick's (tick only)
     int planBudget_ = 1;   // plans computed this tick
     std::vector<GiantEntity> giants_;
     GiantFx fx_;
