@@ -470,6 +470,7 @@ void App::handleEvent(const SDL_Event& e) {
 void App::frame(double dt) {
     double t0 = nowMs();
     AppState& s = s_;
+    s.realTime += dt;
     if (s.resetRequested && s.lab) { s.lab->setupScene(s); s.resetRequested = false; }
     if (s.resetRequested) {
         SDL_WaitForGPUIdle(s.gpu.device());
@@ -645,7 +646,9 @@ void App::frame(double dt) {
 
     double t2 = nowMs();
     s.renderer.update((float)dt);
-    s.renderSettings.tod.advance((float)dt);
+    // owner R21 "day speed doesn't work": in the game the clock follows the game speed (the sim and the game ticks run at
+    // dt x simSpeed) and stops while paused; elsewhere (labs, sandbox) it keeps its own real-time pace
+    s.renderSettings.tod.advance((float)(s.game ? (s.paused ? 0.0 : dt * s.simSpeed) : dt));
     if (s.lab) s.lab->update(s, (float)dt);
     double tgr = nowMs();
     if (s.game) s.game->render(s, (float)dt);

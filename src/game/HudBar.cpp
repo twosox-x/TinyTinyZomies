@@ -743,7 +743,12 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     std::snprintf(db, sizeof(db), hordeNight ? "Night %d" : "Day %d", day);   // R16: nights are dangerous (faster, more hostile zombies)
     const ImVec2 ts = FB->CalcTextSizeA(16.f * S, FLT_MAX, 0.f, tb), ds = tsize(11.f, db);
     const float tokS = 22 * S, gap = 8 * S;
-    const float cw = tokS + gap + ts.x + gap + ds.x + gap + 4 * S + 3 * tokS + 6 * S;
+    // owner R21: the game speed is shown left of the buttons while it isn't 1x ("2\xC3\x97", "4\xC3\x97", "1.6\xC3\x97" from +/-)
+    char spdTxt[12] = "";
+    if (!app.paused && std::fabs(app.simSpeed - 1.f) > 0.01f)
+        std::snprintf(spdTxt, sizeof(spdTxt), std::fabs(app.simSpeed - std::round(app.simSpeed)) < 0.05f ? "%.0f\xC3\x97" : "%.1f\xC3\x97", app.simSpeed);
+    const float spdW = spdTxt[0] ? tsize(14.f, spdTxt).x + gap : 0.f;
+    const float cw = tokS + gap + ts.x + gap + ds.x + gap + 4 * S + spdW + 3 * tokS + 6 * S;
     const ImVec2 ca(W - 12 * S - cw, 8 * S), cb(W - 12 * S, 8 * S + tokS);
     bg->AddRectFilledMultiColor(ImVec2(W - 380 * S, 0), ImVec2(W, 70 * S), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 107), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0));   // edge-tr
     layout_.topBarBottom = 36 * S;   // alerts start at 40, the placement banner at 44 (preview)
@@ -770,9 +775,10 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
         px += ts.x + gap;
         ftext(dl, F, 11.f, px, cy - ds.y * 0.5f, hordeNight ? kBad : kDim, db);   // night accent
         px += ds.x + gap + 4 * S;
+        if (spdTxt[0]) { const ImVec2 sz = FB->CalcTextSizeA(14.f * S, FLT_MAX, 0.f, spdTxt); ftext(dl, FB, 14.f, px, cy - sz.y * 0.5f, kKhaki, spdTxt); px += spdW; }
         const bool fast = !app.paused && app.simSpeed > 1.01f;
         const char* sic[3] = {"pause", "play", "fast"};
-        const char* stip[3] = {"Pause / resume  [Space]", "Normal speed", "Fast: double speed  [+ / - adjust]"};
+        const char* stip[3] = {"Pause / resume  [Space]", "Normal speed (1\xC3\x97)", "Fast: 2\xC3\x97, click again for 4\xC3\x97  [+ / - adjust]"};
         const bool son[3] = {app.paused, !app.paused && !fast, fast};
         for (int k = 0; k < 3; ++k) {
             char id[16]; std::snprintf(id, sizeof(id), "##spd%d", k);
@@ -780,7 +786,8 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
             bool hov = false;
             if (hit(id, ta, tc2, &hov)) {
                 if (k == 0) app.paused = !app.paused;
-                else { app.paused = false; app.simSpeed = k == 1 ? 1.f : 2.f; }
+                else { const bool wasFast = !app.paused && app.simSpeed > 1.01f; app.paused = false;
+                       app.simSpeed = k == 1 ? 1.f : (wasFast && app.simSpeed < 3.f ? 4.f : 2.f); }   // fast: 2x, again 4x, again 2x
             }
             const ImGuiID tid = ImGui::GetID(id);
             hoverSound(tid, hov);
