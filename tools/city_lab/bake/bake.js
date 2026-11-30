@@ -125,7 +125,7 @@ function workerMain() {
     if (kPart) mparts.push(Object.assign({ lod1: farKeep(Km.pos) }, kPart));
     const mesh = B.meshSection(mparts, SXZ, SY, [x0 + TILE / 2, 0, z0 + TILE / 2], st0);
     // ---- height grid (bridge decks override the cut bank under them)
-    const H = heightGrid(x0, z0, roadPart, [bldPart].concat(xPart.quads ? [xPart] : [], kPart ? [kPart] : []), props);
+    const H = heightGrid(x0, z0, roadPart, [bldPart].concat(xPart.quads ? [xPart] : [], kPart ? [kPart] : []), props, i, j);
     WK.stampBridges(C, net, H, x0, z0, HC, HN, F);
     const spawns = spawnPoints(H, x0, z0, i, j);
     // traffic out: variant keys + meshes not sent yet by this worker
@@ -145,7 +145,7 @@ function workerMain() {
     if (fol.length) sections.push(['FOLI', WK.foliageSection(B, fol, x0, z0)]);
     const bl = buildingRecords(r.jobs, Bm, i, j);
     if (bl.length) sections.push(['BLDG', bldgSection(bl)]);
-    parentPort.postMessage({ ij: msg.ij, sections, traffic: tr, spawns, kit: kst, ms: Date.now() - t0, foliage: fol.length, water: !!wgrid, tris0: st0.tris0, tris1: st0.tris1, clamped: st0.clamped, props: props.map(p => p.type), pages: pages.size,
+    parentPort.postMessage({ ij: msg.ij, sections, spill: H.spill, traffic: tr, spawns, kit: kst, ms: Date.now() - t0, foliage: fol.length, water: !!wgrid, tris0: st0.tris0, tris1: st0.tris1, clamped: st0.clamped, props: props.map(p => p.type), pages: pages.size,
       heap: Math.round(process.memoryUsage().heapUsed / 1048576) });
   });
   parentPort.postMessage({ ready: true });
@@ -224,7 +224,9 @@ function hgtSection(H, x0, z0) {
 }
 
 // top surfaces: every upward-facing quad is sampled every 0.25 m (edges included) into the 0.5 m cells it covers
-function stampQuads(part, x0, z0, fn) {
+// spill (optional): fn(globalCellX, globalCellZ, y, m) for samples outside the tile (building parts across a seam);
+// globalCell = tileIndex * HN + local cell, so the main thread can stamp them into the neighbour tile's HGT0
+function stampQuads(part, x0, z0, fn, spill, ti, tj) {
   const Pp = part.pos, u = part.unit, n = HN;
   for (let q = 0; q < part.quads; ++q) {
     const vi = q * 4;
@@ -235,18 +237,25 @@ function stampQuads(part, x0, z0, fn) {
     const ey = Pp[o + 4] * u - ay, fy = Pp[o + 10] * u - ay;
     // quick reject: quad bbox vs tile
     const minx = ax + Math.min(0, ex, fx, ex + fx), maxx = ax + Math.max(0, ex, fx, ex + fx), minz = az + Math.min(0, ez, fz, ez + fz), maxz = az + Math.max(0, ez, fz, ez + fz);
-    if (maxx < x0 || minx >= x0 + TILE || maxz < z0 || minz >= z0 + TILE) continue;
+    if (!spill && (maxx < x0 || minx >= x0 + TILE || maxz < z0 || minz >= z0 + TILE)) continue;
     const nu = Math.max(1, Math.ceil(Math.hypot(ex, ez) / 0.25)), nv = Math.max(1, Math.ceil(Math.hypot(fx, fz) / 0.25));
     const m = part.mat[vi];
     for (let a = 0; a <= nu; ++a) for (let c = 0; c <= nv; ++c) {
       const s = a / nu, t = c / nv, x = ax + ex * s + fx * t, z = az + ez * s + fz * t;
       const gi = Math.floor((x - x0) / HC), gj = Math.floor((z - z0) / HC);
-      if (gi < 0 || gj < 0 || gi >= n || gj >= n) continue;
+      if (gi < 0 || gj < 0 || gi >= n || gj >= n) { if (spill) spill(ti * n + gi, tj * n + gj, ay + ey * s + fy * t, m); continue; }
       fn(gj * n + gi, ay + ey * s + fy * t, m);
     }
   }
 }
-function heightGrid(x0, z0, road, bld, props) {
+function heightGrid(x0, z0, road, bld, props, ti, tj) {
+  // B polish (seam holes): building samples beyond the tile, max height per global cell -> H.spill [gx, gz, y] triplets
+  const spillMap = new Map();
+  const spill = ti === undefined ? null : (gx, gz, y, m) => {
+    if (FOLIAGE.has(m) || WATERM.has(m)) return;
+    const key = gx * 1048576 + gz, o = spillMap.get(key);
+    if (o === undefined || y > o) spillMap.set(key, y);
+  };
   const N = HN * HN, top = new Float32Array(N), ground = new Float32Array(N).fill(-1e9), gmat = new Int16Array(N).fill(-1), flags = new Uint8Array(N);
   const solid = new Float32Array(N).fill(-1e9);
   stampQuads(road, x0, z0, (k, y, m) => { if (y > ground[k]) { ground[k] = y; gmat[k] = m; } });
@@ -261,7 +270,7 @@ function heightGrid(x0, z0, road, bld, props) {
     if (FOLIAGE.has(m) && y > ground[k] + 1.0) { flags[k] |= F.VEG; return; }
     if (WATERM.has(m)) flags[k] |= F.WATER;
     if (y > solid[k]) solid[k] = y;
-  });
+  }, spill, ti, tj);
   for (let k = 0; k < N; ++k) if (solid[k] > -1e8) {
     if (solid[k] > top[k]) top[k] = solid[k];
     if (solid[k] > ground[k] + 0.5) flags[k] |= F.BUILDING | F.BLOCKED;
@@ -272,7 +281,9 @@ function heightGrid(x0, z0, road, bld, props) {
     if (gi < 0 || gj < 0 || gi >= HN || gj >= HN) continue;
     const k = gj * HN + gi; flags[k] |= F.BLOCKED; if (p.type !== 'tree') top[k] = Math.max(top[k], ground[k] + 1.0);
   }
-  return { top, flags, ground };
+  const sp = new Float64Array(spillMap.size * 3);
+  let q = 0; for (const [key, y] of spillMap) { sp[q++] = Math.floor(key / 1048576); sp[q++] = key % 1048576; sp[q++] = y; }
+  return { top, flags, ground, spill: sp };
 }
 // street points >= 6 m from any building / blocked cell: up to 4 per tile, deterministic (cell order of a coarse 32 m grid)
 function spawnPoints(H, x0, z0) {
@@ -313,7 +324,7 @@ async function main() {
   for (let j = tj0; j <= tj1; ++j) for (let i = ti0; i <= ti1; ++i) todo.push([i, j]);
   console.log(`bake seed ${seed} scale ${scale}: map ${(b.x1 - b.x0).toFixed(0)} x ${(b.z1 - b.z0).toFixed(0)} m, ${ni} x ${nj} tiles, baking ${todo.length} with ${jobs} workers -> ${out}`);
   // ---- tiles in parallel (results kept per tile: traffic is small; sections written to disk right away)
-  const res = new Map(), variantMesh = new Map();
+  const res = new Map(), variantMesh = new Map(), spillTo = new Map();
   let next = 0, done = 0, maxHeap = 0;
   await new Promise((resolve, reject) => {
     let alive = 0;
@@ -325,6 +336,11 @@ async function main() {
         const [i, j] = d.ij;
         fs.writeFileSync(path.join(out, 'tiles', `${i}_${j}.part`), B.writeFile('TTZT', i | j << 16, d.sections.map(([t, x]) => [t, Buffer.from(x.buffer, x.byteOffset, x.byteLength)])));
         if (d.traffic) for (const v of d.traffic.variants) if (v.hi && !variantMesh.has(v.key)) variantMesh.set(v.key, v);
+        if (d.spill) for (let q = 0; q + 2 < d.spill.length; q += 3) {   // seam spill by target tile
+          const gx = d.spill[q], gz = d.spill[q + 1], ti = Math.floor(gx / HN), tj = Math.floor(gz / HN), key = ti + ',' + tj;
+          if (!spillTo.has(key)) spillTo.set(key, []);
+          spillTo.get(key).push(gx - ti * HN, gz - tj * HN, d.spill[q + 2]);
+        }
         res.set(d.ij.join(','), { traffic: d.traffic, spawns: d.spawns, ms: d.ms, foliage: d.foliage, water: d.water, tris0: d.tris0, tris1: d.tris1, clamped: d.clamped, props: d.props });
         maxHeap = Math.max(maxHeap, d.heap);
         if (todo.length <= 12) console.log(`  tile ${i}_${j}: ${d.ms} ms, kits ${JSON.stringify(d.kit)}`);
@@ -358,7 +374,7 @@ async function main() {
     const secs = [];
     for (const t of f.order) {
       let buf = Buffer.from(f.sections.get(t));
-      if (t === 'HGT0') buf = stampVehicles(buf, kept, b.x0 + i * TILE, b.z0 + j * TILE);
+      if (t === 'HGT0') buf = stampVehicles(stampSpill(buf, spillTo.get(ij.join(','))), kept, b.x0 + i * TILE, b.z0 + j * TILE);
       secs.push([t, buf]);
       if (t === 'MESH' && own.length) {
         const w = new B.W(4 + own.length * 28); w.u32(own.length);
@@ -437,6 +453,21 @@ async function main() {
   console.log(`done: ${todo.length} tiles, ${(bytes / 1048576).toFixed(1)} MB, ${city.stats.bakeSeconds} s, tris LOD0 ${city.stats.tris0} LOD1 ${city.stats.tris1}, vehicles ${nVeh} (${keys.length} variants), props ${city.stats.props}, clamped verts ${city.stats.clampedVerts}`);
 }
 
+// B polish: building samples the neighbour tiles' workers saw beyond their seam (their building continues here): top =
+// max, BUILDING | BLOCKED when it rises > 0.5 m over the cell (before: those cells were open ground inside the building)
+function stampSpill(buf, list) {
+  if (!list) return buf;
+  const nx = buf.readUInt32LE(0), nz = buf.readUInt32LE(4), to = 20, fo = to + nx * nz * 2;
+  for (let q = 0; q + 2 < list.length; q += 3) {
+    const g = list[q], h = list[q + 1];
+    if (g < 0 || h < 0 || g >= nx || h >= nz) continue;
+    const k = h * nx + g, cm = Math.round(list[q + 2] * 100), cur = buf.readInt16LE(to + k * 2);
+    if (cm <= cur) continue;
+    buf.writeInt16LE(Math.max(-32768, Math.min(32767, cm)), to + k * 2);
+    if (cm > cur + 50) buf[fo + k] |= F.BUILDING | F.BLOCKED;
+  }
+  return buf;
+}
 function stampVehicles(buf, kept, x0, z0) {
   const nx = buf.readUInt32LE(0), nz = buf.readUInt32LE(4), to = 20, fo = to + nx * nz * 2;
   for (const I of kept) {
