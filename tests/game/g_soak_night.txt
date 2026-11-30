@@ -1,6 +1,6 @@
 # Giants soak (Session C): a night attack on a fortified base by a Hulk, a Behemoth and a Colossus (real purchases, real
 # fire; the giants are spawned by the script, then walk in on their own). Base on the street at x -12 (seed1): a cheap wall
-# across the street at z 140, a defence tower, two rifle squads, an MG team, an engineer squad, a supply container; zombies
+# across the street at z 132, a defence tower, two rifle squads, an MG team, an engineer squad, a supply container; zombies
 # all night. The Colossus comes up Division Street from the south and gets the bombardment (HE + flame) when it is close.
 # Checks: no NaN (giants, soldiers), no soldier frozen in a walk, giants not stuck (max stuck time) and never inside a
 # building, each giant's bounty paid once, ledger balanced.
@@ -12,7 +12,7 @@ at 0.2  buy rifle -12 116
 at 0.3  buy mg -6 112
 at 0.4  buy rifle -11 105
 at 0.5  buy engineer -5 102
-at 1.0  wall cheap -19 140 -5 140
+at 1.0  wall cheap -19 132 -5 132
 at 1.0  structure tower -12 124 0
 at 1.0  container -28.0 108.5 1.5708
 at 2.0  cheat build 0
