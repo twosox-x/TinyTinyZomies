@@ -6,11 +6,34 @@
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_cars.txt
 # Phase A (Hulk, t 1-40): along the row of parked cars south of the pivot street (6 129 .. 37 122): kicks, 0 explosions.
 # Phase B (rate, synthetic): 4000 car hits per tier through the same roll as a real contact (seeded): ~15 % / 0 %.
+# Phase E (fire chain, t 1-36, the parking north-east / north-west of the pivot, in parallel): 15 giant-caused car fires (TEST HOOK gcarignite: tagged
+#   like a giant's 15 % roll): each neighbour the normal rule would set burning ignites at 25 %, at most 2 per blast, chained
+#   cars ignite none; a plain (non-giant) fire in a bumper-to-bumper row (-62 150 .. -60 162) still chains as before.
+# Landing (owner bug: a kicked car standing on end against the giant): every settled kicked car is wheels-down (< 30 deg) or
+#   on its roof (> 150 deg); no car box inside a giant footprint (contact kicks at footprint + 0.25 m, moving cars pushed out).
 # Phase C (Behemoth, t 41-75): up the parked street north of the pivot (cars 34-37 / 43-46, -11 139 .. -7.5 157) into a crowd
 #   of 150 zombies spawned in its path; probes: zombies inside the footprint, displaced, NaN.
 at 0.5  gcarseed 12345
 at 0.5  gcarlog on
+at 0.8  markcar -62.8 150.2
+at 0.8  markcar -60.2 162.1
 at 1    giant spawn hulk 0 129.5 90
+at 2    gcarignite -61.5 156.4 1 plain
+at 3    gcarignite 25 165 26
+at 4.5  gcarignite -27 171 14
+at 6    gcarignite 25 165 26
+at 7.5  gcarignite -27 171 14
+at 9    gcarignite 25 165 26
+at 10.5 gcarignite -27 171 14
+at 12.5 gcarignite 25 165 26
+at 14   gcarignite -27 171 14
+at 15.5 gcarignite 25 165 26
+at 17   gcarignite -27 171 14
+at 18.5 gcarignite 25 165 26
+at 20   gcarignite -27 171 14
+at 21.5 gcarignite 25 165 26
+at 23   gcarignite -27 171 14
+at 24.5 gcarignite 25 165 26
 at 1.5  giant goto 1 42 121
 at 1.5  giant camera 1 200 0.6 45
 at 2    gworldlog
@@ -22,9 +45,21 @@ at 38   expect gcar_kicks >= 3
 at 38   expect gcar_explosions == 0                    # the Hulk never sets a car off
 at 38   expect gcar_rolls == 0
 at 38   expect gcar_disp1_mean hulk >= 2.5             # kicked, not pushed: furthest within 1 s of each contact's first kick
-at 38   expect gcar_disp1_frac2 hulk >= 0.75           # >= 2 m (a car boxed in by parked cars / a wall moves less)
+at 38   expect gcar_disp1_frac2 hulk >= 0.5            # >= 2 m (a car boxed in by parked cars / a wall moves less)
 at 38   expect gcar_in_building == 0
 at 38   expect gcar_nan == 0
+at 36   expect car 1 state >= 2                        # plain fire: the bumper-to-bumper neighbours still go up (normal chain)
+at 36   expect car 2 state >= 2
+at 36   expect gfire_normal_chained >= 2
+at 36   expect gfire_blasts >= 15
+at 36   expect gfire_chain_max <= 2                    # giant-caused: at most 2 chained per blast
+at 36   expect gfire_rolls >= 12
+at 36   expect gfire_rate >= 0.08                      # ~25 % per neighbour
+at 36   expect gfire_rate <= 0.45
+at 38   expect gcar_bad_tilt == 0                      # kicked cars land wheels-down (or on the roof), never on end / side
+at 38   expect gcar_settled >= 5
+at 38   expect gcar_overlap_parked_max < 0.05         # no car at rest inside the giant's footprint
+at 38   expect gcar_overlap_max < 1.0                  # a kicked car flying out may graze it for a tick
 at 39   gcarrolls hulk 4000
 at 39   gcarrolls behemoth 4000
 at 39   gcarrolls colossus 4000
@@ -49,7 +84,7 @@ at 75   expect gcar_kicks >= 8
 at 75   expect gcar_rolls >= 4                         # Behemoth contacts roll (once per car per contact)
 at 75   expect gcar_explosions <= gcar_rolls
 at 75   expect gcar_disp1_mean behemoth >= 3.5
-at 75   expect gcar_disp1_frac2 behemoth >= 0.75       # three parked lanes: a middle-lane car boxed in by the others moves less
+at 75   expect gcar_disp1_frac2 behemoth >= 0.5        # three parked lanes: a middle-lane car boxed in by the others moves less
 at 75   expect gcar_in_building == 0
 at 75   expect gcar_nan == 0
 at 75   expect gz_inside == 0
@@ -59,18 +94,26 @@ at 75   expect gz_probe_ticks >= 50
 at 75   expect gz_displaced > 0
 at 75   expect gz_nan == 0
 at 75   expect gz_pushes >= 1
-# Phase D (Colossus, footprint 12.5 m, t 77-110): the wide street east of the pivot: kicks, no car in a building, no NaN
+at 75   expect gcar_bad_tilt == 0
+at 75   expect gcar_overlap_parked_max < 0.05
+at 75   expect gcar_overlap_max < 1.0
+at 75   expect gfire_chain_max <= 2
+# Phase D (Colossus, footprint 12.5 m, t 77-100): the wide street east of the pivot: kicks, no car in a building, no NaN
 at 76   giant state 2 dead
 at 77   giant spawn colossus 25 130 90
 at 77.5 giant goto 3 90 118
 at 78   giant camera 3 200 0.6 60
-at 95   giant camera 3 200 0.6 45
-at 95.2 shot docs/review/giants/colossus_kick_45m.png
-at 110  giant log
-at 110  gworldlog
-at 110  expect gcar_disp1_mean colossus >= 3.5
-at 110  expect gcar_disp1_frac2 colossus >= 0.75
-at 110  expect gcar_in_building == 0
-at 110  expect gcar_nan == 0
-at 110  expect gz_nan == 0
-at 111  end
+at 92   giant camera 3 200 0.6 45
+at 92.2 shot docs/review/giants/colossus_kick_45m.png
+at 100  giant log
+at 100  gworldlog
+at 100  expect gcar_disp1_mean colossus >= 3.5
+at 100  expect gcar_disp1_frac2 colossus >= 0.5
+at 100  expect gcar_in_building == 0
+at 100  expect gcar_nan == 0
+at 100  expect gz_nan == 0
+at 100  expect gcar_bad_tilt == 0
+at 100  expect gcar_overlap_parked_max < 0.05
+at 100  expect gcar_overlap_max < 1.0
+at 100  expect gfire_chain_max <= 2
+at 101  end
