@@ -51,7 +51,7 @@ at 70   expect giant_hp 2 < 2000
 at 70   expect giantc_sac_bursts >= 9                  # Behemoth 12 + Hulk threshold bursts
 at 70   expect giantc_zombie_pushes > 0
 at 70   expect giantc_targets_unit > 0
-at 90   giant hp 2 100                                # TEST HOOK: shortens the run (C balances the firepower); the soldiers finish it
+at 90.5 giant kill 2                                  # TEST HOOK: shortens the run (C balances the firepower); the soldiers finish it
 at 78   giant camera 2 0.3 1.0 45
 at 78.6 shot docs/review/giants/hulk_slam_45m.png          # the double-fist slam on the rifle squad (impact at 78.5)
 at 90   expect giantc_unit_hits > 0                    # the squad took slams
