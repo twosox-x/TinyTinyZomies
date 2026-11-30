@@ -743,7 +743,7 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (!g || a.size() < 3) { err = "soakdrive SQUAD R SEED (squad aboard a vehicle)"; return true; }
         uint32_t rng = (uint32_t)fa(a, 2) * 2654435761u + 12345u;
         V3 goal;
-        if (!w.vehicles().randomGoal(ctx, g->pos, fa(a, 1), rng, goal)) { err = "no reachable goal"; return true; }
+        if (!w.vehicles().randomGoal(ctx, *g, fa(a, 1), rng, goal)) { err = "no reachable goal"; return true; }
         SDL_Log("soak: leg to %.1f %.1f (from %.1f %.1f)", goal.x, goal.z, g->pos.x, g->pos.z);
         if (!w.vehicles().drive(ctx, v, goal)) SDL_Log("soak: drive refused (no route)");
         return true;
