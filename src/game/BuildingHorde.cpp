@@ -349,6 +349,21 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         AppState* app = w.app();
         if (!nav || !app) { err = "haudit: no nav"; return true; }
         const Sandbox& sb = app->sandbox;
+        {   // the GPU's own static height grid vs the CPU nav heights (same window)
+            const size_t nc = (size_t)sb.gridW * sb.gridH;
+            std::vector<float> gh(nc);
+            SDL_WaitForGPUIdle(app->gpu.device());
+            if (app->gpu.downloadNow(app->sim.staticHeight(), gh.data(), (uint32_t)(nc * 4))) {
+                int diff = 0, printed = 0;
+                for (int j = 0; j < sb.gridH; ++j)
+                    for (int i = 0; i < sb.gridW; ++i) {
+                        const float x = sb.originX + (i + 0.5f) * sb.cellSize, z = sb.originZ + (j + 0.5f) * sb.cellSize;
+                        const float g = gh[(size_t)j * sb.gridW + i], c = nav->surface(x, z);
+                        if (std::fabs(g - c) > 1.f) { ++diff; if (printed++ < 6) std::printf("    haudit gpu/cpu height (%.2f %.2f): gpu %.2f nav %.2f\n", x, z, g, c); }
+                    }
+                std::printf("  haudit: GPU static heights vs CPU nav: %d of %zu cells differ by > 1 m (window origin %.1f %.1f)\n", diff, nc, sb.originX, sb.originZ);
+            }
+        }
         const float X0 = sb.originX, Z0 = sb.originZ, X1 = X0 + sb.gridW * sb.cellSize, Z1 = Z0 + sb.gridH * sb.cellSize;
         int nb = 0, bad = 0;
         double openAll = 0, cellsAll = 0;
