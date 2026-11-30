@@ -75,6 +75,7 @@ uint lookBits(uint w, uint lo, uint n) { return (w >> lo) & ((1u << n) - 1u); }
 
 #define MAX_GOALS 4
 #define MAX_EXPLOSIONS 8
+#define MAX_GIANT_DISCS 4
 
 layout(std140, set = 2, binding = 0) uniform SimUniforms {
     vec4  world;     // x originX, y originZ, z cellSize, w invCellSize
@@ -104,6 +105,8 @@ layout(std140, set = 2, binding = 0) uniform SimUniforms {
     vec4  roamQ;     // x separation strength, y lurker fraction, z crawler fraction, w noise-field wavelength (m)
     vec4  runnerP;   // R20 runner zombies (game only, CrowdSim::setRunner): x spawn share of generated looks (0 = none),
                      // y sprint speed (m/s), z hearing multiplier (x the walker's awareness reach), w attack reach (m)
+    vec4  giantD[MAX_GIANT_DISCS];   // Giants (G2, CrowdSim::setGiantDiscs): x, z centre, radius (0 = unused), base height
+    vec4  giantH;                    // their heights: agents between base - 1 and base + h are pushed out (sim_solve)
 };
 
 #define FLAG_VERTICAL 1u

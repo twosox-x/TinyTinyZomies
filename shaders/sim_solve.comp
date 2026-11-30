@@ -29,6 +29,23 @@ layout(std430, set = 1, binding = 0) buffer PosOut     { vec4 posOut[]; };
 layout(std430, set = 1, binding = 1) buffer ContactAux { vec4 contactAux[]; };
 #include "fields.glsl"
 
+// Giants (G2, CrowdSim::setGiantDiscs): moving repulsor discs of infinite mass; an agent inside one (between its base - 1
+// and base + height) is moved out to the rim (+ the agent radius), radially
+vec2 giantPush(vec3 x, float R, uint i) {
+    vec2 p = x.xz;
+    for (int g = 0; g < MAX_GIANT_DISCS; ++g) {
+        vec4 gd = giantD[g];
+        if (gd.z <= 0.0 || x.y < gd.w - 1.0 || x.y > gd.w + giantH[g]) continue;
+        vec2 d = p - gd.xy;
+        float minD = gd.z + R;
+        float dl = length(d);
+        if (dl >= minD) continue;
+        vec2 nrm = dl > 1e-4 ? d / dl : vec2(cos(hash01(i * 7919u) * 6.2831853), sin(hash01(i * 7919u) * 6.2831853));
+        p = gd.xy + nrm * minD;
+    }
+    return p;
+}
+
 void main() {
     uint i = gl_GlobalInvocationID.x;
     if (i >= counters[C_LIVE]) return;
@@ -135,6 +152,9 @@ void main() {
         }
     }
 
+    // ---- giants (G2, CrowdSim::setGiantDiscs): moving discs of infinite mass, agents inside go out to the rim ----
+    x.xz = giantPush(x, R, i);
+
     // ---- static boxes (one per solid grid cell) --------------------------------
     float wallAhead = -1e4;
     ivec2 cx = cellCoord(x.xz);
@@ -180,6 +200,8 @@ void main() {
         vec2 toBox = cl - xi.xz;
         if (dot(toBox, desiredDir) > 0.0) wallAhead = max(wallAhead, top);
     }
+
+    x.xz = giantPush(x, R, i);   // again after the static boxes: a zombie squeezed between a car and a giant goes out
 
     // ---- ground and world bounds ---------------------------------------------------
     float g = groundHeight(x.xz, x.y);
