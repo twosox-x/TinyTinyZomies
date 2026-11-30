@@ -430,6 +430,9 @@ async function main() {
     bounds: { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 },
     tile: { size: TILE, ni, nj, lod2: true, ...(chunks ? { chunks: { n: LOD.CH_N, size: LOD.CH_SIZE } } : {}), files: 'tiles/{i}_{j}.bin', present: todo.map(([i, j]) => [i, j, res.get(i + ',' + j).bytes]) },
     quantisation: 'per mesh: scale = finest power of two <= 1/512 m whose int16 range fits (mesh header)',
+    // B polish: HGT0 has every building stamped across tile seams (stampSpill); the runtime seam patch
+    // (CityAsset::computeSeamSpill) runs only on packages without this marker
+    collision: { seamSpill: 1 },
     palette: palette(C, A),
     vehicles: { paintPlaceholder: paintPH, variants: keys.map((k, n) => { const v = variantMesh.get(k); return { key: k, kind: v.kind, bb: v.bb, count: vCount[n], lod1: !!(v.lo && v.lo.quads) }; }) },
     props: { types: propTypes.map(t => ({ name: t, count: propCount[t] || 0 })) },
