@@ -8,6 +8,7 @@
 #include "game/Economy.h"
 #include "game/HordeInterface.h"
 #include "game/HudStyle.h"
+#include "audio/Audio.h"
 #include "game/Logistics.h"
 #include "game/Vehicles.h"
 #include "game/NavGrid.h"
@@ -314,6 +315,11 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
         if (k == SDLK_ESCAPE && followKind_) { followKind_ = 0; return true; }   // R19 #12: Esc ends the follow first
         if (k == SDLK_H && !sel_.squads.empty()) {
             Command c; c.type = CommandType::Stop; c.squads = sel_.squads; out.push(c);
+            return true;
+        }
+        if (k == SDLK_P && !sel_.squads.empty()) {   // pace: auto -> run -> walk (the tips and How to play name it; the panel buttons show it)
+            movePace = (movePace + 1) % 3;
+            audio::ui("ui_select");
             return true;
         }
         if (k == SDLK_PERIOD && !ctx.squads->squads.empty()) {   // next squad

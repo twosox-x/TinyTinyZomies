@@ -190,7 +190,7 @@ struct KGroup { const char* title; const char* icon; std::vector<KRow> rows; };
 const std::vector<KGroup>& keyGroups() {
     static const std::vector<KGroup> g = {
         {"Dock", "crate", {{"1~7", "Pick a counter in the open category"}, {"Tab/Shift&Tab", "Next / previous category"}}},
-        {"Squads", "troops", {{"Ctrl&1~9", "Select squad n; Shift adds"}, {".", "Next squad"}, {"H", "Halt"},
+        {"Squads", "troops", {{"Ctrl&1~9", "Select squad n; Shift adds"}, {".", "Next squad"}, {"H", "Halt"}, {"P", "Pace: auto, run, walk"},
                               {"G", "Garrison a building"}}},
         {"Placing", "build", {{"Wheel", "Rotate (fine)"}, {"Shift+Wheel", "Rotate 15\xC2\xB0"}, {"Enter", "Finish wall"}, {"Backspace", "Remove last point"},
                               {"Shift", "Snap wall to 15\xC2\xB0"}, {"Ctrl&Z", "Undo build"}, {"Esc", "Cancel"}}},
