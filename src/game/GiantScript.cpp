@@ -10,7 +10,7 @@
 //   giant navbudget MB                TEST HOOK: nav tile cache budget
 //   giant debugdraw on|off            placeholder boxes (GiantRender.cpp) until D's drawGiants
 // Metrics:
-//   giants count | alive | maxpen | repaths | pathfails | unsticks | navms (max plan ms) | tickms (max GiantSystem::tick ms)
+//   giants count | alive | active (placed + alive) | hud (HUD rows) | poses (drawn) | maxpen | repaths | pathfails | unsticks | navms (max plan ms) | tickms (max GiantSystem::tick ms)
 //     | spawnms (max spawn() ms) | navtickms (max G1 nav + steering ms per tick, hooks excluded) | cachemb / cachemaxmb (nav tile cache now / peak) | tiles (resident nav tiles)
 //   giant ID x|z|y|yaw|hp|state (0 walk 1 attack 2 stunned 3 dying 4 dead, -1 none)|stuck (s, max)|pen|maxpen|maxyawrate
 //     (deg/s)|moving (1/0)|hasgoal|dist X Z|pathlen (waypoints)|repaths|unsticks|clip (GiantClip)
@@ -91,6 +91,10 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (sub == "navsync") {   // TEST HOOK: blocking nav (the pre-async behaviour) for A/B runs
+        gs.nav().syncDebug = a.size() < 2 || a[1] != "off";
+        return true;
+    }
     if (sub == "navbudget") {   // TEST HOOK: nav tile cache budget (MB)
         if (a.size() < 2) { err = "giant navbudget MB"; return true; }
         gs.nav().budgetBytes = (size_t)(fa(a, 1) * 1048576.f);
@@ -107,6 +111,8 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                         e.id, e.spec().name, (int)e.state, e.pos.x, e.pos.z, e.yaw * 57.2958f, e.hp, e.hpMax, e.pathNext, e.path.size(), e.pen, e.maxPen,
                         e.maxStuck, e.maxYawRate * 57.2958f, e.repaths, e.unsticks, e.pathFailed ? " (no route)" : "");
         const GiantNav::Stats& n = gs.nav().stats();
+        const GiantSystem::Stats& q = gs.stats();
+        std::printf("  giant tick phases max ms: cache %.2f place %.2f move %.2f pen %.2f separate %.2f\n", q.maxCacheMs, q.maxPlaceMs, q.maxMoveMs, q.maxPenMs, q.maxSepMs);
         std::printf("  giant nav: %llu queries (%llu failed, %llu waits for tiles), %llu expanded, %llu tiles decoded on the worker (%.0f ms, max %.1f), %llu resident %.1f MB (peak %.1f, budget %.0f), %llu evicted, plan last %.1f ms max %.1f ms, GiantSystem::tick max %.2f ms (G1 nav + steering share max %.2f ms, %llu of %llu ticks > 2 ms), spawn max %.2f ms\n",
                     (unsigned long long)n.queries, (unsigned long long)n.failed, (unsigned long long)n.pending, (unsigned long long)n.expanded, (unsigned long long)n.tilesLoaded, n.tileMs, n.tileMaxMs,
                     (unsigned long long)n.tilesResident, n.cacheBytes / 1048576.0, n.cacheMaxBytes / 1048576.0, gs.nav().budgetBytes / 1048576.0, (unsigned long long)n.tilesEvicted, n.lastMs, n.maxMs,
@@ -125,6 +131,9 @@ bool giantsCoreMetric(GameWorld& w, const std::string& m, const std::vector<std:
         const std::string f = a[k++];
         if (f == "count") out = (double)gs.giants().size();
         else if (f == "alive") { out = 0; for (const GiantEntity& g : gs.giants()) out += g.alive() ? 1 : 0; }
+        else if (f == "active") { out = 0; for (const GiantEntity& g : gs.giants()) out += giantActive(g) ? 1 : 0; }   // placed and alive
+        else if (f == "hud") { std::vector<GiantHudRow> rows; giantsHudList(gs, rows); out = (double)rows.size(); }   // E's HUD rows
+        else if (f == "poses") { out = 0; for (const GiantPose& p : gs.fx().poses) out += p.id < 0x7000u || p.id >= 0x8000u ? 1 : 0; }   // drawn (D)
         else if (f == "maxpen") out = gs.stats().maxPen;
         else if (f == "repaths") out = (double)gs.stats().repaths;
         else if (f == "pathfails") out = (double)gs.stats().pathFails;

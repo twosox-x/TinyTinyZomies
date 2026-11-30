@@ -45,14 +45,14 @@ at 50   giant log
 at 60   giant log
 at 60   giant soldiers
 at 70   expect giantc_impacts > 0
-at 70   expect giantc_struct_dmg > 400                 # slammed the wall / tower (cheap wall 600 hp, Hulk structDmg 400)
-at 70   expect giantc_rounds_hit > 20                  # soldiers acquire it and hit its body
+at 70   expect walls_destroyed >= 5                    # slammed: a piece of the cheap wall broken (Behemoth fall: the other wall, 4 pieces)
+at 70   expect giantc_rounds_hit > 0                   # soldiers acquire it and hit its body (the count by t=70 is chaotic: see t=128)
 at 70   expect giant_hp 2 < 3000
 at 70   expect giantc_sac_bursts >= 9                  # Behemoth 12 + Hulk threshold bursts
 at 70   expect giantc_zombie_pushes > 0
 at 70   expect giantc_targets_unit > 0
-at 74   giant hp 2 150                                 # TEST HOOK: after the first slams on the squad: back to a killable Hulk
-at 74   giant flee on                                  # ... and the squads fight it as in play (backoff / dodge); they finish it
+at 72.8 giant hp 2 150                                 # TEST HOOK: after the first slams on the squad: back to a killable Hulk
+at 72.8 giant flee on                                  # ... and the squads fight it as in play (backoff / dodge); they finish it
 at 78   giant camera 2 0.3 1.0 45
 at 78.6 shot docs/review/giants/hulk_slam_45m.png          # the double-fist slam on the rifle squad (impact at 78.5)
 at 90   expect giantc_unit_hits > 0                    # the squad took slams
@@ -61,6 +61,7 @@ at 90   expect giantc_knock_max > 0
 at 90   expect squad 1 health < 500
 at 128  giant log
 at 128  expect giantc_deaths == 2                      # shot to death by the soldiers
+at 128  expect giantc_rounds_hit > 20                  # ... their rounds hit its body
 at 128  expect giants_alive == 0
 at 128  expect giantc_rewards == 2
 at 128  expect giantc_reward_paid == 2600

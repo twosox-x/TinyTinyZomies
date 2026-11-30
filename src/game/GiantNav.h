@@ -55,7 +55,8 @@ public:
     static constexpr float kCell = 1.0f;        // coarse cell (m)
     static constexpr float kMargin = 0.5f;      // m kept on top of the footprint radius
     static constexpr float kSolidRise = 2.0f;   // m above the local street level: solid (walls of a building the bake did not flag)
-    static constexpr int kMaxExpand = 600000;   // A* node budget per query
+    static constexpr int kMaxExpand = 600000;
+    static constexpr int kMaxEvictPerTick = 4;  // LRU evictions per tick (a budget drop frees a few tiles per tick, no spike)   // A* node budget per query
 
     GiantNav() = default;
     ~GiantNav();
@@ -63,7 +64,8 @@ public:
     GiantNav& operator=(const GiantNav&) = delete;
     void setCity(const CityAsset* city);   // starts the decode worker
     bool ready() const { return city_ != nullptr; }
-    size_t budgetBytes = 16u << 20;          // resident tile budget (UNAPPROVED; tiles in use may exceed it)
+    size_t budgetBytes = 16u << 20;
+    bool syncDebug = false;                  // TEST HOOK (`giant navsync on`): blocking loads + searches on the game tick          // resident tile budget (UNAPPROVED; tiles in use may exceed it)
 
     // Main thread, once per game tick before any query: decoded tiles become resident, LRU eviction over the budget.
     void beginTick();
@@ -130,6 +132,7 @@ private:
     std::deque<std::unique_ptr<PlanJob>> plans_;                 // searches to run (before decodes)
     std::vector<PlanResult> planDone_;                           // finished searches, waiting for beginTick
     PlanScratch scratch_;                                        // worker only
+    PlanScratch syncScratch_;                                    // syncDebug searches (main thread)
     bool quit_ = false;
 };
 
