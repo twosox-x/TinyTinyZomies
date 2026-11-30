@@ -91,6 +91,10 @@ bool giantsCoreVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         }
         return true;
     }
+    if (sub == "navsync") {   // TEST HOOK: blocking nav (the pre-async behaviour) for A/B runs
+        gs.nav().syncDebug = a.size() < 2 || a[1] != "off";
+        return true;
+    }
     if (sub == "navbudget") {   // TEST HOOK: nav tile cache budget (MB)
         if (a.size() < 2) { err = "giant navbudget MB"; return true; }
         gs.nav().budgetBytes = (size_t)(fa(a, 1) * 1048576.f);
