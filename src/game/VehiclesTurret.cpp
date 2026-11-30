@@ -12,6 +12,18 @@
 //   Fire       : turretRpm in bursts of burstMin..burstMax, burstPause between bursts; every round is a real Combat
 //                HitRequest (queued with the soldiers' rounds) credited to the gunner (kills / rewards), a TurretShot
 //                cue (R20 turret_mg sound), a ShotEvent (turret = true) and noise; recoil 4 cm (drawn).
+//   Ammo (R21) : a real pool (owner: no endless ammo): belt (turretMagazine) + reserve (turretReserve); every round takes
+//                one from the belt; an empty belt is changed from the reserve in turretReload s (also topped up when no
+//                target is in sight and the belt is below half); belt + reserve empty -> the turret stops (empty
+//                click on target every 1.2 s, as soldiers). Low / out of ammo with the squads' rule (lowAmmoFraction of
+//                the full load): the crew squad's SQ_LOW_AMMO / SQ_OUT_OF_AMMO show the turret's state while the gunner
+//                is aboard (pins, "out of ammo" notice, roster), and the ammo callout fires once per low spell.
+//                Resupply: parked (not driving) within turretResupplyReach m of a landed container / crate with MG
+//                stock and the gunner aboard: every turretCollectTime s (the soldiers' collect_ammo clip) the crew takes
+//                what the vehicle misses from the point's MG stock (Logistics::collect: finite, conserved), into the
+//                reserve; the belt is changed from it as usual.
+//   Tracers    : every round (MG tracer cadence: GameRender::tracerEvery[MG] = 1) is queued for the renderer
+//                (TurretShotFx): an MG muzzle flash at the drawn muzzle and an MG tracer along the round (VehiclesGame).
 //   Driver     : parked, damaged below driverRepairBelow, no zombie within driverRepairSafe for 2 s: the engineer
 //                steps out by the front-left door, repairs at the front wheel (one engineer: VehicleConfig::repairTime
 //                engineer-seconds for the whole bar) and climbs back in when done or when zombies come close. The
@@ -20,6 +32,7 @@
 //                (MG + engineer), which can board an empty gun Humvee again (normal Board order).
 #include "game/Combat.h"
 #include "game/Config.h"
+#include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/SoldierAnim.h"
 #include "game/Vehicles.h"
@@ -58,6 +71,7 @@ bool Vehicles::turretMuzzle(const GameVehicle& v, V3& pos, V3& dir) const {
 void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
     const float dt = ctx.dt;
     v.recoil = std::max(0.f, v.recoil - dt * 0.6f);   // the barrel runs back out
+    if (v.mag < 0) { v.mag = cfg.turretMagazine; v.reserve = cfg.turretReserve; }   // R21: delivered loaded
     // roles still aboard?
     auto aboardS = [&](SoldierId s) { return s.valid() && std::find(v.crew.begin(), v.crew.end(), s) != v.crew.end(); };
     if (!aboardS(v.gunner)) v.gunner = SoldierId{};
@@ -112,6 +126,17 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         v.gunPitch += std::clamp(-v.gunPitch, -0.5f * dt, 0.5f * dt);
     }
     v.onTarget = v.hasTarget && v.exactTarget && std::fabs(err) < cfg.turretOnTarget;
+    turretAmmo(ctx, v);
+    // ---- ammo: no firing while the belt is changed; dry (belt + reserve empty): an empty click on target, no rounds
+    if (v.reloadT > 0.f || v.mag <= 0) {
+        if (v.burstLeft > 0) { v.burstLeft = 0; v.burstCool = cfg.burstPause; }
+        v.fireT = std::max(0.f, v.fireT);
+        if (v.mag <= 0 && v.reserve <= 0 && v.onTarget) {
+            v.clickT -= dt;
+            if (v.clickT <= 0.f) { v.clickT = 1.2f; V3 mp, md; turretMuzzle(v, mp, md); if (ctx.events) ctx.events->cues.push_back({AudioCueKind::EmptyClick, mp, 0.8f}); }
+        }
+        return;
+    }
     // ---- bursts
     v.fireT = std::max(-0.05f, v.fireT - dt);
     v.burstCool = std::max(0.f, v.burstCool - dt);
@@ -122,7 +147,7 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         ++stats_.turretBursts;
     }
     const SoldierPool& P = *ctx.soldiers;
-    while (v.burstLeft > 0 && v.fireT <= 0.f) {
+    while (v.burstLeft > 0 && v.fireT <= 0.f && v.mag > 0) {
         V3 mp, md;
         turretMuzzle(v, mp, md);
         const V3 aim = v.target + V3{0.f, 1.0f, 0.f};
@@ -135,6 +160,15 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         h.shooterPacked = v.gunner.packed();
         turretHits_.push_back(h);
         ++v.rounds; ++stats_.turretRounds; v.lastShotT = ctx.time;
+        --v.mag; ++v.firedSinceSet;
+        {   // R21 tracer (every round, the MG cadence): stop estimate = the aimed point along the ray, else the range
+            const float along = dot(aim - mp, dir);
+            TurretShotFx f; f.vehicle = v.id; f.origin = mp; f.dir = dir;
+            f.dist = along > 1.f && along < h.maxDist + 30.f ? along + 0.3f : h.maxDist;
+            if (turretFx_.size() >= 256) turretFx_.erase(turretFx_.begin(), turretFx_.begin() + 128);   // nobody draws (headless)
+            turretFx_.push_back(f);
+            ++stats_.turretTracers;
+        }
         v.recoil = 0.04f;
         if (ctx.events) {
             ShotEvent s;
@@ -147,7 +181,67 @@ void Vehicles::turretTick(GameContext& ctx, GameVehicle& v) {
         (void)P;
         v.fireT += 60.f / std::max(60.f, cfg.turretRpm);
         if (--v.burstLeft == 0) v.burstCool = cfg.burstPause;
+        if (v.mag <= 0) { v.burstLeft = 0; v.burstCool = cfg.burstPause; }   // belt empty: change it (next tick)
     }
+}
+
+int Vehicles::turretAmmoState(const GameVehicle& v) const {
+    if (v.mag < 0) return 0;   // not loaded yet (full at its first tick)
+    const int total = v.mag + v.reserve;
+    if (total <= 0) return 2;
+    return total < (int)std::ceil(cfg.turretLowAmmo * (float)turretFull()) ? 1 : 0;
+}
+
+// R21: belt changes, resupply at a container / crate, ammo state (callout, the crew squad's ammo flags)
+void Vehicles::turretAmmo(GameContext& ctx, GameVehicle& v) {
+    const float dt = ctx.dt;
+    const bool gunnerIn = v.gunner.valid();   // turretTick cleared it unless aboard
+    // ---- belt change: empty, or topped up when nothing is in sight and the belt is below half
+    if (v.reloadT > 0.f) {
+        v.reloadT -= dt;
+        if (v.reloadT <= 0.f) {
+            v.reloadT = 0.f;
+            const int n = std::min(std::max(0, cfg.turretMagazine - v.mag), v.reserve);
+            v.mag += n; v.reserve -= n;
+            ++stats_.turretReloads;
+        }
+    } else if (gunnerIn && v.reserve > 0 && v.mag < cfg.turretMagazine && (v.mag <= 0 || (!v.hasTarget && v.mag < cfg.turretMagazine / 2))) {
+        v.reloadT = std::max(0.05f, cfg.turretReload);
+        V3 mp, md; turretMuzzle(v, mp, md);
+        if (ctx.events) ctx.events->cues.push_back({AudioCueKind::Reload, mp, 1.f});
+    }
+    // ---- resupply: parked beside a landed container / crate with MG stock, the gunner aboard to load
+    const int missing = std::max(0, turretFull() - v.mag - v.reserve);
+    const SupplyPoint* at = nullptr;
+    if (gunnerIn && missing > 0 && ctx.logistics && !v.driving && std::fabs(v.sim.speed) < 0.3f) {
+        float best = cfg.turretResupplyReach;
+        for (const SupplyPoint& p : ctx.logistics->points()) {
+            if (!p.alive || !p.landed || p.stock[(size_t)AmmoType::MachineGun] <= 0) continue;
+            const float d = d2(p.pos, v.pos);
+            if (d <= best) { best = d; at = &p; }
+        }
+    }
+    v.resupplying = at != nullptr;
+    if (at) {
+        v.collectT += dt;
+        if (v.collectT >= cfg.turretCollectTime) {
+            v.collectT = 0.f;
+            const int n = ctx.logistics->collect(at->id, AmmoType::MachineGun, missing);
+            v.reserve += n;
+            if (n > 0) { ++stats_.turretResupplies; stats_.turretResupplied += (uint32_t)n; }
+            if (ctx.events && n > 0) ctx.events->cues.push_back({AudioCueKind::Reload, v.pos, 0.6f});
+        }
+    } else v.collectT = 0.f;
+    // ---- state: the ammo callout once per low spell; the crew squad's flags follow the turret while the gunner is aboard
+    const int st = turretAmmoState(v);
+    if (st > 0 && v.ammoState == 0 && ctx.events) ctx.events->cues.push_back({AudioCueKind::CalloutAmmo, v.pos, 1.f});
+    v.ammoState = st;
+    if (gunnerIn && ctx.squads && ctx.soldiers && ctx.soldiers->valid(v.gunner))
+        if (Squad* s = ctx.squads->get(ctx.soldiers->squad[v.gunner.index])) {
+            s->flags &= ~(uint32_t)(SQ_LOW_AMMO | SQ_OUT_OF_AMMO);
+            if (st == 1) s->flags |= SQ_LOW_AMMO;
+            if (st == 2) s->flags |= SQ_LOW_AMMO | SQ_OUT_OF_AMMO;
+        }
 }
 
 void Vehicles::driverJobs(GameContext& ctx, GameVehicle& v) {

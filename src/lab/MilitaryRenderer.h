@@ -142,6 +142,8 @@ public:
     uint32_t fxShotRay(const MilPoseInput& s, V3 hit, bool tracer, bool casing);
     // Bright emissive streak travelling from `from` to `to` (style 0 rifle, 1 MG, 2 sniper: thinner, faster).
     uint32_t fxTracer(V3 from, V3 to, int style);
+    // [VEHICLES HOOK] R21: muzzle flash (voxel star + light, as fxShotRay's) at a world muzzle, barrel along unit `dir`
+    void fxMuzzleFlash(V3 mp, V3 dir, bool mg);
     // Flamethrower spray (GAME_DESIGN 14d, game FxKind::Flame): nozzle glow + light at the posed muzzle of `s` and a rare
     // small ember along `dir`. The flame stream itself is a voxel fx volume (Renderer::setFlameVolumes, kind 2).
     void fxFlame(const MilPoseInput& s, V3 dir, float range);
@@ -208,6 +210,7 @@ private:
     float frustum_[6][4] = {};
     V3 eye_{}, focus_{};
     V3 lastMuzzle_{};
+    void flashAt(V3 mp, const float wq[4], V3 dir, bool mg);   // soldierEvent / fxMuzzleFlash
     uint32_t fxIds_ = 0;
 
     // per-frame lists

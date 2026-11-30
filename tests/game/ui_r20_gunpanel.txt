@@ -1,14 +1,26 @@
 # R20 gun Humvee panel with the REAL hook (D's UiGunHooks::view, no preview stub): a gun Humvee bought with its crew,
 # its squad selected -> the vehicle panel shows the turret dial (tracking / firing at zombies up the street) and the
-# crew tokens (driver + gunner, HP rings); a second shot with the driver out repairing. Run headless:
+# crew tokens (driver + gunner, HP rings); a second shot with the driver out repairing. R21: the panel shows the turret
+# ammo (belt | reserve, state word), every round draws an MG tracer from the muzzle; a third shot in the Low ammo state.
+# Run headless:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/ui_r20_gunpanel.txt
 at 0.1  gunhumvee -11 125 0
 at 24   expect vehicle 1 phase == 1
 at 25   spawn 10 -11 142 3
 at 30   select 1
+at 32   spawn 10 -11 152 3                                  # R21: more for the tracer shot
 at 30   camera -11 128 0.6 0.85 18
 at 33   expect vehicle 1 ontarget == 1
 at 33.2 shot docs/review/ws-d/r20_gunpanel_firing.png      # turret dial + firing / target, crew aboard
+at 33.5 expect vehicle 1 ammo < 800                         # R21: rounds consumed (shown as belt | reserve)
+at 33.5 expect turret_tracers == turret_rounds              # R21: a tracer per round
+at 33.5 expect turret_tracers_drawn >= 1
+at 34   camera -11 130 0.6 0.75 12
+at 34.4 shot docs/review/ws-d/r21_turret_tracers.png       # R21: tracers from the turret muzzle + the ammo line
+at 35   setvehicleammo 1 60 120                             # R21 TEST HOOK: 180 of 800 -> Low ammo (amber)
+at 36   expect vehicle 1 ammostate == 1
+at 36   expect squad 1 lowammo == 1
+at 36.2 shot docs/review/ws-d/r21_gunpanel_lowammo.png     # R21: "Low ammo" in the panel
 at 50   damagevehicle 1 450
 at 60   expect vehicle 1 repairing == 1
 at 60.2 shot docs/review/ws-d/r20_gunpanel_repairing.png   # driver out: "Repairing"

@@ -10,7 +10,11 @@
 #include "debug/Profiler.h"
 #include "lab/MilitaryAssets.h"
 
+#include "city/Json.h"
+
 #include <SDL3/SDL.h>
+#include <fstream>
+#include <sstream>
 #include <algorithm>
 #include <ctime>
 
@@ -59,6 +63,23 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
     std::string err;
     if (!cfg_.load(opt.balancePath, &err)) SDL_Log("game: %s (using built-in UNAPPROVED defaults)", err.c_str());
     SDL_Log("game: balance %s (%s)", opt.balancePath.c_str(), cfg_.status.c_str());
+    {   // R21: gun Humvee turret ammo (balance.json "gunHumvee", UNAPPROVED); missing keys keep VehicleConfig's defaults
+        std::ifstream f(opt.balancePath);
+        std::stringstream ss; ss << f.rdbuf();
+        const std::string text = ss.str();
+        json::Value root;
+        json::Parser ps(text);
+        if (!text.empty() && ps.parse(root) && root["gunHumvee"].type == json::Value::Object) {
+            const json::Value& g = root["gunHumvee"];
+            VehicleConfig& C = vehicles_.cfg;
+            auto rd = [&](const char* k, float& v) { if (g.has(k)) v = (float)g[k].n(v); };
+            float mag = (float)C.turretMagazine, res = (float)C.turretReserve;
+            rd("magazine", mag); rd("reserve", res);
+            C.turretMagazine = std::max(1, (int)mag); C.turretReserve = std::max(0, (int)res);
+            rd("reloadTime", C.turretReload); rd("lowAmmoFraction", C.turretLowAmmo);
+            rd("resupplyReach", C.turretResupplyReach); rd("collectTime", C.turretCollectTime);
+        }
+    }
     if (!horde_.init(app.gpu, app.sim)) return false;
     horde_.setAwarenessRadius(cfg_.threat.awarenessRadius);
     horde_.setAttackReach(cfg_.threat.attackReach);

@@ -6,6 +6,7 @@
 #include "game/GameUI.h"
 #include "game/GameWorld.h"
 #include "game/GunHumvee.h"   // [GUN HUMVEE ASSETS]
+#include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/Vehicles.h"
 #include "lab/MilitaryRenderer.h"
@@ -89,6 +90,7 @@ void resolve(MilitaryRenderer& mil) {
 GunHumveeGeom g_gunGeom;
 HumveeProps g_ghv;
 struct GunTestPose { float yaw = 0.f, pitch = 0.f, recoil = 0.f; };
+uint64_t g_turretTracersDrawn = 0;   // R21: turret tracers handed to the renderer (metric turret_tracers_drawn)
 GunTestPose g_gunTest;   // TEST HOOK (`gunpose`): pose drawn for kind == 1 vehicles until gameplay supplies its own
 void resolveGun(MilitaryRenderer& mil) {
     if (g_ghv.init) return;
@@ -230,7 +232,15 @@ void installVehicles(GameWorld& w, AppState& app) {
         o.turretYaw = v->turretYaw;
         o.firing = ctx.time - v->lastShotT < 0.3;
         o.hasTarget = v->hasTarget;
-        o.ammo = o.ammoMax = -1;   // unlimited belt for now
+        // R21 ammo pool: belt / reserve, reloading, state with the squads' rule (HudBar SquadAmmo states)
+        const Vehicles& vs = w.vehicles();
+        o.ammo = v->mag < 0 ? vs.cfg.turretMagazine : v->mag; o.ammoMax = vs.cfg.turretMagazine;
+        o.reserve = v->mag < 0 ? vs.cfg.turretReserve : v->reserve; o.reserveMax = vs.cfg.turretReserve;
+        o.reloading = v->reloadT > 0.f; o.resupplying = v->resupplying;
+        const int st = vs.turretAmmoState(*v);
+        o.ammoState = st == 2 ? 3 : st == 1 ? 2 : o.reloading ? 1 : 0;
+        if (o.ammoState >= 2 && ctx.logistics && ctx.cfg)   // no MG ammo source within the soldiers' resupply reach (red badge)
+            o.noSupplyInReach = !ctx.logistics->findNearest(ctx, v->pos, AmmoType::MachineGun, ctx.cfg->soldier[(size_t)SoldierClass::MachineGunner].resupplySearchRadius).valid();
         const SoldierPool* P = ctx.soldiers;
         auto hp = [&](SoldierId s) { return P && P->valid(s) && P->alive(s.index) ? std::clamp(P->health[s.index] / std::max(1.f, P->maxHealth[s.index]), 0.f, 1.f) : 0.f; };
         auto in = [&](SoldierId s) { return s.valid() && std::find(v->crew.begin(), v->crew.end(), s) != v->crew.end(); };
@@ -442,6 +452,17 @@ void drawVehicles(MilitaryRenderer& mil, GameWorld& w, float) {
     resolve(mil);
     if (AppState* app = w.app())   // [VEHICLES HOOK] r18: street props knocked over since the last frame: bits + dust
         for (const CityPropFx& f : app->cityProps.takeFx()) mil.fxKnock({f.x, f.y, f.z}, {f.dirX, 0.f, f.dirZ}, f.length);
+    {   // R21: turret rounds -> MG muzzle flash + MG tracer (the MG soldiers' look: fxShotRay with tracerEvery[MG] = 1), from
+        // the drawn muzzle (latest pose) along the round's direction to its estimated stop (aimed point, else the range)
+        std::vector<Vehicles::TurretShotFx> rounds;
+        w.vehicles().takeTurretFx(rounds);
+        for (const Vehicles::TurretShotFx& r : rounds) {
+            V3 mp = r.origin, md;
+            if (const GameVehicle* g = w.vehicles().get(r.vehicle)) { V3 p; if (gunMuzzleWorld(*g, g->turretYaw, g->gunPitch, p, md)) mp = p; }
+            mil.fxMuzzleFlash(mp, r.dir, true);
+            if (mil.fxTracer(mp, mp + r.dir * r.dist, 1)) ++g_turretTracersDrawn;
+        }
+    }
     const Vehicles& vs = w.vehicles();
     const float al = std::clamp(w.tickAlpha(), 0.f, 1.f);
     auto lerp = [al](float a, float b) { return a + (b - a) * al; };
@@ -660,6 +681,14 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (GameVehicle* g = w.vehicles().get(id)) g->kind = 1;
         return true;
     }
+    if (L.verb == "setvehicleammo") {   // R21 TEST HOOK: setvehicleammo K MAG RESERVE (gun Humvee turret belt / reserve)
+        GameVehicle* g = nullptr;
+        const int k = (int)fa(a, 0);
+        if (k >= 1 && k <= (int)w.vehicles().all().size()) g = w.vehicles().get(w.vehicles().all()[(size_t)k - 1].id);
+        if (!g || g->kind != 1 || a.size() < 3) { err = "setvehicleammo K MAG RESERVE (a gun Humvee)"; return true; }
+        g->mag = std::max(0, (int)fa(a, 1)); g->reserve = std::max(0, (int)fa(a, 2)); g->reloadT = 0.f; g->firedSinceSet = 0;
+        return true;
+    }
     if (L.verb == "gunpose") {   // [GUN HUMVEE ASSETS] TEST HOOK: gunpose TURRET_YAW_DEG GUN_PITCH_DEG [RECOIL_M] (drawn for kind 1)
         if (a.size() < 2) { err = "gunpose YAW_DEG PITCH_DEG [RECOIL_M]"; return true; }
         g_gunTest.yaw = fa(a, 0) * kPi / 180.f; g_gunTest.pitch = fa(a, 1) * kPi / 180.f; g_gunTest.recoil = fa(a, 2);
@@ -772,6 +801,8 @@ bool vehicleVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
 
 // metrics: vehicles vehicle_lights vehicles_landed vehicles_boarded vehicles_unloaded vehicles_arrived vehicles_blocked
 //          vehicle K aboard|phase|x|z|speed|hp|mode|obstacle|pitch|roll|dist X Z   (K = 1-based)
+//          R21 gun Humvee: vehicle K ammo|mag|reserve|reloading|ammostate|resupplying|fired|hastarget; turret_tracers
+//          turret_tracers_drawn turret_reloads turret_resupplies turret_resupplied
 //          squad_aboard N   (members of squad N inside a vehicle)
 bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::string>& a, size_t& k, double& out, std::string& err) {
     const Vehicles& vs = w.vehicles();
@@ -807,6 +838,11 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
     if (m == "turret_rounds") { out = st.turretRounds; return true; }          // R20 gun Humvee
     if (m == "turret_bursts") { out = st.turretBursts; return true; }
     if (m == "turret_kills") { out = st.turretKills; return true; }
+    if (m == "turret_tracers") { out = st.turretTracers; return true; }        // R21: rounds queued for tracers (every round)
+    if (m == "turret_tracers_drawn") { out = (double)g_turretTracersDrawn; return true; }   // R21: tracers spawned by the renderer
+    if (m == "turret_reloads") { out = st.turretReloads; return true; }        // R21: belt changes
+    if (m == "turret_resupplies") { out = st.turretResupplies; return true; }  // R21: collects at a container / crate
+    if (m == "turret_resupplied") { out = st.turretResupplied; return true; }  // R21: rounds taken from supply points
     if (m == "driver_repairs") { out = st.driverRepairs; return true; }
     if (m == "crew_bailouts") { out = st.bailOuts; return true; }
     if (m == "gun_recrews") { out = st.recrews; return true; }
@@ -878,9 +914,17 @@ bool vehicleMetric(GameWorld& w, const std::string& m, const std::vector<std::st
         else if (f == "kind") out = v.kind;
         else if (f == "turret") out = v.turretYaw;
         else if (f == "ontarget") out = v.onTarget ? 1 : 0;
+        else if (f == "hastarget") out = v.hasTarget ? 1 : 0;
         else if (f == "gunner") out = v.gunner.valid() ? 1 : 0;
         else if (f == "driver") out = v.driver.valid() ? 1 : 0;
         else if (f == "repairing") out = (double)v.repairing.size();
+        else if (f == "ammo") out = v.mag < 0 ? vs.cfg.turretMagazine + vs.cfg.turretReserve : v.mag + v.reserve;   // R21 turret
+        else if (f == "mag") out = v.mag < 0 ? vs.cfg.turretMagazine : v.mag;
+        else if (f == "reserve") out = v.mag < 0 ? vs.cfg.turretReserve : v.reserve;
+        else if (f == "reloading") out = v.reloadT > 0.f ? 1 : 0;
+        else if (f == "ammostate") out = vs.turretAmmoState(v);   // 0 fine, 1 low, 2 out
+        else if (f == "resupplying") out = v.resupplying ? 1 : 0;
+        else if (f == "fired") out = v.firedSinceSet;             // rounds since the last setvehicleammo
         else if (f == "clearing") out = (double)v.clearing.size();
         else if (f == "mode") out = v.mode == DriveMode::Fast ? 0 : 1;
         else if (f == "obstacle") out = v.obstacle != ~0u ? 1 : 0;

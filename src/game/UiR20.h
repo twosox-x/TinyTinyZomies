@@ -62,6 +62,13 @@ struct UiGunVehicle {
     bool firing = false;       // the turret MG fired in the last ~0.3 s
     bool hasTarget = false;    // tracking a zombie
     int ammo = -1, ammoMax = -1;   // turret belt (-1: unlimited / unknown)
+    // R21 (D): the turret's real ammo pool. ammo / ammoMax = belt (magazine); reserve / reserveMax = rounds carried
+    // (-1: unknown). ammoState as the squads' (HudBar SquadAmmo): 0 fine, 1 reloading, 2 low, 3 out (the turret stops).
+    int reserve = -1, reserveMax = -1;
+    bool reloading = false;    // belt change in progress (no fire)
+    bool resupplying = false;  // parked at a container / crate, taking MG rounds
+    int ammoState = 0;
+    bool noSupplyInReach = false;   // low / out and no MG ammo source within the soldiers' resupply reach (red badge)
     bool driverIn = false, gunnerIn = false;   // crew aboard
     float driverHp = 1.f, gunnerHp = 1.f;      // 0..1 (0 = dead / missing)
     bool driverOut = false;    // the driver is outside doing a job (repair, clear car)
