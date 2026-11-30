@@ -217,6 +217,24 @@ SquadAmmo squadAmmo(const Squad& s, const SoldierPool& P, const BalanceConfig& c
     return r;
 }
 
+// R21: a gun crew whose gunner is on the turret reads the turret's ammo pool (belt + reserve, the Humvee's own
+// low / out state) instead of the soldiers' personal weapons, which are not used aboard
+SquadAmmo crewAmmo(const GameContext& ctx, const Squad& s, const SoldierPool& P, const BalanceConfig& cfg) {
+    if (ctx.vehicles)
+        for (const GameVehicle& v : ctx.vehicles->all()) {
+            if (v.kind != 1 || v.phase != VehiclePhase::Ready || !v.gunner.valid() || !P.valid(v.gunner) || P.squad[v.gunner.index] != s.id) continue;
+            SquadAmmo r;
+            const Vehicles& vs = *ctx.vehicles;
+            r.full = vs.turretFull(); r.members = 1;
+            r.rounds = v.mag < 0 ? r.full : v.mag + v.reserve;
+            r.frac = std::clamp((float)r.rounds / (float)r.full, 0.f, 1.f);
+            const int st = vs.turretAmmoState(v);
+            r.state = st == 2 ? 3 : st == 1 ? 2 : v.reloadT > 0.f ? 1 : 0;
+            return r;
+        }
+    return squadAmmo(s, P, cfg);
+}
+
 // a line of text where *starred* words are gold (tip strip / hints)
 float richText(ImDrawList* dl, float x, float y, float px, const char* t, ImU32 base, ImU32 key, bool draw = true) {
     std::string seg; bool gold = false;
@@ -827,7 +845,7 @@ void GameUI::drawTopBar(AppState& app, const GameContext& ctx) {
     if (ctx.squads && SP) for (const Squad& q : ctx.squads->squads) {
         if (ctx.squads->aliveMembers(q, *SP) <= 0) continue;
         ++nSquads; nMoved += q.order.serial > 0 ? 1 : 0;
-        if (!q.deploying && ctx.cfg && squadAmmo(q, *SP, *ctx.cfg).state >= 2) lowAmmo = true;
+        if (!q.deploying && ctx.cfg && crewAmmo(ctx, q, *SP, *ctx.cfg).state >= 2) lowAmmo = true;
         if (supplyWarn(ctx, q)) unsupplied = true;
     }
     const bool anySel = !sel_.squads.empty();
@@ -1286,7 +1304,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
             const char* st = stateOf(s, sc);
             float wx = iconWord(dl, sx, a.y + 3 * S, glyphOf(s), sc, wordOf(st).c_str());
             // owner R16 #16: read from the members' magazines / reserves, not the squad flags
-            const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);
+            const SquadAmmo sa = s.deploying ? SquadAmmo{} : crewAmmo(ctx, s, P, cfg);
             // GAME_DESIGN 2a: out of the supply zone -> "Out of supply" (the token's red badge says no ammo in reach); inside
             // the zone, low ammo with nothing in reach says so instead of "Low ammo"
             const bool far = supplyWarn(ctx, s), dryNoSupply = sa.state >= 2 && noSupplyInReach(ctx, s);
@@ -1436,7 +1454,7 @@ void GameUI::drawSelection(AppState& app, const GameContext& ctx, CommandQueue& 
                 hs::icon(dl, glyphOf(s), bc, 10 * S, sc);
                 {   // ammo line
                     const float aly = ly + tokS * 0.5f + 6 * S, lw = tokS - 8 * S;
-                    const SquadAmmo sa = s.deploying ? SquadAmmo{} : squadAmmo(s, P, cfg);   // owner R16 #16: real rounds
+                    const SquadAmmo sa = s.deploying ? SquadAmmo{} : crewAmmo(ctx, s, P, cfg);   // owner R16 #16: real rounds
                     if (sa.state >= 2 && noSupplyInReach(ctx, s)) noAmmoBadge(dl, ImVec2(tc.x - tokS * 0.36f, ly + tokS * 0.36f), S);
                     const ImU32 ac = sa.state == 3 ? kBad : sa.state == 2 ? kAmber : kDim;
                     bar(dl, tc.x - lw * 0.5f, aly, lw, 2.5f * S, sa.members ? sa.frac : am, ac);
@@ -1633,10 +1651,28 @@ void GameUI::drawVehiclePanel(AppState& app, const GameContext& ctx, CommandQueu
         if (gv.firing && std::fmod(ImGui::GetTime(), 0.12) < 0.06) dl->AddCircleFilled(ImVec2(dc.x + std::sin(yw) * (R + 3 * S), dc.y - std::cos(yw) * (R + 3 * S)), 2.5f * S, kKhaki, 8);
         const char* ts = destroyed ? "Turret out" : gv.firing ? "Firing" : gv.hasTarget ? "Tracking" : gv.gunnerIn ? "Scanning" : "No gunner";
         text(dl, dc.x + R + 6 * S, dc.y - 8 * S, gv.firing ? kKhaki : destroyed || !gv.gunnerIn ? kBad : kDim, 11.f, ts);
-        if (gv.ammoMax > 0) { char am[24]; std::snprintf(am, sizeof(am), "%d / %d", gv.ammo, gv.ammoMax); text(dl, dc.x + R + 6 * S, dc.y + 3 * S, kDim, 10.5f, am); }
-        if (ImGui::IsMouseHoveringRect(ImVec2(dc.x - R, dc.y - R), ImVec2(dc.x + R + 60 * S, dc.y + R))) {
+        // R21 ammo: belt | reserve (as the soldiers' "magazine | reserve"), amber when low, red when out; the state word
+        // as the squad roster's ("Reloading" / "Low ammo" / "Out of ammo"), "Resupplying" at a container / crate
+        const ImU32 amc = gv.ammoState == 3 ? kBad : gv.ammoState == 2 ? kAmber : kDim;
+        if (gv.ammoMax > 0) {
+            char am[32];
+            if (gv.reserve >= 0) std::snprintf(am, sizeof(am), "%d | %d", gv.ammo, gv.reserve); else std::snprintf(am, sizeof(am), "%d / %d", gv.ammo, gv.ammoMax);
+            hs::icon(dl, "bullets", ImVec2(dc.x + R + 11 * S, dc.y + 10 * S), 10 * S, amc, true);
+            text(dl, dc.x + R + 18 * S, dc.y + 3 * S, amc, 10.5f, am);
+            const char* aw = gv.ammoState == 3 ? "Out of ammo" : gv.ammoState == 2 ? "Low ammo" : gv.ammoState == 1 ? "Reloading" : nullptr;
+            if (gv.resupplying) aw = "Resupplying";
+            if (aw) text(dl, dc.x + R + 18 * S + tsize(10.5f, am).x + 6 * S, dc.y + 3 * S, gv.resupplying ? kOk : amc, 10.5f, aw);
+        }
+        if (gv.ammoState >= 2 && gv.noSupplyInReach) noAmmoBadge(dl, ImVec2(vc.x - 14 * S, vc.y + 14 * S), S);   // as on squad tokens
+        if (ImGui::IsMouseHoveringRect(ImVec2(dc.x - R, dc.y - R), ImVec2(dc.x + R + 120 * S, dc.y + R))) {
             tipBegin(); ImGui::TextColored(v4(kSand), "Turret MG");
             ImGui::TextColored(v4(kDim), "The gunner tracks the nearest zombie and fires bursts, also while driving.");
+            if (gv.ammoMax > 0 && gv.reserve >= 0) {
+                ImGui::TextColored(v4(gv.ammoState >= 2 ? (gv.ammoState == 3 ? kBad : kAmber) : kSand), "Ammo %d | %d   (belt | reserve, full %d | %d)%s",
+                                   gv.ammo, gv.reserve, gv.ammoMax, gv.reserveMax, gv.reloading ? "   reloading" : "");
+                ImGui::TextColored(v4(kDim), "%s", gv.noSupplyInReach ? "No ammo in reach: drop a crate or place a container nearby."
+                                                                       : "Park it next to a container or crate to refill.");
+            }
             tipEnd();
         }
     }

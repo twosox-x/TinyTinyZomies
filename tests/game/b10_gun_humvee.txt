@@ -1,7 +1,10 @@
 # R20 gun Humvee (owner-approved preview, docs/R20_APPROVED.md 1; numbers UNAPPROVED): bought with its crew aboard
 # (engineer driver + MG gunner, one hybrid squad), the turret finds zombies, traverses and fires bursts (real Combat
 # hits: kills), also while driving; the engineer gets out to repair it; wrecked, the crew bails out and mans an empty
-# gun Humvee again. City seed1, the street at x -11. Run headless:
+# gun Humvee again. R21 (owner: tracers, no endless ammo): every turret round is a tracer; a real ammo pool (belt 200 +
+# reserve 600, UNAPPROVED, balance.json "gunHumvee"): rounds consumed, belt changes from the reserve, Low ammo / Out of
+# ammo (the crew squad's flags), out of ammo stops the turret, refill parked beside a crate (MG stock, conserved).
+# City seed1, the street at x -11. Run headless:
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_gun_humvee.txt
 at 0.1  gunhumvee -11 125 0
 at 0.3  expect vehicles == 1
@@ -18,9 +21,17 @@ at 40   log
 at 40   expect turret_bursts >= 1
 at 40   expect turret_rounds >= 6
 at 40   expect turret_kills >= 1                      # real hits (credited to the gunner)
+at 40   expect vehicle 1 ammo + turret_rounds == 800  # R21: every round left the belt (200 + 600 at the start)
+at 40   expect vehicle 1 ammo < 800
+at 40   expect turret_tracers == turret_rounds        # R21: a tracer per round (the MG soldiers' cadence)
+at 40   expect turret_tracers_drawn >= 1              # R21: drawn (the shot at 38 rendered frames)
+at 40.5 setvehicleammo 1 4 600                        # R21 TEST HOOK: belt nearly empty -> a belt change
 at 41   spawn 16 -11 104 3                            # more behind it
 at 42   move 1 -11 112                                # the squad aboard drives (towards them, firing on the move)
 at 52   expect turret_kills >= 5
+at 52   expect turret_reloads >= 1                    # R21: the belt was changed from the reserve (4 s)
+at 52   expect vehicle 1 reserve <= 404
+at 52   expect vehicle 1 ammo + vehicle 1 fired == 604   # conserved: belt + reserve + rounds fired since the hook
 at 52   expect vehicle 1 dist -11 112 < 9
 at 60   damagevehicle 1 450                           # TEST HOOK: 800 -> 350 hp (below 70 %)
 at 68   expect vehicle 1 repairing == 1               # the engineer is out at the front wheel
@@ -43,4 +54,25 @@ at 155  expect vehicle 2 aboard == 2
 at 155  expect vehicle 2 gunner == 1
 at 155  expect vehicle 2 driver == 1
 at 155  expect gun_recrews >= 1
-at 157  end
+# ---- R21 ammo states on the re-crewed Humvee (vehicle 2, squad 1 aboard); squad 2 walks out of range
+at 155.5 move 2 -11 70
+at 156  setvehicleammo 2 100 100                      # TEST HOOK: 200 of 800 < 0.3 x 800 -> Low ammo
+at 157  expect vehicle 2 ammostate == 1
+at 157  expect squad 1 lowammo == 1                   # the crew squad shows it (pins, roster)
+at 157  expect squad 1 noammo == 0
+at 158  setvehicleammo 2 0 0                          # TEST HOOK: dry
+at 159  expect vehicle 2 ammostate == 2
+at 159  expect squad 1 noammo == 1                    # "Out of ammo" (HUD notice + red state)
+at 159  spawn 8 -11 148 3                             # zombies up the street: the turret tracks, cannot fire
+at 168  log
+at 168  expect vehicle 2 fired == 0                   # out of ammo stops the turret
+at 168  expect vehicle 2 hastarget == 1
+at 169  airdrop -6.5 134                              # a crate next to the Humvee (MG stock 400)
+at 190  log
+at 190  expect supply 1 landed == 1
+at 200  expect turret_resupplies >= 1                 # parked within reach: the crew took MG rounds
+at 200  expect vehicle 2 ammo + vehicle 2 fired == supply 1 delivered   # conserved: every round came from the crate
+at 200  expect vehicle 2 ammo + vehicle 2 fired > 0
+at 200  expect squad 1 noammo == 0
+at 200  log
+at 201  end

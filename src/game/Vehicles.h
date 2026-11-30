@@ -17,6 +17,7 @@
 #include "game/Walls.h"
 #include "game/VehicleSim.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <string>
@@ -61,6 +62,16 @@ struct VehicleConfig {                 // UNAPPROVED (owner sets values later; b
     float turretSpread = 1.2f;         // deg cone
     float turretDamage = 1.2f;         // per round (MG round; a zombie has 1.0)
     float turretNoise = 1.3f, turretNoiseRadius = 90.f;
+    // R21 (owner: "ENDLESS AMMO" -> a real ammo pool; UNAPPROVED proposals, config/balance.json "gunHumvee"): the turret
+    // belt (magazine) + reserve, reloaded from the reserve like the MG soldiers; low ammo below lowAmmoFraction of the
+    // full load (= the MG squads' 0.3); refilled parked within resupplyReach m of a container / crate (MG stock), one
+    // collect every collectTime s (the soldiers' collect_ammo clip), up to the full load per collect, stock permitting.
+    int turretMagazine = 200;          // UNAPPROVED: rounds per belt
+    int turretReserve = 600;           // UNAPPROVED: rounds carried in the vehicle
+    float turretReload = 4.f;          // UNAPPROVED: s per belt change (the MG's reloadTime)
+    float turretLowAmmo = 0.3f;        // UNAPPROVED: = soldiers.mg.lowAmmoFraction
+    float turretResupplyReach = 7.f;   // UNAPPROVED: m from the supply point's centre (the Humvee parked beside it)
+    float turretCollectTime = 3.2f;    // UNAPPROVED: s per collect (= SoldierAI collectTime, the collect_ammo clip)
     float driverRepairBelow = 0.7f;    // hp fraction: the engineer driver gets out to repair a parked gun Humvee
     float driverRepairSafe = 12.f;     // m: only with no zombie this close
     float bailDamage = 0.3f;           // health fraction the crew loses bailing out of a wreck
@@ -156,6 +167,14 @@ struct GameVehicle {
     int burstLeft = 0;
     uint32_t rounds = 0, turretKills = 0;
     double lastShotT = -1e9;           // game time of the last turret round (HUD: firing)
+    // R21 turret ammo (VehicleConfig turretMagazine / turretReserve; mag < 0: not loaded yet -> full at the first tick)
+    int mag = -1, reserve = 0;
+    float reloadT = 0.f;               // s left of a belt change (0: not reloading)
+    float collectT = 0.f;              // s parked at a supply point towards the next collect
+    bool resupplying = false;          // drawing rounds from a supply point now (HUD)
+    int ammoState = 0;                 // 0 fine, 1 low, 2 out (both empty: the turret stops)
+    float clickT = 0.f;                // s to the next empty click (on target, dry)
+    uint32_t firedSinceSet = 0;        // TEST HOOK: rounds since the last `setvehicleammo`
     bool hasTarget = false, exactTarget = false, onTarget = false;
     V3 target, lockPos; bool lockActive = false;
     SoldierId driver, gunner;          // gun Humvee roles (also in crew)
@@ -230,8 +249,15 @@ public:
     std::vector<NoiseEvent>& noise() { return noise_; }
     struct Notice { std::string text; bool bad = false; V3 pos; };
     void takeNotices(std::vector<Notice>& out) { out.insert(out.end(), notices_.begin(), notices_.end()); notices_.clear(); }
-    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, shakeOffs = 0, stuckEvents = 0, gaveUp = 0, turretRounds = 0, turretBursts = 0, turretKills = 0, driverRepairs = 0, bailOuts = 0, recrews = 0, boardRewalks = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
+    struct Stats { uint32_t dropped = 0, landed = 0, boarded = 0, unloaded = 0, drives = 0, arrived = 0, blocked = 0, rams = 0, destroyed = 0, crewKilled = 0, awayUnloads = 0, runOvers = 0, runOverRays = 0, zombieHits = 0, clearOrders = 0, carsCleared = 0, reboarded = 0, reverses = 0, squeezes = 0, propsKnocked = 0, pilePushes = 0, threePoint = 0, backups = 0, shakeOffs = 0, stuckEvents = 0, gaveUp = 0, turretRounds = 0, turretBursts = 0, turretKills = 0, turretTracers = 0, turretReloads = 0, turretResupplies = 0, turretResupplied = 0, driverRepairs = 0, bailOuts = 0, recrews = 0, boardRewalks = 0; double driven = 0, ramDamage = 0, zombieDamage = 0; };
     const Stats& stats() const { return stats_; }
+    // R21: turret rounds for the renderer (tracer + muzzle flash, like the MG soldiers' FxKind::Shot): muzzle, direction
+    // after spread, estimated stop distance (the target along the ray, else the range). Drained by drawVehicles; capped.
+    struct TurretShotFx { int vehicle = 0; V3 origin, dir; float dist = 0.f; };
+    void takeTurretFx(std::vector<TurretShotFx>& out) { out.insert(out.end(), turretFx_.begin(), turretFx_.end()); turretFx_.clear(); }
+    int turretFull() const { return std::max(1, cfg.turretMagazine + cfg.turretReserve); }
+    // 0 fine, 1 low (belt + reserve below turretLowAmmo of the full load, as squads), 2 out (belt + reserve empty)
+    int turretAmmoState(const GameVehicle& v) const;
     V3 doorWorld(const GameVehicle& v, int door) const;        // entry point of a door in the world
     V3 toWorld(const GameVehicle& v, V3 local) const;
 
@@ -257,6 +283,8 @@ private:
     void driverJobs(GameContext& ctx, GameVehicle& v);          // R20: the engineer driver gets out to repair
     void bailOut(GameContext& ctx, GameVehicle& v);             // R20: the gun Humvee crew survives its wreck
     std::vector<HitRequest> turretHits_;                        // rounds of this tick (preCombat appends them)
+    std::vector<TurretShotFx> turretFx_;                        // R21: rounds waiting for the renderer (tracers)
+    void turretAmmo(GameContext& ctx, GameVehicle& v);          // R21: reload, resupply, ammo state / squad flags
     void notice(const std::string& t, bool bad, V3 p) { notices_.push_back({t, bad, p}); }
     std::vector<GameVehicle> list_;
     std::vector<NoiseEvent> noise_;
