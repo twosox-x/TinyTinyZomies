@@ -45,7 +45,7 @@ at 38   expect gcar_kicks >= 3
 at 38   expect gcar_explosions == 0                    # the Hulk never sets a car off
 at 38   expect gcar_rolls == 0
 at 38   expect gcar_disp1_mean hulk >= 2.5             # kicked, not pushed: furthest within 1 s of each contact's first kick
-at 38   expect gcar_disp1_frac2 hulk >= 0.5            # >= 2 m (a car boxed in by parked cars / a wall moves less)
+at 38   expect gcar_disp1_frac2 hulk >= 0.6            # >= 2 m (a car boxed in by parked cars / a wall moves less)
 at 38   expect gcar_in_building == 0
 at 38   expect gcar_nan == 0
 at 36   expect car 1 state >= 2                        # plain fire: the bumper-to-bumper neighbours still go up (normal chain)
