@@ -29,6 +29,9 @@ struct TargetLock {                  // a point the soldier aims at (the GPU dec
     float aimY = -1.f;               // m above its feet the firing line is clear to (torso, or the head over a car roof);
                                      // < 0: Combat's default aim height
     float score = 0.f;               // SoldierAI threat score of the locked zombie (debug overlay, hysteresis)
+    uint32_t giant = 0;              // [GIANTS HOOK] a lock on a giant (its id; 0 = a zombie lock)
+    int sac = -1;                    // ... aimed at this sac (weak point: snipers / MGs), -1 the body
+    float giantTop = 0.f;            // ... m the aim may rise above the aim point and still hit the body (over cars / walls)
 };
 
 struct SoldierPool {

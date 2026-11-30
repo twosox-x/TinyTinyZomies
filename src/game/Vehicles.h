@@ -173,6 +173,8 @@ class Vehicles {
 public:
     // ---- App hooks (VehiclesGame.cpp; null in CPU tests)
     std::function<uint32_t(const GameVehicle&)> addObstacle;   // stamp the parked footprint (returns an obstacle id)
+    // [GIANTS HOOK] the turret's giant target: the nearest live giant within range of `from` (true: aim = its body point)
+    std::function<bool(V3 from, float range, V3& aim)> giantAim;
     std::function<void(uint32_t)> removeObstacle;
     std::function<bool(float x, float z, float r)> blockedAt;   // parked car / prop / building under a point (drop spot)
     std::function<uint32_t(float x, float z)> carAt;             // parked city car whose box covers (x, z) (~0u none)

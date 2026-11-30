@@ -414,6 +414,17 @@ void EngineerAI::tick(GameContext& ctx) {
         const uint32_t si = sq->id.index;
         if (si >= status_.size()) { status_.resize(si + 1); worker_.resize(si + 1, -1); resealT_.resize(si + 1, 0.f); }
         status_[si].clear();
+        if (giantDanger) {   // [GIANTS HOOK] a giant near the post or a member: no work, take cover (SoldierAI::giantFlee)
+            bool near = giantDanger(zs[zi].c, 0.f);
+            for (const SoldierId& m : sq->members) near = near || (P.valid(m) && P.alive(m.index) && giantDanger(P.pos[m.index], 0.f));
+            if (near) {
+                for (const SoldierId& m : sq->members) if (P.valid(m)) assign_[m.index] = Assign{};
+                if (si < worker_.size()) worker_[si] = -1;
+                status_[si] = "taking cover from a giant";
+                ++giantPauses_;
+                continue;
+            }
+        }
         if (!ordered) {
             auto reach = [&](const Job& j) { return std::hypot(j.box.cx - zs[zi].c.x, j.box.cz - zs[zi].c.z) <= (j.autonomous ? autoLeash : zs[zi].r) + 1.f; };
             // owner r19 #3 (task commitment): the player job the squad works on is kept while it exists

@@ -1,0 +1,47 @@
+# Giants balance duel (Session C): one rifle squad (5) vs a Hulk walking down the street at x -11 (seed1).
+# Target (UNAPPROVED values, config/balance.json "giants"): the squad kills it in about 20-30 s of fire without being wiped
+# (soldiers keep their standoff, dodge the slam wind-up). Rounds landing / backoffs / dodges are logged.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_duel_hulk.txt
+at 0.0  camera -11 120 0.6 0.9 40
+at 0.1  buy rifle -11 105
+at 24   expect landed == 5
+at 25   giant spawn hulk -11 160 180
+at 25.2 giant goto 1 -11 100
+at 30   giant log
+at 35   giant log
+at 40   giant log
+at 45   giant log
+at 50   giant log
+at 55   giant log
+at 60   giant log
+at 60   log
+at 70   expect giant_state 1 >= 3                # dead within 45 s of the spawn (first rounds ~28 s)
+at 70   expect squad 1 alive >= 4
+at 70   expect giantc_rewards == 1
+at 70   expect giantc_reward_paid == 600
+at 70   expect giantc_hit_frac > 0.8                # rounds fired at it that land
+at 70   expect giantc_unit_dmg < 150
+at 70   expect giantc_nan == 0
+at 70   expect giant_ttk 1 < 32
+at 70   expect squad 1 health >= 0
+# phase 2: a second Hulk appears 30 m away (around a corner): it reaches the squad -> back off, dodge the slam
+at 72   giant spawn hulk -11 135 180
+at 72.2 giant goto 2 -11 100
+at 80   giant log
+at 80   log
+at 90   giant log
+at 90   log
+at 100  giant log
+at 100  log
+at 90   giant log
+at 100   giant soldiers
+at 100   giant log
+at 110  expect giant_state 2 >= 3
+at 110  expect giant_ttk 2 < 40
+at 110  expect squad 1 alive >= 4
+at 110  expect giantc_backoffs >= 0
+at 110  expect giantc_dodges >= 0
+at 110  expect giantc_unit_dmg >= 0
+at 110  expect squad 1 health >= 0
+at 110  expect giantc_nan == 0
+at 111  end

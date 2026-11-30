@@ -155,6 +155,9 @@ private:
     uint64_t deadLockDrops_ = 0, topUps_ = 0, carsShot_ = 0, dangerFlees_ = 0;
     std::vector<V3> danger_;
     void fleeDanger(GameContext& ctx);
+    void fleeGiants(GameContext& ctx);   // [GIANTS HOOK] giantFlee
+    uint64_t giantDodges_ = 0, giantBackoffs_ = 0;
+    std::vector<float> giantFleeT_;      // per soldier slot: s since the last giant flee (no thrash)
     struct ShootCar { bool active = false; uint32_t vehicle = 0, serial = 0; V3 pos; int rounds = 0; };
     std::vector<ShootCar> shootCar_;     // per squad slot
     std::vector<double> carShotT_;       // per soldier slot: last round at the car
@@ -190,14 +193,26 @@ public:
         float prone = 0.f, dist = 0.f, score = -1e9f, aimY = -1.f;
         int density = 0;             // other known zombies within 3 m (MG: dense groups first)
         bool exact = false, visible = false, hittable = false, blocked = false, onSoldier = false;
+        uint32_t giant = 0;          // [GIANTS HOOK] a giant (id): scored above zombies unless one is within giantZombieOverride m
+        int sac = -1;                // its sac aimed at (-1 the body)
+        float giantTop = 0.f;        // m the aim may rise above pos (the body above the aim point): over cars / walls
     };
     // [GIANTS HOOK] (G3, GiantsCombat.cpp): extra CPU targets (giants) appended to a soldier's candidates (not exact:
-    // field-like locks); extraFollow re-associates such a lock each tick (true: pos / vel = the giant's aim point now).
+    // field-like locks, Cand::giant = id); pos = the AIM POINT (sac for snipers / MGs, else the body), SoldierAI lowers
+    // it by torsoAim. extraFollow re-associates such a lock each tick (true: pos = the aim point now, vel, sac; false:
+    // the giant is gone / dead -> the lock drops).
     std::function<int(const GameContext&, uint32_t, float range, Cand* out, int maxOut)> extraTargets;
-    std::function<bool(V3 lockPos, V3& pos, V3& vel)> extraFollow;
+    std::function<bool(const GameContext&, uint32_t i, uint32_t giant, int& sac, float& top, V3& pos, V3& vel)> extraFollow;
+    // [GIANTS HOOK] (C, GiantsCombat.cpp): a soldier on foot that must get away from a giant (attack wind-up splash,
+    // standoff distance, engineers out of the aggro radius): true + a walkable point to run to. urgent = the wind-up.
+    std::function<bool(const GameContext&, uint32_t i, V3& fleeTo, bool& urgent)> giantFlee;
+    static constexpr float giantZombieOverride = 3.f;   // m: a zombie this close is fought before a giant
+    uint64_t giantDodges() const { return giantDodges_; }
+    uint64_t giantBackoffs() const { return giantBackoffs_; }
     // Clear firing line from a soldier standing at `feet` to a zombie standing at z: the aim height (torso, else the
     // head over a car roof; crawlers low), or < 0 when no line is clear (rounds would stop at static geometry).
-    float aimFor(const NavGrid& nav, V3 feet, V3 z, float prone, float margin) const;
+    // giantTop > 0 (a giant): higher aim points up its body are tried too (over parked cars / walls), up to torso + giantTop.
+    float aimFor(const NavGrid& nav, V3 feet, V3 z, float prone, float margin, float giantTop = 0.f) const;
     uint64_t sidesteps() const { return sidesteps_; }
     uint64_t recoveries() const { return recoveries_; }   // ticks a soldier spent stepping off an obstacle (14e)
     uint64_t edgeSteps() const { return edgeSteps_; }      // rooftop soldiers stepping up to the edge to fire

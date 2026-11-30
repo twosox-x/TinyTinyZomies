@@ -56,6 +56,7 @@ public:
     static constexpr float kBlastDamage = 120.f;   // hp at the centre x scale, quadratic falloff (UNAPPROVED)
     void addBlast(V3 p, float scale) { if (blasts_.size() < 64) blasts_.push_back({p, scale}); }
     std::function<bool(uint32_t)> sheltered;       // in a building / vehicle (no blast damage)
+    std::function<void(GameContext&, V3, float)> onBlast;   // [GIANTS HOOK] each blast applied (giants take it with falloff)
     double blastDamage() const { return blastDamage_; }
     uint64_t blastsTaken() const { return blastsTaken_; }
     // owner r16 #7: a parked car on a shot's line gets ONE explosion roll (carShotChance) the first time it takes fire

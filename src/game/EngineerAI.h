@@ -82,6 +82,10 @@ public:
     std::function<void(const GameContext&, std::vector<ExternalJob>&)> externalJobs;
     std::function<float(GameContext&, const ExternalJob&, float add, uint32_t engineer)> externalWork;
     std::function<bool(uint32_t)> busy;
+    // [GIANTS HOOK] a live giant's aggro radius (+ margin) covers p: engineers do not work there (they take cover:
+    // SoldierAI::giantFlee runs them out of it)
+    std::function<bool(V3 p, float margin)> giantDanger;
+    uint64_t giantPauses() const { return giantPauses_; }
     // r17 Humvee repair (owner 4): vehicleJobs appends one job per damaged vehicle (owner 3, id = vehicle id, progress =
     // hp fraction; repair = autonomous unless the player ordered it), vehicleWork adds `add` of the full bar and returns
     // the new hp fraction. GameWorld wires both to Vehicles.
@@ -134,6 +138,7 @@ public:
 
 private:
     struct Assign { int job = -1; V3 spot; bool active = false; float side = 0.f; bool flipped = false; };   // side / flipped: sticky (owner r19 #3)
+    uint64_t giantPauses_ = 0;                    // squad-ticks with the work paused for a giant
     std::vector<uint8_t> role_;                   // per soldier slot: 0 normal, 1 worker under threat, 2 cover
     std::vector<std::string> status_;             // per squad slot
     std::vector<int> worker_;                     // per squad slot: soldier slot of the worker (-1)

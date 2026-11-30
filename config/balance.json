@@ -97,6 +97,7 @@
   "giants": { "note": "UNAPPROVED (Giants, Session B G3): combat = targeting radius per tier (Hulk / Behemoth / Colossus), sac shot bonus (x hpMax), knockback, kill reward ($ once per giant), Colossus stomp pulse; spawn = progression director (first day per tier, chance per night + per day after, alive cap, delay into the night, min distance to soldiers). Tier stats: GiantSystem.cpp defaults (docs/GIANTS_APPROVED.md open numbers).",
               "combat": { "aggro": [45, 60, 80], "noiseMul": 1.0, "attackCooldown": 0.4, "sacBonusFrac": 0.08, "sacHitScale": 1.4, "sacZombieLethality": 1.6,
                           "pulseMul": 1.3, "pulseUnitDmg": 25, "knockSpeed": 7, "knockTime": 0.35, "reward": [600, 2000, 6000] },
+              "hulk": { "hp": 220 }, "behemoth": { "hp": 900 }, "colossus": { "hp": 3600 },
               "spawn": { "minDay": [3, 6, 10], "nightChance": [0.6, 0.4, 0.3], "perDay": [0.08, 0.06, 0.05], "cap": [2, 1, 1], "perNight": [1, 1, 1],
                          "delayMax": 40, "minSoldierDist": 70 } }
 }

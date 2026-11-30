@@ -69,6 +69,12 @@ void loadTuning() {
         arr3(c, "deathTime", gTune.deathTime);
         arr3(c, "landFrac", gTune.landFrac);
         num(c, "coreFrac", gTune.coreFrac);
+        arr3(c, "standoff", gTune.standoff);
+        num(c, "backoff", gTune.backoff);
+        num(c, "dodgeMargin", gTune.dodgeMargin);
+        num(c, "engineerMargin", gTune.engineerMargin);
+        num(c, "blastDmg", gTune.blastDmg);
+        num(c, "turretMul", gTune.turretMul);
     }
     const json::Value& s = g["spawn"];
     if (s.type == json::Value::Object) {
@@ -90,6 +96,8 @@ struct Noise { V3 pos; float strength, radius, age, life; };
 std::vector<Noise> gNoise;
 struct Per { float cooldown = 0.f, scan = 0.f, burstT = 0.f, roarIn = 0.f; int lockSoldier = -1; std::vector<int> order; V3 attackAt; bool attackStruct = false; };
 std::unordered_map<uint32_t, Per> gPer;
+struct Life { double firstHit = -1.0, death = -1.0; };
+std::unordered_map<uint32_t, Life> gLife;   // per giant id (kept after removal): time-to-kill for tests / logs
 
 inline float d2D(V3 a, V3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
 inline V3 fwdOf(float yaw) { return {std::sin(yaw), 0.f, std::cos(yaw)}; }
@@ -283,6 +291,11 @@ void die(GameContext& ctx, GiantSystem& gs, GiantEntity& g) {
     g.vel = {};
     perOf(g).burstT = 0.f;
     ++gStats.deaths;
+    {
+        Life& L = gLife[g.id];
+        L.death = ctx.time;
+        std::printf("  [giants] %s #%u killed at t %.1f: time to kill %.1f s (first hit t %.1f)\n", g.spec().name, g.id, ctx.time, L.firstHit >= 0 ? ctx.time - L.firstHit : -1.0, L.firstHit);
+    }
     if (!(g.combatFlags & F_REWARDED)) {
         g.combatFlags |= F_REWARDED;
         const double r = giantCombatTuning().reward[ti(g)];
@@ -387,7 +400,129 @@ void stepKnockback(GameContext& ctx, float dt) {
     }
 }
 
+// ---- Session C: soldiers vs giants -------------------------------------------------------------------------------------
+// Where the current attack will land, predicted during the wind-up (the giant turns the clip's impact point onto the
+// attack point): the clip's impact distance along the bearing to the attack point. tI = impact time in the clip.
+V3 predictedImpact(const GiantEntity& g, const Per& per, float& tI) {
+    const GiantTierSpec& sp = g.spec();
+    ClipEv ev;
+    const bool hasEv = clipEvent(g.tier, GiantClip::Attack, "impact", ev);
+    const float tA = hasEv ? ev.length : std::max(0.3f, sp.attackTime);
+    tI = hasEv ? ev.t : tA * std::clamp(sp.impactFrac, 0.05f, 0.95f);
+    V3 dir{per.attackAt.x - g.pos.x, 0.f, per.attackAt.z - g.pos.z};
+    const float l = std::hypot(dir.x, dir.z);
+    dir = l > 0.1f ? dir * (1.f / l) : fwdOf(g.yaw);
+    const float r = hasEv && (std::fabs(ev.at.x) + std::fabs(ev.at.z)) > 0.3f ? std::hypot(ev.at.x, ev.at.z)
+                                                                               : std::clamp(l, sp.footprint * 0.6f, sp.reach);
+    return {g.pos.x + dir.x * r, g.pos.y, g.pos.z + dir.z * r};
+}
+
+// Aim point of soldier at p on giant g: snipers / MGs (wantSac) the intact sac facing them best (weak point), else the
+// near side of the body at mid height. sac = the sac index aimed at (-1 body).
+V3 aimPoint(const GiantEntity& g, V3 p, bool wantSac, int& sac) {
+    const float d = d2D(p, g.pos);
+    V3 to{p.x - g.pos.x, 0.f, p.z - g.pos.z};
+    to = d > 0.01f ? to * (1.f / d) : fwdOf(g.yaw);
+    if (wantSac) {
+        if (sac >= 0 && ((size_t)sac >= g.sacs.size() || g.sacs[(size_t)sac].burst)) sac = -1;
+        float bs = 0.15f;
+        int keep = sac;
+        if (keep < 0)
+            for (size_t k = 0; k < g.sacs.size(); ++k) {
+                if (g.sacs[k].burst) continue;
+                const V3 w = sacWorld(g, g.sacs[k]);
+                V3 o{w.x - g.pos.x, 0.f, w.z - g.pos.z};
+                const float ol = std::hypot(o.x, o.z);
+                const float facing = ol > 0.05f ? (o.x * to.x + o.z * to.z) / ol : 0.f;
+                const float s = facing + 0.3f * ol / std::max(0.5f, g.footprintRadius()) - 0.02f * std::fabs(w.y - g.pos.y - 0.5f * g.height());
+                if (s > bs) { bs = s; keep = (int)k; }
+            }
+        sac = keep;
+        if (sac >= 0) return sacWorld(g, g.sacs[(size_t)sac]);
+    } else sac = -1;
+    const float k = std::min(bodyRadius(g) * 0.7f, d * 0.5f);
+    return {g.pos.x + to.x * k, g.pos.y + aimLift(g) + 1.1f, g.pos.z + to.z * k};
+}
+
+// A walkable point `want` m from `from`, away from it through p (fanned out when the straight way is blocked), on p's
+// island. false: none found.
+bool fleePoint(const NavGrid& nav, V3 p, V3 from, float want, float yawHint, V3& out) {
+    V3 dir{p.x - from.x, 0.f, p.z - from.z};
+    const float l = std::hypot(dir.x, dir.z);
+    dir = l > 0.2f ? dir * (1.f / l) : V3{std::cos(yawHint), 0.f, -std::sin(yawHint)};   // under it: sideways
+    const uint32_t isl = nav.walkable(p.x, p.z) ? nav.island(p.x, p.z) : 0u;
+    static const float kA[7] = {0.f, 0.6f, -0.6f, 1.2f, -1.2f, 1.8f, -1.8f};
+    for (float a : kA) {
+        const float c = std::cos(a), s = std::sin(a);
+        const V3 d{dir.x * c - dir.z * s, 0.f, dir.x * s + dir.z * c};
+        for (float w : {want, want * 0.8f}) {
+            V3 o;
+            const V3 g{from.x + d.x * w, p.y, from.z + d.z * w};
+            if (!nav.nearestWalkable(g, 4.f, o, isl)) continue;
+            if (d2D(o, from) < std::min(want - 1.5f, d2D(p, from) + 1.f)) continue;   // not further away: try another bearing
+            o.y = nav.surface(o.x, o.z);
+            out = o;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, bool& urgent) {
+    if (!ctx.soldiers || !ctx.nav || !ctx.nav->ready()) return false;
+    const SoldierPool& P = *ctx.soldiers;
+    const GiantCombatTuning& T = giantCombatTuning();
+    const V3 p = P.pos[i];
+    const Squad* sq = ctx.squads ? ctx.squads->get(P.squad[i]) : nullptr;
+    const bool engineer = sq && sq->type == SquadType::Engineer;
+    // the most pressing giant: a wind-up whose splash covers him > within the standoff (engineers: the aggro radius)
+    int prio = 0;
+    V3 from;
+    float want = 0.f, yawHint = 0.f;
+    for (const GiantEntity& g : gs.giants()) {
+        if (!g.alive()) continue;
+        if (p.y - g.pos.y > std::max(3.f, 0.6f * g.height())) continue;   // on a roof above its reach
+        const int t = ti(g);
+        const float d = d2D(p, g.pos);
+        if (g.state == GiantEntity::State::Attack && !(g.combatFlags & F_IMPACT)) {
+            auto it = gPer.find(g.id);
+            if (it != gPer.end()) {
+                float tI = 0.f;
+                const V3 c = predictedImpact(g, it->second, tI);
+                const float R = g.spec().splash + T.dodgeMargin;
+                if (d2D(p, c) < R && prio < 3) { prio = 3; from = c; want = R + 1.5f; yawHint = g.yaw; }
+            }
+        }
+        if (engineer && d < T.aggro[t] && prio < 2) { prio = 2; from = g.pos; want = T.aggro[t] + T.engineerMargin; yawHint = g.yaw; }
+        if (!engineer && d < T.standoff[t] && prio < 1) { prio = 1; from = g.pos; want = T.standoff[t] + T.backoff; yawHint = g.yaw; }
+    }
+    if (!prio) return false;
+    urgent = prio == 3;
+    return fleePoint(*ctx.nav, p, from, want, yawHint, to);
+}
+
 } // namespace
+
+void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
+    const GiantCombatTuning& T = giantCombatTuning();
+    if (!(scale > 0.f) || !finite3(p)) return;
+    const float R = 6.f * std::max(0.3f, scale);   // Combat::kBlastRadius x scale
+    std::vector<uint32_t> ids;
+    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
+    for (uint32_t id : ids) {
+        GiantEntity* g = gs.get(id);
+        if (!g || !g->alive()) continue;
+        if (p.y > g->pos.y + g->height() + R || p.y < g->pos.y - R) continue;
+        const float dc = d2D(p, g->pos);
+        const float d = std::max(0.f, dc - bodyRadius(*g));
+        if (d >= R) continue;
+        const float dmg = T.blastDmg * scale * (1.f - 0.5f * d / R);
+        // the body point nearest the blast (a sac there bursts: weak point)
+        const float k = dc > 0.01f ? std::min(bodyRadius(*g), dc) / dc : 0.f;
+        const V3 hp{g->pos.x + (p.x - g->pos.x) * k, std::clamp(p.y, g->pos.y + 0.5f, g->pos.y + bodyHeight(*g)), g->pos.z + (p.z - g->pos.z) * k};
+        if (giantDamage(ctx, gs, id, dmg, hp, nullptr)) { ++gStats.blastHits; gStats.blastDamage += dmg; }
+    }
+}
 
 const GiantCombatTuning& giantCombatTuning() { loadTuning(); return gTune; }
 const GiantSpawnTuning& giantSpawnTuning() { loadTuning(); return gSpawn; }
@@ -408,6 +543,7 @@ bool giantDamage(GameContext& ctx, GiantSystem& gs, uint32_t id, float dmg, V3 h
         if (d < g.sacs[k].r * T.sacHitScale && d < sd) { sd = d; sk = (int)k; }
     }
     float total = dmg;
+    if (gLife[g.id].firstHit < 0.0) gLife[g.id].firstHit = ctx.time;
     if (sk >= 0) {
         total += T.sacBonusFrac * g.hpMax;
         burstSac(ctx, gs, g, sk, true);
@@ -572,34 +708,53 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         ai.extraTargets = [G](const GameContext& c, uint32_t i, float range, SoldierAI::Cand* out, int maxOut) {
             int n = 0;
             const V3 p = c.soldiers->pos[i];
+            const SoldierClass cls = c.soldiers->cls[i];
+            const bool wantSac = cls == SoldierClass::Sniper || cls == SoldierClass::MachineGunner;   // weak points
             for (const GiantEntity& g : G->giants()) {
                 if (n >= maxOut) break;
                 if (!g.alive()) continue;
                 const float d = d2D(p, g.pos);
                 if (d > range + bodyRadius(g)) continue;
                 SoldierAI::Cand e;
-                const float k = d > 0.01f ? std::min(bodyRadius(g) * 0.7f, d * 0.5f) / d : 0.f;
-                // the near side of the body, raised so the soldier's torso aim (+1.1 m) lands at the body's middle (over walls / cars)
-                e.pos = {g.pos.x + (p.x - g.pos.x) * k, g.pos.y + aimLift(g), g.pos.z + (p.z - g.pos.z) * k};
+                int sac = -1;
+                e.pos = aimPoint(g, p, wantSac, sac);   // the aim point (SoldierAI lowers it by the torso height)
                 e.vel = g.vel;
-                e.dist = d2D(p, e.pos);
+                e.giant = g.id;
+                e.sac = sac;
+                e.giantTop = std::max(0.f, g.pos.y + bodyHeight(g) - 0.5f - e.pos.y);
                 out[n++] = e;
             }
             return n;
         };
-        ai.extraFollow = [G](V3 lockPos, V3& pos, V3& vel) {
-            for (const GiantEntity& g : G->giants()) {
-                if (!g.alive() || d2D(lockPos, g.pos) > bodyRadius(g) + 1.5f) continue;
-                const float d = d2D(lockPos, g.pos);
-                const float k = d > 0.01f ? std::min(1.f, bodyRadius(g) * 0.7f / d) : 0.f;
-                const V3 off{(lockPos.x - g.pos.x) * k, 0.f, (lockPos.z - g.pos.z) * k};
-                pos = g.pos + off + g.vel * (float)kTickDt;
-                pos.y = g.pos.y + aimLift(g);
-                vel = g.vel;
-                return true;
-            }
+        ai.extraFollow = [G](const GameContext& c, uint32_t i, uint32_t id, int& sac, float& top, V3& pos, V3& vel) {
+            const GiantEntity* g = G->get(id);
+            if (!g || !g->alive()) return false;
+            const SoldierClass cls = c.soldiers->cls[i];
+            pos = aimPoint(*g, c.soldiers->pos[i], cls == SoldierClass::Sniper || cls == SoldierClass::MachineGunner, sac);
+            top = std::max(0.f, g->pos.y + bodyHeight(*g) - 0.5f - pos.y);
+            pos = pos + g->vel * (float)kTickDt;
+            vel = g->vel;
+            return true;
+        };
+        ai.giantFlee = [G](const GameContext& c, uint32_t i, V3& to, bool& urgent) { return giantFleeFor(c, *G, i, to, urgent); };
+        gs.world->engineers().giantDanger = [G](V3 p, float margin) {
+            for (const GiantEntity& g : G->giants())
+                if (g.alive() && d2D(p, g.pos) < giantCombatTuning().aggro[ti(g)] + margin && p.y - g.pos.y < std::max(3.f, 0.6f * g.height())) return true;
             return false;
         };
+        gs.world->vehicles().giantAim = [G](V3 from, float range, V3& aim) {
+            float bd = 1e9f;
+            for (const GiantEntity& g : G->giants()) {
+                if (!g.alive()) continue;
+                const float d = d2D(from, g.pos);
+                if (d > range + bodyRadius(g) || d >= bd) continue;
+                int sac = -1;
+                aim = aimPoint(g, from, false, sac);
+                bd = d;
+            }
+            return bd < 1e8f;
+        };
+        gs.world->combat().onBlast = [G](GameContext& c, V3 p, float scale) { giantsBlast(c, *G, p, scale); };
     }
 }
 
@@ -638,7 +793,9 @@ void giantsAfterCombat(GameContext& ctx, GiantSystem& gs) {
         if (ctx.nav && ctx.nav->ready() && bt > 2.f && !ctx.nav->lineOfSight(s.origin + s.dir * 0.6f, bp - s.dir * 0.3f)) continue;
         ++gStats.roundsHit;
         if (bsac >= 0) bp = sacWorld(*bg, bg->sacs[(size_t)bsac]);
-        const float dmg = s.damage;
+        const float dmg = s.damage * (s.turret ? giantCombatTuning().turretMul : 1.f);
+        if (s.turret) ++gStats.turretHits;
+        gStats.roundDamage += dmg;
         bool sac = false;
         const uint32_t id = bg->id;
         const V3 dir = s.dir;
@@ -664,6 +821,17 @@ bool giantsCombatVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     GameContext& ctx = w.context();
     const std::string& s = a[0];
     if (s == "spawnroll") { giantsForceSpawnRoll(); return true; }
+    if (s == "soldiers") {   // TEST / DEBUG: every soldier: state, distance to the nearest giant, lock (giant / sac), health
+        const SoldierPool& P = *ctx.soldiers;
+        for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+            if (!P.used[i]) continue;
+            float bd = 1e9f; uint32_t bid = 0;
+            for (const GiantEntity& g : gs->giants()) if (g.alive() && d2D(P.pos[i], g.pos) < bd) { bd = d2D(P.pos[i], g.pos); bid = g.id; }
+            std::printf("    soldier %u cls %d state %d pos %.1f %.1f hp %.0f mag %d lock %d giant %u sac %d nearest giant #%u %.1f m post %d\n", i, (int)P.cls[i], (int)P.state[i],
+                        P.pos[i].x, P.pos[i].z, P.health[i], P.mag[i], P.target[i].active ? 1 : 0, P.target[i].giant, P.target[i].sac, bid, bd, (int)P.post[i]);
+        }
+        return true;
+    }
     if (s == "damage" || s == "kill" || s == "sacshot" || s == "attack") {
         if (a.size() < 2) { err = "giant " + s + " ID ..."; return true; }
         GiantEntity* g = gs->get((uint32_t)std::atoi(a[1].c_str()));
@@ -700,6 +868,12 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
         else if (m == "giant_x") out = g->pos.x;
         else if (m == "giant_z") out = g->pos.z;
         else { int n = 0; for (const GiantSac& s : g->sacs) n += s.burst ? 0 : 1; out = n; }
+        return true;
+    }
+    if (m == "giant_ttk") {   // giant_ttk ID: s from its first damage to its death (-1 not dead yet)
+        if (k >= a.size()) { err = "giant_ttk ID"; return true; }
+        auto it = gLife.find((uint32_t)std::atoi(a[k++].c_str()));
+        out = it != gLife.end() && it->second.death >= 0.0 && it->second.firstHit >= 0.0 ? it->second.death - it->second.firstHit : -1.0;
         return true;
     }
     if (m == "giants_spawned" || m == "giants_first_day" || m == "giants_alive") {
@@ -739,6 +913,13 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_zombie_pushes") out = (double)S.zombiePushes;
     else if (m == "giantc_roars") out = (double)S.roars;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
+    else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
+    else if (m == "giantc_blast_hits") out = (double)S.blastHits;
+    else if (m == "giantc_blast_dmg") out = S.blastDamage;
+    else if (m == "giantc_turret_hits") out = (double)S.turretHits;
+    else if (m == "giantc_round_dmg") out = S.roundDamage;
+    else if (m == "giantc_dodges") out = (double)w.ai().giantDodges();
+    else if (m == "giantc_backoffs") out = (double)w.ai().giantBackoffs();
     else return false;
     return true;
 }
