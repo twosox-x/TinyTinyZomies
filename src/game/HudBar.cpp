@@ -2421,6 +2421,11 @@ void GameUI::drawGiants(AppState& app, const GameContext& ctx) {
     ImFont* FBd = hudFontBold() ? hudFontBold() : F;
     static const ImU32 kRad = IM_COL32(200, 245, 60, 255);
     const UiGiant* boss = nullptr; float bossD = 1e9f; GiantSeen* bossSeen = nullptr;
+    float arrowTop = 56.f * S;   // off-screen arrows stay clear of the top bar and of the boss bar
+    for (const UiGiant& g : gs) {
+        float dmin = 1e9f; for (const V3& c : sqc) dmin = std::min(dmin, std::hypot(c.x - g.pos.x, c.z - g.pos.z));
+        if (dmin < 60.f && !g.dying) arrowTop = std::max(arrowTop, 82.f * S + 12.f * S + 10.f * S + 30.f * S);
+    }
     std::vector<GiantSeen> keep;
     for (const UiGiant& g : gs) {
         GiantSeen* sp = nullptr;
@@ -2441,6 +2446,14 @@ void GameUI::drawGiants(AppState& app, const GameContext& ctx) {
         // ---- the bar over the giant
         float sx, sy;
         const bool front = projectAny(app, g.pos + V3{0, g.height * 1.06f + 0.6f, 0}, sx, sy);
+        if (front) {   // a steep camera projects "above the head" into the body: sit the bar above the highest screen point of the
+            // giant's top outline (a square of half side 0.45 x height around it, at its height; the Behemoth is long on all fours)
+            const float r = g.height * (g.tier == 2 ? 0.6f : 0.45f);
+            for (const V3 o : {V3{r, 0, r}, V3{-r, 0, r}, V3{r, 0, -r}, V3{-r, 0, -r}}) {
+                float qx, qy;
+                if (projectAny(app, g.pos + V3{o.x, g.height, o.z}, qx, qy)) sy = std::min(sy, qy - 6.f * S);
+            }
+        }
         const bool onScreen = front && sx > 0 && sy > 0 && sx < W && sy < H;
         if (onScreen) {
             const float a = g.dying ? 0.4f : 1.f;
@@ -2472,7 +2485,7 @@ void GameUI::drawGiants(AppState& app, const GameContext& ctx) {
         } else if (!g.dying && dmin < 180.f) {
             // ---- off-screen arrow on the screen edge, pointing at the giant: icon + tier name + distance
             const float cx = W * 0.5f, cy = H * 0.5f, dx = sx - cx, dy = sy - cy, L = std::max(1.f, std::hypot(dx, dy));
-            const float ux = dx / L, uy = dy / L, mx = W * 0.5f - 46.f * S, my = H * 0.5f - 56.f * S;
+            const float ux = dx / L, uy = dy / L, mx = W * 0.5f - 46.f * S, my = H * 0.5f - (uy < 0 ? arrowTop : 56.f * S);
             const float k = std::min(std::fabs(ux) > 1e-4f ? mx / std::fabs(ux) : 1e9f, std::fabs(uy) > 1e-4f ? my / std::fabs(uy) : 1e9f);
             const ImVec2 c(cx + ux * k, cy + uy * k);
             const float pulse = 0.5f + 0.5f * std::sin((float)ImGui::GetTime() * 5.f);
