@@ -333,6 +333,50 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     kindName(b.kind), e->residential ? "residential" : "commercial", c.x, c.z, b.w, b.d, (int)b.floors, b.roofY, e->cap, e->pop);
         return true;
     }
+    if (L.verb == "hprofile") {   // hprofile X0 X1 Z: nav (sim) heights along a row (diagnostics)
+        const NavGrid* nav = w.context().nav && w.context().nav->ready() ? w.context().nav : nullptr;
+        if (!nav || a.size() < 3) { err = "hprofile X0 X1 Z"; return true; }
+        const float x0 = (float)std::atof(a[0].c_str()), x1 = (float)std::atof(a[1].c_str()), z = (float)std::atof(a[2].c_str());
+        const bool alongZ = a.size() > 3 && a[3] == "z";   // hprofile Z0 Z1 X z: along z instead
+        std::printf("  hprofile %s %.1f:", alongZ ? "x" : "z", z);
+        for (float x = x0; x <= x1; x += 0.75f) std::printf(" %.1f:%.1f/%.1f", x, alongZ ? nav->surface(z, x) : nav->surface(x, z),
+                                                                     w.app() ? (alongZ ? w.app()->cityRenderer.heightAt(z, x) : w.app()->cityRenderer.heightAt(x, z)) : -1.f);
+        std::printf("\n");
+        return true;
+    }
+    if (L.verb == "haudit") {   // haudit: buildings in the sim window whose footprint has open (walkable, ground-level) sim cells
+        const NavGrid* nav = w.context().nav && w.context().nav->ready() ? w.context().nav : nullptr;
+        AppState* app = w.app();
+        if (!nav || !app) { err = "haudit: no nav"; return true; }
+        const Sandbox& sb = app->sandbox;
+        const float X0 = sb.originX, Z0 = sb.originZ, X1 = X0 + sb.gridW * sb.cellSize, Z1 = Z0 + sb.gridH * sb.cellSize;
+        int nb = 0, bad = 0;
+        double openAll = 0, cellsAll = 0;
+        for (uint32_t i = 0; i < reg.size(); ++i) {
+            const Building& b = reg.all()[i];
+            const V3 c = b.centre();
+            if (c.x - 0.5f * std::max(b.w, b.d) < X0 || c.x + 0.5f * std::max(b.w, b.d) > X1 || c.z - 0.5f * std::max(b.w, b.d) < Z0 || c.z + 0.5f * std::max(b.w, b.d) > Z1) continue;
+            int cells = 0, open = 0;
+            float vMin = 1e9f, vMax = -1e9f;   // open cells' depth range (along e2, into the lot)
+            for (float u = 1.f; u < b.w - 1.f; u += 0.75f)
+                for (float v = 1.f; v < b.d - 1.f; v += 0.75f) {
+                    const V3 p = b.toWorld(u, v, 0.f);
+                    ++cells;
+                    if (nav->surface(p.x, p.z) < b.y0 + 1.f) { ++open; vMin = std::min(vMin, v); vMax = std::max(vMax, v); }
+                }
+            if (!cells) continue;
+            ++nb; openAll += open; cellsAll += cells;
+            const float f = (float)open / (float)cells;
+            if (f > 0.05f) {
+                ++bad;
+                std::printf("    haudit building %u (%s, %.0fx%.0f, %d floors) centre (%.1f %.1f): %.0f %% of the footprint open, depth %.1f..%.1f of %.1f m\n", i,
+                            kindName(b.kind), b.w, b.d, (int)b.floors, c.x, c.z, 100.f * f, vMin, vMax, b.d);
+            }
+        }
+        std::printf("  haudit: %d buildings in the window, %d with > 5 %% open footprint cells, %.1f %% of all footprint cells open\n", nb, bad,
+                    cellsAll > 0 ? 100.0 * openAll / cellsAll : 0.0);
+        return true;
+    }
     if (L.verb == "hscan") {
         AppState* app = w.app();
         if (!app) { err = "hscan: no app"; return true; }
@@ -347,9 +391,15 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         const NavGrid* nav = w.context().nav && w.context().nav->ready() ? w.context().nav : nullptr;
         std::vector<BuildingId> ids;
         int printed = 0;
+        const Sandbox& sb = app->sandbox;
+        auto simH = [&](float x, float z) {   // the sim's own static height grid (CPU copy)
+            const int cx = (int)std::floor((x - sb.originX) / sb.cellSize), cz = (int)std::floor((z - sb.originZ) / sb.cellSize);
+            if (cx < 0 || cz < 0 || cx >= sb.gridW || cz >= sb.gridH || app->staticHeights.size() != (size_t)sb.gridW * sb.gridH) return NAN;
+            return app->staticHeights[(size_t)cz * sb.gridW + cx];
+        };
         auto report = [&](const char* what, const GpuAgent& g, float v) {
-            if (printed++ < 12) std::printf("    hscan %s: state %u pos (%.2f %.2f %.2f) prev (%.2f %.2f %.2f) value %.2f\n", what, g.info.x & 0xFFu,
-                                            g.pos.x, g.pos.y, g.pos.z, g.prev.x, g.prev.y, g.prev.z, v);
+            if (printed++ < 12) std::printf("    hscan %s: state %u pos (%.2f %.2f %.2f) prev (%.2f %.2f %.2f) value %.2f simH %.2f nav %.2f\n", what, g.info.x & 0xFFu,
+                                            g.pos.x, g.pos.y, g.pos.z, g.prev.x, g.prev.y, g.prev.z, v, simH(g.pos.x, g.pos.z), nav ? nav->surface(g.pos.x, g.pos.z) : -1.f);
         };
         for (const GpuAgent& g : ag) {
             const float* fv = &g.pos.x;
@@ -370,6 +420,7 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     if (st == 0u) {
                         const float l = g.pos.y - std::max(sy, 0.f);
                         if (l > 1.2f) ++g_hscan.riders;
+                        if (l > 8.f) report("high", g, l);
                         g_hscan.lift = std::max(g_hscan.lift, l);
                     }
                 }
@@ -378,7 +429,13 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
             reg.inRect(g.pos.x - 0.1f, g.pos.z - 0.1f, g.pos.x + 0.1f, g.pos.z + 0.1f, ids);
             for (BuildingId id : ids) {
                 const Building* b = reg.get(id);
-                if (b && b->contains(g.pos.x, g.pos.z, -0.3f) && g.pos.y < b->roofY - 1.f) { ++g_hscan.inside; report("inside", g, (float)id.v); break; }
+                if (b && b->contains(g.pos.x, g.pos.z, -0.3f) && g.pos.y < b->roofY - 1.f) {
+                    ++g_hscan.inside;
+                    if (printed < 12) std::printf("    hscan inside building %u (%s, %.0fx%.0f, y0 %.2f roof %.1f, nav %.2f)\n", id.v, kindName(b->kind), b->w, b->d, b->y0, b->roofY,
+                                                  nav ? nav->surface(g.pos.x, g.pos.z) : -1.f);
+                    report("inside", g, (float)id.v);
+                    break;
+                }
             }
         }
         std::printf("  hscan: %d walkers, inwall %d, inside %d, riders %d, lift %.2f, maxstep %.3f, pops %d, bad %d\n", g_hscan.count, g_hscan.inwall,
