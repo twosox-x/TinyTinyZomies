@@ -421,15 +421,23 @@ void CorpseGasRender::flameVolumes(float camX, float camZ, double time, std::vec
     std::vector<std::array<float, 4>> spots;
     gas_->fireSpots(camX, camZ, 96, spots);   // nearest first, clustered to <= ~2.5 m
     {   // far LOD (R18): clusters beyond ~45 m from the pivot merge with their neighbours within a radius growing with
-        // the distance (one bigger carpet, radius <= 5 m), so the whole visible fire fits maxPools
+        // the distance (one bigger carpet, radius <= 5 m), so the whole visible fire fits maxPools.
+        // R21 owner ("fire moves with the camera and glitches"): merged in world order (z, then x), not nearest-the-pivot
+        // first, and the merge reach grows in 45 m distance bands (2.6 / 5.2 / 7.8 m), not continuously: a merged carpet
+        // stays put while the camera moves and only changes when its pool crosses a band (an LOD step); nearest
+        // maxPools kept afterwards
+        auto camD = [&](const std::array<float, 4>& p) { return std::sqrt((p[0] - camX) * (p[0] - camX) + (p[2] - camZ) * (p[2] - camZ)); };
+        std::stable_sort(spots.begin(), spots.end(), [](const std::array<float, 4>& a, const std::array<float, 4>& b) {
+            return a[2] != b[2] ? a[2] < b[2] : a[0] < b[0];
+        });
         std::vector<std::array<float, 4>> merged;
         for (const auto& p : spots) {
-            const float d = std::sqrt((p[0] - camX) * (p[0] - camX) + (p[2] - camZ) * (p[2] - camZ));
-            const float reach = 2.6f * std::clamp(d / 45.f, 1.f, 3.f);
+            const float d = camD(p);
+            const float reach = 2.6f * std::min(3.f, std::floor(d / 45.f));
             bool done = false;
             for (auto& m : merged) {
                 const float dx = p[0] - m[0], dz = p[2] - m[2], dd = std::sqrt(dx * dx + dz * dz);
-                if (d < 45.f || dd > reach + m[1] * 0.5f || (m[0] - camX) * (m[0] - camX) + (m[2] - camZ) * (m[2] - camZ) < 40.f * 40.f) continue;
+                if (d < 45.f || dd > reach + m[1] * 0.5f || camD(m) < 40.f) continue;
                 if (dd + p[1] > m[1]) {   // smallest circle round both
                     const float R = 0.5f * (m[1] + dd + p[1]);
                     if (R > 5.f) continue;
@@ -440,8 +448,10 @@ void CorpseGasRender::flameVolumes(float camX, float camZ, double time, std::vec
                 done = true;
                 break;
             }
-            if (!done && (int)merged.size() < maxPools) merged.push_back(p);
+            if (!done) merged.push_back(p);
         }
+        std::stable_sort(merged.begin(), merged.end(), [&](const std::array<float, 4>& a, const std::array<float, 4>& b) { return camD(a) < camD(b); });
+        if ((int)merged.size() > maxPools) merged.resize((size_t)std::max(0, maxPools));
         spots.swap(merged);
     }
     for (const auto& p : spots) {
@@ -464,7 +474,7 @@ void CorpseGasRender::flameVolumes(float camX, float camZ, double time, std::vec
             for (float r = 0.375f; r < R; r += 0.25f)
                 if (onObstacle(x + std::cos(a * 0.785398f) * r, z + std::sin(a * 0.785398f) * r, y)) { R = std::max(0.45f, std::min(R, r + 0.05f)); break; }
         // burning down: the remaining fire (strength) shrinks the puddle; a slow breathing of the outline on top
-        const uint32_t seed = (uint32_t)(p[0] * 31.f + p[2] * 17.f);
+        const uint32_t seed = (uint32_t)(int32_t)(p[0] * 31.f + p[2] * 17.f);   // via int: a negative float -> uint32 is 0 on arm64 (Mac)
         R *= (0.6f + 0.4f * std::min(p[3], 1.f)) * (1.f + 0.06f * std::sin((float)time * 0.9f + (float)(seed % 97u)));
         out.push_back({x, y + 0.05f, z, R, 0.f, 0.f, p[3], seed, 3});
         pools_.push_back({x, y, z, R, p[3], seed});

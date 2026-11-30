@@ -1,0 +1,31 @@
+# Owner R21: "FIRE MOVES WITH THE CAMERA AND GLITCHES". A parked car is blown up (burning wreck volume) and bodies
+# beside it are set on fire (ground-fire puddles), then the camera pans / orbits in small steps and a shot sequence is
+# taken: the fire must stay put on the wreck / street between frames. fire_pool_drift: how far a puddle moves (m)
+# when only the camera pivot moves (the puddles were clustered nearest-the-pivot first: they slid with the camera).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/r21_fire_camera.txt
+at 0.0  camera -22 131 0.6 0.9 28
+at 0.1  corpses 40 -19 129 3
+at 0.2  corpses 30 -14 133 2.5
+at 2.0  blast -25.5 135.5 1
+at 2.5  flamecone -19 129
+at 3.0  flamecone -17 128
+at 3.5  flamecone -14 133
+at 4.0  flamecone -21 130
+at 9    log
+at 9    expect fire_pools >= 2
+at 9    expect fire_pool_drift < 0.01
+at 9.0  shot docs/review/ws-d/r21_fire_s0.png
+at 9.1  camera -20 131 0.6 0.9 28
+at 9.1  expect fire_pool_drift < 0.01
+at 9.1  shot docs/review/ws-d/r21_fire_s1.png
+at 9.2  camera -18 131 0.6 0.9 28
+at 9.2  shot docs/review/ws-d/r21_fire_s2.png
+at 9.3  camera -16 132 0.6 0.9 28
+at 9.3  expect fire_pool_drift < 0.01
+at 9.3  shot docs/review/ws-d/r21_fire_s3.png
+at 9.4  camera -16 132 0.75 0.9 28
+at 9.4  shot docs/review/ws-d/r21_fire_s4.png
+at 9.5  camera -16 132 0.9 0.9 28
+at 9.5  expect fire_pool_drift < 0.01
+at 9.5  shot docs/review/ws-d/r21_fire_s5.png
+at 10   end
