@@ -237,7 +237,7 @@ public:
     // "No route" on a 2nd drive from a tight parking spot)
     bool planPath(const GameContext& ctx, V3 from, V3 to, std::vector<V3>& out, bool fast = false, const GameVehicle* self = nullptr);   // fast: through parked cars
     bool driveStraight(GameContext& ctx, int vehicle, V3 goal);   // TEST HOOK: straight line, no planner (ram tests)
-    bool randomGoal(const GameContext& ctx, V3 from, float radius, uint32_t& rng, V3& out);   // TEST HOOK (soak): a reachable street point
+    bool randomGoal(const GameContext& ctx, const GameVehicle& self, float radius, uint32_t& rng, V3& out);   // TEST HOOK (soak): a reachable street point
 private:
     // vehicle grid (1 m cells over the nav window). Kept fresh by a rolling sweep in tick (kVNavRowsPerTick rows a tick while
     // any vehicle exists: ~1 ms a tick instead of a ~40 ms full build at a move order); `complete` once a full sweep has run
