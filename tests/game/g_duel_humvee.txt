@@ -1,0 +1,17 @@
+# Giants balance duel (Session C): the gun Humvee (crew: engineer + MG gunner, turret aims at giants first) vs a Behemoth.
+# Target: the turret alone kills it (or nearly) while it closes; the Humvee takes the slams instead of the crew.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_duel_humvee.txt
+at 0.0  camera -11 130 0.6 0.9 50
+at 0.1  gunhumvee -11 125 0
+at 24   expect vehicle 1 phase == 1
+at 26   giant spawn behemoth -11 185 180
+at 26.2 giant goto 1 -11 100
+at 40   giant log
+at 60   giant log
+at 80   giant log
+at 80   expect giantc_turret_hits > 50
+at 100  giant log
+at 100  expect giant_state 1 >= 3
+at 100  expect squad 1 alive == 2
+at 100  expect giantc_nan == 0
+at 101  end

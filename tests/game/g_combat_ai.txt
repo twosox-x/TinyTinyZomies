@@ -27,7 +27,7 @@ at 50   giant spawn behemoth -11 118 180
 at 50.5 giant target 2 off
 at 80   giant log
 at 80   expect giantc_sac_shot >= 2
-at 80   expect giant_sacs 2 < 12
+at 80   expect giant_sacs_left 2 < 12
 at 81   giant kill 2
 # C: a Hulk 30 m from the engineers -> they leave its aggro radius (45 m) and do not work
 at 90   giant spawn hulk -11 145 0
@@ -46,7 +46,7 @@ at 118  giant spawn behemoth -11 230 0
 at 118.3 giant target 5 off
 at 119  blast -11 240 1.0
 at 120  expect giantc_blast_hits == 2
-at 120  expect giant_hp 5 > 900 - 300
-at 120  expect giant_hp 5 < 900 - 150
+at 120  expect giant_hp 5 > 900 - 200
+at 120  expect giant_hp 5 < 900 - 60
 at 121  expect giantc_nan == 0
 at 122  end

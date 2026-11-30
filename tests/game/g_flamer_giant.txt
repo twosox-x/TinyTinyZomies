@@ -9,6 +9,6 @@ at 25.2 giant goto 1 -11 100
 at 50   giant log
 at 50   giant soldiers
 at 50   expect giantc_flame_hits >= 5
-at 50   expect giant_hp 1 < 200
+at 50   expect giant_hp 1 < 120
 at 50   expect giantc_nan == 0
 at 51   end
