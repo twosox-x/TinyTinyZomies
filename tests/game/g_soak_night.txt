@@ -1,0 +1,72 @@
+# Giants soak (Session C): a night attack on a fortified base by a Hulk, a Behemoth and a Colossus (real purchases, real
+# fire; the giants are spawned by the script, then walk in on their own). Base on the street at x -12 (seed1): a cheap wall
+# across the street at z 140, a defence tower, two rifle squads, an MG team, an engineer squad, a supply container; zombies
+# all night. The Colossus comes up Division Street from the south and gets the bombardment (HE + flame) when it is close.
+# Checks: no NaN (giants, soldiers), no soldier frozen in a walk, giants not stuck (max stuck time) and never inside a
+# building, each giant's bounty paid once, ledger balanced.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_soak_night.txt
+at 0.0  camera -12 120 0.6 0.9 80
+at 0.05 soak grant 15000
+at 0.1  cheat build 1
+at 0.2  buy rifle -12 116
+at 0.3  buy mg -6 112
+at 0.4  buy rifle -11 105
+at 0.5  buy engineer -5 102
+at 1.0  wall cheap -19 140 -5 140
+at 1.0  structure tower -12 124 0
+at 1.0  container -28.0 108.5 1.5708
+at 2.0  cheat build 0
+at 2.0  tod 20 1
+at 26   expect landed == 16
+at 27   occupy 1 -12 124                     # the first rifle squad mans the tower
+at 28   spawn 40 -12 175 8
+at 30   giant spawn hulk -12 185 180
+at 30.2 giant goto 1 -12 110
+at 45   giant log
+at 60   giant soldiers
+at 60   log
+at 70   giant spawn behemoth -11 205 180
+at 70.2 giant goto 2 -12 110
+at 75   spawn 60 -12 190 10
+at 90   giant log
+at 100  giant spawn colossus -60 -28 20
+at 100.2 giant goto 3 -14 104
+at 110  giant log
+at 110  log
+at 130  giant log
+at 130  giant soldiers
+at 150  giant log
+at 150  log
+at 160  giant bomb 3
+at 180  giant log
+at 185  giant bomb 3 flame
+at 210  giant log
+at 210  giant soldiers
+at 210  log
+at 240  giant log
+at 270  giant log
+at 270  log
+at 300  giant log
+at 300  giant soldiers
+at 300  log
+at 300  jobs
+at 300  expect giantc_nan == 0
+at 300  expect giantc_soldier_nan == 0
+at 300  expect giantc_stuck_walkers == 0
+at 300  expect giants maxpen == 0
+at 300  expect giant 1 stuck < 8
+at 300  expect giant 2 stuck < 8
+at 300  expect giant 3 stuck < 8
+at 300  expect giantc_deaths >= 2
+at 300  expect giantc_rewards - giantc_deaths == 0
+at 300  expect ledger_balanced
+at 300  expect giantc_hit_frac > 0.5
+at 300  expect soldiers_alive >= 0
+at 300  expect giantc_unit_dmg >= 0
+at 300  expect giantc_dodges >= 0
+at 300  expect giantc_backoffs >= 0
+at 300  expect giantc_eng_pauses >= 0
+at 300  expect giantc_struct_dmg >= 0
+at 300  expect giantc_blast_dmg >= 0
+at 300  expect giantc_flame_dmg >= 0
+at 301  end

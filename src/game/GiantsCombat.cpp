@@ -7,7 +7,11 @@
 
 #include "app/App.h"
 #include "city/Json.h"
+#include "game/Abilities.h"
+#include "game/Commands.h"
 #include "game/Config.h"
+#include "game/CorpseGas.h"
+#include "game/Vehicles.h"
 #include "game/Economy.h"
 #include "game/GameContext.h"
 #include "game/GameEvents.h"
@@ -75,6 +79,9 @@ void loadTuning() {
         num(c, "engineerMargin", gTune.engineerMargin);
         num(c, "blastDmg", gTune.blastDmg);
         num(c, "turretMul", gTune.turretMul);
+        num(c, "flameDps", gTune.flameDps);
+        num(c, "vehicleMul", gTune.vehicleMul);
+        num(c, "flamerStandoff", gTune.flamerStandoff);
     }
     const json::Value& s = g["spawn"];
     if (s.type == json::Value::Object) {
@@ -89,7 +96,7 @@ void loadTuning() {
     }
 }
 
-constexpr uint32_t F_IMPACT = 1u, F_LANDED = 2u, F_CORE = 4u, F_REWARDED = 8u;
+constexpr uint32_t F_IMPACT = 1u, F_LANDED = 2u, F_CORE = 4u, F_REWARDED = 8u, F_GOD = 16u;   // F_GOD: test hook (no damage)
 
 struct Knock { V3 v; float t = 0.f; uint32_t gen = 0; };
 std::vector<Knock> gKnock;     // per soldier slot
@@ -189,6 +196,7 @@ AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitD
         if (gKnock.size() < P.capacity()) gKnock.resize(P.capacity());
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
             if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending || P.post[i] == POST_INSIDE) continue;
+            if (gs.world && gs.world->vehicles().inside(i)) continue;   // aboard a standing Humvee: the vehicle takes it (below)
             const float d = d2D(P.pos[i], c);
             if (d >= R || std::fabs(P.pos[i].y - c.y) > std::max(4.f, R)) continue;
             const float f = 1.f - 0.5f * d / R;
@@ -231,6 +239,21 @@ AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitD
             W.damage(k, dmg);
             out.structDmg += dmg;
             ++out.structs;
+        }
+    }
+    if (structDmg > 0.f && gs.world) {   // Humvees (incl. the gun Humvee): structure damage x vehicleMul
+        Vehicles& VS = gs.world->vehicles();
+        for (size_t k = 0; k < VS.all().size(); ++k) {
+            GameVehicle& v = const_cast<GameVehicle&>(VS.all()[k]);
+            if (v.phase != VehiclePhase::Ready || v.hp <= 0.f) continue;
+            const float d = std::max(0.f, d2D(v.pos, c) - 1.2f);
+            if (d >= R) continue;
+            const float dmg = structDmg * giantCombatTuning().vehicleMul * (1.f - 0.5f * d / R);
+            VS.damage(ctx, v, dmg, "giant");
+            out.structDmg += dmg;
+            ++out.structs;
+            ++gStats.vehicleHits;
+            gStats.vehicleDamage += dmg;
         }
     }
     if (structDmg > 0.f && gs.world) {
@@ -487,8 +510,10 @@ bool fleePoint(const NavGrid& nav, V3 p, V3 from, float want, float yawHint, V3&
     return false;
 }
 
+bool gFleeOff = false;   // TEST HOOK `giant flee off`: soldiers stand (slam / knockback mechanics tests)
+
 bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, bool& urgent) {
-    if (!ctx.soldiers || !ctx.nav || !ctx.nav->ready()) return false;
+    if (gFleeOff || !ctx.soldiers || !ctx.nav || !ctx.nav->ready()) return false;
     const SoldierPool& P = *ctx.soldiers;
     const GiantCombatTuning& T = giantCombatTuning();
     const V3 p = P.pos[i];
@@ -513,7 +538,8 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
             }
         }
         if (engineer && d < T.aggro[t] && prio < 2) { prio = 2; from = g.pos; want = T.aggro[t] + T.engineerMargin; yawHint = g.yaw; }
-        if (!engineer && d < T.standoff[t] && prio < 1) { prio = 1; from = g.pos; want = T.standoff[t] + T.backoff; yawHint = g.yaw; }
+        const float so = P.cls[i] == SoldierClass::Flamethrower ? std::min(T.standoff[t], T.flamerStandoff) : T.standoff[t];
+        if (!engineer && d < so && prio < 1) { prio = 1; from = g.pos; want = so + T.backoff; yawHint = g.yaw; }
     }
     if (!prio) return false;
     urgent = prio == 3;
@@ -521,6 +547,30 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
 }
 
 } // namespace
+
+void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c) {
+    const GiantCombatTuning& T = giantCombatTuning();
+    if (!finite3(c.origin) || !finite3(c.dir) || !(c.range > 0.f) || !(c.seconds > 0.f)) return;
+    const float tanA = std::tan(std::clamp(c.coneDeg, 1.f, 80.f) * 0.0174533f);
+    std::vector<uint32_t> ids;
+    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
+    for (uint32_t id : ids) {
+        GiantEntity* g = gs.get(id);
+        if (!g || !g->alive()) continue;
+        if (d2D(c.origin, g->pos) > c.range + bodyRadius(*g) + 2.f) continue;
+        // samples along the cone axis: the body cylinder within the cone's radius there
+        bool hit = false;
+        V3 hp;
+        for (float t = 0.25f; t <= c.range && !hit; t += 0.5f) {
+            const V3 q = c.origin + c.dir * t;
+            if (q.y < g->pos.y - 1.f || q.y > g->pos.y + bodyHeight(*g)) continue;
+            if (d2D(q, g->pos) < bodyRadius(*g) + t * tanA) { hit = true; hp = q; }
+        }
+        if (!hit) continue;
+        const float dmg = T.flameDps * c.seconds;
+        if (giantDamage(ctx, gs, id, dmg, hp, nullptr)) { ++gStats.flameHits; gStats.flameDamage += dmg; }
+    }
+}
 
 void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
     const GiantCombatTuning& T = giantCombatTuning();
@@ -536,6 +586,8 @@ void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
         const float d = std::max(0.f, dc - bodyRadius(*g));
         if (d >= R) continue;
         const float dmg = T.blastDmg * scale * (1.f - 0.5f * d / R);
+        if (gStats.blastHits < 40)
+            std::printf("  [giants] blast at (%.1f %.1f) scale %.2f hits %s #%u (%.1f m from the body): %.0f dmg, hp %.0f\n", p.x, p.z, scale, g->spec().name, id, d, dmg, g->hp);
         // the body point nearest the blast (a sac there bursts: weak point)
         const float k = dc > 0.01f ? std::min(bodyRadius(*g), dc) / dc : 0.f;
         const V3 hp{g->pos.x + (p.x - g->pos.x) * k, std::clamp(p.y, g->pos.y + 0.5f, g->pos.y + bodyHeight(*g)), g->pos.z + (p.z - g->pos.z) * k};
@@ -552,6 +604,7 @@ bool giantDamage(GameContext& ctx, GiantSystem& gs, uint32_t id, float dmg, V3 h
     GiantEntity* gp = gs.get(id);
     if (!gp || !gp->alive() || !(dmg > 0.f) || !std::isfinite(dmg)) return false;
     GiantEntity& g = *gp;
+    if (g.combatFlags & F_GOD) return false;   // TEST HOOK `giant god ID on` (nav / look scripts: combat never ends them)
     const GiantCombatTuning& T = giantCombatTuning();
     // a hit landing on a sac bursts it: bonus damage + its radiation splash
     int sk = -1;
@@ -774,6 +827,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
             return bd < 1e8f;
         };
         gs.world->combat().onBlast = [G](GameContext& c, V3 p, float scale) { giantsBlast(c, *G, p, scale); };
+        gs.world->gas().onFlame = [G](const FlameCone& fc) { giantsFlame(G->world->context(), *G, fc); };
     }
 }
 
@@ -840,6 +894,28 @@ bool giantsCombatVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     GameContext& ctx = w.context();
     const std::string& s = a[0];
     if (s == "spawnroll") { giantsForceSpawnRoll(); return true; }
+    if (s == "bomb") {   // giant bomb ID [flame]: the player's bombardment (real ability: price, cooldown) on the giant, along its facing
+        if (a.size() < 2) { err = "giant bomb ID [flame]"; return true; }
+        GiantEntity* g = gs->get((uint32_t)std::atoi(a[1].c_str()));
+        if (!g) { err = "giant bomb: no giant " + a[1]; return true; }
+        Command c;
+        c.type = CommandType::CallAbility;
+        c.pos = g->pos + fwdOf(g->yaw) * (2.f * g->spec().speed);   // where it will be when the bombs land (~2 s)
+        c.facing = g->yaw;
+        c.count = a.size() > 2 && a[2] == "flame" ? (int)AbilityKind::FlameBombard : (int)AbilityKind::Bombard;
+        w.commands().push(c);
+        return true;
+    }
+    if (s == "flee") { gFleeOff = a.size() > 1 && a[1] == "off"; return true; }   // TEST HOOK: giant flee off|on
+    if (s == "hp" || s == "god") {   // TEST HOOKS: giant hp ID HP (sets hp and hpMax) / giant god ID on|off (takes no damage)
+        if (a.size() < 3) { err = "giant hp ID HP | giant god ID on|off"; return true; }
+        GiantEntity* g = gs->get((uint32_t)std::atoi(a[1].c_str()));
+        if (!g) { err = "giant " + s + ": no giant " + a[1]; return true; }
+        if (s == "hp") { g->hp = g->hpMax = std::max(1.f, f(2)); }
+        else if (a[2] == "off") g->combatFlags &= ~F_GOD;
+        else g->combatFlags |= F_GOD;
+        return true;
+    }
     if (s == "soldiers") {   // TEST / DEBUG: every soldier: state, distance to the nearest giant, lock (giant / sac), health
         const SoldierPool& P = *ctx.soldiers;
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
@@ -934,10 +1010,24 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_car_hits") out = (double)S.carHits;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
     else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
+    else if (m == "giantc_flame_hits") out = (double)S.flameHits;
+    else if (m == "giantc_flame_dmg") out = S.flameDamage;
+    else if (m == "giantc_vehicle_hits") out = (double)S.vehicleHits;
+    else if (m == "giantc_vehicle_dmg") out = S.vehicleDamage;
     else if (m == "giantc_blast_hits") out = (double)S.blastHits;
     else if (m == "giantc_blast_dmg") out = S.blastDamage;
     else if (m == "giantc_turret_hits") out = (double)S.turretHits;
     else if (m == "giantc_round_dmg") out = S.roundDamage;
+    else if (m == "giantc_soldier_nan" || m == "giantc_stuck_walkers") {   // soak: non-finite soldiers / walkers frozen > 20 s
+        const SoldierPool& P = *w.context().soldiers;
+        int n = 0;
+        for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
+            if (!P.used[i]) continue;
+            if (m == "giantc_soldier_nan") n += (finite3(P.pos[i]) && std::isfinite(P.health[i]) && finite3(P.vel[i])) ? 0 : 1;
+            else n += P.alive(i) && P.state[i] == SoldierState::Moving && P.stateTime[i] > 20.f && std::hypot(P.vel[i].x, P.vel[i].z) < 0.05f ? 1 : 0;
+        }
+        out = n;
+    }
     else if (m == "giantc_eng_pauses") out = (double)w.engineers().giantPauses();
     else if (m == "giantc_dodges") out = (double)w.ai().giantDodges();
     else if (m == "giantc_backoffs") out = (double)w.ai().giantBackoffs();

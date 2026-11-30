@@ -460,6 +460,7 @@ void Vehicles::damage(GameContext& ctx, GameVehicle& v, float hp, const char* wh
         for (const SoldierId& s : v.crew) kill(s);
         for (const auto& b : v.boarding) if (b.atDoor >= 0.f) kill(b.s);
     }
+    if (clearMove) for (const GameVehicle::Boarder& b : v.boarding) clearMove(b.s);   // nobody walks on to a burning wreck
     v.crew.clear(); v.boarding.clear(); v.leaving.clear(); v.squad = SquadId{};
     if (exploded) exploded(v);
     if (ctx.events) ctx.events->cues.push_back({AudioCueKind::AlertCasualty, v.pos, 1.f});

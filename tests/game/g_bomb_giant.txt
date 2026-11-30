@@ -1,0 +1,19 @@
+# Giants vs the R20 bombardment (Abilities, Session C): HE bombs reach giants through Combat::onBlast (falloff to the body
+# surface), incendiary pools through CorpseGas::onFlame. A Colossus standing on the open ground at (10, 145) (b11 strip).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_bomb_giant.txt
+at 0.05 soak grant 3000
+at 0.1  camera 10 145 0.8 0.95 70
+at 0.5  giant spawn colossus 10 145 105
+at 0.7  giant target 1 off
+at 1    ability bomb 10 145 105
+at 14   giant log
+at 14   expect bombs_landed == 10
+at 14   expect giantc_blast_hits >= 4
+at 14   expect giant_hp 1 < 3600 - 1500          # one HE run takes about half of a Colossus (UNAPPROVED blastDmg 300 x 1.6)
+at 14   expect giant_hp 1 > 0
+at 15   ability flame 10 145 105
+at 40   giant log
+at 40   expect giantc_flame_hits >= 3
+at 40   expect giantc_flame_dmg > 50
+at 40   expect giantc_nan == 0
+at 41   end

@@ -1,0 +1,14 @@
+# Giants vs flamethrowers: the flame squad takes a giant as a target (it closes to flamerStandoff 7 m, inside its 9 m
+# range) and its cones burn it (CorpseGas::onFlame -> flameDps x seconds). Street at x -11 (seed1).
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_flamer_giant.txt
+at 0.0  camera -11 115 0.6 0.9 40
+at 0.1  buy flamethrower -11 105
+at 24   expect landed == 2
+at 25   giant spawn hulk -11 130 180
+at 25.2 giant goto 1 -11 100
+at 50   giant log
+at 50   giant soldiers
+at 50   expect giantc_flame_hits >= 5
+at 50   expect giant_hp 1 < 120
+at 50   expect giantc_nan == 0
+at 51   end

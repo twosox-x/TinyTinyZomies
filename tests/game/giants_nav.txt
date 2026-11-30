@@ -18,6 +18,12 @@ at 0.2  giant spawn colossus -60 -28 20
 at 0.2  giant spawn hulk -240 420 170
 at 0.2  giant spawn behemoth -240 535 90
 at 0.2  giant spawn colossus -265 528 90
+at 0.25 giant god 1 on                                # TEST HOOK: nav checks only (car blasts / combat never end a giant here)
+at 0.25 giant god 2 on
+at 0.25 giant god 3 on
+at 0.25 giant god 4 on
+at 0.25 giant god 5 on
+at 0.25 giant god 6 on
 at 0.3  giant goto 1 -14 104
 at 0.3  giant goto 2 -14 88
 at 0.3  giant goto 3 -30 45

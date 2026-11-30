@@ -413,7 +413,7 @@ void Structures::preAi(GameContext& ctx) {
 
 void Structures::damage(int s, float hp) {
     if (s < 0 || (size_t)s >= list_.size() || !list_[(size_t)s].alive) return;
-    list_[(size_t)s].health -= hp;
+    list_[(size_t)s].health = std::max(0.f, list_[(size_t)s].health - hp);   // never below 0 (a collapsing tower showed < 0)
 }
 
 void Structures::collapse(GameContext& ctx, int t) {

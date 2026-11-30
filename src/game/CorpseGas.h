@@ -25,6 +25,7 @@
 #include <SDL3/SDL_gpu.h>
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace ttz {
@@ -62,6 +63,7 @@ public:
 
     // ---- inputs (game tick)
     void queueFlame(const FlameCone& c);
+    std::function<void(const FlameCone&)> onFlame;   // [GIANTS HOOK] every flame cone queued (flamethrowers, incendiary pools)
     // ---- GPU (after the last horde step of the frame; records into cmd)
     void postSim(SDL_GPUCommandBuffer* cmd);
     void harvest();                                  // after submit (non-blocking unless setSync)

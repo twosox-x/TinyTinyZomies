@@ -32,6 +32,9 @@ struct GiantCombatTuning {
     float backoff = 8.f, dodgeMargin = 2.5f, engineerMargin = 8.f;
     float blastDmg = 300.f;
     float turretMul = 1.0f;
+    float flameDps = 12.f;                       // hp / s a flame cone (flamethrower, incendiary pool) does to a giant in it
+    float vehicleMul = 0.5f;                     // x structDmg: a splash on a Humvee (the crew inside is spared while it stands)
+    float flamerStandoff = 7.f;                  // m: flamethrowers close in (range 9) instead of the full standoff
 };
 struct GiantSpawnTuning {
     int minDay[3] = {3, 6, 10};                  // first day a tier may appear
@@ -52,7 +55,8 @@ struct GiantCombatStats {
     uint64_t targetsUnit = 0, targetsNoise = 0, roars = 0, carHits = 0;
     double unitDamage = 0, structDamage = 0, damageTaken = 0, rewardPaid = 0, knockMax = 0, fallUnitDamage = 0, fallStructDamage = 0;
     double sacUnitDamage = 0, sacZombieBlasts = 0;
-    uint64_t blastHits = 0, turretHits = 0;
+    uint64_t blastHits = 0, turretHits = 0, flameHits = 0, vehicleHits = 0;
+    double flameDamage = 0, vehicleDamage = 0;
     double blastDamage = 0, roundDamage = 0;
     bool nan = false;
     uint64_t spawned[3] = {0, 0, 0};
@@ -65,6 +69,9 @@ GiantCombatStats& giantCombatStats();
 void giantsAfterCombat(GameContext& ctx, GiantSystem& gs);
 void giantsForceSpawnRoll();
 // Combat::onBlast: a blast at p (scale as Combat::addBlast) damages the giants in reach (falloff to the body surface).
-void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale);   // GiantsSpawn.cpp: roll tonight's spawns at the next tick (script verb `giant spawnroll`)
+void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale);
+// CorpseGas::onFlame: a flame cone (flamethrower spray, incendiary pool) burns the giants it reaches (flameDps x seconds).
+struct FlameCone;
+void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c);   // GiantsSpawn.cpp: roll tonight's spawns at the next tick (script verb `giant spawnroll`)
 
 } // namespace ttz::game
