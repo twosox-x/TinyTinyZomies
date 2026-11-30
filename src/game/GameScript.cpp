@@ -1,5 +1,6 @@
 // Headless scenario scripts (WS-D): command verbs, metrics and `expect` checks (see GameScript.h).
 #include "game/GameScript.h"
+#include "game/HudStyle.h"
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
@@ -530,6 +531,7 @@ bool GameScript::tick(GameWorld& world, double time) {
             } else if (a[0] == "gameover") ui.forceGameOver();   // the game-over screen now (captures)
             else if (a[0] == "endgame" && a.size() >= 2) ui.enableEndgame(a[1] == "on");   // the loss rule shows its screen headless
             else if (a[0] == "gfx" && a.size() >= 2) ui.forceGfx(std::atoi(a[1].c_str()));   // Settings graphics preset 0..3
+            else if (a[0] == "colourblind" && a.size() >= 2) hs::setColourBlind(a[1] == "on");   // the colour-blind status palette (captures)
             else if (a[0] == "tips" && a.size() >= 2) ui.forceTips(a[1] == "on");   // first-play tips in headless captures
             else if (a[0] == "menu" && a.size() >= 2) {   // ui menu pause|settings|keys|off (captures; sim keeps running)
                 if (a[1] == "main") ui.openMainMenu();   // ui menu main: the main menu (headless captures)

@@ -39,8 +39,9 @@ constexpr float kPi = 3.14159265f;
 
 // miniature palette: olive drab panels, sand text, muted signal colours
 const ImU32 kPanel = IM_COL32(24, 27, 19, 214), kPanelEdge = IM_COL32(112, 118, 76, 200), kSand = IM_COL32(232, 224, 190, 255),
-            kDim = IM_COL32(170, 166, 140, 255), kOk = IM_COL32(126, 196, 92, 255), kBad = IM_COL32(226, 86, 64, 255),
-            kAmber = IM_COL32(232, 178, 64, 255), kBlue = IM_COL32(96, 160, 220, 255), kShadow = IM_COL32(0, 0, 0, 150);
+            kDim = IM_COL32(170, 166, 140, 255), kAmber = IM_COL32(232, 178, 64, 255), kBlue = IM_COL32(96, 160, 220, 255), kShadow = IM_COL32(0, 0, 0, 150);
+const ImU32& kOk = hs::kOk;    // status colours follow the colour-blind setting (HudStyle)
+const ImU32& kBad = hs::kBad;
 
 void viewSize(const AppState& app, float& w, float& h) {
     if (app.window) {

@@ -228,7 +228,7 @@ std::string GameUI::settingsText(const AppState& app) const {
     o << "],\n  \"uiScale\": " << uiScaleUser_
       << ",\n  \"clouds\": " << (app.renderSettings.clouds ? 1 : 0)
       << ",\n  \"gfx\": " << gfxPreset_
-      << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
+      << ",\n  \"colourBlind\": " << (hs::colourBlind() ? 1 : 0) << ",\n  \"tips\": " << (tipsOff_ ? 0 : 1) << ",\n  \"tipsSeen\": " << tipsSeen_ << "\n}\n";
     return o.str();
 }
 // graphics quality presets (Settings > Graphics), wired to the existing RenderSettings; applied live (MSAA: at launch)
@@ -293,6 +293,7 @@ void GameUI::loadSettings(AppState& app) {
     if (!cliGfx) applyGfx(app, gfxPreset_ < 0 ? 2 : gfxPreset_);   // custom: High, then the toggles below
     app.renderSettings.clouds = num("clouds", app.renderSettings.clouds ? 1.f : 0.f) > 0.5f;
     tipsOff_ = num("tips", 1.f) < 0.5f;
+    hs::setColourBlind(num("colourBlind", 0.f) > 0.5f);
     tipsSeen_ = (uint32_t)std::max(0.f, num("tipsSeen", 0.f));
     settingsSnap_ = settingsText(app);
     std::printf("settings: loaded %s\n", path.c_str());
@@ -602,6 +603,9 @@ void GameUI::drawMenus(AppState& app) {
         head("Graphics");
         label("Cloud shadows");
         if (toggle(dl, "##set_clouds", cx + labelW - 4 * mS, sy - 1 * mS, app.renderSettings.clouds)) { app.renderSettings.clouds = !app.renderSettings.clouds; gfxPreset_ = -1; audio::ui("ui_select"); }
+        sy += rowH;
+        label("Colour-blind palette");
+        if (toggle(dl, "##set_cb", cx + labelW - 4 * mS, sy - 1 * mS, hs::colourBlind())) { hs::setColourBlind(!hs::colourBlind()); audio::ui("ui_select"); }
         sy += rowH;
         label("First-play tips");
         if (toggle(dl, "##set_tips", cx + labelW - 4 * mS, sy - 1 * mS, !tipsOff_)) { tipsOff_ = !tipsOff_; if (!tipsOff_) { tipsSeen_ = 0; tipCur_ = -1; } audio::ui("ui_select"); }   // on again: replay all tips
