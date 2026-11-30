@@ -111,7 +111,7 @@ void CityProps::groundBox(uint32_t id, float& cx, float& cz, float& hx, float& h
     hz = std::max(0.05f, 0.5f * (t.bmax[2] - t.bmin[2]));
 }
 
-uint32_t CityProps::propAt(float x, float z, float r) const {
+uint32_t CityProps::propAt(float x, float z, float r, bool any) const {
     uint32_t best = UINT32_MAX;
     float bd = r;
     const int bx0 = (int)std::floor((x - r - 2.f) / kBucket), bx1 = (int)std::floor((x + r + 2.f) / kBucket);
@@ -122,7 +122,7 @@ uint32_t CityProps::propAt(float x, float z, float r) const {
             if (it == grid_.end()) continue;
             for (uint32_t id : it->second) {
                 const CityProp& p = all_[id];
-                if (p.down || !types_[p.type].knockable) continue;
+                if (p.down || (!any && !types_[p.type].knockable)) continue;
                 float cx, cz, hx, hz, yaw;
                 groundBox(id, cx, cz, hx, hz, yaw);
                 const float c = std::cos(yaw), s = std::sin(yaw), dx = x - cx, dz = z - cz;
@@ -157,10 +157,10 @@ void CityProps::pose(CityProp& p) const {
     qmul(k, p.q, p.rq);
 }
 
-bool CityProps::knock(uint32_t id, float dirX, float dirZ, float speed) {
+bool CityProps::knock(uint32_t id, float dirX, float dirZ, float speed, bool force) {
     if (id >= all_.size()) return false;
     CityProp& p = all_[id];
-    if (p.down || p.type >= types_.size() || !types_[p.type].knockable) return false;
+    if (p.down || p.type >= types_.size() || (!force && !types_[p.type].knockable)) return false;
     const CityPropType& T = types_[p.type];
     float l = std::hypot(dirX, dirZ);
     if (!(l > 1e-4f)) { dirX = std::cos(p.yaw); dirZ = -std::sin(p.yaw); l = 1.f; }
