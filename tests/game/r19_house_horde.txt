@@ -17,96 +17,128 @@ at 4.5  expect hnear bad 400 == 0
 at 5  expect hnear maxspeed 5 < 3.0
 at 5  expect hnear maxy 5 < 1
 at 5  expect hnear bad 400 == 0
+at 5  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 5  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 5.5  expect hnear maxspeed 5 < 3.0
 at 5.5  expect hnear maxy 5 < 1
 at 5.5  expect hnear bad 400 == 0
 at 6  expect hnear maxspeed 5 < 3.0
 at 6  expect hnear maxy 5 < 1
 at 6  expect hnear bad 400 == 0
+at 6  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 6  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 6.5  expect hnear maxspeed 5 < 3.0
 at 6.5  expect hnear maxy 5 < 1
 at 6.5  expect hnear bad 400 == 0
 at 7  expect hnear maxspeed 5 < 3.0
 at 7  expect hnear maxy 5 < 1
 at 7  expect hnear bad 400 == 0
+at 7  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 7  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 7.5  expect hnear maxspeed 5 < 3.0
 at 7.5  expect hnear maxy 5 < 1
 at 7.5  expect hnear bad 400 == 0
 at 8  expect hnear maxspeed 5 < 3.0
 at 8  expect hnear maxy 5 < 1
 at 8  expect hnear bad 400 == 0
+at 8  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 8  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 8.5  expect hnear maxspeed 5 < 3.0
 at 8.5  expect hnear maxy 5 < 1
 at 8.5  expect hnear bad 400 == 0
 at 9  expect hnear maxspeed 5 < 3.0
 at 9  expect hnear maxy 5 < 1
 at 9  expect hnear bad 400 == 0
+at 9  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 9  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 9.5  expect hnear maxspeed 5 < 3.0
 at 9.5  expect hnear maxy 5 < 1
 at 9.5  expect hnear bad 400 == 0
 at 10  expect hnear maxspeed 5 < 3.0
 at 10  expect hnear maxy 5 < 1
 at 10  expect hnear bad 400 == 0
+at 10  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 10  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 10.5  expect hnear maxspeed 5 < 3.0
 at 10.5  expect hnear maxy 5 < 1
 at 10.5  expect hnear bad 400 == 0
 at 11  expect hnear maxspeed 5 < 3.0
 at 11  expect hnear maxy 5 < 1
 at 11  expect hnear bad 400 == 0
+at 11  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 11  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 11.5  expect hnear maxspeed 5 < 3.0
 at 11.5  expect hnear maxy 5 < 1
 at 11.5  expect hnear bad 400 == 0
 at 12  expect hnear maxspeed 5 < 3.0
 at 12  expect hnear maxy 5 < 1
 at 12  expect hnear bad 400 == 0
+at 12  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 12  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 12.5  expect hnear maxspeed 5 < 3.0
 at 12.5  expect hnear maxy 5 < 1
 at 12.5  expect hnear bad 400 == 0
 at 13  expect hnear maxspeed 5 < 3.0
 at 13  expect hnear maxy 5 < 1
 at 13  expect hnear bad 400 == 0
+at 13  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 13  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 13.5  expect hnear maxspeed 5 < 3.0
 at 13.5  expect hnear maxy 5 < 1
 at 13.5  expect hnear bad 400 == 0
 at 14  expect hnear maxspeed 5 < 3.0
 at 14  expect hnear maxy 5 < 1
 at 14  expect hnear bad 400 == 0
+at 14  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 14  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 14.5  expect hnear maxspeed 5 < 3.0
 at 14.5  expect hnear maxy 5 < 1
 at 14.5  expect hnear bad 400 == 0
 at 15  expect hnear maxspeed 5 < 3.0
 at 15  expect hnear maxy 5 < 1
 at 15  expect hnear bad 400 == 0
+at 15  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 15  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 15.5  expect hnear maxspeed 5 < 3.0
 at 15.5  expect hnear maxy 5 < 1
 at 15.5  expect hnear bad 400 == 0
 at 16  expect hnear maxspeed 5 < 3.0
 at 16  expect hnear maxy 5 < 1
 at 16  expect hnear bad 400 == 0
+at 16  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 16  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 16.5  expect hnear maxspeed 5 < 3.0
 at 16.5  expect hnear maxy 5 < 1
 at 16.5  expect hnear bad 400 == 0
 at 17  expect hnear maxspeed 5 < 3.0
 at 17  expect hnear maxy 5 < 1
 at 17  expect hnear bad 400 == 0
+at 17  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 17  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 17.5  expect hnear maxspeed 5 < 3.0
 at 17.5  expect hnear maxy 5 < 1
 at 17.5  expect hnear bad 400 == 0
 at 18  expect hnear maxspeed 5 < 3.0
 at 18  expect hnear maxy 5 < 1
 at 18  expect hnear bad 400 == 0
+at 18  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 18  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 18.5  expect hnear maxspeed 5 < 3.0
 at 18.5  expect hnear maxy 5 < 1
 at 18.5  expect hnear bad 400 == 0
 at 19  expect hnear maxspeed 5 < 3.0
 at 19  expect hnear maxy 5 < 1
 at 19  expect hnear bad 400 == 0
+at 19  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 19  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 19.5  expect hnear maxspeed 5 < 3.0
 at 19.5  expect hnear maxy 5 < 1
 at 19.5  expect hnear bad 400 == 0
 at 20  expect hnear maxspeed 5 < 3.0
 at 20  expect hnear maxy 5 < 1
 at 20  expect hnear bad 400 == 0
+at 20  expect hnear stack 8 == 0      # no walker standing on another (B polish: the porch "stack" is a single file seen at 45 deg)
+at 20  expect hnear lift 8 < 0.5      # no walker above the walkable surface (porch rail / fence / porch roof)
 at 12   shot docs/review/shots/b7_r19_house_45m_a.png
 at 17   shot docs/review/shots/b7_r19_house_45m_b.png
 at 14   hinfo

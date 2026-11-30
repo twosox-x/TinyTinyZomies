@@ -361,8 +361,8 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else { err = "unknown hstat " + f; return false; }
         return true;
     }
-    if (m == "hnear") {   // hnear count|maxy|maxspeed|bad|dump R: live agents within R m of the selected building's footprint (sync GPU scan)
-        if (k + 2 > a.size()) { err = "hnear count|maxy|maxspeed|bad R"; return false; }
+    if (m == "hnear") {   // hnear count|maxy|maxspeed|bad|stack|lift|dump R: live agents within R m of the selected building's footprint (sync GPU scan)
+        if (k + 2 > a.size()) { err = "hnear count|maxy|maxspeed|bad|stack|lift R"; return false; }
         const std::string f = a[k++];
         const float R = (float)std::atof(a[k++].c_str());
         const Building* b = w.buildings().registry().get(w.buildings().selected);
@@ -374,7 +374,9 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         std::vector<GpuAgent> ag(live);
         SDL_WaitForGPUIdle(app->gpu.device());
         if (!app->gpu.downloadNow(app->sim.agents(), ag.data(), live * (uint32_t)sizeof(GpuAgent))) { err = "hnear: readback failed"; return false; }
-        int n = 0, bad = 0; float maxy = -1e9f, maxv = 0.f;
+        int n = 0, bad = 0, stack = 0; float maxy = -1e9f, maxv = 0.f, lift = 0.f;
+        static thread_local std::vector<V3> walk;   // walkers near the building (stack: pairs on top of each other)
+        walk.clear();
         for (const GpuAgent& g : ag) {
             const float* fv = &g.pos.x;
             bool ok = true;
@@ -386,8 +388,17 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
             ++n;
             maxy = std::max(maxy, g.pos.y - b->roofY);        // height above the roof / eave
             maxv = std::max(maxv, std::sqrt(g.vel.x * g.vel.x + g.vel.z * g.vel.z));   // horizontal (kerb step-ups pop vertically)
+            if ((g.info.x & 0xFFu) == 0u) {   // walking: standing height over the walkable surface (porch rail / fence / roof)
+                const float sy = H.surface ? H.surface(g.pos.x, g.pos.z) : NAN;
+                if (std::isfinite(sy)) lift = std::max(lift, g.pos.y - std::max(sy, 0.f));
+                walk.push_back({g.pos.x, g.pos.y, g.pos.z});
+            }
         }
+        for (size_t i = 0; i < walk.size(); ++i)   // a walker standing on another: < 0.5 m apart horizontally, > 0.6 m higher
+            for (size_t j = i + 1; j < walk.size(); ++j)
+                if (std::hypot(walk[i].x - walk[j].x, walk[i].z - walk[j].z) < 0.5f && std::fabs(walk[i].y - walk[j].y) > 0.6f) ++stack;
         if (f == "count" || f == "dump") out = n; else if (f == "maxy") out = n ? maxy : 0; else if (f == "maxspeed") out = maxv; else if (f == "bad") out = bad;
+        else if (f == "stack") out = stack; else if (f == "lift") out = lift;
         else { err = "unknown hnear " + f; return false; }
         return true;
     }
