@@ -82,6 +82,7 @@ void loadTuning() {
         num(c, "flameDps", gTune.flameDps);
         num(c, "vehicleMul", gTune.vehicleMul);
         num(c, "flamerStandoff", gTune.flamerStandoff);
+        num(c, "carBlastCapFrac", gTune.carBlastCapFrac);
     }
     const json::Value& s = g["spawn"];
     if (s.type == json::Value::Object) {
@@ -572,7 +573,7 @@ void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c) {
     }
 }
 
-void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
+void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale, bool car) {
     const GiantCombatTuning& T = giantCombatTuning();
     if (!(scale > 0.f) || !finite3(p)) return;
     const float R = 6.f * std::max(0.3f, scale);   // Combat::kBlastRadius x scale
@@ -585,9 +586,10 @@ void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
         const float dc = d2D(p, g->pos);
         const float d = std::max(0.f, dc - bodyRadius(*g));
         if (d >= R) continue;
-        const float dmg = T.blastDmg * scale * (1.f - 0.5f * d / R);
+        float dmg = T.blastDmg * scale * (1.f - 0.5f * d / R);
+        if (car) dmg = std::min(dmg, T.carBlastCapFrac * g->hpMax);   // car / fuel blasts: capped (player weapons are not)
         if (gStats.blastHits < 40)
-            std::printf("  [giants] blast at (%.1f %.1f) scale %.2f hits %s #%u (%.1f m from the body): %.0f dmg, hp %.0f\n", p.x, p.z, scale, g->spec().name, id, d, dmg, g->hp);
+            std::printf("  [giants] blast at (%.1f %.1f) scale %.2f hits %s #%u (%.1f m from the body): %.0f dmg, hp %.0f%s\n", p.x, p.z, scale, g->spec().name, id, d, dmg, g->hp, car ? " (car, capped)" : "");
         // the body point nearest the blast (a sac there bursts: weak point)
         const float k = dc > 0.01f ? std::min(bodyRadius(*g), dc) / dc : 0.f;
         const V3 hp{g->pos.x + (p.x - g->pos.x) * k, std::clamp(p.y, g->pos.y + 0.5f, g->pos.y + bodyHeight(*g)), g->pos.z + (p.z - g->pos.z) * k};
@@ -826,7 +828,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
             }
             return bd < 1e8f;
         };
-        gs.world->combat().onBlast = [G](GameContext& c, V3 p, float scale) { giantsBlast(c, *G, p, scale); };
+        gs.world->combat().onBlast = [G](GameContext& c, V3 p, float scale, bool car) { giantsBlast(c, *G, p, scale, car); };
         gs.world->gas().onFlame = [G](const FlameCone& fc) { giantsFlame(G->world->context(), *G, fc); };
     }
 }

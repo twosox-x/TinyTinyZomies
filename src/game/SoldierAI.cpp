@@ -311,7 +311,8 @@ void SoldierAI::fleeGiants(GameContext& ctx) {
         P.setState(i, SoldierState::Moving);
         P.phase[i] |= PH_RETURNING;
         startPath(ctx, i, to);
-        if (urgent) ++giantDodges_; else ++giantBackoffs_;
+        if (urgent) ++giantDodges_;
+        else { ++giantBackoffs_; commitMove(ctx, P.idOf(i), to); }   // a fighting retreat: fires on the move (PH_MOVEFIRE)
     }
 }
 
@@ -757,6 +758,11 @@ bool SoldierAI::sidestep(GameContext& ctx, uint32_t i, const Cand* cands, int n)
     const Cand* t = nullptr;   // the most urgent zombie in sight (stuck behind cars / around a corner) within 20 m
     for (int k = 0; k < n && !t; ++k)
         if (cands[k].exact && cands[k].visible && cands[k].dist <= 20.f) t = &cands[k];
+    // [GIANTS HOOK] no zombie to sidestep for: a giant in weapon range with no clear line (a tower / building corner in the
+    // way) -> a wider step (up to 6 m, same island, near the slot) to a spot with a clear line up its body
+    const bool giant = !t;
+    for (int k = 0; k < n && !t; ++k)
+        if (cands[k].giant && !cands[k].hittable && cands[k].dist <= ctx.cfg->weapon[(int)P.cls[i]].range) t = &cands[k];
     if (!t) return false;
     sidestepT_[i] = tuning.sidestepInterval;
     const NavGrid& nav = *ctx.nav;
@@ -764,16 +770,19 @@ bool SoldierAI::sidestep(GameContext& ctx, uint32_t i, const Cand* cands, int n)
     const uint32_t isl = nav.island(p.x, p.z);
     float bestD = 1e9f;
     V3 bestQ;
-    for (float r : {1.2f, 2.0f, tuning.sidestepRadius})
-        for (int k = 0; k < 12; ++k) {
+    const float radii[5] = {1.2f, 2.0f, tuning.sidestepRadius, giant ? 4.f : 0.f, giant ? 6.f : 0.f};
+    const float leash = giant ? std::max(tuning.leash, 6.5f) : tuning.leash;
+    for (float r : radii)
+        for (int k = 0; k < 12 && r > 0.f; ++k) {
             const float a = (float)k * kPi / 6.f;
             V3 q{p.x + std::cos(a) * r, 0, p.z + std::sin(a) * r};
             if (!nav.walkable(q.x, q.z) || nav.island(q.x, q.z) != isl || !nav.walkLine(p, q)) continue;
-            if (dist2D(q, P.home[i]) > tuning.leash - 0.3f) continue;
+            if (dist2D(q, P.home[i]) > leash - 0.3f) continue;
+            if (giant && dist2D(q, t->pos) < dist2D(p, t->pos) - 1.f) continue;   // never closer to the giant
             q.y = nav.surface(q.x, q.z);
             bool crowded = false;
             for (const Cell& c : hash_) if (c.idx != i && dist2D(P.pos[c.idx], q) < 0.9f) { crowded = true; break; }
-            if (crowded || aimFor(nav, q, t->pos, t->prone, 0.f) < 0.f) continue;
+            if (crowded || aimFor(nav, q, t->pos, t->prone, 0.f, t->giantTop) < 0.f) continue;
             const float d = r + 0.3f * dist2D(q, P.home[i]);
             if (d < bestD) { bestD = d; bestQ = q; }
         }
