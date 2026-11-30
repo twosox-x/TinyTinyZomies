@@ -48,8 +48,9 @@ const char* nice(const char* why) {
     if (buf[0] >= 'a' && buf[0] <= 'z') buf[0] = (char)(buf[0] - 'a' + 'A');
     return buf.c_str();
 }
-const ImU32 kSand = IM_COL32(232, 224, 190, 255), kDim = IM_COL32(170, 166, 140, 255), kOk = IM_COL32(126, 196, 92, 255),
-            kBad = IM_COL32(226, 86, 64, 255), kAmber = IM_COL32(232, 178, 64, 255), kShadow = IM_COL32(0, 0, 0, 150);
+const ImU32 kSand = IM_COL32(232, 224, 190, 255), kDim = IM_COL32(170, 166, 140, 255), kAmber = IM_COL32(232, 178, 64, 255), kShadow = IM_COL32(0, 0, 0, 150);
+const ImU32& kOk = hs::kOk;    // status colours follow the colour-blind setting (HudStyle)
+const ImU32& kBad = hs::kBad;
 
 bool proj(const AppState& app, V3 p, ImVec2& out) {
     float x, y;

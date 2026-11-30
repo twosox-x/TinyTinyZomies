@@ -8,6 +8,7 @@
 #include "game/Economy.h"
 #include "game/HordeInterface.h"
 #include "game/HudStyle.h"
+#include "audio/Audio.h"
 #include "game/Logistics.h"
 #include "game/Vehicles.h"
 #include "game/NavGrid.h"
@@ -39,8 +40,9 @@ constexpr float kPi = 3.14159265f;
 
 // miniature palette: olive drab panels, sand text, muted signal colours
 const ImU32 kPanel = IM_COL32(24, 27, 19, 214), kPanelEdge = IM_COL32(112, 118, 76, 200), kSand = IM_COL32(232, 224, 190, 255),
-            kDim = IM_COL32(170, 166, 140, 255), kOk = IM_COL32(126, 196, 92, 255), kBad = IM_COL32(226, 86, 64, 255),
-            kAmber = IM_COL32(232, 178, 64, 255), kBlue = IM_COL32(96, 160, 220, 255), kShadow = IM_COL32(0, 0, 0, 150);
+            kDim = IM_COL32(170, 166, 140, 255), kAmber = IM_COL32(232, 178, 64, 255), kBlue = IM_COL32(96, 160, 220, 255), kShadow = IM_COL32(0, 0, 0, 150);
+const ImU32& kOk = hs::kOk;    // status colours follow the colour-blind setting (HudStyle)
+const ImU32& kBad = hs::kBad;
 
 void viewSize(const AppState& app, float& w, float& h) {
     if (app.window) {
@@ -313,6 +315,11 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
         if (k == SDLK_ESCAPE && followKind_) { followKind_ = 0; return true; }   // R19 #12: Esc ends the follow first
         if (k == SDLK_H && !sel_.squads.empty()) {
             Command c; c.type = CommandType::Stop; c.squads = sel_.squads; out.push(c);
+            return true;
+        }
+        if (k == SDLK_P && !sel_.squads.empty()) {   // pace: auto -> run -> walk (the tips and How to play name it; the panel buttons show it)
+            movePace = (movePace + 1) % 3;
+            audio::ui("ui_select");
             return true;
         }
         if (k == SDLK_PERIOD && !ctx.squads->squads.empty()) {   // next squad

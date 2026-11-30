@@ -36,9 +36,10 @@ namespace {
 // text, gold only for money / the active thing, state colours only for state.
 const ImU32 kBg = IM_COL32(16, 18, 14, 205), kBgHi = IM_COL32(37, 42, 32, 235), kEdge = IM_COL32(255, 255, 255, 0),
             kSand = IM_COL32(241, 234, 216, 255), kDim = IM_COL32(168, 162, 141, 255), kFaint = IM_COL32(109, 106, 93, 255),
-            kKhaki = IM_COL32(244, 183, 64, 255), kOk = IM_COL32(143, 212, 106, 255), kBad = IM_COL32(255, 91, 71, 255),
-            kAmber = IM_COL32(246, 166, 35, 255), kBlue = IM_COL32(124, 198, 226, 255), kShadow = IM_COL32(0, 0, 0, 150),
+            kKhaki = IM_COL32(244, 183, 64, 255), kAmber = IM_COL32(246, 166, 35, 255), kBlue = IM_COL32(124, 198, 226, 255), kShadow = IM_COL32(0, 0, 0, 150),
             kInk = IM_COL32(21, 23, 15, 255);
+const ImU32& kOk = hs::kOk;    // status colours follow the colour-blind setting (HudStyle)
+const ImU32& kBad = hs::kBad;
 constexpr float kPi = 3.14159265f;
 // HUD sizes in one place (unscaled px; multiplied by the UI scale S). Panels have FIXED sizes (owner round 15 #2):
 // content scrolls / truncates inside, the panels never grow or shrink with what they show.

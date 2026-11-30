@@ -110,9 +110,17 @@ ImFont* hudFontBold() { return gBold; }
 namespace hs {
 const ImU32 kTok = IM_COL32(26, 29, 23, 235), kTokHi = IM_COL32(37, 42, 32, 240), kBone = IM_COL32(241, 234, 216, 255),
             kDim = IM_COL32(168, 162, 141, 255), kMute = IM_COL32(109, 106, 93, 255), kGold = IM_COL32(244, 183, 64, 255),
-            kOk = IM_COL32(143, 212, 106, 255), kWarn = IM_COL32(246, 166, 35, 255), kBad = IM_COL32(255, 91, 71, 255),
-            kToxic = IM_COL32(200, 232, 62, 255), kInfo = IM_COL32(124, 198, 226, 255), kInk = IM_COL32(21, 23, 15, 255),
+            kWarn = IM_COL32(246, 166, 35, 255), kToxic = IM_COL32(200, 232, 62, 255), kInfo = IM_COL32(124, 198, 226, 255), kInk = IM_COL32(21, 23, 15, 255),
             kShadow = IM_COL32(0, 0, 0, 190);
+// status colours: switchable for colour-blind players (Settings, saved as "colourBlind"): Okabe-Ito sky blue / vermillion
+ImU32 kOk = IM_COL32(143, 212, 106, 255), kBad = IM_COL32(255, 91, 71, 255);
+static bool gColourBlind = false;
+void setColourBlind(bool on) {
+    gColourBlind = on;
+    kOk = on ? IM_COL32(86, 180, 233, 255) : IM_COL32(143, 212, 106, 255);
+    kBad = on ? IM_COL32(213, 94, 0, 255) : IM_COL32(255, 91, 71, 255);
+}
+bool colourBlind() { return gColourBlind; }
 
 float fontPx(float pt, float S) {
     const ImGuiStyle& st = ImGui::GetStyle();

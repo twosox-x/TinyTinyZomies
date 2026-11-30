@@ -28,7 +28,10 @@ int gfxMsaa(int preset);
 
 namespace hs {
 // palette (preview core.css tokens)
-extern const ImU32 kTok, kTokHi, kBone, kDim, kMute, kGold, kOk, kWarn, kBad, kToxic, kInfo, kInk, kShadow;
+extern const ImU32 kTok, kTokHi, kBone, kDim, kMute, kGold, kWarn, kToxic, kInfo, kInk, kShadow;
+extern ImU32 kOk, kBad;               // status good / bad: switchable (colour-blind palette)
+void setColourBlind(bool on);
+bool colourBlind();
 
 // icons by atlas name ("rifle", "halt", ...) or by UiIcon; centred at c, size in pixels, tinted.
 bool icon(ImDrawList* dl, const char* name, ImVec2 c, float size, ImU32 col, bool shadow = false);
