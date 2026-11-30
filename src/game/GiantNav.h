@@ -65,7 +65,8 @@ public:
     void setCity(const CityAsset* city);   // starts the decode worker
     bool ready() const { return city_ != nullptr; }
     size_t budgetBytes = 16u << 20;
-    bool syncDebug = false;                  // TEST HOOK (`giant navsync on`): blocking loads + searches on the game tick          // resident tile budget (UNAPPROVED; tiles in use may exceed it)
+    bool syncDebug = false;
+    bool holdDelivery = false;               // TEST HOOK (`giant navhold on`): decoded tiles wait (a deterministic 'not resident yet' window)                  // TEST HOOK (`giant navsync on`): blocking loads + searches on the game tick          // resident tile budget (UNAPPROVED; tiles in use may exceed it)
 
     // Main thread, once per game tick before any query: decoded tiles become resident, LRU eviction over the budget.
     void beginTick();
