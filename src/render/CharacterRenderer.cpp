@@ -339,7 +339,7 @@ void CharacterRenderer::prepare(SDL_GPUCommandBuffer* cmd, const CrowdSim& sim, 
               (cs.frustumCull ? 1u : 0u) | (cs.poseInVertexShader ? 2u : 0u) | (cs.occlusionCull && occluderCount_ ? 4u : 0u) |
                   (indexed(cs) ? 8u : 0u)};
     u.ccfg2 = {cs.forcedAnim, corpseCapacity_, occluderCount_, sim.gibCapacity()};
-    u.eye = {eye[0], eye[1], eye[2], 0};
+    u.eye = {eye[0], eye[1], eye[2], sim.szCorpseKeep};   // w: common.glsl szCorpseKept
     auto D = [&](SDL_GPUComputePipeline* p, std::initializer_list<SDL_GPUBuffer*> ro, std::initializer_list<SDL_GPUBuffer*> rw) {
         return Dispatch{cmd, p, ro, rw, &u, sizeof(u)};
     };

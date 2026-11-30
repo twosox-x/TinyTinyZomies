@@ -149,6 +149,17 @@ bool soldierZombieVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
         if (!w.context().horde->spawnZombie({x, y, z}, 0.f, std::max(0.1f, w.config().reanimation.healthMul), lx, ly)) err = "szspawn: outside the simulated window";
         return true;
     }
+    if (L.verb == "szcorpsefill") {   // TEST HOOK (B polish): szcorpsefill N X Z R: N soldier zombie corpses (own looks) in a square
+        if (a.size() < 3 || !w.app()) { err = "szcorpsefill N X Z [R]"; return true; }
+        const int n = std::atoi(a[0].c_str());
+        const float x = fa(a, 1), z = fa(a, 2), r = fa(a, 3, 8.f);
+        for (int i = 0; i < n; ++i) {
+            uint32_t lx, ly;
+            zombieSoldierLook(0xC0A5u + (uint32_t)i * 7u, i % 3, lx, ly);
+            w.app()->sim.requestSpawnLook({x - r, z - r, x + r, z + r}, 1, lx, ly, true);
+        }
+        return true;
+    }
     if (L.verb == "firetest") {
         if (a.size() < 4 || (a[0] != "normal" && a[0] != "soldier")) { err = "firetest normal|soldier X Z DAMAGE"; return true; }
         FireTest& f = g_sz.ft[a[0] == "soldier" ? 1 : 0];
@@ -206,6 +217,9 @@ bool soldierZombieMetric(GameWorld& w, const std::string& m, const std::vector<s
     if (m == "szreps_frames") { out = (double)w.gameRender().szRepsFrames; return true; }
     if (m == "szreps") { out = w.gameRender().szRepsLast; return true; }
     if (m == "szcorpses") { const std::vector<TrackedCorpse>* cs = w.context().horde ? w.context().horde->soldierZombieCorpses() : nullptr; out = cs ? (double)cs->size() : 0; return true; }
+    if (m == "szcorpses_all") { out = (double)w.horde().soldierZombieCorpsesAll(); return true; }    // every living one (GPU)
+    if (m == "szcorpses_lost") { out = (double)w.horde().soldierZombieCorpsesLost(); return true; }  // tracked, over the list
+    if (m == "szkeep") { out = w.app() ? (double)w.app()->sim.szCorpseKeep : 1.0; return true; }
     if (m == "szombie_dying") { out = 0; for (const TrackedZombie& z : zs) out += z.state == 3u ? 1 : 0; return true; }
     if (m == "rise_lost") { out = (double)w.reanimation().riseLost(); return true; }
     if (m == "szombie_kills") { out = (double)w.horde().stats().soldierZombieKills; return true; }

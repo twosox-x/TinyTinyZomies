@@ -8,7 +8,8 @@
 // R19 #2: field[17T]: number of living soldier zombies (common.glsl isSoldierZombie), field[17T + 4 + 16 k ...]: up to
 // misc.z of them (pos, vel, dirs, info as uints), walking AND dying: the CPU draws them with the soldier model
 // (HordeBridge::soldierZombies). Their corpses (R19 #2 follow-up): misc.y = 2, one thread per corpse slot:
-// field[S]: count (S = 17T + 4 + 16 misc.z), field[S + 4 + 8 k ...]: up to misc.x living corpses (pos, info as uints).
+// field[S]: count of all of them, field[S + 1]: count of the tracked ones (szCorpseKept with extraP.w; S = 17T + 4 +
+// 16 misc.z), field[S + 4 + 8 k ...]: up to misc.x tracked living corpses (pos, info as uints).
 // The zombie renderer draws neither (char_cull): one representation at every frame.
 // R20 runner zombies (common.glsl isRunner): field[R]: number of living (walking .. dying) runners, R = S + 4 + 8 counts.y,
 // field[R + 4 + 16 k ...]: up to counts.w of them (pos, vel, dirs, info as uints; HordeBridge::runners): shrieks, bites
@@ -24,12 +25,14 @@ void main() {
     uint T = counts.z;
     uint S = 17u * T + 4u + 16u * misc.z;
     uint R = S + 4u + 8u * counts.y;
-    if (misc.y == 0u) { if (i < T) field[i] = 0u; if (i == 0u) { field[17u * T] = 0u; field[S] = 0u; field[R] = 0u; } return; }
+    if (misc.y == 0u) { if (i < T) field[i] = 0u; if (i == 0u) { field[17u * T] = 0u; field[S] = 0u; field[S + 1u] = 0u; field[R] = 0u; } return; }
     if (misc.y == 2u) {   // soldier zombie corpses
         if (i >= min(counters[C_CORPSES], uint(corpseP.w))) return;
         Corpse cp = corpses[i];
         if ((cp.info.z & 1u) == 0u || !isSoldierZombie(cp.info.y)) return;
-        uint k = atomicAdd(field[S], 1u);
+        atomicAdd(field[S], 1u);
+        if (!szCorpseKept(cp.pos, extraP.w)) return;   // over the list budget: the zombie renderer draws it (char_cull)
+        uint k = atomicAdd(field[S + 1u], 1u);
         if (k < misc.x) {
             uint b = S + 4u + 8u * k;
             for (uint c = 0u; c < 4u; ++c) { field[b + c] = floatBitsToUint(cp.pos[c]); field[b + 4u + c] = cp.info[c]; }

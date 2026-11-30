@@ -5,7 +5,7 @@ layout(std140, set = 2, binding = 0) uniform CharUniforms {
     vec4  cparams;     // x metres per voxel, y render time, z bounding radius (m), w bounding centre height (m)
     uvec4 ccfg;        // x mode (0 agents, 1 corpses, 2 gibs), y visible capacity, z class count, w flags (1 cull, 2 pose in VS)
     uvec4 ccfg2;       // x forced animation (ANIM_*), y corpse capacity, z occluder count, w gib capacity
-    vec4  eye;         // camera position (occlusion test)
+    vec4  eye;         // xyz camera position (occlusion test), w soldier zombie corpse keep (common.glsl szCorpseKept)
 };
 #define CF_CULL 1u
 #define CF_POSE_VS 2u

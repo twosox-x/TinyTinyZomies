@@ -51,7 +51,7 @@ void main() {
         if (i >= min(simCounters[C_CORPSES], ccfg2.y)) return;
         Corpse c = corpses[i];
         if ((c.info.z & 1u) == 0u) return;
-        if (isSoldierZombie(c.info.y)) return;   // R19 #2: the military renderer draws it (see above)
+        if (isSoldierZombie(c.info.y) && szCorpseKept(c.pos, eye.w)) return;   // R19 #2: the military renderer draws it (see above)
         pos = c.pos.xyz; lx = c.info.x; ly = c.info.y; sev = corpseSevered(c.info.z);
     }
     if (sev == SEVER_ALL) return;                  // torn apart: only the gibs remain

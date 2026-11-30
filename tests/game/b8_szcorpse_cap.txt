@@ -1,0 +1,21 @@
+# B polish (R19 #2 follow-up): more soldier zombie corpses than the CPU list holds (kMaxTrackedCorpses 512). Before, the
+# corpses over the list were drawn by nobody (vanished). Now a stable hashed share of them (~80 % of the list, hysteresis)
+# stays the dead soldier (military renderer) and the rest are drawn by the zombie renderer with their olive zombie corpse
+# look (common.glsl szCorpseKept, the same keep in game_field and char_cull): every corpse has one representation.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b8_szcorpse_cap.txt
+at 0.0  camera 25 117 0.6 0.9 55
+at 0.1  szcorpsefill 300 10 117 9       # TEST HOOK: 300 settling soldier zombie corpses
+at 14   expect szcorpses_all == 300
+at 14   expect szcorpses == 300         # under the budget: all drawn as the dead soldier
+at 14   expect szkeep == 1
+at 14   shot docs/review/shots/b8_szcorpse_300.png
+at 14.5 szcorpsefill 450 38 117 9      # 750 in all
+at 30   expect szcorpses_all == 750
+at 30   expect szcorpses <= 480         # tracked list within the budget (~0.8 x 512)
+at 30   expect szcorpses >= 330
+at 30   expect szkeep < 0.6
+at 30   expect szcorpses_lost == 0      # nobody vanishes: tracked ones all fit the list, the rest fall back
+at 31   expect szcorpses_lost == 0
+at 32   expect szcorpses_all == 750
+at 32   shot docs/review/shots/b8_szcorpse_750.png
+at 33   end

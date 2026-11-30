@@ -110,6 +110,7 @@ void HordeBridge::reset() {
     if (sim_) field_.tileSize = sim_->params().cellSize * (float)kFieldTileCells;
     field_.tiles.assign(tiles, ZombieFieldTile{});
     szombies_.clear(); szCorpses_.clear(); runners_.clear(); runnersLive_ = 0;
+    szCorpsesAll_ = szCorpsesOver_ = 0; if (sim_) sim_->szCorpseKeep = 1.f;
     for (Slot& s : ring_) s.pending = false;   // kill seq continues (GPU counter and lastKillSeq_ are kept)
     seedsDirty_ = true;
 }
@@ -263,9 +264,12 @@ void HordeBridge::postSim(SDL_GPUCommandBuffer* cmd, uint64_t frameIndex) {
         dispatchIndirect(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters(), sim_->corpses()}, {fieldBuf_}, &u, U}, sim_->indirect(), I_AGENT_DISPATCH * 4);
         if (sim_->params().corpsesEnabled) {   // R19 #2: soldier zombie corpses (one thread per corpse slot)
             u.misc.y = 2; u.misc.x = kMaxTrackedCorpses;
+            const float ew = u.extraP.w;
+            u.extraP.w = sim_->szCorpseKeep;   // the same keep as char_cull this frame (common.glsl szCorpseKept)
             dispatch(Dispatch{cmd, pField_, {sim_->agents(), sim_->counters(), sim_->corpses()}, {fieldBuf_}, &u, U},
                      groups((uint32_t)sim_->params().corpseCapacity, 256));
             u.misc.x = (uint32_t)sim_->params().maxNeighbors;
+            u.extraP.w = ew;
         }
         if (frameSoldiers_) {
             u.misc.y = 0; u.misc.z = frameSoldiers_;
@@ -446,9 +450,19 @@ void HordeBridge::parseSlot(int si) {
                 if (!ok) { ++st_.soldierZombieNaN; z.pos = {0, -1000.f, 0}; z.vel = {}; }
             }
             const uint8_t* cb = b + kRbField + tiles * 68 + 16 + kMaxTrackedZombies * 64;   // corpses
-            uint32_t nc = 0;
-            std::memcpy(&nc, cb, 4);
+            uint32_t nc = 0, nAll = 0;
+            std::memcpy(&nAll, cb, 4);
+            std::memcpy(&nc, cb + 4, 4);
+            szCorpsesAll_ = nAll;
+            szCorpsesOver_ = nc > kMaxTrackedCorpses ? nc - kMaxTrackedCorpses : 0u;
             nc = std::min(nc, kMaxTrackedCorpses);
+            {   // B polish: more soldier zombie corpses than the list holds: keep a stable hashed share as the dead soldier
+                // (~80 % of the list), the rest fall back to the zombie corpse look (char_cull); hysteresis so the share
+                // (and so a corpse's look) changes only when the count moves well past the budget
+                const float cap = (float)kMaxTrackedCorpses, keep = sim_->szCorpseKeep;
+                const float want = std::min(1.f, 0.8f * cap / std::max((float)nAll, 1.f));
+                if ((float)nc + (float)szCorpsesOver_ > 0.92f * cap || (keep < 1.f && (float)nc < 0.6f * cap)) sim_->szCorpseKeep = want;
+            }
             szCorpses_.resize(nc);
             for (uint32_t k = 0; k < nc; ++k) {
                 uint32_t w[8];

@@ -78,6 +78,8 @@ public:
     static constexpr uint32_t kTestShooter = 0x7FFFFFF1u;   // R19 #2 script test rounds (SoldierZombieScript firetest)
     uint64_t soldierZombiesFrame() const { return szFrame_; }   // GPU frame of soldierZombies()
     uint32_t soldierZombiesLag() const override { return szLag_; }
+    uint32_t soldierZombieCorpsesAll() const { return szCorpsesAll_; }      // B polish: every living one (GPU count)
+    uint32_t soldierZombieCorpsesLost() const { return szCorpsesOver_; }    // tracked but over the list (not drawn)
 
     // tuning (GameWorld copies ZombieThreatConfig here; defaults match config/balance.json)
     void setAwarenessRadius(float m) { awareness_ = m; }   // attractor reach when Attractor::awareness == 0
@@ -130,6 +132,7 @@ private:
     std::vector<SoldierContact> contacts_;
     std::vector<TrackedZombie> szombies_;
     std::vector<TrackedCorpse> szCorpses_;
+    uint32_t szCorpsesAll_ = 0, szCorpsesOver_ = 0;   // all living soldier zombie corpses; tracked ones over the list
     std::vector<TrackedRunner> runners_;   // R20 (game_field)
     uint32_t runnersLive_ = 0;
     uint64_t runFrame_ = 0;

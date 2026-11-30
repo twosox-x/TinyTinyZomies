@@ -178,32 +178,32 @@ struct SimUniforms
 
 constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(256u, 1u, 1u);
 
-constant spvUnsafeArray<uint, 10> _351 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
-constant spvUnsafeArray<uint, 10> _358 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
-constant spvUnsafeArray<int, 10> _1022 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
-constant spvUnsafeArray<int, 10> _1024 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
-constant spvUnsafeArray<float3, 10> _1045 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
-constant spvUnsafeArray<uint, 6> _1047 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
-constant spvUnsafeArray<uint, 6> _1049 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
-constant spvUnsafeArray<uint, 37> _1052 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
-constant spvUnsafeArray<uint, 7> _1054 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
-constant spvUnsafeArray<float3, 8> _1087 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
-constant spvUnsafeArray<float3, 9> _1115 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
-constant spvUnsafeArray<float3, 4> _1127 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
-constant spvUnsafeArray<float3, 6> _1142 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
-constant spvUnsafeArray<float3, 6> _1157 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
-constant spvUnsafeArray<float3, 3> _1166 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 5> _1174 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
-constant spvUnsafeArray<float3, 3> _1180 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
-constant spvUnsafeArray<float3, 9> _1204 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
-constant spvUnsafeArray<uint, 4> _1210 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
-constant spvUnsafeArray<float3, 4> _1222 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
-constant spvUnsafeArray<float3, 4> _1232 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
-constant spvUnsafeArray<float3, 4> _1241 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
-constant spvUnsafeArray<float3, 5> _1246 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
-constant spvUnsafeArray<uint, 4> _1249 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
-constant spvUnsafeArray<uint, 4> _1252 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
-constant spvUnsafeArray<float, 4> _1256 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
+constant spvUnsafeArray<uint, 10> _394 = spvUnsafeArray<uint, 10>({ 0u, 264u, 495u, 825u, 1023u, 1353u, 1551u, 1716u, 1914u, 2079u });
+constant spvUnsafeArray<uint, 10> _401 = spvUnsafeArray<uint, 10>({ 1u, 1u, 2u, 1u, 2u, 1u, 1u, 1u, 1u, 1u });
+constant spvUnsafeArray<int, 10> _1070 = spvUnsafeArray<int, 10>({ 0, 1, 2, 3, 2, 3, 4, 5, 4, 5 });
+constant spvUnsafeArray<int, 10> _1072 = spvUnsafeArray<int, 10>({ 1, -1, 1, 2, 1, 4, -1, 6, -1, 8 });
+constant spvUnsafeArray<float3, 10> _1093 = spvUnsafeArray<float3, 10>({ float3(0.0, 14.0, 0.0), float3(0.0, 8.0, 0.0), float3(3.0, 13.5, 0.0), float3(3.0, 10.0, 0.0), float3(-3.0, 13.5, 0.0), float3(-3.0, 10.0, 0.0), float3(1.5, 8.0, 0.0), float3(1.5, 4.0, 0.0), float3(-1.5, 8.0, 0.0), float3(-1.5, 4.0, 0.0) });
+constant spvUnsafeArray<uint, 6> _1095 = spvUnsafeArray<uint, 6>({ 8u, 7u, 5u, 6u, 5u, 6u });
+constant spvUnsafeArray<uint, 6> _1097 = spvUnsafeArray<uint, 6>({ 0u, 8u, 15u, 20u, 26u, 31u });
+constant spvUnsafeArray<uint, 37> _1100 = spvUnsafeArray<uint, 37>({ 0u, 0u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 0u, 0u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 2u, 2u, 0u, 0u, 1u, 1u, 2u, 0u, 0u, 1u, 1u, 1u, 2u });
+constant spvUnsafeArray<uint, 7> _1102 = spvUnsafeArray<uint, 7>({ 0u, 1u, 0u, 0u, 2u, 2u, 0u });
+constant spvUnsafeArray<float3, 8> _1135 = spvUnsafeArray<float3, 8>({ float3(0.623529016971588134765625, 0.68235301971435546875, 0.3333329856395721435546875), float3(0.541176021099090576171875, 0.607842981815338134765625, 0.2980389893054962158203125), float3(0.698038995265960693359375, 0.705882012844085693359375, 0.41568601131439208984375), float3(0.4980390071868896484375, 0.57647097110748291015625, 0.3450979888439178466796875), float3(0.639216005802154541015625, 0.658824026584625244140625, 0.41960799694061279296875), float3(0.58039200305938720703125, 0.654901981353759765625, 0.4784309864044189453125), float3(0.721569001674652099609375, 0.690195977687835693359375, 0.4784309864044189453125), float3(0.43137300014495849609375, 0.5215690135955810546875, 0.313724994659423828125) });
+constant spvUnsafeArray<float3, 9> _1163 = spvUnsafeArray<float3, 9>({ float3(0.3333329856395721435546875, 0.41960799694061279296875, 0.2274509966373443603515625), float3(0.4784309864044189453125, 0.41568601131439208984375, 0.2274509966373443603515625), float3(0.43137300014495849609375, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.2980389893054962158203125, 0.3333329856395721435546875, 0.3764710128307342529296875), float3(0.360783994197845458984375, 0.1921570003032684326171875, 0.21960799396038055419921875), float3(0.372548997402191162109375, 0.372548997402191162109375, 0.3450979888439178466796875), float3(0.24705900251865386962890625, 0.3529410064220428466796875, 0.3294120132923126220703125), float3(0.21176500618457794189453125, 0.22352899610996246337890625, 0.290196001529693603515625), float3(0.4901959896087646484375, 0.450980007648468017578125, 0.3764710128307342529296875) });
+constant spvUnsafeArray<float3, 4> _1175 = spvUnsafeArray<float3, 4>({ float3(0.72548997402191162109375, 0.71372497081756591796875, 0.627451002597808837890625), float3(0.654901981353759765625, 0.662744998931884765625, 0.60392200946807861328125), float3(0.760783970355987548828125, 0.72548997402191162109375, 0.627451002597808837890625), float3(0.623529016971588134765625, 0.662744998931884765625, 0.658824026584625244140625) });
+constant spvUnsafeArray<float3, 6> _1190 = spvUnsafeArray<float3, 6>({ float3(0.23137299716472625732421875, 0.2745099961757659912109375, 0.337255001068115234375), float3(0.18431399762630462646484375, 0.1921570003032684326171875, 0.21176500618457794189453125), float3(0.42745101451873779296875, 0.4000000059604644775390625, 0.313724994659423828125), float3(0.290196001529693603515625, 0.23529399931430816650390625, 0.18431399762630462646484375), float3(0.23529399931430816650390625, 0.26666700839996337890625, 0.2039220035076141357421875), float3(0.3333329856395721435546875, 0.313724994659423828125, 0.290196001529693603515625) });
+constant spvUnsafeArray<float3, 6> _1205 = spvUnsafeArray<float3, 6>({ float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.117646999657154083251953125), float3(0.3529410064220428466796875, 0.2745099961757659912109375, 0.18823499977588653564453125), float3(0.117646999657154083251953125, 0.117646999657154083251953125, 0.1333329975605010986328125), float3(0.549019992351531982421875, 0.4784309864044189453125, 0.360783994197845458984375), float3(0.41568601131439208984375, 0.23137299716472625732421875, 0.13725499808788299560546875), float3(0.23137299716472625732421875, 0.20000000298023223876953125, 0.18823499977588653564453125) });
+constant spvUnsafeArray<float3, 3> _1214 = spvUnsafeArray<float3, 3>({ float3(0.41960799694061279296875, 0.121569000184535980224609375, 0.14902000129222869873046875), float3(0.17254899442195892333984375, 0.2274509966373443603515625, 0.360783994197845458984375), float3(0.24705900251865386962890625, 0.290196001529693603515625, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 5> _1222 = spvUnsafeArray<float3, 5>({ float3(0.41960799694061279296875, 0.16470600664615631103515625, 0.16470600664615631103515625), float3(0.21960799396038055419921875, 0.290196001529693603515625, 0.3529410064220428466796875), float3(0.3529410064220428466796875, 0.3529410064220428466796875, 0.1803919970989227294921875), float3(0.18431399762630462646484375, 0.18431399762630462646484375, 0.20000000298023223876953125), float3(0.4784309864044189453125, 0.3529410064220428466796875, 0.16470600664615631103515625) });
+constant spvUnsafeArray<float3, 3> _1228 = spvUnsafeArray<float3, 3>({ float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.12548999488353729248046875), float3(0.2274509966373443603515625, 0.20000000298023223876953125, 0.17254899442195892333984375), float3(0.121569000184535980224609375, 0.113724999129772186279296875, 0.113724999129772186279296875) });
+constant spvUnsafeArray<float3, 9> _1252 = spvUnsafeArray<float3, 9>({ float3(0.43137300014495849609375, 0.078431002795696258544921875, 0.078431002795696258544921875), float3(0.24705900251865386962890625, 0.0392160005867481231689453125, 0.04313699901103973388671875), float3(0.3529410064220428466796875, 0.0509800016880035400390625, 0.078431002795696258544921875), float3(0.8392159938812255859375, 0.800000011920928955078125, 0.670588016510009765625), float3(0.662744998931884765625, 0.615685999393463134765625, 0.4862749874591827392578125), float3(0.541176021099090576171875, 0.14117600023746490478515625, 0.14117600023746490478515625), float3(0.337255001068115234375, 0.070588000118732452392578125, 0.08627499639987945556640625), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(0.1686269938945770263671875, 0.14117600023746490478515625, 0.121569000184535980224609375) });
+constant spvUnsafeArray<uint, 4> _1258 = spvUnsafeArray<uint, 4>({ 101u, 202u, 303u, 404u });
+constant spvUnsafeArray<float3, 4> _1270 = spvUnsafeArray<float3, 4>({ float3(0.701960980892181396484375, 0.662744998931884765625, 0.60000002384185791015625), float3(0.760783970355987548828125, 0.71372497081756591796875, 0.6431369781494140625), float3(0.639216005802154541015625, 0.58823502063751220703125, 0.5176470279693603515625), float3(0.74117600917816162109375, 0.717647016048431396484375, 0.68235301971435546875) });
+constant spvUnsafeArray<float3, 4> _1280 = spvUnsafeArray<float3, 4>({ float3(0.56078398227691650390625, 0.5215690135955810546875, 0.462745010852813720703125), float3(0.615685999393463134765625, 0.564706027507781982421875, 0.4901959896087646484375), float3(0.5019609928131103515625, 0.450980007648468017578125, 0.3803919851779937744140625), float3(0.58823502063751220703125, 0.564706027507781982421875, 0.541176021099090576171875) });
+constant spvUnsafeArray<float3, 4> _1289 = spvUnsafeArray<float3, 4>({ float3(0.4901959896087646484375, 0.41568601131439208984375, 0.40784299373626708984375), float3(0.541176021099090576171875, 0.4352940022945404052734375, 0.4117650091648101806640625), float3(0.4352940022945404052734375, 0.360783994197845458984375, 0.3529410064220428466796875), float3(0.4862749874591827392578125, 0.4352940022945404052734375, 0.4470590054988861083984375) });
+constant spvUnsafeArray<float3, 5> _1294 = spvUnsafeArray<float3, 5>({ float3(0.43137300014495849609375, 0.1333329975605010986328125, 0.117646999657154083251953125), float3(0.58039200305938720703125, 0.313724994659423828125, 0.290196001529693603515625), float3(0.16470600664615631103515625, 0.14117600023746490478515625, 0.121569000184535980224609375), float3(0.10196100175380706787109375, 0.047058999538421630859375, 0.0549019984900951385498046875), float3(1.0, 0.2274509966373443603515625, 0.14902000129222869873046875) });
+constant spvUnsafeArray<uint, 4> _1297 = spvUnsafeArray<uint, 4>({ 0u, 16u, 47u, 90u });
+constant spvUnsafeArray<uint, 4> _1300 = spvUnsafeArray<uint, 4>({ 16u, 31u, 43u, 72u });
+constant spvUnsafeArray<float, 4> _1304 = spvUnsafeArray<float, 4>({ 0.540000021457672119140625, 1.0, 1.39999997615814208984375, 2.400000095367431640625 });
 
 static inline __attribute__((always_inline))
 bool isSoldierZombie(thread const uint& lookY)
@@ -215,6 +215,28 @@ static inline __attribute__((always_inline))
 uint agentSevered(thread const uint& z)
 {
     return (z >> uint(16)) & 1023u;
+}
+
+static inline __attribute__((always_inline))
+uint pcgHash(thread const uint& v)
+{
+    uint state = (v * 747796405u) + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+
+static inline __attribute__((always_inline))
+bool szCorpseKept(thread const float4& cpos, thread const float& keep)
+{
+    if (keep >= 1.0)
+    {
+        return true;
+    }
+    uint param = as_type<uint>(cpos.w);
+    uint param_1 = as_type<uint>(cpos.z) ^ pcgHash(param);
+    uint param_2 = as_type<uint>(cpos.x) ^ pcgHash(param_1);
+    uint h = pcgHash(param_2);
+    return (float(h & 16777215u) / 16777216.0) < keep;
 }
 
 static inline __attribute__((always_inline))
@@ -327,14 +349,6 @@ uint slotModule(thread const uint& lx, thread const uint& ly, thread const uint&
 }
 
 static inline __attribute__((always_inline))
-uint pcgHash(thread const uint& v)
-{
-    uint state = (v * 747796405u) + 2891336453u;
-    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
-    return (word >> 22u) ^ word;
-}
-
-static inline __attribute__((always_inline))
 uint lookSeedVar(thread const uint& lx, thread const uint& ly)
 {
     uint param = (lx >> uint(8)) ^ (ly * 2246822519u);
@@ -359,34 +373,34 @@ uint meshIdForSev(thread const uint& lx, thread const uint& ly, thread const uin
         uint param_4 = lx;
         uint param_5 = ly;
         uint param_6 = 3u;
-        bool _278 = slotModule(param_4, param_5, param_6) == 5u;
-        bool _285;
-        if (!_278)
+        bool _321 = slotModule(param_4, param_5, param_6) == 5u;
+        bool _328;
+        if (!_321)
         {
-            _285 = (severed & 8u) != 0u;
+            _328 = (severed & 8u) != 0u;
         }
         else
         {
-            _285 = _278;
+            _328 = _321;
         }
-        stump = uint(_285);
+        stump = uint(_328);
     }
     if (slot == 4u)
     {
         uint param_7 = lx;
         uint param_8 = ly;
         uint param_9 = 5u;
-        bool _297 = slotModule(param_7, param_8, param_9) == 5u;
-        bool _305;
-        if (!_297)
+        bool _340 = slotModule(param_7, param_8, param_9) == 5u;
+        bool _348;
+        if (!_340)
         {
-            _305 = (severed & 32u) != 0u;
+            _348 = (severed & 32u) != 0u;
         }
         else
         {
-            _305 = _297;
+            _348 = _340;
         }
-        stump = uint(_305);
+        stump = uint(_348);
     }
     uint param_10 = ly;
     uint param_11 = 6u;
@@ -396,26 +410,26 @@ uint meshIdForSev(thread const uint& lx, thread const uint& ly, thread const uin
     uint param_14 = 8u;
     uint param_15 = 2u;
     uint decay = lookBits(param_13, param_14, param_15);
-    uint _322;
+    uint _365;
     if (tier == 0u)
     {
-        _322 = 0u;
+        _365 = 0u;
     }
     else
     {
         uint param_16 = lx;
         uint param_17 = ly;
-        _322 = ((1u + ((tier - 1u) * 16u)) + (decay * 4u)) + lookSeedVar(param_16, param_17);
+        _365 = ((1u + ((tier - 1u) * 16u)) + (decay * 4u)) + lookSeedVar(param_16, param_17);
     }
-    uint deco = _322;
-    return (_351[slot] + (((m * _358[slot]) + stump) * 33u)) + deco;
+    uint deco = _365;
+    return (_394[slot] + (((m * _401[slot]) + stump) * 33u)) + deco;
 }
 
-kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563 [[buffer(1)]], device Corpses& _624 [[buffer(2)]], device SimCount& _549 [[buffer(3)]], device MeshInfo& _939 [[buffer(4)]], device Occluders& _759 [[buffer(5)]], device Gibs& _480 [[buffer(6)]], device CharCounters& _852 [[buffer(7)]], device VisList& _874 [[buffer(8)]], device SegLocal& _927 [[buffer(9)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
+kernel void main0(constant CharUniforms& _490 [[buffer(0)]], device Agents& _602 [[buffer(1)]], device Corpses& _663 [[buffer(2)]], device SimCount& _588 [[buffer(3)]], device MeshInfo& _987 [[buffer(4)]], device Occluders& _808 [[buffer(5)]], device Gibs& _520 [[buffer(6)]], device CharCounters& _900 [[buffer(7)]], device VisList& _922 [[buffer(8)]], device SegLocal& _975 [[buffer(9)]], uint3 gl_GlobalInvocationID [[thread_position_in_grid]])
 {
     uint i = gl_GlobalInvocationID.x;
-    bool corpse = _450.ccfg.x == 1u;
-    bool gib = _450.ccfg.x == 2u;
+    bool corpse = _490.ccfg.x == 1u;
+    bool gib = _490.ccfg.x == 2u;
     uint sev = 0u;
     uint gibSlot = 0u;
     float3 pos;
@@ -423,15 +437,15 @@ kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563
     uint ly;
     if (gib)
     {
-        if (i >= _450.ccfg2.w)
+        if (i >= _490.ccfg2.w)
         {
             return;
         }
         Gib g;
-        g.pos = _480.gibs[i].pos;
-        g.vel = _480.gibs[i].vel;
-        g.rot = _480.gibs[i].rot;
-        g.info = _480.gibs[i].info;
+        g.pos = _520.gibs[i].pos;
+        g.vel = _520.gibs[i].vel;
+        g.rot = _520.gibs[i].rot;
+        g.info = _520.gibs[i].info;
         if (g.vel.w < 0.5)
         {
             return;
@@ -440,31 +454,31 @@ kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563
         lx = g.info.x & 4294967040u;
         ly = g.info.y;
         gibSlot = g.info.x & 15u;
-        uint _531;
+        uint _570;
         if ((g.info.x & 16u) != 0u)
         {
-            _531 = (gibSlot == 2u) ? 8u : 32u;
+            _570 = (gibSlot == 2u) ? 8u : 32u;
         }
         else
         {
-            _531 = 0u;
+            _570 = 0u;
         }
-        sev = (1023u & (~(1u << gibSlot))) | _531;
+        sev = (1023u & (~(1u << gibSlot))) | _570;
     }
     else
     {
         if (!corpse)
         {
-            if (i >= _549.simCounters[0])
+            if (i >= _588.simCounters[0])
             {
                 return;
             }
             Agent a;
-            a.pos = _563.agents[i].pos;
-            a.vel = _563.agents[i].vel;
-            a.prev = _563.agents[i].prev;
-            a.dirs = _563.agents[i].dirs;
-            a.info = _563.agents[i].info;
+            a.pos = _602.agents[i].pos;
+            a.vel = _602.agents[i].vel;
+            a.prev = _602.agents[i].prev;
+            a.dirs = _602.agents[i].dirs;
+            a.info = _602.agents[i].info;
             if ((a.info.x & 255u) == 4u)
             {
                 return;
@@ -482,45 +496,57 @@ kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563
         }
         else
         {
-            if (i >= min(_549.simCounters[2], _450.ccfg2.y))
+            if (i >= min(_588.simCounters[2], _490.ccfg2.y))
             {
                 return;
             }
             Corpse c;
-            c.pos = _624.corpses[i].pos;
-            c.info = _624.corpses[i].info;
+            c.pos = _663.corpses[i].pos;
+            c.info = _663.corpses[i].info;
             if ((c.info.z & 1u) == 0u)
             {
                 return;
             }
             uint param_2 = c.info.y;
-            if (isSoldierZombie(param_2))
+            bool _682 = isSoldierZombie(param_2);
+            bool _693;
+            if (_682)
+            {
+                float4 param_3 = c.pos;
+                float param_4 = _490.eye.w;
+                _693 = szCorpseKept(param_3, param_4);
+            }
+            else
+            {
+                _693 = _682;
+            }
+            if (_693)
             {
                 return;
             }
             pos = c.pos.xyz;
             lx = c.info.x;
             ly = c.info.y;
-            uint param_3 = c.info.z;
-            sev = corpseSevered(param_3);
+            uint param_5 = c.info.z;
+            sev = corpseSevered(param_5);
         }
     }
     if (sev == 1023u)
     {
         return;
     }
-    if ((_450.ccfg.w & 1u) != 0u)
+    if ((_490.ccfg.w & 1u) != 0u)
     {
-        float3 ctr = pos + float3(0.0, _450.cparams.w, 0.0);
+        float3 ctr = pos + float3(0.0, _490.cparams.w, 0.0);
         for (int k = 0; k < 6; k++)
         {
-            if ((dot(_450.planes[k].xyz, ctr) + _450.planes[k].w) < (-_450.cparams.z))
+            if ((dot(_490.planes[k].xyz, ctr) + _490.planes[k].w) < (-_490.cparams.z))
             {
                 return;
             }
         }
     }
-    if ((_450.ccfg.w & 4u) != 0u)
+    if ((_490.ccfg.w & 4u) != 0u)
     {
         float3 bmin = pos + float3(-1.10000002384185791015625, -0.20000000298023223876953125, -1.10000002384185791015625);
         float3 bmax = pos + float3(1.10000002384185791015625, 2.400000095367431640625, 1.10000002384185791015625);
@@ -530,19 +556,19 @@ kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563
             bmax = pos + float3(1.0, 1.89999997615814208984375, 1.0);
         }
         float3 centre = (bmin + bmax) * 0.5;
-        float3 e = _450.eye.xyz;
-        float _801;
-        float _813;
-        float _825;
-        for (uint k_1 = 0u; k_1 < _450.ccfg2.z; k_1++)
+        float3 e = _490.eye.xyz;
+        float _849;
+        float _861;
+        float _873;
+        for (uint k_1 = 0u; k_1 < _490.ccfg2.z; k_1++)
         {
-            float3 omin = _759.occluders[k_1 * 2u].xyz;
-            float3 omax = _759.occluders[(k_1 * 2u) + 1u].xyz;
-            float3 param_4 = e;
-            float3 param_5 = centre;
-            float3 param_6 = omin;
-            float3 param_7 = omax;
-            if (!segmentHitsBox(param_4, param_5, param_6, param_7))
+            float3 omin = _808.occluders[k_1 * 2u].xyz;
+            float3 omax = _808.occluders[(k_1 * 2u) + 1u].xyz;
+            float3 param_6 = e;
+            float3 param_7 = centre;
+            float3 param_8 = omin;
+            float3 param_9 = omax;
+            if (!segmentHitsBox(param_6, param_7, param_8, param_9))
             {
                 continue;
             }
@@ -551,116 +577,116 @@ kernel void main0(constant CharUniforms& _450 [[buffer(0)]], device Agents& _563
             {
                 if ((c_1 & 1) != 0)
                 {
-                    _801 = bmax.x;
+                    _849 = bmax.x;
                 }
                 else
                 {
-                    _801 = bmin.x;
+                    _849 = bmin.x;
                 }
                 if ((c_1 & 2) != 0)
                 {
-                    _813 = bmax.y;
+                    _861 = bmax.y;
                 }
                 else
                 {
-                    _813 = bmin.y;
+                    _861 = bmin.y;
                 }
                 if ((c_1 & 4) != 0)
                 {
-                    _825 = bmax.z;
+                    _873 = bmax.z;
                 }
                 else
                 {
-                    _825 = bmin.z;
+                    _873 = bmin.z;
                 }
-                float3 p = float3(_801, _813, _825);
-                float3 param_8 = e;
-                float3 param_9 = p;
-                float3 param_10 = omin;
-                float3 param_11 = omax;
-                _all = segmentHitsBox(param_8, param_9, param_10, param_11);
+                float3 p = float3(_849, _861, _873);
+                float3 param_10 = e;
+                float3 param_11 = p;
+                float3 param_12 = omin;
+                float3 param_13 = omax;
+                _all = segmentHitsBox(param_10, param_11, param_12, param_13);
             }
             if (_all)
             {
-                uint _855 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[7], 1u, memory_order_relaxed);
+                uint _903 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[7], 1u, memory_order_relaxed);
                 return;
             }
         }
     }
-    uint _861 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[0], 1u, memory_order_relaxed);
-    uint vis = _861;
-    if (vis >= _450.ccfg.y)
+    uint _909 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[0], 1u, memory_order_relaxed);
+    uint vis = _909;
+    if (vis >= _490.ccfg.y)
     {
-        uint _869 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[1], 1u, memory_order_relaxed);
+        uint _917 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[1], 1u, memory_order_relaxed);
         return;
     }
-    uint _877;
+    uint _925;
     if (gib)
     {
-        _877 = i | 1073741824u;
+        _925 = i | 1073741824u;
     }
     else
     {
-        uint _885;
+        uint _933;
         if (corpse)
         {
-            _885 = i | 2147483648u;
+            _933 = i | 2147483648u;
         }
         else
         {
-            _885 = i;
+            _933 = i;
         }
-        _877 = _885;
+        _925 = _933;
     }
-    _874.visList[vis] = _877;
-    uint _897;
+    _922.visList[vis] = _925;
+    uint _945;
     if (gib)
     {
-        _897 = 8u;
+        _945 = 8u;
     }
     else
     {
-        _897 = corpse ? 5u : 4u;
+        _945 = corpse ? 5u : 4u;
     }
-    uint _905 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[_897], 1u, memory_order_relaxed);
+    uint _953 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[_945], 1u, memory_order_relaxed);
     uint tris = 0u;
     uint segs = 0u;
     uint invoc = 0u;
-    uint _984;
+    uint _1032;
     for (uint s = 0u; s < 10u; s++)
     {
         if ((sev & (1u << s)) != 0u)
         {
-            _927.segLocal[(vis * 10u) + s] = 4294967295u;
+            _975.segLocal[(vis * 10u) + s] = 4294967295u;
             continue;
         }
-        uint param_12 = lx;
-        uint param_13 = ly;
-        uint param_14 = s;
-        uint param_15 = sev;
-        uint4 mi = _939.meshInfo[meshIdForSev(param_12, param_13, param_14, param_15)];
+        uint param_14 = lx;
+        uint param_15 = ly;
+        uint param_16 = s;
+        uint param_17 = sev;
+        uint4 mi = _987.meshInfo[meshIdForSev(param_14, param_15, param_16, param_17)];
         if (mi.y == 0u)
         {
-            _927.segLocal[(vis * 10u) + s] = 4294967295u;
+            _975.segLocal[(vis * 10u) + s] = 4294967295u;
             continue;
         }
-        uint _968 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[16u + mi.z], 1u, memory_order_relaxed);
-        uint local = _968;
-        _927.segLocal[(vis * 10u) + s] = (mi.z << uint(24)) | local;
-        if ((_450.ccfg.w & 8u) != 0u)
+        uint _1016 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[16u + mi.z], 1u, memory_order_relaxed);
+        uint local = _1016;
+        _975.segLocal[(vis * 10u) + s] = (mi.z << uint(24)) | local;
+        if ((_490.ccfg.w & 8u) != 0u)
         {
-            _984 = mi.y / 2u;
+            _1032 = mi.y / 2u;
         }
         else
         {
-            _984 = mi.y / 3u;
+            _1032 = mi.y / 3u;
         }
-        tris += _984;
+        tris += _1032;
         segs++;
         invoc += mi.w;
     }
-    uint _1007 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[2], tris, memory_order_relaxed);
-    uint _1010 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[3], segs, memory_order_relaxed);
-    uint _1013 = atomic_fetch_add_explicit((device atomic_uint*)&_852.cc[6], invoc, memory_order_relaxed);
+    uint _1055 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[2], tris, memory_order_relaxed);
+    uint _1058 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[3], segs, memory_order_relaxed);
+    uint _1061 = atomic_fetch_add_explicit((device atomic_uint*)&_900.cc[6], invoc, memory_order_relaxed);
 }
 

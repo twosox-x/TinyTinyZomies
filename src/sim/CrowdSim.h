@@ -29,6 +29,9 @@ struct SimStats {
 
 class CrowdSim {
 public:
+    // Share of soldier zombie corpses drawn as the dead soldier (HordeBridge sets it from the tracked-corpse budget; the
+    // rest are drawn by the zombie renderer with their zombie corpse look; common.glsl szCorpseKept). 1: all of them.
+    float szCorpseKeep = 1.f;
     bool init(GpuContext& gpu, const SimParams& p, const Sandbox& sb);
     void shutdown();
     void reset(const Sandbox& sb);          // clears agents, corpses, nav; re-uploads static geometry

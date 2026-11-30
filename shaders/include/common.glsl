@@ -179,6 +179,15 @@ uint gameFlags() { return uint(goreQ.w); }
 // headshot (deflected: a body round), w speed multiplier.
 bool isSoldierZombie(uint lookY) { return ((lookY >> 25) & 3u) == 3u; }
 vec4 soldierZombieParams() { return uintBitsToFloat(forcedLook); }
+// B polish (R19 #2 corpse cap): a soldier zombie corpse is drawn as the dead soldier (CPU list, at most
+// kMaxTrackedCorpses) when its stable hash (resting x, z, yaw: fixed for the corpse's life) is below keep; otherwise the
+// zombie renderer draws it with its own (olive garment) zombie corpse look. game_field and char_cull use the same keep
+// (CrowdSim::szCorpseKeep, 1: all tracked), so each corpse has exactly one representation.
+bool szCorpseKept(vec4 cpos, float keep) {
+    if (keep >= 1.0) return true;
+    uint h = pcgHash(floatBitsToUint(cpos.x) ^ pcgHash(floatBitsToUint(cpos.z) ^ pcgHash(floatBitsToUint(cpos.w))));
+    return float(h & 0x00FFFFFFu) / 16777216.0 < keep;
+}
 // R20 runner zombies (owner-approved R20 Lab, tools/r20_lab/runner_model.js): look bits hat == 7 (generateLook never makes
 // hat > 4), skin variant 0..3 in skin bits 10..11 (zombie_runner_a..d), tier / decay / shins / tie cleared; info.x keeps its
 // random module bits (identity only: runners use their own meshes, char_common.glsl meshIdForSev). Spawned as a share
