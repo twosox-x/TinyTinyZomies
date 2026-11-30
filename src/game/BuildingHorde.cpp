@@ -289,7 +289,7 @@ namespace {
 // riders   walking agents > 1.2 m above the surface (riding the crowd: GAME_DESIGN crowd piles, expected in big crowds)
 // maxstep  max horizontal move in the last sim step (pos - prev), pops: steps > 0.6 m (sprint 4.8 m/s = 0.08 m/step)
 // Optional R X Z: only agents within R m of (X, Z). Results stay for the `hscanv FIELD` metric.
-struct HScan { int count = 0, inwall = 0, inside = 0, riders = 0, pops = 0, bad = 0; float lift = 0, maxstep = 0; };
+struct HScan { int count = 0, inwall = 0, inside = 0, riders = 0, pops = 0, bad = 0, infort = 0; float lift = 0, maxstep = 0; };
 HScan g_hscan;
 } // namespace
 
@@ -440,6 +440,7 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     }
                 }
             }
+            if (bp.inStampedPiece({g.pos.x, g.pos.y, g.pos.z}, -0.15f)) { ++g_hscan.infort; report("infort", g, 0.f); }   // inside a sandbag / wall box
             ids.clear();
             reg.inRect(g.pos.x - 0.1f, g.pos.z - 0.1f, g.pos.x + 0.1f, g.pos.z + 0.1f, ids);
             for (BuildingId id : ids) {
@@ -453,8 +454,8 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                 }
             }
         }
-        std::printf("  hscan: %d walkers, inwall %d, inside %d, riders %d, lift %.2f, maxstep %.3f, pops %d, bad %d\n", g_hscan.count, g_hscan.inwall,
-                    g_hscan.inside, g_hscan.riders, g_hscan.lift, g_hscan.maxstep, g_hscan.pops, g_hscan.bad);
+        std::printf("  hscan: %d walkers, inwall %d, inside %d, riders %d, lift %.2f, maxstep %.3f, pops %d, bad %d, infort %d\n", g_hscan.count, g_hscan.inwall,
+                    g_hscan.inside, g_hscan.riders, g_hscan.lift, g_hscan.maxstep, g_hscan.pops, g_hscan.bad, g_hscan.infort);
         return true;
     }
     if (L.verb == "hordes") { H.enabled = a.empty() || a[0] != "off"; return true; }
@@ -503,7 +504,7 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         const HScan& s = g_hscan;
         if (f == "count") out = s.count; else if (f == "inwall") out = s.inwall; else if (f == "inside") out = s.inside;
         else if (f == "riders") out = s.riders; else if (f == "lift") out = s.lift; else if (f == "maxstep") out = s.maxstep;
-        else if (f == "pops") out = s.pops; else if (f == "bad") out = s.bad;
+        else if (f == "pops") out = s.pops; else if (f == "bad") out = s.bad; else if (f == "infort") out = s.infort;
         else { err = "unknown hscanv " + f; return false; }
         return true;
     }
