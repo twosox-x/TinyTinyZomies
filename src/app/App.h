@@ -157,6 +157,25 @@ struct AppState {
     int stepsLastFrame = 0;
     uint64_t droppedSimTime = 0;
     uint64_t frameIndex = 0;
+
+    // Camera fly-through measurement (R21 owner: camera fly-around lag; tests/game/perf_flycam.txt). Script verbs
+    // `fly X Z SECONDS [YAW PITCH DIST]` (the pivot glides there, per frame, eased) and `perf begin TAG [render]` /
+    // `perf end` (per-frame section timers; `render` renders every frame even in headless --game-script runs).
+    struct FlyCam {
+        bool active = false;
+        V3 a{}, b{};
+        float yaw0 = 0, yaw1 = 0, pitch0 = 0, pitch1 = 0, dist0 = 0, dist1 = 0;
+        double t = 0, dur = 1;
+    } fly;
+    enum FlySec { FS_FRAME, FS_FRAME_CPU, FS_WINDOW, FS_WINDOW_APP, FS_GAME_PRE, FS_SIM_REC, FS_CITY, FS_SCENE, FS_RENDER, FS_UI,
+                  FS_GPU_WAIT, FS_MOVED, FS_COUNT };
+    struct FlyPerf {
+        bool on = false, render = false;
+        std::string tag;
+        std::vector<std::array<float, FS_COUNT>> rows;
+        std::array<float, FS_COUNT> cur{};
+        void report() const;   // App.cpp: max / p99 / mean per section
+    } flyPerf;
 };
 
 class App {
