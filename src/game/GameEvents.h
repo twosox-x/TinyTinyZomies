@@ -59,7 +59,18 @@ enum class AudioCueKind : uint8_t {
     BombBlast,         // C: per HE bomb at impact (pos = impact point)
     IncendiaryBlast,   // C: per incendiary bomb at impact (pos = impact point)
     FirePool,          // C: a fire pool starts (pos = centre, intensity = radius / 3.4 m, seconds = burn time, 0 = 15 s)
-    RunnerBite         // B: a runner's attack (lunge + bite), once per attack; pos = runner
+    RunnerBite,        // B: a runner's attack (lunge + bite), once per attack; pos = runner
+    // [SOUND HOOK] Giants (docs/AUDIO.md "Giants"): pushed by audio::giantAudio(GiantFxEvent, TickEvents) (src/audio/GiantAudio.h),
+    // one call per GiantFxEvent on D's FX side; one kind per sound and tier. Fire every time, audio rate-limits.
+    GiantStepHulk, GiantStepBehemoth, GiantStepColossus,      // a foot (or knuckle) strike; pos = foot
+    GiantRoarHulk, GiantRoarBehemoth, GiantRoarColossus,      // a roar; pos = head
+    GiantSlamHulk, GiantSlamBehemoth, GiantSlamColossus,      // the attack impact (slam / rear-up slam / sumo stomp); pos = impact
+    GiantFallHulk, GiantFallBehemoth, GiantFallColossus,      // the dead body lands; pos = landing centre
+    GiantSacBurst,     // a uranium sac bursts; pos = sac
+    GiantDrip,         // a sac drips (very quiet, heavily rate-limited); pos = the sac / drop
+    GiantHit,          // rounds hit a giant; pos = hit point; intensity ~ damage (clamped by audio)
+    GiantCoreBurst,    // the Colossus core bursts; pos = core
+    GiantPool          // a radiation pool starts glowing; pos = centre, intensity = radius / 2 m, seconds = glow time (0 = 12 s)
 };
 struct AudioCue { AudioCueKind kind; V3 pos; float intensity = 1.f; V3 vel{}; float seconds = 0.f; };   // [SOUND HOOK] R20: vel / seconds
 

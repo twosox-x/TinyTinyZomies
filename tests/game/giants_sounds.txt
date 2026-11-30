@@ -1,0 +1,62 @@
+# Giant sounds (sessionD/giants-audio, docs/AUDIO.md "Giants"): fires every giant AudioCue through the TEST HOOK verb `cue`
+# and every GiantFxEvent kind through `giantfx KIND TIER X Z [DIRX DIRZ] [INDEX|DAMAGE]` (GiantFx::tick calls audio::giantAudio, the helper D's FX code uses),
+# and logs what plays.
+# Run: TTZ_CUELOG=1 ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/giants_sounds.txt
+# Expected: one "audio-event <Ev> -> <sound>" line per cue (giantfx SacBurst / CoreBurst log two: the burst + GiantPool),
+# and at exit "audio: stats ... missing=0" with every Giant* event in the "audio: events" counters. Same-tick duplicates
+# (several giants stepping at once, drips) show up as rateLimited; the far drip as culledFar.
+at 0.1  camera -10 124 0.6 0.95 40
+# footfalls: a Hulk (1.7 s stride, 2 strikes per cycle), then three Hulks at once (same tick: rate-limited), a Behemoth
+# 4-beat gait, a Colossus shuffle; plus one of each tier in the same tick (the shared 0.1 s gap keeps one)
+at 1.00   cue GiantStepHulk -12 122
+at 1.85   cue GiantStepHulk -11 123
+at 2.70   cue GiantStepHulk -12 124
+at 2.70   cue GiantStepHulk -8 126                  # same tick: rate-limited
+at 2.70   cue GiantStepHulk -6 128                  # same tick: rate-limited
+at 3.60   cue GiantStepBehemoth -14 130
+at 4.25   cue GiantStepBehemoth -13 131
+at 4.90   cue GiantStepBehemoth -14 132
+at 5.55   cue GiantStepBehemoth -13 133
+at 6.50   cue GiantStepColossus -20 118
+at 8.80   cue GiantStepColossus -18 119
+at 9.50   cue GiantStepHulk -12 124
+at 9.50   cue GiantStepBehemoth -14 130             # same tick as a Hulk step: shared gap
+at 9.50   cue GiantStepColossus -20 118             # same tick: shared gap
+# roars
+at 10.5   cue GiantRoarHulk -12 122
+at 10.5   cue GiantRoarHulk -8 126                  # same tick: one Hulk roar at a time
+at 12.5   cue GiantRoarBehemoth -14 130
+at 15.0   cue GiantRoarColossus -20 118
+# attack impacts
+at 18.5   cue GiantSlamHulk -10 124
+at 19.5   cue GiantSlamBehemoth -14 130
+at 21.0   cue GiantSlamColossus -20 118
+# sacs: burst + its pool, drips (same tick: one; far: culled), hits
+at 23.5   cue GiantSacBurst -10 124
+at 23.5   cue GiantPool -10 124 0.8 0 0 8
+at 23.6   cue GiantSacBurst -9 125
+at 24.5   cue GiantDrip -10 123
+at 24.5   cue GiantDrip -10 124                     # same tick: rate-limited
+at 24.5   cue GiantDrip -900 900                    # out of earshot: culledFar, does not use the gap
+at 25.4   cue GiantDrip -11 124
+at 26.0   cue GiantHit -10 124 1
+at 26.04  cue GiantHit -10 124 1                    # same tick / within 0.08 s: rate-limited
+at 26.2   cue GiantHit -10 124 1
+# deaths
+at 27.0   cue GiantFallHulk -10 124
+at 29.0   cue GiantFallBehemoth -14 130
+at 31.5   cue GiantCoreBurst -20 118
+at 31.5   cue GiantPool -20 118 1.5 0 0 10
+at 33.0   cue GiantFallColossus -20 118
+# the helper (one call per GiantFxEvent, as D's FX code will do it)
+at 37.0   giantfx Footfall 1 -10 124
+at 37.4   giantfx Footfall 2 -12 126
+at 37.8   giantfx Footfall 3 -14 128
+at 38.2   giantfx Roar 1 -10 124
+at 38.2   giantfx Drip 2 -12 126
+at 40.0   giantfx Stomp 2 -12 126
+at 41.0   giantfx Hit 3 -14 128 0 1 0.6
+at 41.5   giantfx SacBurst 3 -14 128
+at 42.5   giantfx DeathFall 1 -10 124
+at 44.0   giantfx CoreBurst 3 -14 128
+at 48.00  end

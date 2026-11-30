@@ -3,6 +3,7 @@
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
+#include "game/Giants.h"
 #include "game/GameWorld.h"
 #include "game/NavGrid.h"
 #include "game/HordeInterface.h"
@@ -469,10 +470,21 @@ bool GameScript::tick(GameWorld& world, double time) {
                 {"TurretShot", AudioCueKind::TurretShot}, {"RunnerShriek", AudioCueKind::RunnerShriek},
                 {"RunnerFootfall", AudioCueKind::RunnerFootfall}, {"BomberFlyover", AudioCueKind::BomberFlyover},
                 {"BombWhistle", AudioCueKind::BombWhistle}, {"BombBlast", AudioCueKind::BombBlast},
-                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool}};
+                {"IncendiaryBlast", AudioCueKind::IncendiaryBlast}, {"FirePool", AudioCueKind::FirePool},
+                {"RunnerBite", AudioCueKind::RunnerBite},
+                // giants (docs/AUDIO.md "Giants")
+                {"GiantStepHulk", AudioCueKind::GiantStepHulk}, {"GiantStepBehemoth", AudioCueKind::GiantStepBehemoth},
+                {"GiantStepColossus", AudioCueKind::GiantStepColossus}, {"GiantRoarHulk", AudioCueKind::GiantRoarHulk},
+                {"GiantRoarBehemoth", AudioCueKind::GiantRoarBehemoth}, {"GiantRoarColossus", AudioCueKind::GiantRoarColossus},
+                {"GiantSlamHulk", AudioCueKind::GiantSlamHulk}, {"GiantSlamBehemoth", AudioCueKind::GiantSlamBehemoth},
+                {"GiantSlamColossus", AudioCueKind::GiantSlamColossus}, {"GiantFallHulk", AudioCueKind::GiantFallHulk},
+                {"GiantFallBehemoth", AudioCueKind::GiantFallBehemoth}, {"GiantFallColossus", AudioCueKind::GiantFallColossus},
+                {"GiantSacBurst", AudioCueKind::GiantSacBurst}, {"GiantDrip", AudioCueKind::GiantDrip},
+                {"GiantHit", AudioCueKind::GiantHit}, {"GiantCoreBurst", AudioCueKind::GiantCoreBurst},
+                {"GiantPool", AudioCueKind::GiantPool}};
             const AudioCueKind* kind = nullptr;
             for (const auto& [n, k] : kR20Cues) if (!a.empty() && a[0] == n) kind = &k;
-            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 cue kinds)"); continue; }
+            if (!kind || a.size() < 3 || !world.context().events) { bad("cue KIND X Z [INTENSITY] [VX VZ] [SECONDS] (R20 / giant cue kinds)"); continue; }
             const float x = f(a, 1), z = f(a, 2);
             float y = world.context().nav && world.context().nav->ready() ? world.context().nav->surface(x, z) : 0.f;
             if (*kind == AudioCueKind::BomberFlyover) y += 22.f;
