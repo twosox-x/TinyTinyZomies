@@ -525,7 +525,7 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
     V3 from;
     float want = 0.f, yawHint = 0.f;
     for (const GiantEntity& g : gs.giants()) {
-        if (!giantActive(g)) continue;
+        if (!giantActive(g)) continue;   // [G1 gate]
         if (p.y - g.pos.y > std::max(3.f, 0.6f * g.height())) continue;   // on a roof above its reach
         const int t = ti(g);
         const float d = d2D(p, g.pos);
@@ -554,7 +554,7 @@ void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c) {
     if (!finite3(c.origin) || !finite3(c.dir) || !(c.range > 0.f) || !(c.seconds > 0.f)) return;
     const float tanA = std::tan(std::clamp(c.coneDeg, 1.f, 80.f) * 0.0174533f);
     std::vector<uint32_t> ids;
-    for (const GiantEntity& g : gs.giants()) if (giantActive(g)) ids.push_back(g.id);
+    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
     for (uint32_t id : ids) {
         GiantEntity* g = gs.get(id);
         if (!g || !g->alive()) continue;
@@ -578,7 +578,7 @@ void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale, bool car)
     if (!(scale > 0.f) || !finite3(p)) return;
     const float R = 6.f * std::max(0.3f, scale);   // Combat::kBlastRadius x scale
     std::vector<uint32_t> ids;
-    for (const GiantEntity& g : gs.giants()) if (giantActive(g)) ids.push_back(g.id);
+    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
     for (uint32_t id : ids) {
         GiantEntity* g = gs.get(id);
         if (!g || !g->alive()) continue;
@@ -644,6 +644,8 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
     for (GiantEntity& g : gs.giants()) {
         if (!g.placed) continue;   // [G1 gate] not placed yet (nav tiles decoding): no targeting / attacks
         if (!finite3(g.pos) || !std::isfinite(g.hp)) gStats.nan = true;
+        gStats.maxStuck = std::max(gStats.maxStuck, (double)g.maxStuck);
+        gStats.maxPen = std::max(gStats.maxPen, (double)g.maxPen);
         Per& per = perOf(g);
         const GiantTierSpec& sp = g.spec();
         const int t = ti(g);
@@ -803,7 +805,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         };
         ai.extraFollow = [G](const GameContext& c, uint32_t i, uint32_t id, int& sac, float& top, V3& pos, V3& vel) {
             const GiantEntity* g = G->get(id);
-            if (!g || !giantActive(*g)) return false;   // [G1 gate] placed giants only
+            if (!g || !giantActive(*g)) return false;   // [G1 gate] placed, alive giants only
             const SoldierClass cls = c.soldiers->cls[i];
             pos = aimPoint(*g, c.soldiers->pos[i], cls == SoldierClass::Sniper || cls == SoldierClass::MachineGunner, sac);
             top = std::max(0.f, g->pos.y + bodyHeight(*g) - 0.5f - pos.y);
@@ -820,7 +822,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
         gs.world->vehicles().giantAim = [G](V3 from, float range, V3& aim) {
             float bd = 1e9f;
             for (const GiantEntity& g : G->giants()) {
-                if (!giantActive(g)) continue;
+                if (!giantActive(g)) continue;   // [G1 gate]
                 const float d = d2D(from, g.pos);
                 if (d > range + bodyRadius(g) || d >= bd) continue;
                 int sac = -1;
@@ -1012,6 +1014,8 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_roars") out = (double)S.roars;
     else if (m == "giantc_car_hits") out = (double)S.carHits;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
+    else if (m == "giantc_max_stuck") out = S.maxStuck;   // s, the longest any giant was stuck (alive or not any more)
+    else if (m == "giantc_max_pen") out = S.maxPen;
     else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
     else if (m == "giantc_flame_hits") out = (double)S.flameHits;
     else if (m == "giantc_flame_dmg") out = S.flameDamage;

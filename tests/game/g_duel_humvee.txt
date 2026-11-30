@@ -11,7 +11,7 @@ at 60   giant log
 at 80   giant log
 at 80   expect giantc_turret_hits > 50
 at 100  giant log
-at 100  expect giant_state 1 >= 3
+at 100  expect giantc_deaths >= 1
 at 100  expect squad 1 alive == 2
 at 100  expect giantc_nan == 0
 at 101  end
