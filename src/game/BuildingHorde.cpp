@@ -281,6 +281,18 @@ void BuildingHorde::tick(BuildingRegistry& reg, CrowdSim& sim, V3 cam, float dt,
 // ---------------------------------------------------------------------------------------------------------------------
 // script verbs / metrics
 
+namespace {
+// B polish jank hunt: `hscan [R X Z]` reads every live agent back (sync) and measures, over walkers (walk / climb):
+// inwall   standing below the top of a solid height-grid cell by > 0.6 m (inside a wall, car, building, fort piece)
+// inside   inside a building footprint (0.3 m in) below its roof level - 1 m (interiors are not walkable for the horde)
+// lift     max height of a WALKING agent over the walkable surface (ground / roof / corpse-free); riders count separately
+// riders   walking agents > 1.2 m above the surface (riding the crowd: GAME_DESIGN crowd piles, expected in big crowds)
+// maxstep  max horizontal move in the last sim step (pos - prev), pops: steps > 0.6 m (sprint 4.8 m/s = 0.08 m/step)
+// Optional R X Z: only agents within R m of (X, Z). Results stay for the `hscanv FIELD` metric.
+struct HScan { int count = 0, inwall = 0, inside = 0, riders = 0, pops = 0, bad = 0; float lift = 0, maxstep = 0; };
+HScan g_hscan;
+} // namespace
+
 bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
     const std::vector<std::string>& a = L.args;
     BuildingHorde& H = w.buildingHorde();
@@ -321,6 +333,58 @@ bool buildingHordeVerb(GameWorld& w, const ScriptLine& L, std::string& err) {
                     kindName(b.kind), e->residential ? "residential" : "commercial", c.x, c.z, b.w, b.d, (int)b.floors, b.roofY, e->cap, e->pop);
         return true;
     }
+    if (L.verb == "hscan") {
+        AppState* app = w.app();
+        if (!app) { err = "hscan: no app"; return true; }
+        const float R = a.size() >= 3 ? (float)std::atof(a[0].c_str()) : 1e9f, cx = a.size() >= 3 ? (float)std::atof(a[1].c_str()) : 0.f,
+                    cz = a.size() >= 3 ? (float)std::atof(a[2].c_str()) : 0.f;
+        g_hscan = HScan{};
+        const uint32_t live = app->sim.stats().live;
+        if (!live) return true;
+        std::vector<GpuAgent> ag(live);
+        SDL_WaitForGPUIdle(app->gpu.device());
+        if (!app->gpu.downloadNow(app->sim.agents(), ag.data(), live * (uint32_t)sizeof(GpuAgent))) { err = "hscan: readback failed"; return true; }
+        const NavGrid* nav = w.context().nav && w.context().nav->ready() ? w.context().nav : nullptr;
+        std::vector<BuildingId> ids;
+        int printed = 0;
+        auto report = [&](const char* what, const GpuAgent& g, float v) {
+            if (printed++ < 12) std::printf("    hscan %s: state %u pos (%.2f %.2f %.2f) prev (%.2f %.2f %.2f) value %.2f\n", what, g.info.x & 0xFFu,
+                                            g.pos.x, g.pos.y, g.pos.z, g.prev.x, g.prev.y, g.prev.z, v);
+        };
+        for (const GpuAgent& g : ag) {
+            const float* fv = &g.pos.x;
+            bool ok = true;
+            for (int q = 0; q < 16; ++q) ok = ok && std::isfinite(fv[q]);
+            if (!ok) { ++g_hscan.bad; continue; }
+            const uint32_t st = g.info.x & 0xFFu;
+            if (st >= 2u) continue;                                   // falling / dying / dead: not walkers
+            if (std::hypot(g.pos.x - cx, g.pos.z - cz) > R) continue;
+            ++g_hscan.count;
+            const float step = std::hypot(g.pos.x - g.prev.x, g.pos.z - g.prev.z);
+            if (step > g_hscan.maxstep) g_hscan.maxstep = step;
+            if (step > 0.6f) { ++g_hscan.pops; report("pop", g, step); }
+            if (nav) {
+                const float sy = nav->surface(g.pos.x, g.pos.z);
+                if (std::isfinite(sy)) {
+                    if (sy > g.pos.y + 0.6f) { ++g_hscan.inwall; report("inwall", g, sy - g.pos.y); }
+                    if (st == 0u) {
+                        const float l = g.pos.y - std::max(sy, 0.f);
+                        if (l > 1.2f) ++g_hscan.riders;
+                        g_hscan.lift = std::max(g_hscan.lift, l);
+                    }
+                }
+            }
+            ids.clear();
+            reg.inRect(g.pos.x - 0.1f, g.pos.z - 0.1f, g.pos.x + 0.1f, g.pos.z + 0.1f, ids);
+            for (BuildingId id : ids) {
+                const Building* b = reg.get(id);
+                if (b && b->contains(g.pos.x, g.pos.z, -0.3f) && g.pos.y < b->roofY - 1.f) { ++g_hscan.inside; report("inside", g, (float)id.v); break; }
+            }
+        }
+        std::printf("  hscan: %d walkers, inwall %d, inside %d, riders %d, lift %.2f, maxstep %.3f, pops %d, bad %d\n", g_hscan.count, g_hscan.inwall,
+                    g_hscan.inside, g_hscan.riders, g_hscan.lift, g_hscan.maxstep, g_hscan.pops, g_hscan.bad);
+        return true;
+    }
     if (L.verb == "hordes") { H.enabled = a.empty() || a[0] != "off"; return true; }
     if (L.verb == "hwake") { H.wake(bp.selected); return true; }
     if (L.verb == "hregen") { H.regenMult = a.empty() ? 1.f : (float)std::atof(a[0].c_str()); return true; }
@@ -359,6 +423,16 @@ bool buildingHordeMetric(GameWorld& w, const std::string& m, const std::vector<s
         else if (f == "rate") out = s.spawnRate; else if (f == "paused") out = s.paused; else if (f == "batched") out = s.batched;
         else if (f == "wave") { const int n = k < a.size() ? std::atoi(a[k++].c_str()) : 1; out = n >= 1 && n <= 4 ? (double)s.perWave[n - 1] : 0; }
         else { err = "unknown hstat " + f; return false; }
+        return true;
+    }
+    if (m == "hscanv") {   // the last `hscan` (see above)
+        if (k >= a.size()) { err = "hscanv count|inwall|inside|riders|lift|maxstep|pops|bad"; return false; }
+        const std::string f = a[k++];
+        const HScan& s = g_hscan;
+        if (f == "count") out = s.count; else if (f == "inwall") out = s.inwall; else if (f == "inside") out = s.inside;
+        else if (f == "riders") out = s.riders; else if (f == "lift") out = s.lift; else if (f == "maxstep") out = s.maxstep;
+        else if (f == "pops") out = s.pops; else if (f == "bad") out = s.bad;
+        else { err = "unknown hscanv " + f; return false; }
         return true;
     }
     if (m == "hnear") {   // hnear count|maxy|maxspeed|bad|stack|lift|dump R: live agents within R m of the selected building's footprint (sync GPU scan)
