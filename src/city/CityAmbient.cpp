@@ -1,4 +1,5 @@
 #include "city/CityAmbient.h"
+#include "core/Vfs.h"
 
 #include "city/Json.h"
 #include "sim/SimParams.h"
@@ -13,11 +14,8 @@
 namespace ttz {
 
 bool AmbientConfig::load(const std::string& path, std::string* error) {
-    std::ifstream in(path);
-    if (!in) { if (error) *error = "cannot open " + path; return false; }
-    std::stringstream ss;
-    ss << in.rdbuf();
-    std::string text = ss.str();
+    std::string text;
+    if (!vfs::readText(path, text)) { if (error) *error = "cannot open " + path; return false; }
     json::Value root;
     if (!json::Parser(text).parse(root) || root.type != json::Value::Object) { if (error) *error = "parse error in " + path; return false; }
     const json::Value& a = root["ambient"];

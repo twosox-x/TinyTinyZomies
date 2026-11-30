@@ -1,4 +1,5 @@
 #include "gpu/GpuContext.h"
+#include "core/Vfs.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -23,6 +24,9 @@ std::unordered_map<const SDL_GPUComputePipeline*, PipeInfo> g_pipes;
 } // namespace
 
 static std::string findShaderDir() {
+#if TTZ_PUBLIC_BUILD
+    return "shaders/";   // the sealed pack's shaders (no loose files)
+#endif
     std::vector<std::string> candidates;
     if (const char* base = SDL_GetBasePath()) candidates.push_back(std::string(base) + "shaders/");
 #ifdef TTZ_SOURCE_DIR
@@ -72,7 +76,7 @@ const char* GpuContext::driverName() const { return dev_ ? SDL_GetGPUDeviceDrive
 
 bool GpuContext::readFile(const std::string& path, std::vector<uint8_t>& out) {
     size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
+    void* data = vfs::loadSdl(path.c_str(), &size);
     if (!data) return false;
     out.assign((uint8_t*)data, (uint8_t*)data + size);
     SDL_free(data);

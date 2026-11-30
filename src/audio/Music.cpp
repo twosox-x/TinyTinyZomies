@@ -1,4 +1,5 @@
 #include "audio/Music.h"
+#include "core/Vfs.h"
 
 #include "city/Json.h"
 
@@ -20,10 +21,8 @@ float dbl(float db) { return std::pow(10.f, db / 20.f); }
 
 bool MusicDirector::load(const std::string& dir, int rate) {
     rate_ = rate;
-    std::ifstream f(dir + "/music.json");
-    if (!f) { SDL_Log("music: no %s/music.json (music off)", dir.c_str()); return false; }
-    std::stringstream ss; ss << f.rdbuf();
-    const std::string text = ss.str();
+    std::string text;
+    if (!vfs::readText(dir + "/music.json", text)) { SDL_Log("music: no %s/music.json (music off)", dir.c_str()); return false; }
     json::Value root;
     if (!json::Parser(text).parse(root)) { SDL_Log("music: parse error in music.json (music off)"); return false; }
     MusicConfig& c = cfg_;

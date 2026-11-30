@@ -19,6 +19,9 @@
 namespace ttz {
 
 static std::string dataPath(const std::string& rel) {
+#if TTZ_PUBLIC_BUILD
+    return rel;   // the sealed pack only (Vfs): no loose-file, cwd or source-tree lookup
+#endif
     SDL_PathInfo info;
     if (!rel.empty() && (rel[0] == '/' || rel[0] == '\\' || (rel.size() > 1 && rel[1] == ':'))) return rel;   // absolute
     if (SDL_GetPathInfo(rel.c_str(), &info)) return rel;                                                   // relative to cwd

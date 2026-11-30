@@ -1,6 +1,7 @@
 // Tiny Tiny Zombies audio: bank loading (stb_vorbis), software mixer, camera-height mix, horde aggregation.
 // See Audio.h for the API and the mixing rules.
 #include "audio/Audio.h"
+#include "core/Vfs.h"
 #include "audio/Music.h"
 
 #include <SDL3/SDL.h>
@@ -225,7 +226,9 @@ float dbToLin(float db) { return std::pow(10.f, db / 20.f); }
 bool loadOgg(const std::string& path, Clip& c) {
     int ch = 0, rate = 0;
     short* out = nullptr;
-    int n = stb_vorbis_decode_filename(path.c_str(), &ch, &rate, &out);
+    std::vector<uint8_t> bytes;
+    if (!vfs::read(path, bytes)) return false;
+    int n = stb_vorbis_decode_memory(bytes.data(), (int)bytes.size(), &ch, &rate, &out);
     if (n <= 0 || !out) return false;
     c.frames = (uint32_t)n;
     c.s.resize((size_t)n * 2);
@@ -246,11 +249,9 @@ bool loadOgg(const std::string& path, Clip& c) {
 
 void loadBank(const std::string& root) {
     namespace fs = std::filesystem;
-    std::error_code ec;
-    const fs::path dir = fs::path(root);
     std::vector<fs::path> files;
-    for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
-        if (it->is_regular_file() && it->path().extension() == ".ogg") files.push_back(it->path());
+    for (const std::string& p : vfs::list(root))   // public builds: the sealed pack
+        if (fs::path(p).extension() == ".ogg") files.push_back(fs::path(p));
     std::sort(files.begin(), files.end());
     for (const fs::path& f : files) {
         std::string stem = f.stem().string();               // <id>_<n>

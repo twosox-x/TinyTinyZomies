@@ -14,6 +14,8 @@
 //   ttz --map city --perf-hud [--perf-off fx,particles,gibs,lights,shadows,dof,clouds] [--fx-full-res] [--gas-full-res] [--render-scale 0.75]
 //   ttz --map city --headless --frames 900 --spam-blasts 4 10 auto 0 [--spam-start 120] [--perf-split] [--perf-csv f]   click-spam stress
 #include "app/App.h"
+#include "core/Vfs.h"
+#include <cstdio>
 #include "city/CityWorld.h"
 
 #include <algorithm>
@@ -42,7 +44,50 @@ static std::vector<std::string> parseStrs(const char* s) {
     return v;
 }
 
+#if TTZ_PUBLIC_BUILD
+// Public build (owner R21): the game only. A short whitelist of player options; no scripts / tests, no --config /
+// --save-config / --balance, no labs, sandbox, benchmarks or self-test. Data from the sealed data.pak only (Vfs).
+static int publicMain(int argc, char** argv) {
+    ttz::AppOptions o;
+    o.cityMap = true;
+    o.game = true;
+    {
+        std::string exe = argv[0];
+#ifndef _WIN32
+        if (char* rp = realpath(argv[0], nullptr)) { exe = rp; free(rp); }
+#endif
+        o.exePath = exe;
+        o.args.assign(argv + 1, argv + argc);
+    }
+    for (int i = 1; i < argc; ++i) {
+        const char* a = argv[i];
+        auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
+        if (!std::strcmp(a, "--headless")) o.headless = true;          // (smoke tests of the package)
+        else if (!std::strcmp(a, "--frames")) o.frames = std::atoi(next());
+        else if (!std::strcmp(a, "--no-audio")) o.noAudio = true;
+        else if (!std::strcmp(a, "--width")) o.width = std::atoi(next());
+        else if (!std::strcmp(a, "--height")) o.height = std::atoi(next());
+        else if (!std::strcmp(a, "--no-vsync")) o.vsync = false;
+        else if (!std::strcmp(a, "--skip-menu")) o.skipMenu = true;     // Restart / New game relaunch with it
+        else if (!std::strcmp(a, "--ui-scale")) o.uiScale = (float)std::atof(next());
+        else if (!std::strcmp(a, "--render-scale")) o.renderScale = (float)std::atof(next());
+        else { std::fprintf(stderr, "%s: not available in this build\n", a); return 2; }
+    }
+    std::string err;
+    if (!ttz::vfs::init(err)) {
+        std::fprintf(stderr, "%s\n", err.c_str());
+        if (!o.headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tiny Tiny Zombies", err.c_str(), nullptr);
+        return 3;
+    }
+    ttz::App app;
+    return app.run(o);
+}
+#endif
+
 int main(int argc, char** argv) {
+#if TTZ_PUBLIC_BUILD
+    return publicMain(argc, argv);
+#else
     ttz::AppOptions o;
     ttz::BenchOptions b;
     bool bench = false, selftest = false;
@@ -183,4 +228,5 @@ int main(int argc, char** argv) {
     }
     ttz::App app;
     return app.run(o);
+#endif
 }

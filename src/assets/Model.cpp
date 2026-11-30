@@ -1,4 +1,5 @@
 #include "assets/Model.h"
+#include "core/Vfs.h"
 
 #include "cgltf.h"
 #include "stb_image.h"
@@ -27,7 +28,8 @@ int partIdFromName(const std::string& raw) {
 bool Model::load(const std::string& path, float targetHeight) {
     cgltf_options opt{};
     cgltf_data* data = nullptr;
-    if (cgltf_parse_file(&opt, path.c_str(), &data) != cgltf_result_success) {
+    std::vector<uint8_t> file;   // public builds: the sealed pack (GLB: the binary chunk is inside, no external buffer)
+    if (!vfs::read(path, file) || cgltf_parse(&opt, file.data(), file.size(), &data) != cgltf_result_success) {
         SDL_Log("glTF: cannot parse %s", path.c_str());
         return false;
     }
@@ -104,7 +106,8 @@ bool Model::load(const std::string& path, float targetHeight) {
             px = stbi_load_from_memory(bytes, (int)img->buffer_view->size, &w, &h, &n, 4);
         } else if (img->uri) {
             std::string dir = path.substr(0, path.find_last_of("/\\") + 1);
-            px = stbi_load((dir + img->uri).c_str(), &w, &h, &n, 4);
+            std::vector<uint8_t> ib;
+            if (vfs::read(dir + img->uri, ib)) px = stbi_load_from_memory(ib.data(), (int)ib.size(), &w, &h, &n, 4);
         }
         if (px) {
             rgba.assign(px, px + (size_t)w * h * 4);
