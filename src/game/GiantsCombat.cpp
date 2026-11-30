@@ -643,6 +643,8 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
     gNoise.erase(std::remove_if(gNoise.begin(), gNoise.end(), [](const Noise& n) { return n.age >= n.life; }), gNoise.end());
     for (GiantEntity& g : gs.giants()) {
         if (!finite3(g.pos) || !std::isfinite(g.hp)) gStats.nan = true;
+        gStats.maxStuck = std::max(gStats.maxStuck, (double)g.maxStuck);
+        gStats.maxPen = std::max(gStats.maxPen, (double)g.maxPen);
         Per& per = perOf(g);
         const GiantTierSpec& sp = g.spec();
         const int t = ti(g);
@@ -1011,6 +1013,8 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_roars") out = (double)S.roars;
     else if (m == "giantc_car_hits") out = (double)S.carHits;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
+    else if (m == "giantc_max_stuck") out = S.maxStuck;   // s, the longest any giant was stuck (alive or not any more)
+    else if (m == "giantc_max_pen") out = S.maxPen;
     else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
     else if (m == "giantc_flame_hits") out = (double)S.flameHits;
     else if (m == "giantc_flame_dmg") out = S.flameDamage;
