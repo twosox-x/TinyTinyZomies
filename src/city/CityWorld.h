@@ -23,6 +23,9 @@ bool buildCityWindow(const CityAsset& city, float cx, float cz, float cell, int 
 // Static height of the cells [ox, ox + w * cell) x [oz, oz + h * cell): max of the tiles' 0.5 m collision samples whose
 // centre is in the cell (conservative: no leaking into walls), water as a 1 m wall. getTile(i, j) returns a decoded
 // tile (heightCm / flags) or null. Returns the number of tiles sampled.
+// m2 the seam footprint patch (CityWorld.cpp patchSeamFootprints) raised in the last raster (0 on a bake that stamps
+// buildings across tile seams; TTZ_NO_SEAM_PATCH=1 turns the patch off)
+extern float g_seamRaisedM2;
 int rasterCityHeights(const CityAsset& city, const std::function<const TileCPU*(int, int)>& getTile, float ox, float oz, float cell,
                       int w, int h, std::vector<float>& out);
 
