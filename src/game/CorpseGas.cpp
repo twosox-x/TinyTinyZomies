@@ -99,6 +99,7 @@ void CorpseGas::configure(const RotConfig& rot, const FlameConfig& flame) { rot_
 void CorpseGas::queueFlame(const FlameCone& c) {
     if (cones_.size() < 256) cones_.push_back(c);
     if (c.shooterPacked) lastShooter_ = c.shooterPacked;
+    if (onFlame) onFlame(c);
 }
 
 void CorpseGas::postSim(SDL_GPUCommandBuffer* cmd) {

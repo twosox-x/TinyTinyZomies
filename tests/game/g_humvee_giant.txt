@@ -1,0 +1,14 @@
+# Giant splash on a crewed Humvee: the vehicle takes it (structDmg x vehicleMul), the crew aboard is spared while it stands.
+#   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/g_humvee_giant.txt
+at 0.1  humvee -11 125 180
+at 0.1  buy rifle -5 102
+at 24   expect vehicle 1 phase == 1
+at 25   board 1 -11 125
+at 45   expect vehicle 1 aboard == 5
+at 46   giant spawn hulk -11 131 180
+at 46.5 giant attack 1
+at 50   giant log
+at 50   expect giantc_vehicle_hits >= 1
+at 50   expect vehicle 1 hp < 800
+at 50   expect squad 1 health == 500                # nobody aboard hurt
+at 51   end

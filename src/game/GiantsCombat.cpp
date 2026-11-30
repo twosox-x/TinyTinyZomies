@@ -8,6 +8,8 @@
 #include "app/App.h"
 #include "city/Json.h"
 #include "game/Config.h"
+#include "game/CorpseGas.h"
+#include "game/Vehicles.h"
 #include "game/Economy.h"
 #include "game/GameContext.h"
 #include "game/GameEvents.h"
@@ -75,6 +77,9 @@ void loadTuning() {
         num(c, "engineerMargin", gTune.engineerMargin);
         num(c, "blastDmg", gTune.blastDmg);
         num(c, "turretMul", gTune.turretMul);
+        num(c, "flameDps", gTune.flameDps);
+        num(c, "vehicleMul", gTune.vehicleMul);
+        num(c, "flamerStandoff", gTune.flamerStandoff);
     }
     const json::Value& s = g["spawn"];
     if (s.type == json::Value::Object) {
@@ -189,6 +194,7 @@ AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitD
         if (gKnock.size() < P.capacity()) gKnock.resize(P.capacity());
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i) {
             if (!P.used[i] || !P.alive(i) || P.state[i] == SoldierState::Descending || P.post[i] == POST_INSIDE) continue;
+            if (gs.world && gs.world->vehicles().inside(i)) continue;   // aboard a standing Humvee: the vehicle takes it (below)
             const float d = d2D(P.pos[i], c);
             if (d >= R || std::fabs(P.pos[i].y - c.y) > std::max(4.f, R)) continue;
             const float f = 1.f - 0.5f * d / R;
@@ -231,6 +237,21 @@ AreaOut areaDamage(GameContext& ctx, GiantSystem& gs, V3 c, float R, float unitD
             W.damage(k, dmg);
             out.structDmg += dmg;
             ++out.structs;
+        }
+    }
+    if (structDmg > 0.f && gs.world) {   // Humvees (incl. the gun Humvee): structure damage x vehicleMul
+        Vehicles& VS = gs.world->vehicles();
+        for (size_t k = 0; k < VS.all().size(); ++k) {
+            GameVehicle& v = const_cast<GameVehicle&>(VS.all()[k]);
+            if (v.phase != VehiclePhase::Ready || v.hp <= 0.f) continue;
+            const float d = std::max(0.f, d2D(v.pos, c) - 1.2f);
+            if (d >= R) continue;
+            const float dmg = structDmg * giantCombatTuning().vehicleMul * (1.f - 0.5f * d / R);
+            VS.damage(ctx, v, dmg, "giant");
+            out.structDmg += dmg;
+            ++out.structs;
+            ++gStats.vehicleHits;
+            gStats.vehicleDamage += dmg;
         }
     }
     if (structDmg > 0.f && gs.world) {
@@ -513,7 +534,8 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
             }
         }
         if (engineer && d < T.aggro[t] && prio < 2) { prio = 2; from = g.pos; want = T.aggro[t] + T.engineerMargin; yawHint = g.yaw; }
-        if (!engineer && d < T.standoff[t] && prio < 1) { prio = 1; from = g.pos; want = T.standoff[t] + T.backoff; yawHint = g.yaw; }
+        const float so = P.cls[i] == SoldierClass::Flamethrower ? std::min(T.standoff[t], T.flamerStandoff) : T.standoff[t];
+        if (!engineer && d < so && prio < 1) { prio = 1; from = g.pos; want = so + T.backoff; yawHint = g.yaw; }
     }
     if (!prio) return false;
     urgent = prio == 3;
@@ -521,6 +543,30 @@ bool giantFleeFor(const GameContext& ctx, GiantSystem& gs, uint32_t i, V3& to, b
 }
 
 } // namespace
+
+void giantsFlame(GameContext& ctx, GiantSystem& gs, const FlameCone& c) {
+    const GiantCombatTuning& T = giantCombatTuning();
+    if (!finite3(c.origin) || !finite3(c.dir) || !(c.range > 0.f) || !(c.seconds > 0.f)) return;
+    const float tanA = std::tan(std::clamp(c.coneDeg, 1.f, 80.f) * 0.0174533f);
+    std::vector<uint32_t> ids;
+    for (const GiantEntity& g : gs.giants()) if (g.alive()) ids.push_back(g.id);
+    for (uint32_t id : ids) {
+        GiantEntity* g = gs.get(id);
+        if (!g || !g->alive()) continue;
+        if (d2D(c.origin, g->pos) > c.range + bodyRadius(*g) + 2.f) continue;
+        // samples along the cone axis: the body cylinder within the cone's radius there
+        bool hit = false;
+        V3 hp;
+        for (float t = 0.25f; t <= c.range && !hit; t += 0.5f) {
+            const V3 q = c.origin + c.dir * t;
+            if (q.y < g->pos.y - 1.f || q.y > g->pos.y + bodyHeight(*g)) continue;
+            if (d2D(q, g->pos) < bodyRadius(*g) + t * tanA) { hit = true; hp = q; }
+        }
+        if (!hit) continue;
+        const float dmg = T.flameDps * c.seconds;
+        if (giantDamage(ctx, gs, id, dmg, hp, nullptr)) { ++gStats.flameHits; gStats.flameDamage += dmg; }
+    }
+}
 
 void giantsBlast(GameContext& ctx, GiantSystem& gs, V3 p, float scale) {
     const GiantCombatTuning& T = giantCombatTuning();
@@ -774,6 +820,7 @@ void giantsCombatTick(GameContext& ctx, GiantSystem& gs, float dt) {
             return bd < 1e8f;
         };
         gs.world->combat().onBlast = [G](GameContext& c, V3 p, float scale) { giantsBlast(c, *G, p, scale); };
+        gs.world->gas().onFlame = [G](const FlameCone& fc) { giantsFlame(G->world->context(), *G, fc); };
     }
 }
 
@@ -934,6 +981,10 @@ bool giantsCombatMetric(GameWorld& w, const std::string& m, const std::vector<st
     else if (m == "giantc_car_hits") out = (double)S.carHits;
     else if (m == "giantc_nan") out = S.nan ? 1 : 0;
     else if (m == "giantc_hit_frac") out = S.roundsTested ? (double)S.roundsHit / (double)S.roundsTested : 0.0;
+    else if (m == "giantc_flame_hits") out = (double)S.flameHits;
+    else if (m == "giantc_flame_dmg") out = S.flameDamage;
+    else if (m == "giantc_vehicle_hits") out = (double)S.vehicleHits;
+    else if (m == "giantc_vehicle_dmg") out = S.vehicleDamage;
     else if (m == "giantc_blast_hits") out = (double)S.blastHits;
     else if (m == "giantc_blast_dmg") out = S.blastDamage;
     else if (m == "giantc_turret_hits") out = (double)S.turretHits;
