@@ -141,7 +141,7 @@ void GiantNav::beginTick() {
     }
     st_.cacheMaxBytes = std::max(st_.cacheMaxBytes, st_.cacheBytes);
     // LRU eviction over the budget; tiles touched in the previous tick (or loaded now) are in use and stay
-    while (st_.cacheBytes > (double)budgetBytes) {
+    for (int evicted = 0; st_.cacheBytes > (double)budgetBytes && evicted < kMaxEvictPerTick; ++evicted) {   // spread over ticks
         auto victim = tiles_.end();
         for (auto it = tiles_.begin(); it != tiles_.end(); ++it)
             if (it->second.state == TileState::Resident && it->second.lastUse + 1 < stamp_ && (victim == tiles_.end() || it->second.lastUse < victim->second.lastUse))
