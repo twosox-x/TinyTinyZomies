@@ -16,17 +16,28 @@ cp -R "$APP" "$SRC/"
 cp packaging/public/README.txt packaging/public/EULA.txt "$SRC/"
 BG="$SRC/.bg.tiff"   # 1x + 2x in one TIFF (sharp on Retina)
 tiffutil -cathidpicheck packaging/macos/dmg_background.png "packaging/macos/dmg_background@2x.png" -out "$BG"
+made=0
 if command -v create-dmg > /dev/null; then
   mv "$BG" "$ROOT/dist/.dmg_bg.tiff"; BG="$ROOT/dist/.dmg_bg.tiff"
+  # create-dmg's final AppleScript (Finder window styling) can fail on some macOS / Automation-permission
+  # setups (e.g. "-10006 / can't set file .background"); don't let that abort the build - fall back to a plain,
+  # reliable hdiutil image below. Temporarily relax set -e for the attempt.
+  set +e
   create-dmg --volname "$VOL" --volicon packaging/icons/ttz.icns --background "$BG" \
     --window-pos 200 120 --window-size 640 400 --icon-size 112 --text-size 12 \
     --icon "TinyTinyZombies.app" 160 200 --hide-extension "TinyTinyZombies.app" --app-drop-link 480 200 \
     --icon "README.txt" 560 62 --icon "EULA.txt" 80 62 --no-internet-enable "$OUT" "$SRC"
+  cdstatus=$?
+  set -e
   rm -f "$BG"
+  { [ $cdstatus -eq 0 ] && [ -f "$OUT" ]; } && made=1 || { echo "create-dmg failed (status $cdstatus) - falling back to a plain hdiutil image"; rm -f "$OUT"; }
 else
   echo "create-dmg not found (brew install create-dmg): plain layout"
   rm -f "$BG"
-  ln -s /Applications "$SRC/Applications"
+fi
+if [ "$made" != 1 ]; then
+  # plain layout: the app + an Applications link + the game icon as the volume icon, default Finder window.
+  ln -s /Applications "$SRC/Applications" 2> /dev/null || true
   cp packaging/icons/ttz.icns "$SRC/.VolumeIcon.icns"
   command -v SetFile > /dev/null && SetFile -a C "$SRC" || true
   hdiutil create -volname "$VOL" -srcfolder "$SRC" -ov -format UDZO -imagekey zlib-level=9 "$OUT"
