@@ -28,7 +28,10 @@ Launch tip: **@@HASH@@**
   with a porch, shutters and chimney, and a timber shed. (The silo is unchanged.)
 - **Your logo** is on the main menu (was placeholder text).
 - **F1 hides the whole HUD** in-game, for clean screenshots and filming.
-- **Rooftop sniper fix:** @@SNIPER@@
+- **Rooftop sniper fix:** a sniper on a parapet roof could get stuck taking no shots because his
+  target-acquisition line clipped the parapet he fires over. Snipers now acquire targets over that parapet, so
+  they engage from rooftops. b1_sniper 9/0 on both the old and the rebaked city (19 kills, ~90–95% hit rate; it
+  was 6 kills before the fix).
 
 ### Public-build security hardening
 - **Sealed, signed data pack.** A public build reads only `data.pak` — no loose files, no source-dir fallback,
@@ -80,13 +83,43 @@ Play:
 Produced on the Linux box with `tools/package_public.sh windows` → `dist/TinyTinyZombies-windows.zip`
 (ttz.exe + sealed data.pak + Play.bat + README + EULA + AI notices; no loose files). @@WINSIZE@@
 
-## 4. Test results
+## 4. Test results (on the launch tip unless noted; passed/failed)
 
-@@TESTS@@
+- **Security (public build), 11/11:** headless run from data.pak; `--game-script` / `--config` / `--save-config`
+  / `--lab` / `--selftest` all rejected; a tampered data.pak refused; a missing pack refused with loose config
+  ignored; no source paths in the binary; the AI/legal notice embedded in both the binary and the pack header.
+- **Sniper:** b1_sniper 9/0 on both the shipped (rebaked) and old city.
+- **Camera:** perf_flycam ~10–14× faster (worst frame ~269→19–26 ms, p99 ~66→12 ms, relative); thread-sanitizer
+  clean in the camera code; r19_house_horde 143/0, giants_nav 30/0, roam_ambient 6/0 at full population.
+- **Turret:** b10_gun_humvee 45/45, ui_r20_gunpanel 8/8, r20_gun_humvee_assets 17/17, g_duel_humvee 5/5.
+- **Reload/resupply:** b12_ammo_horde 7/0, b12_ammo_horde_nosupply 5/0, b9_lowammo_stuck 6/0, b7_noammo 4/0,
+  b7_resupply 4/0, b1_resupply 23/0.
+- **Rooftops/forts/hordes:** b1_rooftops 15/0, b3_roof_levels 17/0, b6_roof_descend 6/0, b9_tower_runner 15/0,
+  r19_house_horde 143/0, b6_garrison_all 43/0, b10_container_compound 7/0, b10_container_sides 8/0.
+- **Abilities (on the rebaked city):** b11_plan 45/0, b11_bomb 21/0, b11_flame 17/0.
+- **Core/combat:** b1_combat_loop 26/0, b1_ai_threat 9/0, g_combat_ai 16/0, giants_combat 33/0, ui_hud 20/0,
+  ui_game_speed 10/0.
+
+Note on method: the heavy headless tests are run on a slow 4-core software-rendered box; results above are the
+clean (uncontended) runs. No test failed on the integrated code; the only non-results were timeouts under
+self-inflicted CPU contention, re-run clean.
 
 ## 5. Known issues / notes
-
-@@KNOWN@@
+- **Camera async path & test coverage:** the smoothness fix moves tile decode and nav rebuild off the main
+  thread. The headless gameplay tests run with `--game-sync`, which keeps the old synchronous path for
+  determinism, so the async path players get is covered by the perf test + thread-sanitizer and a manual-style
+  smoke, not by the full gameplay suite. If anything looks off while flying fast and fighting at the same time,
+  launch `ttz` with `--sync-window-move` to restore the old (fully-tested) path. At very high fly speed the sim
+  window can trail the camera by 1–4 s (no hitch).
+- **Humvee move hitch:** a Humvee move order can cost ~35–40 ms CPU (a full vehicle-grid rebuild when it is older
+  than 3 s). A fix is written (rolling sweep, ~0.3 ms) but changes one re-plan path, so it is held for a
+  post-launch patch.
+- **Caps:** more than 128 soldier-zombies dying at once drops the extras; the military renderer draws at most
+  1280 characters. Not expected in normal play.
+- **Rebake differs from the old shipped city** beyond the farm/rail changes, because the city generator evolved
+  since the previous bake. Expect visible differences; this is intended.
+- **Post-launch follow-ups:** cover-aware perception for non-sniper soldier classes (so they also see over low
+  walls); the seam-fix v2 runtime patch for players who do not rebake; the Humvee-move sweep.
 
 ## 6. Balance values awaiting your OK (config only)
 - Giant HP 200 / 1200 / 3600; car-blast cap 10% of max HP; gun-Humvee turret 2.5× vs giants.
