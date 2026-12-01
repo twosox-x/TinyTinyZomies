@@ -1,4 +1,5 @@
 // App side of the B3a buildings: window loading, UI hooks, props, script verbs / metrics. See BuildingGame.h.
+#include "debug/Profiler.h"
 #include "game/BuildingGame.h"
 
 #include "app/App.h"
@@ -63,9 +64,11 @@ bool project(const AppState& app, V3 p, ImVec2& out) {
 } // namespace
 
 // ---------------------------------------------------------------------------------------------------------------------
-void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h, const BalanceConfig& cfg, const std::function<void(const TileCPU&)>& onTile) {
+bool syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h, const BalanceConfig& cfg, const std::function<void(const TileCPU&)>& onTile,
+                   double budgetMs) {
     const Sandbox& sb = app.sandbox;
-    if (!app.city.loaded() || h.size() != (size_t)sb.gridW * (size_t)sb.gridH) return;
+    if (!app.city.loaded() || h.size() != (size_t)sb.gridW * (size_t)sb.gridH) return true;
+    const double c0 = threadCpuMs();
     const float x0 = sb.originX, z0 = sb.originZ, x1 = x0 + sb.gridW * sb.cellSize, z1 = z0 + sb.gridH * sb.cellSize;
     const CityAsset& C = app.city;
     const int i0 = std::max(0, (int)std::floor((x0 - 64.f - C.x0) / C.tileSize)), i1 = std::min(C.ni - 1, (int)std::floor((x1 + 64.f - C.x0) / C.tileSize));
@@ -86,14 +89,17 @@ void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h,
         reg.setDoorMaterials(door);
     }
     const size_t before = reg.size();
+    int added = 0;
     for (int j = j0; j <= j1; ++j)
         for (int i = i0; i <= i1; ++i)
             if (!reg.hasTile(i, j)) {   // decoded once per tile (the sim window's cache belongs to its worker thread)
+                if (budgetMs >= 0.0 && added > 0 && threadCpuMs() - c0 > budgetMs) return false;   // the rest next frame
                 TileCPU t;
-                app.city.decodeTileNow(i, j, t);
+                if (!app.simWindow.takeTile(i, j, t)) app.city.decodeTileNow(i, j, t);   // R21: prefetched by the window's worker
                 t.i = i; t.j = j;
                 reg.addTile(t);
                 if (onTile) onTile(t);
+                ++added;
             }
     auto heightAt = [&](float x, float z) -> float {
         const int ci = (int)std::floor((x - x0) / sb.cellSize), cj = (int)std::floor((z - z0) / sb.cellSize);
@@ -103,6 +109,7 @@ void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& h,
     reg.prepare(heightAt, cfg.buildings);
     if (reg.size() != before)
         SDL_Log("game: buildings: %zu loaded (%d supported) from the tiles under the window", reg.size(), reg.supportedCount());
+    return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

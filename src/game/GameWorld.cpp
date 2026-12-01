@@ -241,6 +241,8 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
         drawGiants(mil, giants_.fx(), tickAlpha()); giantFxDraw(mil, giants_.fx(), *app_, fdt); drawGiantsDebug(mil, *this, fdt); };   // [GIANT ASSETS] giants (GiantsGame.cpp); G1 debug boxes (off by default)
     // B3a buildings: BLDG records of the tiles under the window, UI hooks, hospital seeking (SoldierAI hook)
     syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); });
+    // R21: the lot cars of tiles a window move exposes are found on the sim window's worker (LotCars::scan is pure)
+    app.simWindow.setPrefetchHook([mats = app.city.materials](TileCPU& t) { t.derived = LotCars::scan(t, mats); });
     installBuildingUI(ui_, buildings_);
     ai_.medicalSeek = [this](GameContext& c, uint32_t i) { return buildings_.medicalSeek(c, i); };
     render_.droppedWeapons = &reanim_.weapons();
@@ -273,6 +275,10 @@ bool GameWorld::init(AppState& app, const GameOptions& opt) {
 }
 
 void GameWorld::shutdown(AppState& app) {
+    app.simWindow.setPrefetchHook({});
+    if (navThread_.joinable()) navThread_.join();
+    navNext_.reset();
+    navBuilding_ = false;
     shutdownBuildingRender(app);   // B3a / 14e garrison window rooms
     gasRender_.shutdown(app);
     gas_.shutdown();
@@ -282,9 +288,9 @@ void GameWorld::shutdown(AppState& app) {
     horde_.shutdown();
 }
 
-void GameWorld::rebuildNav(AppState& app) {
+void GameWorld::rebuildNav(AppState& app, const std::vector<float>* heights) {
     const Sandbox& sb = app.sandbox;
-    const std::vector<float>& h = fort_.navHeights(app);   // sim heights, gate passages lowered (B2)
+    const std::vector<float>& h = heights ? *heights : fort_.navHeights(app);   // sim heights, gate passages lowered (B2)
     if (h.size() != (size_t)sb.gridW * (size_t)sb.gridH) return;
     nav_.setMask(fort_.navMask());                     // 14e: car roofs / wall tops never walkable, blueprints reserved
     nav_.build(h, sb.gridW, sb.gridH, sb.originX, sb.originZ, sb.cellSize);
@@ -292,6 +298,34 @@ void GameWorld::rebuildNav(AppState& app) {
     navOx_ = sb.originX; navOz_ = sb.originZ;
     navDirty_ = false;
     navBuiltAt_ = ctx_.time;
+}
+
+void GameWorld::startNavBuild(AppState& app, const std::vector<float>& h) {
+    if (navBuilding_) finishNavBuild(app);   // a move while the previous grid is still building (rare): wait for it
+    const Sandbox& sb = app.sandbox;
+    if (h.size() != (size_t)sb.gridW * (size_t)sb.gridH) { rebuildNav(app, &h); return; }
+    navNext_ = std::make_unique<NavGrid>();
+    navNext_->setMask(fort_.navMask());
+    navNextReady_.store(false);
+    navBuilding_ = true;
+    navThread_ = std::thread([n = navNext_.get(), h = h, shot = app.vehicles.simHeights(), gw = sb.gridW, gh = sb.gridH, ox = sb.originX,
+                              oz = sb.originZ, cell = sb.cellSize, ready = &navNextReady_] {
+        n->build(h, gw, gh, ox, oz, cell);
+        n->setShotHeights(shot);
+        ready->store(true, std::memory_order_release);
+    });
+    navOx_ = sb.originX; navOz_ = sb.originZ;
+    navDirty_ = false;
+    navBuiltAt_ = ctx_.time;
+}
+
+void GameWorld::finishNavBuild(AppState& app) {
+    if (!navBuilding_) return;
+    navThread_.join();
+    nav_.adoptGrid(std::move(*navNext_));
+    navNext_.reset();
+    navBuilding_ = false;
+    nav_.setMask(fort_.navMask());   // blueprint reservations changed meanwhile (patchNav sets them on the live grid)
 }
 
 bool GameWorld::handleEvent(AppState& app, const SDL_Event& e) { return ui_.handleEvent(app, ctx_, e, commands_); }
@@ -588,17 +622,42 @@ void GameWorld::preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt)
     events_.fx.clear();                                        // FX of every tick of this frame reach the renderer
     // navigation follows the window (moved) and vehicle changes (rows uploaded), at most once per second
     const Sandbox& sb = app.sandbox;
-    if (sb.originX != navOx_ || sb.originZ != navOz_) { fort_.windowMoved(app); rebuildNav(app); syncBuildings(app, buildings_, fort_.navHeights(app), cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); }); }
-    else fort_.patchNav(app, nav_);   // rows the vehicles / walls changed: local NavGrid patches (B2: no global rebuilds)
+    if (navBuilding_ && navNextReady_.load(std::memory_order_acquire)) finishNavBuild(app);   // R21: the new window's grid
+    const bool moved = sb.originX != navOx_ || sb.originZ != navOz_;
+    if (moved) {
+        // R21 (camera fly-around lag): --game-sync keeps the old synchronous move (determinism); real-time play builds
+        // the NavGrid on a thread and registers the new tiles' buildings a few per frame (prepared once all are in)
+        const bool sync = opt_.syncReadback || app.opt.syncWindowMove;
+        const double c0 = threadCpuMs();
+        fort_.windowMoved(app);
+        const std::vector<float>& nh = fort_.navHeights(app);   // once (rebuildNav / syncBuildings read the same heights)
+        const double c1 = threadCpuMs();
+        if (sync) rebuildNav(app, &nh);
+        else startNavBuild(app, nh);
+        const double c2 = threadCpuMs();
+        bldgPending_ = !syncBuildings(app, buildings_, nh, cfg_, [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); },
+                                      sync ? -1.0 : kBuildingBudgetMs);
+        const double c3 = threadCpuMs();
+        SDL_Log("game: window move, main-thread CPU ms: fort heights %.1f, nav %.1f, buildings %.1f%s", c1 - c0, c2 - c1, c3 - c2,
+                bldgPending_ ? " (more next frames)" : "");
+    } else if (navBuilding_) {   // R21: rows are collected for the new grid (flushed once it is in); the live grid keeps its mask
+        std::vector<uint8_t> keep = nav_.mask();
+        fort_.patchNav(app, nav_);
+        nav_.mask().swap(keep);
+    } else fort_.patchNav(app, nav_);   // rows the vehicles / walls changed: local NavGrid patches (B2: no global rebuilds)
+    if (bldgPending_ && !moved) {   // R21: the rest of the last move's tiles, within the per-frame budget
+        bldgPending_ = !syncBuildings(app, buildings_, fort_.navHeightsCached(), cfg_,
+                                      [this, &app](const TileCPU& t) { fuel_.lots.addTile(t, app.city.materials); }, kBuildingBudgetMs);
+    }
     if (!app.paused) {
         accumulator_ += frameDt * app.simSpeed;
         int n = 0;
         while (accumulator_ >= kTickDt && n < kMaxTicksPerFrame) {
-            if (n == 0) fort_.flushNav(app, nav_);   // R18 #16: this frame's (and earlier tick-less frames') nav rows, one patch per tick
+            if (n == 0 && !navBuilding_) fort_.flushNav(app, nav_);   // R18 #16: this frame's (and earlier tick-less frames') nav rows, one patch per tick
             tick(app); accumulator_ -= kTickDt; ++n;
         }
         if (accumulator_ > kTickDt) accumulator_ = 0.0;     // cannot keep up: drop game time like the sim does
-    } else fort_.flushNav(app, nav_);                          // paused: no tick to wait for
+    } else if (!navBuilding_) fort_.flushNav(app, nav_);       // paused: no tick to wait for
 
     horde_.preSim(cmd);
 }

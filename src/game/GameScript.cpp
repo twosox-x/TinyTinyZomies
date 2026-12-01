@@ -651,6 +651,27 @@ bool GameScript::tick(GameWorld& world, double time) {
         } else if (L.verb == "camera") {
             if (!app || a.size() < 2) { bad("camera X Z [YAW PITCH DIST]"); continue; }
             app->camera.setImmediate({f(a, 0), 0.f, f(a, 1)}, f(a, 2, app->camera.yaw()), f(a, 3, app->camera.pitch()), f(a, 4, app->camera.distance()));
+        } else if (L.verb == "fly") {   // R21: fly X Z SECONDS [YAW PITCH DIST]: the camera glides there (per frame, eased)
+            if (!app || a.size() < 3) { bad("fly X Z SECONDS [YAW PITCH DIST]"); continue; }
+            AppState::FlyCam& fc = app->fly;
+            fc.active = true;
+            fc.t = 0;
+            fc.dur = std::max(0.01f, f(a, 2));
+            fc.a = app->camera.target();
+            fc.b = {f(a, 0), fc.a.y, f(a, 1)};
+            fc.yaw0 = app->camera.yaw(); fc.pitch0 = app->camera.pitch(); fc.dist0 = app->camera.distance();
+            fc.yaw1 = f(a, 3, fc.yaw0); fc.pitch1 = f(a, 4, fc.pitch0); fc.dist1 = f(a, 5, fc.dist0);
+        } else if (L.verb == "perf") {   // R21: perf begin TAG [render] | perf end (per-frame section timers, App::frame)
+            if (!app || a.empty()) { bad("perf begin TAG [render] | perf end"); continue; }
+            if (a[0] == "begin") {
+                app->flyPerf.on = true;
+                app->flyPerf.tag = a.size() > 1 ? a[1] : "fly";
+                app->flyPerf.render = a.size() > 2 && a[2] == "render";
+                app->flyPerf.rows.clear();
+            } else {
+                app->flyPerf.report();
+                app->flyPerf.on = app->flyPerf.render = false;
+            }
         } else if (L.verb == "corpses") {   // 14d: N corpses (settling bodies) in a square of half size R around X Z
             if (!app || a.size() < 3) { bad("corpses N X Z [R]"); continue; }
             const float r = f(a, 3, 1.5f);

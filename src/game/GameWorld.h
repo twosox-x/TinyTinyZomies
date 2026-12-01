@@ -59,6 +59,9 @@
 #include "game/Logistics.h"
 #include "game/NavGrid.h"
 #include "game/Progression.h"
+#include <atomic>
+#include <memory>
+#include <thread>
 #include "game/SoldierAI.h"
 #include "game/SoldierAnim.h"
 #include "game/Soldiers.h"
@@ -84,6 +87,7 @@ class GameWorld {
 public:
     bool init(AppState& app, const GameOptions& opt);
     void shutdown(AppState& app);
+    ~GameWorld() { if (navThread_.joinable()) navThread_.join(); }
     bool handleEvent(AppState& app, const SDL_Event& e);       // true: consumed (App skips its own handling)
     void preSim(AppState& app, SDL_GPUCommandBuffer* cmd, double frameDt);
     void postSim(AppState& app, SDL_GPUCommandBuffer* cmd);
@@ -162,7 +166,18 @@ public:
 private:
     void tick(AppState& app);
     void applyCommands(AppState& app);
-    void rebuildNav(AppState& app);
+    void rebuildNav(AppState& app, const std::vector<float>* heights = nullptr);   // null: fort_.navHeights(app)
+    // R21 (camera fly-around lag): after a window move the NavGrid of the new window is built on a thread while the
+    // game keeps the previous grid (world coordinates: valid over the overlap); the rows patched meanwhile are applied
+    // once it is swapped in. --game-sync (determinism) rebuilds synchronously as before.
+    void startNavBuild(AppState& app, const std::vector<float>& heights);
+    void finishNavBuild(AppState& app);
+    std::thread navThread_;
+    std::unique_ptr<NavGrid> navNext_;
+    std::atomic<bool> navNextReady_{false};
+    bool navBuilding_ = false;
+    bool bldgPending_ = false;                       // tiles of the last move still to register (syncBuildings budget)
+    static constexpr double kBuildingBudgetMs = 3.0; // main-thread CPU per frame for them (at least one tile per frame)
 
     GameOptions opt_;
     BalanceConfig cfg_;

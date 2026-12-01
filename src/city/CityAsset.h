@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <memory>
 #include <vector>
 
 namespace ttz {
@@ -94,6 +95,9 @@ struct TileCPU {
     uint64_t fileBytes = 0, rawBytes = 0;  // stored / decompressed section bytes
     double decodeMs = 0;
     bool ok = false;
+    // R21: data a CitySimWindow::prefetchHook derived from this tile on the window's worker (the game: its lot cars,
+    // game::LotCars::scan), so the main thread does not redo it on a window move. Null: not derived.
+    std::shared_ptr<const void> derived;
 };
 
 struct CitySpawn { float x, z, r; };

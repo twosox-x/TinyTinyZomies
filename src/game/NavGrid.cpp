@@ -41,6 +41,25 @@ void NavGrid::build(const std::vector<float>& heights, int gw, int gh, float ox,
     for (Query& q : queries_) q.started = false;   // grid changed: restart searches in flight
 }
 
+void NavGrid::adoptGrid(NavGrid&& b) {
+    std::vector<Query> q = std::move(queries_);
+    const uint32_t nextId = nextId_;
+    const Stats st = st_;
+    const std::vector<uint8_t>* cl = costL_;
+    const int cw = costW_, ch = costH_;
+    const float cox = costOx_, coz = costOz_, cc = costCell_, cs = costScale_;
+    const float rei = roofEdgeInset, rom = roofObstacleMargin;
+    const int mnq = maxNodesPerQuery;
+    *this = std::move(b);
+    queries_ = std::move(q);
+    nextId_ = nextId;
+    st_ = st;
+    costL_ = cl; costW_ = cw; costH_ = ch; costOx_ = cox; costOz_ = coz; costCell_ = cc; costScale_ = cs;
+    roofEdgeInset = rei; roofObstacleMargin = rom;
+    maxNodesPerQuery = mnq;
+    for (Query& x : queries_) x.started = false;   // grid changed: restart searches in flight (as build() does)
+}
+
 void NavGrid::updateRows(const std::vector<float>& heights, int z0, int rows) {
     if (!ready() || (int)heights.size() != gw_ * gh_) return;
     const int a = std::max(0, z0), b = std::min(gh_, z0 + rows);

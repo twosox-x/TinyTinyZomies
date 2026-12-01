@@ -6,6 +6,7 @@
 namespace ttz {
 
 double nowMs();
+double threadCpuMs();   // CPU time of the calling thread (ms): steady on a loaded machine, unlike nowMs()
 uint64_t processResidentBytes();   // RSS (macOS: mach task_info, Linux: /proc, Windows: PSAPI)
 
 struct RunningStat {

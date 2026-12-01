@@ -18,6 +18,37 @@
 
 namespace ttz {
 
+void AppState::FlyPerf::report() const {
+    static const char* names[FS_COUNT] = {"frame (wall)", "frame (main-thread CPU)", "sim window update", "window move: vehicles + ambient",
+                                          "game preSim (ticks, nav)", "sim record", "city update+upload", "scene render rec",
+                                          "render rec total", "game render (in render rec)", "ui", "gpu wait (headless, wall)",
+                                          "window moves"};
+    const size_t n = rows.size();
+    std::printf("\nflycam perf '%s' (%zu frames%s; ms max / p99 / mean; sections are main-thread CPU time, wall clock only where "
+                "marked; lavapipe numbers are relative only)\n", tag.c_str(), n,
+                render ? ", rendered" : ", render skipped");
+    if (!n) return;
+    std::vector<float> v(n);
+    for (int k = 0; k < FS_COUNT; ++k) {
+        double sum = 0;
+        for (size_t i = 0; i < n; ++i) { v[i] = rows[i][(size_t)k]; sum += v[i]; }
+        if (k == FS_MOVED) { std::printf("  %-34s %.0f\n", names[k], sum); continue; }
+        std::sort(v.begin(), v.end());
+        std::printf("  %-34s %8.2f / %8.2f / %8.2f\n", names[k], v[n - 1], v[std::min(n - 1, (size_t)(0.99 * (double)n))], sum / (double)n);
+    }
+    // the worst frames, with their sections (what made them slow)
+    std::vector<size_t> idx(n);
+    for (size_t i = 0; i < n; ++i) idx[i] = i;
+    std::sort(idx.begin(), idx.end(), [&](size_t a, size_t b) { return rows[a][FS_FRAME_CPU] > rows[b][FS_FRAME_CPU]; });
+    std::printf("  worst frames by main-thread CPU (frame: cpu | window | win-app | gamePre | simRec | city | scene | render | game render | ui | moved)\n");
+    for (size_t j = 0; j < std::min<size_t>(8, n); ++j) {
+        const auto& r = rows[idx[j]];
+        std::printf("    %5zu: %7.2f | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f | %.0f\n", idx[j], r[FS_FRAME_CPU], r[FS_WINDOW],
+                    r[FS_WINDOW_APP], r[FS_GAME_PRE], r[FS_SIM_REC], r[FS_CITY], r[FS_SCENE], r[FS_RENDER], r[FS_GAME_RENDER], r[FS_UI], r[FS_MOVED]);
+    }
+    std::fflush(stdout);
+}
+
 static std::string dataPath(const std::string& rel) {
 #if TTZ_PUBLIC_BUILD
     return rel;   // the sealed pack only (Vfs): no loose-file, cwd or source-tree lookup
@@ -136,6 +167,7 @@ bool App::init() {
         s_.cityHome = s_.sandbox;
         if (!s_.simWindow.init(s_.gpu, s_.city, s_.sandbox, s_.renderer)) return false;
         s_.simWindow.enabled = o.cityFollow;
+        s_.simWindow.prefetchTiles = !o.syncWindowMove;
     }
     applyCameraRig();
     s_.renderSettings.debugFlags = o.debugFlags;
@@ -476,6 +508,7 @@ void App::handleEvent(const SDL_Event& e) {
 
 void App::frame(double dt) {
     double t0 = nowMs();
+    const double c0 = threadCpuMs();
     AppState& s = s_;
     s.realTime += dt;
     if (s.resetRequested && s.lab) { s.lab->setupScene(s); s.resetRequested = false; }
@@ -524,6 +557,14 @@ void App::frame(double dt) {
         float dx = s.opt.panX - p.x, dz = s.opt.panZ - p.z, d = std::sqrt(dx * dx + dz * dz), stepM = s.opt.panSpeed * (float)dt;
         if (d > 1e-3f) s.camera.setImmediate({p.x + dx / d * std::min(d, stepM), p.y, p.z + dz / d * std::min(d, stepM)}, s.camera.yaw(),
                                              s.camera.pitch(), s.camera.distance());
+    }
+    if (s.fly.active) {   // script `fly`: the pivot glides to the goal (smoothstep), zoom / pitch / yaw interpolated, per frame
+        AppState::FlyCam& f = s.fly;
+        f.t += dt;
+        const float u = (float)std::min(1.0, f.t / std::max(1e-6, f.dur)), e = u * u * (3.f - 2.f * u);
+        auto lerp = [e](float a, float b) { return a + (b - a) * e; };
+        s.camera.setImmediate({lerp(f.a.x, f.b.x), f.a.y, lerp(f.a.z, f.b.z)}, lerp(f.yaw0, f.yaw1), lerp(f.pitch0, f.pitch1), lerp(f.dist0, f.dist1));
+        if (u >= 1.f) f.active = false;
     }
     if (s.game && !s.menuDrift) {   // [UI FOLLOW HOOK] owner R19 #12: follow a double-clicked unit until the camera is moved
         const bool moved = mx != 0.f || mz != 0.f || turn != 0.f || wheel_ != 0.f || rotDx_ != 0.f || rotDy_ != 0.f;
@@ -574,9 +615,13 @@ void App::frame(double dt) {
     int steps = 0;
     // the simulation window follows the camera pivot (heavy work on a worker; the move itself is GPU passes)
     bool moved = false;
+    float winMs = 0.f, winAppMs = 0.f;
     if (s.cityMode && !s.paused) {
         V3 p = s.camera.target();
+        const double tw0 = threadCpuMs();
         moved = s.simWindow.update(cmd, p.x, p.z, s.sim, s.renderer, s.sandbox);
+        winMs = (float)(threadCpuMs() - tw0);
+        const double tw1 = threadCpuMs();
         if (moved && s.opt.shotsOnMove >= 0) {   // test: the last frame rendered before the move
             char name[512];
             std::snprintf(name, sizeof(name), "%s/move%02d_pre_f%05d.png", s.opt.shotDir.c_str(), moves_, (int)s.frameIndex - 1);
@@ -597,6 +642,7 @@ void App::frame(double dt) {
                 }
             if (!fresh.empty()) populateAmbient(-1, fresh);
         }
+        winAppMs = (float)(threadCpuMs() - tw1);
     }
     if (s.opt.panSpawnEvery > 0 && s.opt.panSpeed > 0 && (int)s.frameIndex >= s.opt.panStart) {
         int k = ((int)s.frameIndex - s.opt.panStart) / s.opt.panSpawnEvery, r = ((int)s.frameIndex - s.opt.panStart) % s.opt.panSpawnEvery;
@@ -619,8 +665,11 @@ void App::frame(double dt) {
     }
     pr.vehTotal = (float)(nowMs() - tv);
     double ts = nowMs();
+    const double cSim = threadCpuMs();
     double tps = nowMs();
+    const double tgp = threadCpuMs();
     if (s.game) s.game->preSim(s, cmd, dt);   // game ticks (30 Hz) + horde inputs, before the simulation steps
+    const float gamePreMs = (float)(threadCpuMs() - tgp);
     if (!s.paused) {
         s.simAccumulator += dt * s.simSpeed;
         const double fdt = s.sim.params().fixedDt;
@@ -643,6 +692,7 @@ void App::frame(double dt) {
     s.sim.recordStatsReadback(cmd);
     s.cpuSim.add(nowMs() - t1);
     pr.simRec = (float)(nowMs() - ts);
+    const float simRecCpu = (float)(threadCpuMs() - cSim);
     if (perf && s.opt.perfSplit && !s.window) {   // measure the simulation's GPU work on its own (headless only)
         double tg = nowMs();
         SDL_SubmitGPUCommandBuffer(cmd);
@@ -652,14 +702,18 @@ void App::frame(double dt) {
     }
 
     double t2 = nowMs();
+    const double cRender = threadCpuMs();
+    float cityCpu = 0.f, sceneCpu = 0.f;
     s.renderer.update((float)dt);
     // owner R21 "day speed doesn't work": in the game the clock follows the game speed (the sim and the game ticks run at
     // dt x simSpeed) and stops while paused; elsewhere (labs, sandbox) it keeps its own real-time pace
     s.renderSettings.tod.advance((float)(s.game ? (s.paused ? 0.0 : dt * s.simSpeed) : dt));
     if (s.lab) s.lab->update(s, (float)dt);
     double tgr = nowMs();
+    const double cgr = threadCpuMs();
     if (s.game) s.game->render(s, (float)dt);
     pr.gameRender = (float)(nowMs() - tgr);
+    const float gameRenderCpu = (float)(threadCpuMs() - cgr);
     pr.camDist = s.camera.distance();
     audio::frame(s.camera.target(), s.camera.distance() * std::sin(s.camera.pitch()), s.camera.yaw(), (float)dt);   // [SOUND HOOK]
     SDL_GPUTexture* swap = nullptr;
@@ -674,7 +728,7 @@ void App::frame(double dt) {
     }
     // headless --game-script: only frames that take a screenshot are rendered (the scripts test gameplay; rendering a
     // lavapipe frame costs ~100x a game tick)
-    const bool skipRender = !s.window && s.game && !s.opt.gameScript.empty() && !s.game->shotPending() && !perf;   // --perf-report: render every frame
+    const bool skipRender = !s.window && s.game && !s.opt.gameScript.empty() && !s.game->shotPending() && !perf && !s.flyPerf.render;   // --perf-report: render every frame
     if (s.cityMode && !skipRender) {   // streaming, LOD, uploads (copy passes before the scene pass), street-lamp lights
         if (!s.window && s.game && !s.opt.gameScript.empty())   // script screenshot after skipped frames: stream the view in
             s.cityRenderer.flush(s.camera, (float)w / (float)std::max(1u, h));
@@ -683,9 +737,10 @@ void App::frame(double dt) {
             const bool sm = s.renderer.shadowView(s.camera, (float)w / (float)std::max(1u, h), s.renderSettings, lightVP);
             s.cityRenderer.setShadowCaster(sm ? lightVP.m : nullptr);
         }
-        const double tcu = nowMs();
+        const double tcu = nowMs(), ccu = threadCpuMs();
         s.cityRenderer.update(cmd, s.camera, (float)w / (float)std::max(1u, h), s.frameIndex);
         pr.cityUpdate = (float)(nowMs() - tcu);
+        cityCpu = (float)(threadCpuMs() - ccu);
         // street lamps are lit by the city's lamp grid (all resident lamps, CityRenderer::lampGrid); the dynamic point
         // lights are left to burning vehicles (+ lab lights); explosions have their own flash / fire lights
         std::vector<PointLight> lamps;
@@ -708,14 +763,17 @@ void App::frame(double dt) {
     }
     if ((!s.window || swap) && !skipRender) {
         s.renderTime += dt;
-        const double tsr = nowMs();
+        const double tsr = nowMs(), csr = threadCpuMs();
         s.renderer.render(cmd, swap, w, h, s.camera, s.sim, s.renderTime, s.renderSettings, &s.chars, outW, outH);
         pr.sceneRender = (float)(nowMs() - tsr);
+        sceneCpu = (float)(threadCpuMs() - csr);
     }
     s.cpuRender.add(nowMs() - t2);
     pr.renderRec = (float)(nowMs() - t2);
+    const float renderCpu = (float)(threadCpuMs() - cRender);
 
     double t3 = nowMs();
+    const double cUi = threadCpuMs();
     if (s.window) {
         ImGui_ImplSDLGPU3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -776,6 +834,7 @@ void App::frame(double dt) {
     }
     s.cpuUI.add(nowMs() - t3);
     pr.ui = (float)s.cpuUI.last;
+    const float uiCpu = (float)(threadCpuMs() - cUi);
     SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
     s.sim.onFrameSubmitted(fence);
     if (s.game) {
@@ -815,6 +874,16 @@ void App::frame(double dt) {
         if (s.sim.extraReadback().size() >= 9) pr.gibs = CharacterRenderer::parseCounters(s.sim.extraReadback().data()).visibleGibs;
         pr.blasts = spamCount_;
         perf_.push_back(pr);
+    }
+    if (s.flyPerf.on) {
+        std::array<float, AppState::FS_COUNT>& r = s.flyPerf.cur;
+        r[AppState::FS_FRAME] = (float)(nowMs() - t0);
+        r[AppState::FS_FRAME_CPU] = (float)(threadCpuMs() - c0);
+        r[AppState::FS_WINDOW] = winMs; r[AppState::FS_WINDOW_APP] = winAppMs; r[AppState::FS_GAME_PRE] = gamePreMs;
+        r[AppState::FS_SIM_REC] = simRecCpu; r[AppState::FS_CITY] = cityCpu; r[AppState::FS_SCENE] = sceneCpu;
+        r[AppState::FS_RENDER] = renderCpu; r[AppState::FS_GAME_RENDER] = gameRenderCpu; r[AppState::FS_UI] = uiCpu; r[AppState::FS_GPU_WAIT] = pr.gpuRender;
+        r[AppState::FS_MOVED] = moved ? 1.f : 0.f;
+        s.flyPerf.rows.push_back(r);
     }
     if (s.opt.cityVerify > 0 && (moved || s.frameIndex % (uint64_t)s.opt.cityVerify == 0)) cityVerify(moved ? "after move" : "periodic");
     for (auto& ps : postShots_)

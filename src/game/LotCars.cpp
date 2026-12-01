@@ -14,8 +14,16 @@ void LotCars::addTile(const TileCPU& t, const std::vector<CityMaterial>& mats) {
     const int key = t.i | (t.j << 16);
     if (std::find(tiles_.begin(), tiles_.end(), key) != tiles_.end()) return;
     tiles_.push_back(key);
+    const std::shared_ptr<const std::vector<Car>> cars =
+        t.derived ? std::static_pointer_cast<const std::vector<Car>>(t.derived) : scan(t, mats);
+    cars_.insert(cars_.end(), cars->begin(), cars->end());
+}
+
+std::shared_ptr<const std::vector<LotCars::Car>> LotCars::scan(const TileCPU& t, const std::vector<CityMaterial>& mats) {
+    auto out = std::make_shared<std::vector<Car>>();
+    std::vector<Car>& cars_ = *out;
     const CityMesh& M = t.lod[0];
-    if (!t.ok || !M.idx.empty() || M.verts.size() < (size_t)M.quads * 4) return;   // implicit quad lists only (the bake's)
+    if (!t.ok || !M.idx.empty() || M.verts.size() < (size_t)M.quads * 4) return out;   // implicit quad lists only (the bake's)
     std::vector<uint8_t> veh(256, 0);
     for (size_t m = 0; m < mats.size() && m < 256; ++m) veh[m] = mats[m].name.rfind("VEH_", 0) == 0 ? 1 : 0;
     struct Box { float a[3], b[3]; };
@@ -30,7 +38,7 @@ void LotCars::addTile(const TileCPU& t, const std::vector<CityMaterial>& mats) {
         }
         q.push_back(b);
     }
-    if (q.empty()) return;
+    if (q.empty()) return out;
     // union-find on AABBs closer than 8 cm (wheels sit inside their arches), 1 m hash grid
     std::vector<int> par(q.size());
     std::iota(par.begin(), par.end(), 0);
@@ -67,6 +75,7 @@ void LotCars::addTile(const TileCPU& t, const std::vector<CityMaterial>& mats) {
         c.hx = 0.5f * ex; c.hz = 0.5f * ez; c.y = b.a[1]; c.top = b.b[1];
         cars_.push_back(c);
     }
+    return out;
 }
 
 int LotCars::at(float x, float z, float maxR) const {

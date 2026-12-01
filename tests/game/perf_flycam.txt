@@ -1,0 +1,25 @@
+# R21 owner: "terrible lag during camera fly around". Reproducible fly-through: the camera pivot glides across ~8 km of
+# the baked city (downtown core, old town, suburbs, the map corners) at 60-190 m/s, zooming in and out, so the
+# simulation window relocates many times and tiles stream in and out. `perf begin/end` prints the per-frame section
+# timers (max / p99 / mean, ms) and the worst frames with their sections.
+#   ./build/ttz --map city --game --headless --count 1 --game-script tests/game/perf_flycam.txt
+# No --game-sync: real-time play's window move (NavGrid built on a thread, buildings registered a few tiles per frame);
+# --game-sync (determinism) and --sync-window-move (A/B) keep the synchronous move.
+# Headless --game-script runs skip rendering (the update path is measured); perf_flycam_render.txt renders every frame.
+# Lavapipe / loaded-machine numbers are relative only: compare "frame (main-thread CPU)" before / after on one box.
+# R21 (loaded 4-core box, main-thread CPU ms max / p99): before 268.9 / 66.5, after 19.1 / 11.6.
+at 0.2  camera 0 100 0.9 0.95 110
+at 1.0  log
+at 1.0  perf begin tour
+at 1.0  fly -350 -150 6 1.2 0.8 200        # downtown -> south-west, zooming out
+at 7.0  fly -900 -650 6 1.6 0.7 220        # suburbs, fully zoomed out
+at 13.0 fly -900 600 9 2.2 1.0 60          # up the west edge, zoomed in
+at 22.0 fly -200 250 6 2.6 0.9 140         # back into town
+at 28.0 fly 850 900 8 3.2 0.7 220          # to the north-east corner
+at 36.0 fly 900 -700 10 3.8 1.1 90         # down the east edge
+at 46.0 fly 0 -800 6 4.4 0.8 200           # south edge
+at 52.0 fly 0 100 6 5.0 0.95 110           # home
+at 58.5 perf end
+at 58.5 log
+at 58.6 expect zombies_live >= 0
+at 58.7 end

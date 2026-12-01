@@ -183,6 +183,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(a, "--spam-start")) o.spamStart = std::atoi(next());
         else if (!std::strcmp(a, "--spam-spread")) o.spamSpread = (float)std::atof(next());
         else if (!std::strcmp(a, "--perf-report")) o.perfReport = true;
+        else if (!std::strcmp(a, "--sync-window-move")) o.syncWindowMove = true;
         else if (!std::strcmp(a, "--perf-off")) o.perfOff = next();
         else if (!std::strcmp(a, "--fx-full-res")) o.fxFullRes = true;
         else if (!std::strcmp(a, "--gas-full-res")) o.gasFullRes = true;
