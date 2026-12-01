@@ -7,9 +7,9 @@
 # The glide-in / climb-out steepen up to ~70 deg over towers beyond the window; ability_clearance >= 3.5 on the whole path.
 # Refused: a target outside the simulated area (the only impossible case left with the 160 m ceiling here).
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b11_plan.txt
-at 0.1  camera 10 145 0.8 0.95 60
-at 1    abilityplan 10 145 105
-at 1    abilityplan 22 125 -90
+at 0.1  camera -30 150 0.8 0.95 60
+at 1    abilityplan -30 150 105
+at 1    abilityplan 30 140 105
 at 1    abilityplan 40 130 -100
 at 1    abilityplan 40 130 0
 at 1    abilityplan 15 125 90
@@ -18,16 +18,16 @@ at 1    abilityplan -12 118 0
 at 1    abilityplan -12 118 50
 at 1    abilityplan 900 900 0
 # a clear street: flown as asked, low (tallest + 3.5 m), under the ceiling
-at 1    expect ability_plan 10 145 105 ok == 1
-at 1    expect ability_plan 10 145 105 auto == 0
-at 1    expect ability_plan 10 145 105 heading == 105
-at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop >= 3.499
-at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 maxtop <= 3.501
-at 1    expect ability_plan 10 145 105 altitude - ability_plan 10 145 105 ground <= 10
-# towers 55 .. 75 m past the strip: the run stays low (window rule), the climb-out steepens over them (clearance below)
-at 1    expect ability_plan 22 125 -90 ok == 1
-at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 maxtop <= 3.501
-at 1    expect ability_plan 22 125 -90 altitude - ability_plan 22 125 -90 ground <= 10
+at 1    expect ability_plan -30 150 105 ok == 1
+at 1    expect ability_plan -30 150 105 auto == 0
+at 1    expect ability_plan -30 150 105 heading == 105
+at 1    expect ability_plan -30 150 105 altitude - ability_plan -30 150 105 maxtop >= 3.499
+at 1    expect ability_plan -30 150 105 altitude - ability_plan -30 150 105 maxtop <= 3.501
+at 1    expect ability_plan -30 150 105 altitude - ability_plan -30 150 105 ground <= 10
+# a second open low run (rebaked city: the old (22 125 -90) corridor reaches the 137 m tower front at z 104): stays at roofline + 3.5
+at 1    expect ability_plan 30 140 105 ok == 1
+at 1    expect ability_plan 30 140 105 altitude - ability_plan 30 140 105 maxtop <= 3.501
+at 1    expect ability_plan 30 140 105 altitude - ability_plan 30 140 105 ground <= 10
 # a taller roof in the window: the altitude follows it
 at 1    expect ability_plan 40 130 -100 ok == 1
 at 1    expect ability_plan 40 130 -100 auto == 0
@@ -58,7 +58,7 @@ at 1.5  ability bomb 900 900 0
 at 2    expect ability_refused == 1
 at 2    expect ability_runs == 0
 at 2    expect spent == 0
-at 2.5  ability bomb 10 145 105
+at 2.5  ability bomb -30 150 105
 at 3    expect ability_runs == 1
 at 3    expect spent == 600
 at 3    expect ability_ready bomb == 0
@@ -71,9 +71,9 @@ at 3.5  ability flame 40 130 -100
 at 4    expect ability_runs == 2
 at 4    expect ability_clearance >= 3.499
 at 4    abilityready bomb
-at 4.2  ability bomb 22 125 -90
+at 4.2  ability bomb 30 140 105
 at 4.6  expect ability_runs == 3
-at 4.6  expect ability_altitude < 10
+at 4.6  expect ability_altitude - ability_plan 30 140 105 ground < 10   # over its own ground (10.3 m there)
 at 4.6  expect ability_clearance >= 3.499
 at 4.6  expect ledger_balanced
 at 5    end
