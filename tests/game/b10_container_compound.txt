@@ -2,13 +2,15 @@
 # s03/s04/s06: a sandbag compound against the facade west of the street (the b5_wall_seal U), the container pressed
 # into its south-east corner (door end against the south wall, one long side against the east wall), MG squad inside,
 # low on ammo.
+# B polish: the layout moved +20.5 m x, +13 m z: the old spot (-28 110) is inside a building past the x = -33.2 tile
+# seam (open ground only in old bakes, HGT0 seam holes); the new spot is open street on old and fixed bakes.
 #   ./build/ttz --map city --game --headless --count 1 --game-sync --game-script tests/game/b10_container_compound.txt
 at 0.0  cheat build 1
-at 0.1  camera -28 110 0.9 0.95 40
-at 0.2  wall cheap -31.5 104 -25.5 104 -25.5 116 -31.5 116
+at 0.1  camera -7.5 123 0.9 0.95 40
+at 0.2  wall cheap -11 117 -5 117 -5 129 -11 129 -11 117   # closed here (no facade on this side)
 at 0.8  expect regions == 1
-at 1.0  container -28.0 108.5 1.5708
-at 1.2  buy mg -29.5 114
+at 1.0  container -7.5 121.5 1.5708
+at 1.2  buy mg -9 127
 at 30   expect landed == 3
 at 30   setammo 1 20 40                    # TEST HOOK: 60 of 400 rounds each (below lowAmmoFraction 0.3)
 at 30.5 expect squad 1 lowammo == 1
