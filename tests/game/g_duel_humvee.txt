@@ -11,7 +11,7 @@ at 60   giant log
 at 80   giant log
 at 80   expect giantc_turret_hits > 50
 at 100  giant log
-at 100  expect giantc_deaths >= 1
+at 110  expect giantc_deaths >= 1                # R21: the turret changes its 200-round belt (4 s), so the kill lands ~t 101 (440 rounds left: not ammo-limited)
 at 100  expect squad 1 alive == 2
 at 100  expect giantc_nan == 0
-at 101  end
+at 111  end
