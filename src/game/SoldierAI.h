@@ -133,6 +133,11 @@ public:
     uint64_t hunts() const { return hunts_; }
     uint64_t deadLockDrops() const { return deadLockDrops_; }
     uint64_t topUps() const { return topUps_; }
+    // owner r21: max s any soldier stood dry (0|0) without resupplying / falling back; max s with an empty magazine and
+    // reserve left without reloading; dry fall-backs started (no supply in reach)
+    float dryIdleMax() const { return dryIdleMax_; }
+    float noReloadMax() const { return noReloadMax_; }
+    uint64_t ammoFallbacks() const { return ammoFallbacks_; }
     // owner r18 #6: soldiers fear fire / blasts: within kDangerRadius of a burning car (about to explode) an idle or
     // fighting soldier on the street moves kDangerFlee m away from it (GameWorld fills the zones each tick)
     std::function<void(std::vector<V3>&)> dangerZones;
@@ -166,6 +171,9 @@ private:
     std::vector<double> carShotT_;       // per soldier slot: last round at the car
     void shootCars(GameContext& ctx);
     std::vector<uint8_t> topUp_;
+    std::vector<float> dryIdleT_, noReloadT_;
+    float dryIdleMax_ = 0.f, noReloadMax_ = 0.f;
+    uint64_t ammoFallbacks_ = 0;
     std::vector<float> dryT_;            // per soldier slot: s idle with no rounds at all (r16 #3: then he fetches himself)         // per squad slot: the last order was onto a supply point (r16 #14: top up to full)
     std::vector<uint8_t> deadDropped_;   // per soldier slot: lock ended by a kill report (next lock is no switch)
     struct Cell { uint32_t key, idx; };
@@ -217,6 +225,12 @@ public:
     void clearMove(SoldierId s);
     bool moveCommitted(uint32_t i) const { return i < commit_.size() && commit_[i].active; }
     static constexpr float kCommitMelee = 2.f;
+    // owner r21 (UNAPPROVED): a dry squad member waits this long for the ammo runner, then fetches himself (was 6 s;
+    // still 6 s while the runner is loaded and on his way back)
+    static constexpr float kDryWait = 2.f;
+    // owner r21 (UNAPPROVED): dry with no supply in reach: fall back toward the nearest friendly squad / supply point
+    // within kFallbackRadius m, stopping kFallbackShort m short of it; with none, kFallbackStep m away from the threat
+    static constexpr float kFallbackRadius = 160.f, kFallbackShort = 4.f, kFallbackStep = 15.f;
     uint64_t commitShots() const { return commitShots_; }   // ticks a committed walker was cleared to fire on the move
     uint64_t giantDodges() const { return giantDodges_; }
     uint64_t giantBackoffs() const { return giantBackoffs_; }
@@ -283,6 +297,8 @@ private:
     void leave(GameContext& ctx, SupplyAccess& sup, uint32_t i);  // end of an interruption: resume or Idle
     void dropSupply(GameContext& ctx, SupplyAccess& sup, uint32_t i);
     void tryResupply(GameContext& ctx, SupplyAccess& sup, uint32_t i);
+    // owner r21: a dry soldier in the fight with no supply in reach falls back (true: moving)
+    bool dryFallback(GameContext& ctx, SupplyAccess& sup, uint32_t i, const V3* threat);
     // Ammo runner (multi-soldier squads): one member fetches ammo for the squad and hands it out; the rest hold.
     void ammoRunners(GameContext& ctx, SupplyAccess& sup);
 };
