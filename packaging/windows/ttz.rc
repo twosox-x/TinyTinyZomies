@@ -1,0 +1,27 @@
+// Windows resources for the public ttz.exe: the app icon + version info
+#include <winver.h>
+1 ICON "../icons/ttz.ico"
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "twosox"
+      VALUE "FileDescription", "Tiny Tiny Zombies"
+      VALUE "FileVersion", "0.1.0"
+      VALUE "InternalName", "ttz"
+      VALUE "OriginalFilename", "ttz.exe"
+      VALUE "ProductName", "Tiny Tiny Zombies"
+      VALUE "ProductVersion", "0.1.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

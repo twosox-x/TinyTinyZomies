@@ -6,7 +6,9 @@ skyline with a few lit windows, drawn in the same pixel size as the logo) and th
 16 / 24 / 32 / 48 px use the logo's own red "Z" (the wordmark is unreadable that small).
 
     tools/icons/make_icons.py [OUT_DIR]       (default packaging/icons)
-writes icon_1024.png, ttz.ico (16..256), ttz.icns (16..1024 incl. @2x), preview.png. Needs Pillow only.
+writes icon_1024.png, ttz.ico (16..256), ttz.icns (16..1024 incl. @2x), preview.png, and the macOS disk image
+background packaging/macos/dmg_background.png (+ @2x: 640 x 400 window, app at (160, 200), Applications at (480, 200)).
+Needs Pillow only.
 """
 import os, random, struct, sys, io
 from PIL import Image, ImageDraw, ImageFilter
@@ -22,7 +24,7 @@ FAR, NEAR = (34, 29, 52), (22, 18, 32)                 # skyline layers
 WINDOW, WINDOW2 = (240, 190, 96), (190, 140, 80)       # lit windows (the menu's warm window light)
 
 
-def plate(size, cell):
+def plate(size, cell, rounded=True):
     """rounded-square background: gradient + skyline in `cell`-px blocks"""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     grad = Image.new("RGBA", (size, size))
@@ -52,7 +54,7 @@ def plate(size, cell):
                                 d.rectangle([wx, wy, wx + cell - 1, wy + cell - 1], fill=(WINDOW if rnd.random() < 0.7 else WINDOW2) + (255,))
                 x += w + rnd.randint(0, 1)
     mask = Image.new("L", (size, size), 0)
-    r = max(2, int(size * 0.19))
+    r = max(2, int(size * 0.19)) if rounded else 0
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, size - 1, size - 1], radius=r, fill=255)
     img.paste(grad, (0, 0), mask)
     return img
@@ -85,6 +87,37 @@ def write_icns(path, images):
         f.write(b"icns" + struct.pack(">I", len(chunks) + 8) + chunks)
 
 
+def dmg_background(scale):
+    """the .dmg window: night-city plate, logo, an arrow from the app (left) to Applications (right) + the hint"""
+    from PIL import ImageFont
+    W, H = 640 * scale, 400 * scale
+    bg = plate(max(W, H), 6 * scale, rounded=False).crop((0, max(W, H) - H, W, max(W, H)))   # sky + skyline (no rounded corners)
+    img = Image.new("RGBA", (W, H)); grad = Image.new("RGBA", (W, H))
+    gd = ImageDraw.Draw(grad)
+    for y in range(H):
+        t = y / (H - 1); gd.line([(0, y), (W, y)], fill=tuple(int(TOP[i] + (BOTTOM[i] - TOP[i]) * t) for i in range(3)) + (255,))
+    img.alpha_composite(grad); bg.putalpha(255); img.alpha_composite(bg)
+    k = 3 * scale
+    logo = NATIVE.resize((NATIVE.width * k, NATIVE.height * k), Image.NEAREST)
+    img.alpha_composite(logo, ((W - logo.width) // 2, 22 * scale))
+    band = Image.new("RGBA", (W, 84 * scale), (12, 9, 20, 215))
+    img.alpha_composite(band, (0, 280 * scale))
+    d = ImageDraw.Draw(img)
+    # arrow between the two icon spots (icons are 128 px, centred at y = 200)
+    y = 200 * scale; x0, x1 = 240 * scale, 400 * scale; t = 6 * scale
+    for i in range(0, x1 - x0 - 26 * scale, 22 * scale):   # dashed, blocky
+        d.rectangle([x0 + i, y - t // 2, x0 + i + 12 * scale, y + t // 2], fill=(253, 55, 47, 255))
+    d.polygon([(x1, y), (x1 - 24 * scale, y - 18 * scale), (x1 - 24 * scale, y + 18 * scale)], fill=(253, 55, 47, 255))
+    font = ImageFont.truetype(os.path.join(ROOT, "assets", "ui", "Archivo-SemiCondensed-Bold.ttf"), 20 * scale)
+    small = ImageFont.truetype(os.path.join(ROOT, "assets", "ui", "Archivo-SemiCondensed-Medium.ttf"), 13 * scale)
+    for txt, f, yy, col in (("Drag Tiny Tiny Zombies to Applications", font, 290, (255, 236, 200, 255)),
+                            ("Not notarized by Apple: the first time, right-click the app > Open (see README.txt)", small, 326, (200, 190, 220, 255))):
+        w = d.textlength(txt, font=f)
+        d.text(((W - w) / 2 + scale, yy * scale + scale), txt, font=f, fill=(10, 6, 14, 255))
+        d.text(((W - w) / 2, yy * scale), txt, font=f, fill=col)
+    return img.convert("RGB")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sizes = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
@@ -107,6 +140,10 @@ def main():
             sheet.alpha_composite(imgs[s], (x, yy)); x += s + 16
         y += 520
     sheet.save(os.path.join(OUT, "preview.png"))
+    mac = os.path.join(ROOT, "packaging", "macos")
+    os.makedirs(mac, exist_ok=True)
+    dmg_background(1).save(os.path.join(mac, "dmg_background.png"))
+    dmg_background(2).save(os.path.join(mac, "dmg_background@2x.png"))
     print("icons ->", OUT)
 
 

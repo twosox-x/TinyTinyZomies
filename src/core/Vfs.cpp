@@ -66,9 +66,12 @@ bool readAt(uint64_t off, void* dst, uint64_t n) {
 bool init(std::string& err) {
     volatile char keep = ttz_ai_notice[0]; (void)keep;
     err = pack::kDamaged;
+    // next to the executable (Windows / Linux / the zip); a macOS .app keeps it in Contents/Resources (the executable
+    // is in Contents/MacOS). Either way the same verification applies.
     const char* base = SDL_GetBasePath();
-    const std::string path = std::string(base ? base : "") + "data.pak";
-    gPak = std::fopen(path.c_str(), "rb");
+    const std::string dir = base ? base : "";
+    for (const char* rel : {"data.pak", "../Resources/data.pak"})
+        if (!gPak) gPak = std::fopen((dir + rel).c_str(), "rb");
     if (!gPak) return false;
 #if defined(_WIN32)
     _fseeki64(gPak, 0, SEEK_END); const uint64_t size = (uint64_t)_ftelli64(gPak);

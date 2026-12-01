@@ -1,8 +1,19 @@
 TINY TINY ZOMBIES - Night of the Mini Dead
 
-Start: double-click Play.bat (Windows) or run ./Play.command (macOS). The game files must stay together in this folder
-(ttz / ttz.exe and data.pak). If the game says "Game data is damaged or has been modified", reinstall it from the
-original download.
+Install and start
+  Windows   Run TinyTinyZombies-Setup.exe. It installs for your account only (no administrator rights) and adds
+            Start Menu and Desktop shortcuts; uninstall from Settings > Apps. From the zip instead: keep ttz.exe and
+            data.pak together and double-click Play.bat (or ttz.exe).
+  macOS     Open TinyTinyZombies.dmg and drag Tiny Tiny Zombies to Applications.
+  Linux     Keep ttz and data.pak together and run ./Play.command.
+  If the game says "Game data is damaged or has been modified", reinstall it from the original download.
+
+The game is not code-signed (Windows) or notarized (macOS), so the system asks you to allow it once:
+  Windows   SmartScreen may say "Windows protected your PC": click More info, then Run anyway.
+  macOS     The first time, right-click (or Control-click) the app in Applications and choose Open, then Open again.
+            On macOS 15 or later, if there is no Open button: try to open it once, then go to System Settings >
+            Privacy & Security and click "Open Anyway" next to Tiny Tiny Zombies.
+Your settings are saved in your user folder and are kept when you uninstall or update.
 
 How to play: the main menu has a "How to play" page and the full key list ("Key bindings").
 

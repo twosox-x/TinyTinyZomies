@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the public (protected) game package: the executable + the sealed data.pak + README / EULA / AI notices only.
 #   tools/package_public.sh windows   -> dist/TinyTinyZombies-windows.zip   (Linux host, MinGW-w64 cross compiler)
-#   tools/package_public.sh macos     -> dist/TinyTinyZombies-macos.zip     (on a Mac: Command Line Tools + CMake, no Xcode)
+#   tools/package_public.sh macos     -> dist/TinyTinyZombies-macos.zip     (on a Mac: Command Line Tools + CMake, no Xcode;
+#                                        holds TinyTinyZombies.app - tools/installer/make_dmg_mac.sh makes the .dmg)
 #   tools/package_public.sh linux     -> dist/TinyTinyZombies-linux.zip
 # One pack key per package run: a native public build generates it (build-pack/generated/ttz_pack_key.h, never
 # committed), packs data.pak with it, and the target build is compiled with the same key (TTZ_PACK_KEY_FILE).
@@ -31,11 +32,18 @@ case "$TARGET" in
     cmake --build build-win -j "$JOBS" --target ttz
     cp build-win/ttz.exe "$STAGE/"
     cp packaging/public/Play.bat "$STAGE/" ;;
-  macos|linux)
+  macos)   # TinyTinyZombies.app (data.pak in Contents/Resources); tools/installer/make_dmg_mac.sh then makes the .dmg
+    cmake -S . -B build-rel "$GEN" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DTTZ_PUBLIC_BUILD=ON \
+      -DTTZ_PACK_KEY_FILE="$KEY" $TTZ_CMAKE_ARGS > /dev/null
+    cmake --build build-rel -j "$JOBS" --target ttz
+    cp build-rel/ttz "$STAGE/ttz"
+    [ "$(uname)" = Darwin ] && strip -x "$STAGE/ttz" || true
+    sh tools/installer/make_app_mac.sh "$STAGE/ttz" "$STAGE/data.pak" "$STAGE"
+    rm -f "$STAGE/ttz" "$STAGE/data.pak" ;;
+  linux)
     cmake -S . -B build-rel "$GEN" -DCMAKE_BUILD_TYPE=Release -DTTZ_PUBLIC_BUILD=ON -DTTZ_PACK_KEY_FILE="$KEY" $TTZ_CMAKE_ARGS > /dev/null
     cmake --build build-rel -j "$JOBS" --target ttz
     cp build-rel/ttz "$STAGE/"
-    [ "$(uname)" = Darwin ] && strip -x "$STAGE/ttz" || true
     cp packaging/public/Play.command "$STAGE/" ;;
   *) echo "unknown target $TARGET (windows | macos | linux)"; exit 2 ;;
 esac
