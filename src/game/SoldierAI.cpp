@@ -1210,14 +1210,20 @@ bool SoldierAI::sniperReposition(GameContext& ctx, uint32_t i, float range) {
     }
     std::sort(tg.begin(), tg.end(), [](const T& a, const T& b) { return a.key < b.key; });
     if (tg.size() > 32) tg.resize(32);
+    // a clear shot AND seen by perception (gatherTargets: eye line). A parapet in front of a rooftop sniper lets the shot
+    // pass (shotClear fires over low cover) but hides a steep downward eye line: counted as "shootable here", he never
+    // acquired anything and never moved (b1_sniper on a rebake: 0 wave-2 shots). Now he moves to a vantage he sees from.
     auto shootable = [&](V3 at) {
         int n = 0;
+        const V3 eye = at + V3{0, tuning.eyeHeight, 0};
         for (const T& t : tg)
-            if (dist2D(at, t.pos) <= range && shotClear(nav, at, t.pos + V3{0, 1.1f, 0}, tuning.sniperMargin)) ++n;
+            if (dist2D(at, t.pos) <= range && shotClear(nav, at, t.pos + V3{0, 1.1f, 0}, tuning.sniperMargin) && nav.lineOfSight(eye, t.pos + V3{0, 1.2f, 0})) ++n;
         return n;
     };
     // from here, or from the firing spot of the vantage he holds (he steps up to it to shoot)
     const int here = tg.empty() ? 0 : shootable(p);
+    if (std::getenv("TTZ_SNIPER_DBG"))   // diagnostics: what he knows and where he goes
+        std::printf("  SNIPER t=%.1f s%u at (%.1f %.1f %.1f) vantages %zu targets %zu shootable here %d\n", ctx.time, i, p.x, p.y, p.z, R->v.size(), tg.size(), here);
     if (here > 0) return false;   // something shootable from here: perception locks it
     for (const Vantage& v : R->v)   // the firing spot of the vantage he holds: step up to the edge to shoot (14e)
         if (!tg.empty() && dist2D(v.pos, P.home[i]) < 0.5f && dist2D(p, P.home[i]) < 1.5f && shootable(v.fire) > 0) {
