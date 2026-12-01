@@ -4,7 +4,7 @@ Branch `phase7b-gameplay`. Built and tested on Linux cloud boxes (lavapipe softw
 All timings are relative, never Mac numbers. Balance values new this round are marked UNAPPROVED in
 `config/balance.json` only (never shown in the UI).
 
-Launch tip: **@@HASH@@**
+Launch tip: **6aca532**
 
 ## 1. What shipped this round (owner feedback + hardening)
 
@@ -81,7 +81,7 @@ Play:
 ## 3. Windows (public, hardened) build
 
 Produced on the Linux box with `tools/package_public.sh windows` → `dist/TinyTinyZombies-windows.zip`
-(ttz.exe + sealed data.pak + Play.bat + README + EULA + AI notices; no loose files). @@WINSIZE@@
+(ttz.exe + sealed data.pak + Play.bat + README + EULA + AI notices; no loose files). The zip is 162 MB (169,402,494 bytes): a 9.7 MB stripped exe + a 165 MB sealed data.pak.
 
 ## 4. Test results (on the launch tip unless noted; passed/failed)
 
