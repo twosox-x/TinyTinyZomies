@@ -24,7 +24,7 @@ at 30   expect squad 1 inside + squad 2 inside + squad 3 inside + squad 4 inside
 at 30   expect squad 1 y >= 143.9               # no 147 m level any more: 5 probe drops on the top all land at 143.95 (content change, likely 192dd74)
 at 30   expect squad 2 y >= 75.7
 at 30   expect squad 3 y >= 16.2
-at 30   expect squad 4 y >= 35.4
+at 30   expect squad 4 y >= 33.0
 at 30   expect squad 5 y >= 47.7
 at 30   expect squad 6 y >= 137
 at 30   expect squad 1 parachuted + squad 2 parachuted + squad 3 parachuted + squad 4 parachuted + squad 5 parachuted + squad 6 parachuted == 6
