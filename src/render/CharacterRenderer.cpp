@@ -1,4 +1,5 @@
 #include "render/CharacterRenderer.h"
+#include "core/Vfs.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,7 +46,7 @@ void frustumPlanes(const float m[16], Vec4 out[6]) {
 
 bool CharacterRenderer::loadAsset(const std::string& path) {
     size_t size = 0;
-    void* data = SDL_LoadFile(path.c_str(), &size);
+    void* data = vfs::loadSdl(path.c_str(), &size);
     if (!data || size < 64) { SDL_Log("character asset %s not found", path.c_str()); return false; }
     const uint32_t* w = (const uint32_t*)data;
     if (w[0] != 0x435a5454u || w[1] != 2u || w[3] != kLevels) { SDL_Log("character asset %s: bad header (re-run tools/convert_characters.mjs)", path.c_str()); SDL_free(data); return false; }
@@ -212,7 +213,7 @@ bool CharacterRenderer::init(GpuContext& gpu, const SimParams& p, const std::str
         const size_t sl = rp.find_last_of("/\\");
         rp = (sl == std::string::npos ? std::string() : rp.substr(0, sl + 1)) + "runner_anims.bin";
         size_t sz = 0;
-        if (void* d = SDL_LoadFile(rp.c_str(), &sz)) {
+        if (void* d = vfs::loadSdl(rp.c_str(), &sz)) {
             const uint32_t* h = (const uint32_t*)d;
             if (sz >= 32 && h[0] == 0x525a5454u && h[1] == 1u && h[4] == 44u && sz >= 32 + h[2] * 16 + (size_t)h[5] * 44 * 4) {
                 const float* fr = (const float*)((const uint8_t*)d + 32 + h[2] * 16);

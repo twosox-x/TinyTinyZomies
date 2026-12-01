@@ -1,4 +1,5 @@
 #include "render/Renderer.h"
+#include "core/DevEnv.h"
 
 #include "city/CityRenderer.h"
 #include "stb_image_write.h"
@@ -567,7 +568,7 @@ void Renderer::recordFocusReadback(SDL_GPUCommandBuffer* cmd, uint32_t w, uint32
 // Gaussian-weighted 25th percentile of the window's distances: the nearest significant surface (a tower top, a tree
 // crown, a soldier), not a lone pixel and not the street behind the subject.
 bool Renderer::readFocusWindow(float& out) {
-    static const bool gridOnly = SDL_getenv("TTZ_DOF_GRID_FOCUS") != nullptr;   // A/B: the old height-grid focus only
+    static const bool gridOnly = TTZ_DEV_ENV("TTZ_DOF_GRID_FOCUS") != nullptr;   // A/B: the old height-grid focus only
     if (gridOnly) return false;
     const FocusSlot* best = nullptr;
     for (const FocusSlot& s : focusRb_)
@@ -760,7 +761,7 @@ void Renderer::render(SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_
         }
         focusTime_ = time;
         focus = focusDist_;
-        static const bool logFocus = SDL_getenv("TTZ_DOF_LOG") != nullptr;
+        static const bool logFocus = TTZ_DEV_ENV("TTZ_DOF_LOG") != nullptr;
         if (logFocus)
             SDL_Log("dof focus: want %.2f m (%s) smoothed %.2f m, pivot %.2f m", want, fromFrame ? "frame" : "height grid", focusDist_, camDist);
     } else focusDist_ = -1.f;

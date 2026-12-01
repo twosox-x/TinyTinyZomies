@@ -1,4 +1,5 @@
 #include "lab/MilitaryAssets.h"
+#include "core/Vfs.h"
 
 #include "city/Json.h"
 #include "sim/Look.h"
@@ -491,7 +492,7 @@ void MilitaryLibrary::buildLabHelpers() {
 // authored assets (assets/military/*.ttzm + *.json, docs/MILITARY_ASSETS.md)
 static bool readAll(const std::string& path, std::vector<uint8_t>& out) {
     size_t n = 0;
-    void* d = SDL_LoadFile(path.c_str(), &n);
+    void* d = vfs::loadSdl(path.c_str(), &n);
     if (!d) return false;
     out.assign((uint8_t*)d, (uint8_t*)d + n);
     SDL_free(d);
@@ -710,8 +711,7 @@ bool MilitaryLibrary::loadAnims(const std::string& dir, const std::string& stem)
 }
 
 bool MilitaryLibrary::load(const std::string& dir, float bodyVoxel) {
-    SDL_PathInfo info;
-    if (!SDL_GetPathInfo((dir + "/infantry.json").c_str(), &info) && !SDL_GetPathInfo((dir + "/props.json").c_str(), &info)) return false;
+    if (!vfs::exists(dir + "/infantry.json") && !vfs::exists(dir + "/props.json")) return false;   // public builds: the sealed pack
     models.clear(); premeshed.clear(); infantry.clear(); props.clear(); vehicles.clear(); ttzmPalette.clear();
     basePalette();
     buildLabHelpers();

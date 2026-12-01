@@ -4,6 +4,7 @@
 // clip info (footfalls / impacts) and part / sac sockets for gameplay and FX; TEST HOOK script verb `giantshow` + metrics.
 // Contract: src/game/Giants.h. Converter: tools/convert_military.mjs bakeGiants. Approved look: docs/GIANTS_APPROVED.md.
 #include "app/App.h"
+#include "core/Vfs.h"
 #include "city/Json.h"
 #include "game/GameScript.h"
 #include "game/GameWorld.h"
@@ -86,7 +87,7 @@ const GData& giants() {
     G.loaded = true;
     size_t n = 0;
     const std::string jp = dataPathG("assets/military/giants.json");
-    void* d = SDL_LoadFile(jp.c_str(), &n);
+    void* d = vfs::loadSdl(jp.c_str(), &n);
     if (!d) { SDL_Log("giants: %s missing (giants not drawn)", jp.c_str()); return G; }
     std::string text((const char*)d, n);
     SDL_free(d);
@@ -94,7 +95,7 @@ const GData& giants() {
     if (!json::Parser(text).parse(j)) { SDL_Log("giants: giants.json parse error"); return G; }
     const json::Value& gj = j["giants"];
     const std::string bp = dataPathG("assets/military/" + (gj["anims"].str.empty() ? std::string("giants_anims.bin") : gj["anims"].str));
-    void* b = SDL_LoadFile(bp.c_str(), &n);
+    void* b = vfs::loadSdl(bp.c_str(), &n);
     if (!b || n < 32) { SDL_Log("giants: %s missing", bp.c_str()); if (b) SDL_free(b); return G; }
     const uint32_t* w = (const uint32_t*)b;
     const size_t off = (size_t)gj["dataOffsetBytes"].n(32);

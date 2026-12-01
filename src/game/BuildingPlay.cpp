@@ -1,5 +1,6 @@
 // B3a building gameplay: capture, roles, garrison posts, hospital, barricades. See BuildingPlay.h.
 #include "game/BuildingPlay.h"
+#include "core/DevEnv.h"
 
 #include "game/Config.h"
 #include "game/Economy.h"
@@ -297,7 +298,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         propBoxes(x0, z0, x1, z1, props);
     }
     std::vector<std::array<float, 5>> cars;   // parked cars around the lot (carBoxes), same test as CityVehicles::parkedAt
-    const bool carCache = (bool)carBoxes && !std::getenv("TTZ_FORT_REF");
+    const bool carCache = (bool)carBoxes && !TTZ_DEV_ENV("TTZ_FORT_REF");
     if (carCache) {
         float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
         for (int k = 0; k < 4; ++k) {
@@ -455,7 +456,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         }
     }
     if (keptK >= 0) sd[keptK].open = true;
-    if (std::getenv("TTZ_FORT_DEBUG"))
+    if (TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
         std::printf("fort survey: w %.1f d %.1f kept side %d s %.1f | open %d%d%d%d kerb %.1f %.1f %.1f %.1f\n", B.w, B.d, keptK, keptS,
                     sd[0].open, sd[1].open, sd[2].open, sd[3].open, sd[0].kerb, sd[1].kerb, sd[2].kerb, sd[3].kerb);
     // r18 #13: no piece may seal a walkable pocket off the way in. Local copy of the NavGrid around the lot: `base` = cells
@@ -467,7 +468,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
     struct Local { int i0 = 0, j0 = 0, W = 0, H = 0, si = -1, sj = -1; std::vector<uint8_t> base, blk, under; std::vector<float> h; } lc;
     // EXPERIMENTAL, off by default (TTZ_FORT_POCKET_PREVENT=1): on the B3a house it refuses most of the lawn / porch
     // pieces (L3 32 -> 20 pieces, the blast wall gone), see the R18 report; the walk-out in fortNav is the live net.
-    static const bool kPreventPockets = std::getenv("TTZ_FORT_POCKET_PREVENT") != nullptr;
+    static const bool kPreventPockets = TTZ_DEV_ENV("TTZ_FORT_POCKET_PREVENT") != nullptr;
     if (ctx.nav && ctx.nav->ready()) {
         const NavGrid& N = *ctx.nav;
         V3 st;
@@ -660,7 +661,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         };
         // always: never seal the way in, nor a soldier / his slot (such a piece is dropped; the run moves on / tries a
         // shorter segment, which opens the chicane / gate there)
-        static const bool refMode = std::getenv("TTZ_FORT_REF") != nullptr;
+        static const bool refMode = TTZ_DEV_ENV("TTZ_FORT_REF") != nullptr;
         if (refMode || !locallyRerouted()) {
             ++fullFloods_;
             const std::vector<uint8_t> r1 = doorReached(extra);
@@ -699,7 +700,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
         wallMode = heavyMode = false;
         lastWhy = -1;
         for (int q = 0; q < 7; ++q) if (why[q] != before[q]) lastWhy = q;
-        if (std::getenv("TTZ_FORT_DEBUG2")) { float pu, pv; B.toLocal(c.x, c.z, pu, pv); std::printf("  seg u %.2f v %.2f n %d f %.2f %.2f -> %d\n", pu, pv, n, fx, fz, ok ? -1 : lastWhy); }
+        if (TTZ_DEV_ENV("TTZ_FORT_DEBUG2")) { float pu, pv; B.toLocal(c.x, c.z, pu, pv); std::printf("  seg u %.2f v %.2f n %d f %.2f %.2f -> %d\n", pu, pv, n, fx, fz, ok ? -1 : lastWhy); }
         if (!ok || dry) return ok;
         if (!pocketOk(p)) { lastWhy = 7; return false; }
         p.obstacle = kToStamp;
@@ -844,7 +845,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 if (hitB) { sideRun(k, oo[k], sE + out * 0.02f, sE + out * 10.f, false, true); continue; }
                 const float lc = sideRun(k, oo[k], sE + out * 0.02f, sE + out * 0.66f, false);   // the corner piece
                 const float lr = run(at(k, sE + out * 0.02f, oo[k] - 0.02f), -ax[k][0], -ax[k][1], tg[k][0] * out, tg[k][1] * out, oo[k] - 0.3f, false, true);
-                if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort outer end k%d e%d off %.2f: corner %.1f return %.1f\n", k, e, oo[k], lc, lr);
+                if (TTZ_DEV_ENV("TTZ_FORT_DEBUG")) std::printf("fort outer end k%d e%d off %.2f: corner %.1f return %.1f\n", k, e, oo[k], lc, lr);
             }
         }
         // work light on the blast wall, at its open end (lights the way in)
@@ -884,11 +885,11 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             }
         }
     }
-    if (std::getenv("TTZ_FORT_DEBUG"))
+    if (TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
         std::printf("fort L%d: %zu pieces; rejected nav %d building %d doorway %d furniture %d piece %d car %d top %d\n", (int)B.defence, B.fortPieces.size(),
                     why[0], why[1], why[2], why[3], why[4], why[5], why[6]);
-    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort L%d: %d pieces refused (would seal the way in), %d (a pocket)\n", (int)B.defence, laneRejects, pocketRejects);
-    if (std::getenv("TTZ_FORT_POCKET") && lc.si >= 0) {   // debug: the local model (# piece cells, . base, o door cell)
+    if (TTZ_DEV_ENV("TTZ_FORT_DEBUG")) std::printf("fort L%d: %d pieces refused (would seal the way in), %d (a pocket)\n", (int)B.defence, laneRejects, pocketRejects);
+    if (TTZ_DEV_ENV("TTZ_FORT_POCKET") && lc.si >= 0) {   // debug: the local model (# piece cells, . base, o door cell)
         for (int j = lc.H - 1; j >= 0; --j) {
             for (int i = 0; i < lc.W; ++i) { const size_t k = (size_t)j * lc.W + i; std::putchar(i == lc.si && j == lc.sj ? 'o' : lc.blk[k] ? '#' : lc.base[k] ? '.' : ' '); }
             std::putchar('\n');
@@ -917,7 +918,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
             f.plan = B.fortPieces;
             B.fortPieces.swap(old);
             for (uint32_t i : inWay) {
-                if (std::getenv("TTZ_FORT_DEBUG"))
+                if (TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
                     std::printf("  in the way: soldier %u state %d post %u pos %.2f %.2f goal %.2f %.2f goal in piece %d\n", i, (int)P.state[i], (unsigned)P.post[i],
                                 P.pos[i].x, P.pos[i].z, P.goal[i].x, P.goal[i].z, (int)inPiece(P.goal[i], 0.3f));
                 if (P.state[i] == SoldierState::Moving && !inPiece(P.goal[i], 0.3f)) continue;   // passing through
@@ -926,7 +927,7 @@ void BuildingPlay::placeFortPieces(GameContext& ctx, Building& B) {
                 if (!freeSpot(ctx, P.pos[i], q)) continue;
                 if (P.state[i] != SoldierState::Moving || d2D(P.goal[i], q) > 0.5f) { walkTo(ctx, i, q); ++fortPushed_; }
             }
-            if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort L%d deferred: %zu soldiers in the footprint\n", (int)B.defence, inWay.size());
+            if (TTZ_DEV_ENV("TTZ_FORT_DEBUG")) std::printf("fort L%d deferred: %zu soldiers in the footprint\n", (int)B.defence, inWay.size());
             return;
         }
     }
@@ -1204,7 +1205,7 @@ void BuildingPlay::fortNav(GameContext& ctx) {
         if (!inPiece(p, 0.8f, &of)) { pushTo_[i].x = NAN; continue; }   // nowhere near a piece
         const bool in = inPiece(p, 0.15f, nullptr, false);   // stamped pieces (a deferred plan is not there yet)
         inside += in ? 1 : 0;
-        if (in && std::getenv("TTZ_FORT_DEBUG"))
+        if (in && TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
             std::printf("fort: t %.2f soldier %u inside a piece: state %d post %u pos %.2f %.2f goal %.2f %.2f walk %d path %zu/%u\n", ctx.time, i, (int)P.state[i],
                         (unsigned)P.post[i], p.x, p.z, P.goal[i].x, P.goal[i].z, N ? (int)N->walkable(p.x, p.z) : -1, P.path[i].points.size(), P.path[i].next);
         // trapped: on a walkable pocket next to the pieces that is not the island of the way in (a strip / low wall top
@@ -1230,7 +1231,7 @@ void BuildingPlay::fortNav(GameContext& ctx) {
                 else {
                     ++fortPushed_;
                     if (N->island(P.home[i].x, P.home[i].z) != li) P.home[i] = pushTo_[i];
-                    if (std::getenv("TTZ_FORT_DEBUG")) std::printf("fort: t %.2f soldier %u trapped on island %u at %.2f %.2f -> %.2f %.2f\n", ctx.time, i, N->island(p.x, p.z), p.x, p.z, pushTo_[i].x, pushTo_[i].z);
+                    if (TTZ_DEV_ENV("TTZ_FORT_DEBUG")) std::printf("fort: t %.2f soldier %u trapped on island %u at %.2f %.2f -> %.2f %.2f\n", ctx.time, i, N->island(p.x, p.z), p.x, p.z, pushTo_[i].x, pushTo_[i].z);
                 }
             }
         }
@@ -1289,7 +1290,7 @@ int BuildingPlay::fortInside(const GameContext& ctx) const {
 int BuildingPlay::fortStuck(const GameContext& ctx) const {
     if (!ctx.nav || !ctx.nav->ready()) return 0;
     const SoldierPool& P = *ctx.soldiers;
-    if (std::getenv("TTZ_FORT_DEBUG"))
+    if (TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
         for (uint32_t i = 0; i < (uint32_t)P.capacity(); ++i)
             if (P.used[i])
                 std::printf("  soldier %u sq %u state %d post %u pos %.2f %.2f goal %.2f %.2f home %.2f %.2f walk %d in %d path %zu/%u req %u failed %d\n", i, P.squad[i].index, (int)P.state[i],
@@ -1330,7 +1331,7 @@ int BuildingPlay::fortPockets(const GameContext& ctx, const Building& B) const {
     }
     std::sort(cells.begin(), cells.end());
     const int n = (int)(std::unique(cells.begin(), cells.end()) - cells.begin());
-    if (n && std::getenv("TTZ_FORT_DEBUG"))
+    if (n && TTZ_DEV_ENV("TTZ_FORT_DEBUG"))
         for (int k = 0; k < n; ++k) std::printf("fort pocket cell %.2f %.2f island %u\n", N.originX() + (cells[k] % N.width() + 0.5f) * cell, N.originZ() + (cells[k] / N.width() + 0.5f) * cell,
                                                 N.island(N.originX() + (cells[k] % N.width() + 0.5f) * cell, N.originZ() + (cells[k] / N.width() + 0.5f) * cell));
     return n;
@@ -1353,7 +1354,7 @@ bool BuildingPlay::fortLane(const GameContext& ctx, const Building& B) const {
     if (!ctx.nav || !ctx.nav->ready()) return false;
     const NavGrid& N = *ctx.nav;
     V3 s;
-    if (!laneStart(ctx, B, s)) { if (std::getenv("TTZ_FORT_LANE")) std::printf("lane: no start\n"); return false; }
+    if (!laneStart(ctx, B, s)) { if (TTZ_DEV_ENV("TTZ_FORT_LANE")) std::printf("lane: no start\n"); return false; }
     const V3 c = B.centre();
     float R = 0.5f * std::hypot(B.w, B.d);
     for (const Building::FortPiece& p : B.fortPieces) R = std::max(R, std::hypot(p.pos.x - c.x, p.pos.z - c.z) + std::max(p.hx, p.hz));
@@ -1386,7 +1387,7 @@ bool BuildingPlay::fortLane(const GameContext& ctx, const Building& B) const {
                 q.push_back({ni, nj});
             }
     }
-    if (std::getenv("TTZ_FORT_LANE")) {   // debug: the flood (a-j reached, 0-9 walkable, K-T not, by height; # obstacle; P piece; h / H in the footprint; S start)
+    if (TTZ_DEV_ENV("TTZ_FORT_LANE")) {   // debug: the flood (a-j reached, 0-9 walkable, K-T not, by height; # obstacle; P piece; h / H in the footprint; S start)
         for (int j = j1; j >= j0; --j) {
             for (int i = i0; i <= i1; ++i) {
                 const V3 a = ctr(i, j);

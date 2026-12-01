@@ -1,6 +1,7 @@
 // Self-test section "ai / nav" (WS-C): soldiers, squads, navigation, AI and combat logic against the CPU FakeHorde /
 // FakeSupply on a synthetic height map. No GPU. Called from SelfTest.cpp (testGameCore); returns the failure count.
 #include "game/Combat.h"
+#include "core/DevEnv.h"
 #include "game/Config.h"
 #include "game/FakeHorde.h"
 #include "game/NavGrid.h"
@@ -368,7 +369,7 @@ int runSoldierSelfTest(const BalanceConfig& cfg) {
         bool arrived = false;
         w.run(35.f, [&] {
             arrived |= d2(w.pool.pos[i], w.pool.home[i]) < 1.f && w.pool.state[i] == SoldierState::Idle;
-            if (std::getenv("TTZ_AI_TRACE") && w.ctx.tick % 15 == 0)
+            if (TTZ_DEV_ENV("TTZ_AI_TRACE") && w.ctx.tick % 15 == 0)
                 std::printf("    t=%.1f %s pos %.2f %.2f home %.2f %.2f stuck %.2f rep %d pts %d/%d\n", w.ctx.time, stateName(w.pool.state[i]), w.pool.pos[i].x, w.pool.pos[i].z,
                             w.pool.home[i].x, w.pool.home[i].z, w.pool.stuckTime[i], w.pool.repaths[i], (int)w.pool.path[i].next, (int)w.pool.path[i].points.size());
         });
@@ -447,7 +448,7 @@ int runSoldierSelfTest(const BalanceConfig& cfg) {
               "MG fires fast and loud, the suppressed sniper slow and quiet", fmt("MG %.0f rounds (radius %.0f m), sniper %.0f (radius %.0f m)", mgShots, mgNoise, snShots, snNoise));
     }
 
-    if (std::getenv("TTZ_AI_BENCH")) {   // CPU cost of SoldierAI + Combat per tick (informational, not a check)
+    if (TTZ_DEV_ENV("TTZ_AI_BENCH")) {   // CPU cost of SoldierAI + Combat per tick (informational, not a check)
         for (int nsq : {10, 50, 200}) {
             TestWorld w(cfg);
             w.horde.speed = 0.f;   // static zombies: the O(n^2) fake is not part of the measurement

@@ -1,0 +1,32 @@
+TINY TINY ZOMBIES - END USER LICENSE AGREEMENT
+DRAFT - NOT LEGAL ADVICE. HAVE THIS TEXT REVIEWED BY A LAWYER BEFORE PUBLIC RELEASE.
+
+1. Licence. The developer of Tiny Tiny Zombies ("the Game") grants you a personal, non-exclusive, non-transferable,
+   revocable licence to install and play this copy of the Game for your own non-commercial use.
+
+2. Ownership. The Game, including its executable, its data pack (data.pak), its art, models, sounds, music, code and
+   all other content, is proprietary and protected by copyright and other laws. It is licensed, not sold. All rights
+   not expressly granted are reserved.
+
+3. Restrictions. You may not, and may not let or help anyone else (including any software tool or AI agent acting
+   for you):
+   a. modify, patch, adapt or translate the Game or any part of it;
+   b. decompile, disassemble or reverse engineer the Game, except where applicable law expressly permits it despite
+      this restriction;
+   c. extract, unpack, decrypt, repack or alter data.pak or any other data of the Game;
+   d. create or use cheats, trainers, mods, value edits or tools that change how the Game works;
+   e. remove or get around any technical protection, integrity check or notice in the Game;
+   f. copy, distribute, rent, sell, sublicense or publish the Game or any part of it.
+
+4. Modding and tampering. Modding or tampering with the Game, its executable or its data is a breach of this agreement
+   and ends your licence.
+
+5. No warranty. The Game is provided "as is", without warranty of any kind, to the extent permitted by law.
+
+6. Limitation of liability. To the extent permitted by law, the developer is not liable for any indirect, incidental
+   or consequential damages arising from the use of the Game.
+
+7. Termination. This licence ends automatically if you breach it. On termination you must delete all copies of the
+   Game.
+
+By installing or playing the Game you agree to this agreement. If you do not agree, do not install or play the Game.

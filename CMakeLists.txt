@@ -9,6 +9,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(TTZ_USE_SYSTEM_SDL "Use an installed SDL3 (find_package) instead of fetching it" OFF)
+# Public release build (owner R21): sealed data.pak (HMAC-verified, no loose files), no dev / test hooks, stripped binary.
+# Dev builds (OFF, the default) and every test are unchanged.
+option(TTZ_PUBLIC_BUILD "Public release: sealed data.pak, no dev hooks, stripped binary" OFF)
+set(TTZ_PACK_KEY_FILE "" CACHE FILEPATH "Public builds: a ttz_pack_key.h to use (packaging shares one key across a native packer and a cross build)")
 
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
@@ -183,21 +187,78 @@ add_executable(ttz
   src/game/TerritoryGpu.cpp)
 target_include_directories(ttz PRIVATE src ${cgltf_SOURCE_DIR} ${stb_SOURCE_DIR})
 target_link_libraries(ttz PRIVATE SDL3::SDL3 imgui ttz_zstd)
-target_compile_definitions(ttz PRIVATE TTZ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+target_sources(ttz PRIVATE src/core/Vfs.cpp)
 if(MSVC)
   target_compile_options(ttz PRIVATE /W4 /permissive-)
 else()
   target_compile_options(ttz PRIVATE -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers)
 endif()
+if(NOT TTZ_PUBLIC_BUILD)
+  target_compile_definitions(ttz PRIVATE TTZ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+else()
+  # ---- the pack key: one per build directory (random at the first configure), or TTZ_PACK_KEY_FILE; never in the repo.
+  # Stored as two mixed arrays (ttzPackKey() derives the key), not one plain string.
+  set(TTZ_GEN ${CMAKE_BINARY_DIR}/generated)
+  if(TTZ_PACK_KEY_FILE)
+    configure_file(${TTZ_PACK_KEY_FILE} ${TTZ_GEN}/ttz_pack_key.h COPYONLY)
+  elseif(NOT EXISTS ${TTZ_GEN}/ttz_pack_key.h)
+    string(RANDOM LENGTH 64 ALPHABET 0123456789abcdef TTZ_KA)
+    string(RANDOM LENGTH 64 ALPHABET 0123456789abcdef TTZ_KB)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TTZ_KA "${TTZ_KA}")
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," TTZ_KB "${TTZ_KB}")
+    file(WRITE ${TTZ_GEN}/ttz_pack_key.h "#pragma once\n// generated per build directory (CMake, TTZ_PUBLIC_BUILD); do not commit\n"
+      "static const unsigned char kTzA[32] = {${TTZ_KA}};\nstatic const unsigned char kTzB[32] = {${TTZ_KB}};\n"
+      "static inline void ttzPackKey(unsigned char k[32]) { for (int i = 0; i < 32; ++i) k[i] = (unsigned char)(kTzA[i] ^ kTzB[(i * 7 + 3) & 31] ^ (unsigned char)(i * 29 + 11)); }\n")
+  endif()
+  target_include_directories(ttz PRIVATE ${TTZ_GEN})
+  # dev-only tools are not in the public executable (self-test, benchmarks)
+  get_target_property(TTZ_SRCS ttz SOURCES)
+  list(REMOVE_ITEM TTZ_SRCS src/app/SelfTest.cpp src/app/Bench.cpp)
+  # no game scripts / test verbs / cheats ('cheat build', 'giant debugdraw', ...): the script engine is a stub
+  list(FILTER TTZ_SRCS EXCLUDE REGEX "src/game/(GameScript|FortScript|GiantScript|ProgressionScript|RoofScript|RunnerScript|SoakScript|SoldierZombieScript|VerticalScript)\\.cpp$")
+  list(APPEND TTZ_SRCS src/game/GameScriptStub.cpp)
+  set_target_properties(ttz PROPERTIES SOURCES "${TTZ_SRCS}")
+  target_compile_definitions(ttz PRIVATE TTZ_PUBLIC_BUILD=1 NDEBUG)
+  if(NOT MSVC)
+    # -O2, no source / build paths in the binary (__FILE__ in asserts), symbols stripped, static C / C++ runtime
+    target_compile_options(ttz PRIVATE -O2 -ffile-prefix-map=${CMAKE_SOURCE_DIR}=. -ffile-prefix-map=${CMAKE_BINARY_DIR}=.)
+    target_compile_options(imgui PRIVATE -ffile-prefix-map=${CMAKE_SOURCE_DIR}=. -ffile-prefix-map=${CMAKE_BINARY_DIR}=.)
+    target_compile_options(ttz_zstd PRIVATE -ffile-prefix-map=${CMAKE_SOURCE_DIR}=. -ffile-prefix-map=${CMAKE_BINARY_DIR}=.)
+    if(APPLE)
+      target_link_options(ttz PRIVATE -Wl,-dead_strip)
+    else()
+      target_link_options(ttz PRIVATE -s -static-libgcc -static-libstdc++)
+      if(MINGW)
+        target_link_options(ttz PRIVATE -static)
+      endif()
+    endif()
+  endif()
+  # the packer runs on the build machine: not when cross-compiling (tools/package_public.sh packs with a native build)
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(ttz_pack tools/ttz_pack.cpp)
+    target_include_directories(ttz_pack PRIVATE src ${TTZ_GEN})
+    file(GLOB TTZ_ZSTDC_SOURCES ${zstd_SOURCE_DIR}/lib/common/*.c ${zstd_SOURCE_DIR}/lib/compress/*.c)
+    add_library(ttz_zstd_compress STATIC ${TTZ_ZSTDC_SOURCES})   # the packer only (the game decompresses)
+    target_include_directories(ttz_zstd_compress PUBLIC ${zstd_SOURCE_DIR}/lib)
+    target_compile_definitions(ttz_zstd_compress PRIVATE ZSTD_DISABLE_ASM=1 ZSTD_LEGACY_SUPPORT=0 ZSTD_MULTITHREAD=0)
+    target_link_libraries(ttz_pack PRIVATE ttz_zstd_compress)
+    add_custom_target(ttz_datapak ALL
+      COMMAND ttz_pack $<TARGET_FILE_DIR:ttz>/data.pak ${CMAKE_SOURCE_DIR}
+      DEPENDS ttz_pack
+      COMMENT "Sealing data.pak")
+  endif()
+endif()
 
 # Runtime data next to the executable (pre-compiled shaders, assets, config). A separate always-run
 # target, so shader or asset changes reach the build directory even when no C++ changed.
+if(NOT TTZ_PUBLIC_BUILD)   # dev: loose runtime data next to the executable; public builds ship data.pak only
 add_custom_target(ttz_runtime_data ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/shaders/compiled $<TARGET_FILE_DIR:ttz>/shaders
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:ttz>/assets
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/config $<TARGET_FILE_DIR:ttz>/config
   COMMENT "Syncing runtime data")
 add_dependencies(ttz_runtime_data ttz)
+endif()
 
 # Optional: regenerate shaders from GLSL when the tools are available.
 find_program(TTZ_GLSLANG glslangValidator)
@@ -211,8 +272,10 @@ if(TTZ_GLSLANG AND TTZ_SHADERCROSS AND Python3_FOUND)
     COMMENT "Compiling GLSL -> SPIR-V / MSL / JSON")
 endif()
 
-# Headless simulation self-test (no window, no renderer).
+# Headless simulation self-test (no window, no renderer). Dev builds only.
+if(NOT TTZ_PUBLIC_BUILD)
 add_executable(ttz_selftest
+  src/core/Vfs.cpp
   src/app/SelfTestMain.cpp
   src/app/SelfTest.cpp
   src/gpu/GpuContext.cpp
@@ -236,3 +299,4 @@ target_compile_definitions(ttz_selftest PRIVATE TTZ_SOURCE_DIR="${CMAKE_SOURCE_D
 
 enable_testing()
 add_test(NAME selftest COMMAND ttz_selftest)
+endif()

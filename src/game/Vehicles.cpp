@@ -1,5 +1,6 @@
 // GAME_DESIGN 14f vehicles (Humvee). See Vehicles.h.
 #include "game/Vehicles.h"
+#include "core/DevEnv.h"
 
 #include "game/Config.h"
 #include "game/CorpseGas.h"
@@ -920,7 +921,7 @@ void Vehicles::tick(GameContext& ctx) {
                 v.revFrom = v.sim.pos;
                 if (v.noProgress >= 2) { v.squeezeT = 2.f; v.noProgress = 0; ++stats_.squeezes; }   // wedged: squeeze out
                 v.reverseT = 1.2f + 0.25f * (float)v.reverses; ++v.reverses; v.blockedFor = 0.f; ++stats_.reverses;
-                if (getenv("TTZ_VDBG")) SDL_Log("vehicles: reverse #%d at %.1f %.1f yaw %.2f (blocked at %.1f %.1f)", v.reverses, v.sim.pos.x, v.sim.pos.z, v.sim.yaw, hit.x, hit.z);
+                if (TTZ_DEV_ENV("TTZ_VDBG")) SDL_Log("vehicles: reverse #%d at %.1f %.1f yaw %.2f (blocked at %.1f %.1f)", v.reverses, v.sim.pos.x, v.sim.pos.z, v.sim.yaw, hit.x, hit.z);
             }
             if (v.blockedFor > 2.5f && v.driving && v.straight) { v.driving = false; v.path.clear(); }   // TEST HOOK: just stops
             if (v.blockedFor > 2.5f && v.driving) {   // re-plan once, then give up
@@ -929,7 +930,7 @@ void Vehicles::tick(GameContext& ctx) {
                 std::vector<V3> pth;
                 if (planPath(ctx, v.sim.pos, v.goal, pth, v.mode == DriveMode::Fast, &v) && !pth.empty()) { v.path = pth; v.pathI = 0; }
                 else if (v.reverses >= 8) { v.driving = false; ++stats_.gaveUp; SDL_Log("vehicles: GAVE UP %d at %.1f %.1f goal %.1f %.1f", v.id, v.sim.pos.x, v.sim.pos.z, v.goal.x, v.goal.z); notice("Humvee blocked", true, v.sim.pos); }
-                if (getenv("TTZ_VDBG")) SDL_Log("vehicles: re-plan at %.1f %.1f -> %s (reverses %d)", v.sim.pos.x, v.sim.pos.z, v.driving ? "driving" : "gave up", v.reverses);
+                if (TTZ_DEV_ENV("TTZ_VDBG")) SDL_Log("vehicles: re-plan at %.1f %.1f -> %s (reverses %d)", v.sim.pos.x, v.sim.pos.z, v.driving ? "driving" : "gave up", v.reverses);
             }
         } else { v.blocked = false; v.blockedFor = 0.f; if (v.sim.speed > 1.f) v.blockCar = ~0u; }
         stats_.driven += dist2D(before, v.sim.pos);
@@ -962,7 +963,7 @@ void Vehicles::tick(GameContext& ctx) {
             // under load): see it earlier and over more probes (release sweep: 1 of 2 runs saw no pile)
             const V3 front = toWorld(v, {0.f, 0.f, 0.5f * def.length + 0.6f + 0.2f * v.sim.speed});
             const int n = ctx.gas->corpsesNear(front, cfg.pileRadius + 0.15f * v.sim.speed);
-            if (getenv("TTZ_VDBG")) SDL_Log("vehicles: pile probe t=%.2f at %.1f %.1f corpses %d (window %u, ready %d)", ctx.time, front.x, front.z, n, ctx.gas->stats().corpses, (int)ctx.gas->ready());
+            if (TTZ_DEV_ENV("TTZ_VDBG")) SDL_Log("vehicles: pile probe t=%.2f at %.1f %.1f corpses %d (window %u, ready %d)", ctx.time, front.x, front.z, n, ctx.gas->stats().corpses, (int)ctx.gas->ready());
             if (n > 0) {
                 v.pileT = 0.f; ++stats_.pilePushes;
                 fling({front.x, v.pos.y + 0.1f, front.z}, cfg.pileRadius, cfg.pileStrength + 0.4f * v.sim.speed, 0.2f);
