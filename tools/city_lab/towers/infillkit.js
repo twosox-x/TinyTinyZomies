@@ -1,5 +1,5 @@
 // Infill kit: urban ground that no block, lot, park or service plan claimed (the bare PLOT / LOT raster left between
-// the waterfront roads and the river, along the rail corridor, in odd block corners).
+// the waterfront roads and the river, along the valley corridor, in odd block corners).
 //
 // CityArch.lib.infillKit(K) -> stats   (bake.js worker, per 128 m tile, after the tile's buildings / kits are built)
 //   K = { net, C, R, F, mb, hs, voxel, region {x0, z0, x1, z1}, road (raster mesh, voxel units), bld (finished
@@ -7,7 +7,7 @@
 //
 // 1. An occupancy grid (0.5 m) of the tile: a cell is FREE when the road raster's top there is bare plot / lot
 //    ground and no building, kit or halo-building quad, prop or neighbour lot covers it (walls are sampled along
-//    their extent, not by bounding box). Water banks (sd > -7 m) and rail ballast are never free.
+//    their extent, not by bounding box). Water banks (sd > -7 m) and the corridor green strip are never free.
 // 2. Free cells -> distance to the nearest non-free cell; candidates in order of decreasing room (hash tie-break).
 //    Each candidate gets a use from its land use, its distance to the street and a position hash:
 //      warehouse (industrial, rail-side, riverfront), small commercial building / gas station (commercial,
