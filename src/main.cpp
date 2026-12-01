@@ -29,6 +29,7 @@
 #include <cstring>
 #include <sstream>
 
+#if !TTZ_PUBLIC_BUILD   // dev option parsing (the public main takes no list options)
 static std::vector<int> parseInts(const char* s) {
     std::vector<int> v;
     std::stringstream ss(s);
@@ -43,6 +44,7 @@ static std::vector<std::string> parseStrs(const char* s) {
     while (std::getline(ss, item, ',')) v.push_back(item);
     return v;
 }
+#endif
 
 #if TTZ_PUBLIC_BUILD
 // Public build (owner R21): the game only. A short whitelist of player options; no scripts / tests, no --config /
