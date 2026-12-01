@@ -741,7 +741,9 @@ int SoldierAI::gatherTargets(const GameContext& ctx, uint32_t i, float range, bo
     for (int k = 0; k < n; ++k) {
         Cand& e = out[k];
         if (!e.exact && haveHit) continue;
-        e.visible = !navOk || ctx.nav->lineOfSight(eye, e.pos + V3{0, 1.2f, 0}) || (e.giant && ctx.nav->lineOfSight(eye, e.pos + V3{0, tuning.torsoAim + e.giantTop, 0}));
+        // a sniper leans over the parapet he fires over: seen when the shot over low cover is clear (shotClear), not only
+        // the 2 m eye line (steep downward lines from a rooftop graze the parapet). Other classes: eye line only.
+        e.visible = !navOk || ctx.nav->lineOfSight(eye, e.pos + V3{0, 1.2f, 0}) || (sniper && shotClear(*ctx.nav, feet, e.pos + V3{0, 1.2f, 0})) || (e.giant && ctx.nav->lineOfSight(eye, e.pos + V3{0, tuning.torsoAim + e.giantTop, 0}));
         if (!e.visible && !e.exact) continue;
         if (e.dist > w.range) continue;
         e.aimY = navOk ? aimFor(*ctx.nav, feet, e.pos, e.prone, sniper ? tuning.sniperMargin : 0.f, e.giantTop) : tuning.torsoAim;
@@ -1217,7 +1219,8 @@ bool SoldierAI::sniperReposition(GameContext& ctx, uint32_t i, float range) {
         int n = 0;
         const V3 eye = at + V3{0, tuning.eyeHeight, 0};
         for (const T& t : tg)
-            if (dist2D(at, t.pos) <= range && shotClear(nav, at, t.pos + V3{0, 1.1f, 0}, tuning.sniperMargin) && nav.lineOfSight(eye, t.pos + V3{0, 1.2f, 0})) ++n;
+            if (dist2D(at, t.pos) <= range && shotClear(nav, at, t.pos + V3{0, 1.1f, 0}, tuning.sniperMargin) &&
+                (nav.lineOfSight(eye, t.pos + V3{0, 1.2f, 0}) || shotClear(nav, at, t.pos + V3{0, 1.2f, 0}))) ++n;   // = his perception (gatherTargets)
         return n;
     };
     // from here, or from the firing spot of the vantage he holds (he steps up to it to shoot)
@@ -1397,7 +1400,9 @@ void SoldierAI::soldier(GameContext& ctx, SupplyAccess& sup, uint32_t i) {
             if (nearestSample(ctx, L.pos, tuning.targetKeepRadius, smp)) { L.pos = smp; L.age = 0.f; }
             else L.age += dt;
         }
-        if (perceive && ctx.nav && !ctx.nav->lineOfSight(eye, L.pos + V3{0, 1.2f, 0})) L.age += dt * (float)tuning.perceptionStride;
+        if (perceive && ctx.nav && !ctx.nav->lineOfSight(eye, L.pos + V3{0, 1.2f, 0}) &&
+            !(P.cls[i] == SoldierClass::Sniper && shotClear(*ctx.nav, P.firePos(i), L.pos + V3{0, 1.2f, 0})))   // over the parapet (gatherTargets)
+            L.age += dt * (float)tuning.perceptionStride;
         const float d = dist2D(P.pos[i], L.pos);
         if (L.age > tuning.targetLostTime || d > w.acquireRange * 1.05f || outside) L.active = false;
         else {
