@@ -347,7 +347,9 @@ bool GameUI::handleEvent(AppState& app, const GameContext& ctx, const SDL_Event&
             app.paused = pauseMenu_;
             return true;
         }
+#if !TTZ_PUBLIC_BUILD
         if (k == SDLK_F6) { aiDebug = !aiDebug; return true; }   // AI debug overlay
+#endif
         if (k == SDLK_R || k == SDLK_G || k == SDLK_F || k == SDLK_V) return true;   // sandbox reset / debug toggles are off in --game
         return false;
     }

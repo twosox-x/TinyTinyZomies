@@ -4,6 +4,7 @@
 // extra targets + this tick's rounds vs the giants' bodies). Numbers: docs/GIANTS_APPROVED.md (sessionE/giants), the
 // rest UNAPPROVED in config/balance.json "giants" ("combat"). Lingering radiation (pools) is D's (GiantFx::tick).
 #include "game/GiantsCombat.h"
+#include "core/Vfs.h"
 
 #include "app/App.h"
 #include "city/Json.h"
@@ -43,12 +44,10 @@ bool gLoaded = false;
 void loadTuning() {
     if (gLoaded) return;
     gLoaded = true;
-    std::ifstream f("config/balance.json");
-    if (!f) return;
-    std::stringstream ss;
-    ss << f.rdbuf();
+    std::string text;
+    if (!vfs::readText("config/balance.json", text)) return;
     json::Value root;
-    if (!json::Parser(ss.str()).parse(root)) return;
+    if (!json::Parser(text).parse(root)) return;
     const json::Value& g = root["giants"];
     auto num = [](const json::Value& v, const char* k, float& out) { if (v[k].type == json::Value::Number) out = (float)v[k].num; };
     auto arr3 = [](const json::Value& v, const char* k, float* out) {

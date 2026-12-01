@@ -19,3 +19,4 @@ __pycache__/
 
 # giants review scripts (tests/game/giants_*.txt) re-shoot full PNGs here; the kept review set is JPG (docs/review/giants/*.jpg)
 docs/review/giants/*.png
+dist/

@@ -1,6 +1,7 @@
 // Soldier behaviour (WS-C): squad anchors + formation slots, per-soldier state machine, perception from the zombie
 // field with target hysteresis, path following with separation and stuck recovery, resupply trips. See SoldierAI.h.
 #include "game/SoldierAI.h"
+#include "core/DevEnv.h"
 
 #include "game/Buildings.h"
 #include "game/Config.h"
@@ -94,7 +95,7 @@ bool stairRoute(const GameContext& ctx, V3 roof, V3& hatchPt, V3& doorPt, int& f
     const BuildingRegistry& R = *ctx.registry;
     const Building* b = R.get(R.at(roof.x, roof.z, 0.5f));
     if (!b || !b->prepared || !b->flatRoof || roof.y < b->roofY - 1.5f || roof.y > std::max(b->roofY, b->topY) + 0.5f) {
-        if (std::getenv("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute (%.1f %.1f %.1f): building %d prepared %d flat %d roofY %.1f\n", roof.x, roof.y, roof.z, b ? 1 : 0, b ? b->prepared : 0, b ? b->flatRoof : 0, b ? b->roofY : 0.f);
+        if (TTZ_DEV_ENV("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute (%.1f %.1f %.1f): building %d prepared %d flat %d roofY %.1f\n", roof.x, roof.y, roof.z, b ? 1 : 0, b ? b->prepared : 0, b ? b->flatRoof : 0, b ? b->roofY : 0.f);
         return false;
     }
     const Opening* hatch = nullptr;
@@ -103,12 +104,12 @@ bool stairRoute(const GameContext& ctx, V3 roof, V3& hatchPt, V3& doorPt, int& f
         if (o.type == OpeningType::RoofHatch && !hatch) hatch = &o;
         if (o.type == OpeningType::Door && (!door || dist2D(o.pos, roof) < dist2D(door->pos, roof))) door = &o;
     }
-    if (!hatch || !door) { if (std::getenv("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute: hatch %d door %d\n", hatch ? 1 : 0, door ? 1 : 0); return false; }
+    if (!hatch || !door) { if (TTZ_DEV_ENV("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute: hatch %d door %d\n", hatch ? 1 : 0, door ? 1 : 0); return false; }
     const NavGrid& nav = *ctx.nav;
     // the stair core serves every roof level of the building: the walk point is on the level of `roof`, nearest the hatch
     if (!nav.nearestWalkableLevel(hatch->pos, 12.f, roof.y, 1.0f, hatchPt)) return false;
     if (nav.island(hatchPt.x, hatchPt.z) != nav.island(roof.x, roof.z)) {   // the hatch is on another level
-        if (std::getenv("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute: hatch (%.1f %.1f %.1f) on island %u, roof island %u\n", hatchPt.x, hatchPt.y, hatchPt.z, nav.island(hatchPt.x, hatchPt.z), nav.island(roof.x, roof.z));
+        if (TTZ_DEV_ENV("TTZ_DEBUG_LEVELS")) std::printf("  stairRoute: hatch (%.1f %.1f %.1f) on island %u, roof island %u\n", hatchPt.x, hatchPt.y, hatchPt.z, nav.island(hatchPt.x, hatchPt.z), nav.island(roof.x, roof.z));
         return false;
     }
     const V3 out{door->pos.x + door->nx * 1.2f, door->pos.y, door->pos.z + door->nz * 1.2f};
@@ -203,7 +204,7 @@ bool SoldierAI::levelMove(GameContext& ctx, uint32_t i, int r) {
     if (!nav.nearestWalkable(goal, 3.f, g)) return false;
     const uint32_t fromRoof = roofOf(ctx, from);
     const uint32_t goalIsl = nav.island(g.x, g.z);
-    if (std::getenv("TTZ_DEBUG_LEVELS")) std::printf("  levelMove %u: from (%.1f %.1f %.1f) roof %u -> goal island %u\n", i, from.x, from.y, from.z, fromRoof, goalIsl);
+    if (TTZ_DEV_ENV("TTZ_DEBUG_LEVELS")) std::printf("  levelMove %u: from (%.1f %.1f %.1f) roof %u -> goal island %u\n", i, from.x, from.y, from.z, fromRoof, goalIsl);
     V3 hatchPt, doorPt;
     int floors = 1;
     if (fromRoof && goalIsl != fromRoof) {

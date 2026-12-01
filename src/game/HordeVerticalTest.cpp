@@ -2,6 +2,7 @@
 // one representative building (12 x 12 m, 4 floors, 12 m flat roof, one street door, a roof hatch). Synchronous
 // downloads inspect the agents (test only); the bridge / vertical passes run exactly as in the game.
 #include "game/HordeVertical.h"
+#include "core/DevEnv.h"
 
 #include "game/HordeBridge.h"
 #include "gpu/GpuContext.h"
@@ -176,9 +177,9 @@ int selfTestHordeVertical(GpuContext& gpu, const SimParams& base) {
                 for (const GpuAgent& a : r.agents)
                     if ((a.info.x & 0xFF) < ST_DEAD && a.pos.y > 4.5f && !(a.pos.x > BX0 - 0.5f && a.pos.x < BX1 + 0.5f && a.pos.z > BZ0 - 0.5f && a.pos.z < BZ1 + 0.5f)) {
                         ++wallClimbers;
-                        if (std::getenv("TTZ_VDEBUG")) std::printf("    climber t %.1f pos %.2f %.2f %.2f vel %.2f %.2f %.2f st %u\n", r.t - t0, a.pos.x, a.pos.y, a.pos.z, a.vel.x, a.vel.y, a.vel.z, a.info.x & 0xFF);
+                        if (TTZ_DEV_ENV("TTZ_VDEBUG")) std::printf("    climber t %.1f pos %.2f %.2f %.2f vel %.2f %.2f %.2f st %u\n", r.t - t0, a.pos.x, a.pos.y, a.pos.z, a.vel.x, a.vel.y, a.vel.z, a.info.x & 0xFF);
                     }
-                if (std::getenv("TTZ_VDEBUG") && roof > 0 && tAttack < 0)
+                if (TTZ_DEV_ENV("TTZ_VDEBUG") && roof > 0 && tAttack < 0)
                     for (const GpuAgent& a : r.agents)
                         if (a.pos.y > ROOF - 1.f) std::printf("    roof t %.1f pos %.2f %.2f %.2f vel %.2f %.2f dirs %.2f %.2f st %u\n", r.t - t0, a.pos.x, a.pos.y, a.pos.z, a.vel.x, a.vel.z, a.dirs.x, a.dirs.y, a.info.x & 0xFF);
             }
@@ -236,7 +237,7 @@ int selfTestHordeVertical(GpuContext& gpu, const SimParams& base) {
             if ((f % 30) == 0) {
                 r.read();
                 elev = std::max(elev, r.elevated(4.5f) + r.onRoof());
-                if (std::getenv("TTZ_VDEBUG"))
+                if (TTZ_DEV_ENV("TTZ_VDEBUG"))
                     for (const GpuAgent& a : r.agents)
                         if ((a.info.x & 0xFF) < ST_DEAD && a.pos.y > 4.5f)
                             std::printf("    elevated f %d pos %.2f %.2f %.2f vel %.2f %.2f %.2f st %u\n", f, a.pos.x, a.pos.y, a.pos.z, a.vel.x, a.vel.y, a.vel.z, a.info.x & 0xFF);

@@ -1,5 +1,6 @@
 // HUD v2 "Counters" style. See HudStyle.h.
 #include "game/HudStyle.h"
+#include "core/Vfs.h"
 
 #include "game/UiActions.h"
 
@@ -55,13 +56,21 @@ void hudStyleLoad(ImFontAtlas* atlas) {
     const std::string fMed = uiPath("assets/ui/Archivo-SemiCondensed-Medium.ttf"), fBold = uiPath("assets/ui/Archivo-SemiCondensed-Bold.ttf");
     const std::string pIdx = uiPath("assets/ui/icons.txt"), pPng = uiPath("assets/ui/icons.png");
     ImFontConfig fc; fc.OversampleH = 2;
-    if (std::ifstream(fMed).good()) gFont = atlas->AddFontFromFileTTF(fMed.c_str(), 15.f, &fc);
-    else std::fprintf(stderr, "hud: WARNING font not found (%s): default HUD font\n", fMed.c_str());
-    if (std::ifstream(fBold).good()) gBold = atlas->AddFontFromFileTTF(fBold.c_str(), 15.f, &fc);
+    auto font = [&](const std::string& path) -> ImFont* {   // via the VFS (public builds: the sealed pack); the atlas owns the copy
+        std::vector<uint8_t> b;
+        if (!vfs::read(path, b) || b.empty()) return nullptr;
+        void* m = IM_ALLOC(b.size()); std::memcpy(m, b.data(), b.size());
+        return atlas->AddFontFromMemoryTTF(m, (int)b.size(), 15.f, &fc);
+    };
+    if ((gFont = font(fMed)) == nullptr) std::fprintf(stderr, "hud: WARNING font not found (%s): default HUD font\n", fMed.c_str());
+    gBold = font(fBold);
     // icon atlas: white silhouettes, CELL px cells, names in icons.txt
-    std::ifstream idx(pIdx);
+    std::string idxText;
+    std::vector<uint8_t> pngBytes;
+    const bool haveIdx = vfs::readText(pIdx, idxText) && vfs::read(pPng, pngBytes);
+    std::istringstream idx(idxText);
     int w = 0, h = 0, n = 0;
-    unsigned char* px = idx.good() ? stbi_load(pPng.c_str(), &w, &h, &n, 4) : nullptr;
+    unsigned char* px = haveIdx ? stbi_load_from_memory(pngBytes.data(), (int)pngBytes.size(), &w, &h, &n, 4) : nullptr;
     if (!px) { std::fprintf(stderr, "hud: WARNING icon atlas not found (%s): drawn fallback icons\n", pPng.c_str()); return; }
     int cell = 96, cols = 16;
     std::string line;
@@ -107,7 +116,8 @@ void hudStyleLoad(ImFontAtlas* atlas) {
     stbi_image_free(px);
     {   // the game logo (assets/ui/logo.png, owner pixel art): RGBA into the atlas, 2x nearest so it stays crisp
         int lw = 0, lh = 0, ln = 0;
-        unsigned char* lp = stbi_load(uiPath("assets/ui/logo.png").c_str(), &lw, &lh, &ln, 4);
+        std::vector<uint8_t> lb;
+        unsigned char* lp = vfs::read(uiPath("assets/ui/logo.png"), lb) ? stbi_load_from_memory(lb.data(), (int)lb.size(), &lw, &lh, &ln, 4) : nullptr;
         if (lp && atlas->TexData && atlas->TexData->BytesPerPixel == 4) {
             const int k = 2;
             ImFontAtlasRect r;

@@ -1,4 +1,5 @@
 #include "sim/SimParams.h"
+#include "core/Vfs.h"
 
 #include <SDL3/SDL.h>
 #include <cstdio>
@@ -42,8 +43,10 @@ std::map<std::string, Field>& fields() {
 } // namespace
 
 bool SimParams::load(const std::string& path) {
-    std::ifstream in(path);
-    if (!in) {
+    std::string body;
+    const bool found = vfs::readText(path, body);
+    std::istringstream in(body);
+    if (!found) {
         SDL_Log("parameter file %s not found, using built-in defaults", path.c_str());
         return false;
     }

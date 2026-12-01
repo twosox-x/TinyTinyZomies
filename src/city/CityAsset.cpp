@@ -1,4 +1,5 @@
 #include "city/CityAsset.h"
+#include "core/Vfs.h"
 
 #include <SDL3/SDL.h>
 #include <chrono>
@@ -7,15 +8,7 @@
 namespace ttz {
 
 bool readFileBytes(const std::string& path, std::vector<uint8_t>& out) {
-    FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) return false;
-    std::fseek(f, 0, SEEK_END);
-    long n = std::ftell(f);
-    std::fseek(f, 0, SEEK_SET);
-    out.resize(n > 0 ? (size_t)n : 0);
-    bool ok = n <= 0 || std::fread(out.data(), 1, out.size(), f) == out.size();
-    std::fclose(f);
-    return ok;
+    return vfs::read(path, out);   // public builds: the sealed pack
 }
 
 std::string CityAsset::tilePath(int i, int j) const {

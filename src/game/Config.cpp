@@ -1,4 +1,5 @@
 #include "game/Config.h"
+#include "core/Vfs.h"
 
 #include "city/Json.h"
 
@@ -35,11 +36,8 @@ static_assert(kSoldierClasses + 1 == kSquadTypes, "one squad type per soldier cl
 } // namespace
 
 bool BalanceConfig::load(const std::string& path, std::string* error) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) { if (error) *error = "cannot open " + path; return false; }
-    std::stringstream ss;
-    ss << f.rdbuf();
-    const std::string text = ss.str();
+    std::string text;
+    if (!vfs::readText(path, text)) { if (error) *error = "cannot open " + path; return false; }
     json::Value root;
     if (!json::Parser(text).parse(root) || root.type != json::Value::Object) { if (error) *error = "parse error in " + path; return false; }
     if (root.has("status")) status = root["status"].str;

@@ -1,5 +1,6 @@
 // Giants, Session B core (G1): registry, tick order, movement / steering, poses + footfalls for D. See GiantSystem.h.
 #include "game/GiantSystem.h"
+#include "core/Vfs.h"
 
 #include "app/App.h"
 #include "city/Json.h"
@@ -39,10 +40,8 @@ float wrapPi(float a) { while (a > 3.14159265f) a -= 6.2831853f; while (a < -3.1
 const GiantTierSpec& giantSpec(GiantTier t) { return g_spec[ti(t)]; }
 
 void loadGiantSpecs(const std::string& path) {
-    std::ifstream f(path);
-    if (!f) return;
-    std::stringstream ss; ss << f.rdbuf();
-    const std::string text = ss.str();
+    std::string text;
+    if (!vfs::readText(path, text)) return;
     json::Value root;
     if (!json::Parser(text).parse(root)) return;
     const json::Value& g = root["giants"];

@@ -40,6 +40,7 @@
 //   gfire_blasts gfire_rolls gfire_chained gfire_rate (chained / rolls) gfire_chain_max (per blast) gfire_normal_chained
 //   (neighbours set burning by other blasts) gfire_explosions (all car explosions)
 #include "game/GiantSystem.h"
+#include "core/Vfs.h"
 
 #include "app/App.h"
 #include "city/CityProps.h"
@@ -91,12 +92,11 @@ bool g_cfgLoaded = false;
 void loadCfg() {
     g_cfgLoaded = true;
     std::string text;
-    for (const std::string& p : {std::string("config/balance.json"), std::string(TTZ_SOURCE_DIR) + "/config/balance.json"}) {
-        std::ifstream f(p);
-        if (!f) continue;
-        std::stringstream ss; ss << f.rdbuf(); text = ss.str();
-        break;
-    }
+    std::vector<std::string> cands{"config/balance.json"};
+#ifdef TTZ_SOURCE_DIR
+    cands.push_back(std::string(TTZ_SOURCE_DIR) + "/config/balance.json");
+#endif
+    for (const std::string& p : cands) if (vfs::readText(p, text)) break;
     if (text.empty()) return;
     json::Value root;
     json::Parser ps(text);
