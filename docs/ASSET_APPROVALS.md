@@ -66,3 +66,12 @@ Separate files (`assets/military/structures.*`); every approved file is byte-ide
 ## Vehicles
 Humvee (model, 4-canopy airdrop, suspension, doors, boarding clips, damage states), Vehicle Lab preview https://claude.ai/artifact/HKSrCcXk9TRYP7mmtKn4hJ (branch sessionD/vehicles): APPROVED by the owner on 2026-11-28 ("the Humvee it made is amazing, perfect. Let's implement it as the first vehicle in the game"). Approved assets must not be redesigned without owner permission.
 Owner adjustments 2026-11-28: transport only (no turret / gunner), desert tan, 6 aboard hidden, suspension slightly more exaggerated, open cargo bed kept.
+
+## City — farm buildings v2 (r21)
+Voxel-miniature farmstead buildings (`tools/city_lab/towers/ruralkit.js` farmModelV2: barnV2 / houseV2 / shedV2; 25 cm building voxel, city building palette): APPROVED by the owner on 2026-11-30 ("yes", relayed by session A) from the previews `docs/review/ws-d/r21_farm_preview_45m.png` (old vs new at the game camera, 45 m) and `docs/review/ws-d/r21_farm_closeups.png`. Replaces the placeholder box barn / box house / open shed; the silo is unchanged. On by default in the bake (`TTZ_FARM_V2=0` bakes the old boxes for comparison only).
+
+| Asset | Model | Notes |
+|---|---|---|
+| Barn | approved | red board-and-batten, white trim, gambrel roof, 2 cupolas + weathervane, X-braced sliding doors on both gables, hay door with hood and hoist beam, loft window, framed side windows |
+| Farmhouse | approved | 2 storeys, lap siding (4 colourways), framed windows (shutters on some), brick chimney, full-width porch with posts, rails and steps |
+| Timber shed | approved | plank walls, metal gable roof, 2 open bays (hay, logs) + 1 Z-braced door bay |
