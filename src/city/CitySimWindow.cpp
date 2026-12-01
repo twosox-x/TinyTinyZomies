@@ -66,6 +66,20 @@ const TileCPU* CitySimWindow::tile(int i, int j) {
 
 void CitySimWindow::compute(Job& job) {
     double t0 = msNow();
+    for (const auto& ij : job.prefetch) {   // full decodes for the game; their height grids also feed the cache below
+        auto full = std::make_unique<TileCPU>();
+        if (!city_->decodeTileNow(ij.first, ij.second, *full)) continue;
+        if (!tiles_.count(ij)) {
+            auto t = std::make_unique<TileCPU>();
+            t->i = full->i; t->j = full->j; t->gw = full->gw; t->gh = full->gh;
+            t->gx0 = full->gx0; t->gz0 = full->gz0; t->gcell = full->gcell;
+            t->heightCm = full->heightCm; t->flags = full->flags;
+            t->ok = full->ok;
+            tiles_.emplace(ij, std::move(t));
+        }
+        if (prefetchHook_) prefetchHook_(*full);
+        job.prefetched.push_back(std::move(full));
+    }
     const ShadowMargins m = cityShadowMargins(cell_);
     const int ew = gw_ + m.x0 + m.x1, eh = gh_ + m.z0 + m.z1;
     const float ex0 = job.ox - m.x0 * cell_, ez0 = job.oz - m.z0 * cell_;
@@ -122,6 +136,20 @@ void CitySimWindow::workerLoop() {
     }
 }
 
+void CitySimWindow::setPrefetchHook(std::function<void(TileCPU&)> hook) {
+    std::unique_lock<std::mutex> l(m_);
+    cv_.wait(l, [&] { return !hasJob_; });
+    prefetchHook_ = std::move(hook);
+}
+
+bool CitySimWindow::takeTile(int i, int j, TileCPU& out) {
+    auto it = ready_.find({i, j});
+    if (it == ready_.end()) return false;
+    out = std::move(*it->second);
+    ready_.erase(it);
+    return out.ok;
+}
+
 void CitySimWindow::uploadShadowNow(SDL_GPUBuffer* dst, const std::vector<float>& field) {
     gpu_->uploadNow(dst, field.data(), (uint32_t)(field.size() * 4));
 }
@@ -134,6 +162,8 @@ void CitySimWindow::resetTo(const Sandbox& sb, Renderer& renderer) {
     }
     job_.reset();
     state_ = State::Idle;
+    ready_.clear();
+    delivered_.clear();
     if (!shadow_ || sb.originX != ox_ || sb.originZ != oz_) {
         Job j;
         j.ox = sb.originX;
@@ -170,6 +200,17 @@ bool CitySimWindow::update(SDL_GPUCommandBuffer* cmd, float px, float pz, CrowdS
         job_->prevX = ox_;
         job_->prevZ = oz_;
         job_->prevShadow = shadow_;
+        if (prefetchTiles) {   // the tiles syncBuildings will read for the new window (same range), not handed out yet
+            const float x0 = job_->ox, z0 = job_->oz, x1 = x0 + W, z1 = z0 + H;
+            const CityAsset& C = *city_;
+            const int i0 = std::max(0, (int)std::floor((x0 - prefetchMargin - C.x0) / C.tileSize));
+            const int i1 = std::min(C.ni - 1, (int)std::floor((x1 + prefetchMargin - C.x0) / C.tileSize));
+            const int j0 = std::max(0, (int)std::floor((z0 - prefetchMargin - C.z0) / C.tileSize));
+            const int j1 = std::min(C.nj - 1, (int)std::floor((z1 + prefetchMargin - C.z0) / C.tileSize));
+            for (int j = j0; j <= j1; ++j)
+                for (int i = i0; i <= i1; ++i)
+                    if (C.tilePresent[(size_t)j * C.ni + i] && !delivered_.count({i, j})) job_->prefetch.push_back({i, j});
+        }
         {
             std::lock_guard<std::mutex> l(m_);
             hasJob_ = true;
@@ -227,6 +268,11 @@ bool CitySimWindow::update(SDL_GPUCommandBuffer* cmd, float px, float pz, CrowdS
     sb.originZ = oz_;
     sb.heightOverride = std::move(job_->heights);
     shadow_ = job_->shadow;
+    ready_.clear();   // the previous move's leftovers (tiles the game already had)
+    for (auto& t : job_->prefetched) {
+        delivered_.insert({t->i, t->j});
+        ready_[{t->i, t->j}] = std::move(t);
+    }
     job_.reset();
     state_ = State::Idle;
     ++stats_.relocations;

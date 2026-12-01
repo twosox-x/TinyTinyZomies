@@ -24,8 +24,11 @@ struct ScriptLine;
 
 // Adds the tiles under the window and prepares buildings whose footprint the height grid (window cells) covers.
 // onTile: every tile decoded here (once each), e.g. parking-lot cars for FuelLogistics (owner R19 #7)
-void syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& heights, const BalanceConfig& cfg,
-                   const std::function<void(const TileCPU&)>& onTile = {});
+// budgetMs >= 0 (R21, real-time window moves): stop adding tiles once this much main-thread CPU is spent (at least one
+// tile per call) and return false; buildings are prepared only once every tile is in (then true), so the registry ends up
+// as with one unbudgeted call. Tiles the sim window's worker prefetched are not decoded again.
+bool syncBuildings(AppState& app, BuildingPlay& bp, const std::vector<float>& heights, const BalanceConfig& cfg,
+                   const std::function<void(const TileCPU&)>& onTile = {}, double budgetMs = -1.0);
 // GameUI hooks (click selection, G = garrison the selected squads, Esc deselects, panel + markers).
 void installBuildingUI(GameUI& ui, BuildingPlay& bp);
 // 3D props (GameRender::extraDraw). With app: garrison window posts (opened windows: facade cutouts + rooms + interior

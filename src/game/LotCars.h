@@ -7,6 +7,7 @@
 // aligned) so fuel can be taken from them. They stay static scenery otherwise (no physics, no explosions, no clearing).
 // Ids for FuelLogistics: kIdBit | index (CityVehicles indices never reach bit 31).
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace ttz {
@@ -21,6 +22,9 @@ public:
     static constexpr uint32_t kIdBit = 0x80000000u;
     struct Car { float cx = 0, cz = 0, hx = 0, hz = 0, y = 0, top = 0; bool drained = false; };
     void addTile(const TileCPU& t, const std::vector<CityMaterial>& mats);   // once per tile (ignored when known)
+    // The cars of one tile (pure: any thread). addTile uses t.derived when it holds scan()'s result (R21: the sim
+    // window's worker scans prefetched tiles; the main thread only appends them).
+    static std::shared_ptr<const std::vector<Car>> scan(const TileCPU& t, const std::vector<CityMaterial>& mats);
     int at(float x, float z, float maxR) const;   // nearest car whose box is within maxR of (x, z); -1 none
     const Car& car(int k) const { return cars_[(size_t)k]; }
     Car& car(int k) { return cars_[(size_t)k]; }

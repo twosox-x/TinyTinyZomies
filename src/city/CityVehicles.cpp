@@ -256,9 +256,12 @@ void CityVehicles::computeRect(Vehicle& v) const {
     if (mxx < ox_ || mxz < oz_ || mnx >= ox_ + W || mnz >= oz_ + H) v.sx1 = -1;   // wholly outside: no cells
 }
 
-// Samples of the box volume (half a cell apart); fn(world point).
+// Samples of the box volume (half a cell apart); fn(world point). topOnly (R21): when the box is upright (its y axis is
+// exactly world up: x / z of a sample do not depend on its height, and height grows with the layer), only the top layer
+// is visited: callers that keep the highest sample per cell (stamp) or ignore the height (clearBakedFootprint) get the
+// same grid for a fraction of the work (window moves stamp every vehicle of the new window).
 template <class Fn>
-static void sampleBox(const VehicleModel& M, const float* origin, const float* q, float inset, float step, Fn&& fn) {
+static void sampleBox(const VehicleModel& M, const float* origin, const float* q, float inset, float step, Fn&& fn, bool topOnly = false) {
     float lo[3], hi[3];
     for (int c = 0; c < 3; ++c) {
         float in = c == 1 ? 0.f : inset;
@@ -269,7 +272,8 @@ static void sampleBox(const VehicleModel& M, const float* origin, const float* q
     for (int c = 0; c < 3; ++c) n[c] = std::max(1, (int)std::ceil((hi[c] - lo[c]) / step));
     F3 o = ld(origin);
     F3 ax = rot(q, {1, 0, 0}), ay = rot(q, {0, 1, 0}), az = rot(q, {0, 0, 1});
-    for (int iy = 0; iy <= n[1]; ++iy) {
+    const bool upright = topOnly && ay.x == 0.f && ay.z == 0.f && ay.y > 0.f;
+    for (int iy = upright ? n[1] : 0; iy <= n[1]; ++iy) {
         float ly = lo[1] + (hi[1] - lo[1]) * iy / n[1];
         for (int iz = 0; iz <= n[2]; ++iz) {
             float lz = lo[2] + (hi[2] - lo[2]) * iz / n[2];
@@ -290,7 +294,7 @@ void CityVehicles::clearBakedFootprint(const Vehicle& v) {
         if (cx < 0 || cz < 0 || cx >= gw_ || cz >= gh_) return;
         float& b = base_[(size_t)cz * gw_ + cx];
         if (b <= top) b = std::min(b, ground);   // a building edge in the same cell stays
-    });
+    }, true);
     // Owner R19 #9 (invisible obstacles where a car stood): the bake stamps every 0.5 m HGT0 sample whose CENTRE lies
     // within the vehicle's ground box grown by 0.1 m (tools/city_lab/bake stampVehicles) into the sim cell containing
     // that centre. Such a sample just outside the box can raise a cell no point of the box itself falls in (a corner
@@ -331,7 +335,7 @@ void CityVehicles::stamp(const Vehicle& v, std::vector<float>& grid, const int* 
         if (rows && (cz < rows[0] || cz > rows[1])) return;
         float& g = grid[(size_t)cz * gw_ + cx];
         g = std::max(g, p.y);
-    });
+    }, true);
 }
 
 // Rebuilds solid_ and obst_ in a cell rectangle from base_ + the sleeping vehicles overlapping it (except one). A

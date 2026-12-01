@@ -277,6 +277,16 @@ void Fortifications::navRows(const AppState& app, int z0, int z1) {
         c.x0 = v.sx0; c.z0 = v.sz0; c.x1 = v.sx1; c.z1 = v.sz1;
         cars.push_back(c);
     }
+    // R21: cells whose centre lies in a car's box, per car rect (was: every car tested per parked-vehicle cell, O(cells x
+    // cars), 10-20 ms per window move downtown); the same `inside` result for every cell
+    const int za = std::max(0, z0), zb = std::min(sb.gridH, z1);
+    std::vector<uint8_t> inCar((size_t)std::max(0, zb - za) * (size_t)gw, 0);
+    for (const Car& k : cars)
+        for (int z = std::max<int>(za, k.z0); z <= std::min<int>(zb - 1, k.z1); ++z)
+            for (int x = std::max<int>(0, k.x0); x <= std::min<int>(gw - 1, k.x1); ++x) {
+                uint8_t& f = inCar[(size_t)(z - za) * gw + x];
+                if (!f && k.b.contains(sb.originX + (x + 0.5f) * sb.cellSize, sb.originZ + (z + 0.5f) * sb.cellSize, -kCarMargin)) f = 1;
+            }
     for (int z = std::max(0, z0); z < std::min(sb.gridH, z1); ++z)
         for (int x = 0; x < gw; ++x) {
             const size_t c = (size_t)z * gw + x;
@@ -287,10 +297,7 @@ void Fortifications::navRows(const AppState& app, int z0, int z1) {
             if (gateMask_.size() == h.size() && gateMask_[c]) y = base;
             else if (sim - solid > 0.3f) m |= 1u;                       // wall / post / container / moving vehicle
             else if (solid - base > 0.3f) {                             // parked vehicle (rounded-out footprint)
-                bool inside = false;
-                for (const Car& k : cars)
-                    if (x >= k.x0 && x <= k.x1 && z >= k.z0 && z <= k.z1 && k.b.contains(wx, wz, -kCarMargin)) { inside = true; break; }
-                if (inside) m |= 1u;
+                if (inCar[(size_t)(z - za) * gw + x]) m |= 1u;
                 else y = base + (sim - solid);                          // the real gap between cars: ground
             }
             navH_[c] = y;

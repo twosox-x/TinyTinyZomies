@@ -9,6 +9,8 @@
 //                                                CityAsset::decodeTileNow, so it does not depend on what the
 //                                                renderer has resident); moon-shadow samples of the newly exposed
 //                                                strips only (the overlap is copied: see cityShadowField)
+//                                                full decodes of the tiles the game reads on a move (buildings,
+//                                                lots: syncBuildings), so the main thread does not decode them
 //  shadow field uploaded into the standby GPU  <-  done
 //  buffer, `uploadBudget` bytes per frame
 //  commit: CrowdSim::relocate (GPU shift of the grid fields, new static heights, agents parked / restored),
@@ -20,7 +22,9 @@
 #include <condition_variable>
 #include <map>
 #include <memory>
+#include <functional>
 #include <mutex>
+#include <set>
 #include <thread>
 #include <vector>
 
@@ -54,6 +58,14 @@ public:
     const std::vector<float>* shadowCpu() const { return shadow_.get(); }   // current window's moon-shadow field (3gw x 3gh)
     float originZ() const { return oz_; }
     const SimWindowStats& stats() const { return stats_; }
+    // A full tile decode the worker prefetched for the last move (tiles within `prefetchMargin` of the window that were
+    // not handed out before): true moves it into `out` (main thread; the same data CityAsset::decodeTileNow returns).
+    bool takeTile(int i, int j, TileCPU& out);
+    float prefetchMargin = 64.f;        // = syncBuildings' tile range around the window
+    bool prefetchTiles = true;
+    // Runs on the worker for every prefetched tile (fills TileCPU::derived); must only read the tile and its own
+    // captures. Waits for a running job before replacing it.
+    void setPrefetchHook(std::function<void(TileCPU&)> hook);
 
     int stepCells = 64;                 // the window moves in multiples of this (48 m at 0.75 m)
     float triggerFraction = 0.25f;      // start a move when the pivot is this fraction of the window off-centre
@@ -66,6 +78,8 @@ private:
         std::shared_ptr<const std::vector<float>> prevShadow;   // null: compute every sample
         std::vector<float> heights;                             // out: gw x gh
         std::shared_ptr<std::vector<float>> shadow;             // out: 3gw x 3gh
+        std::vector<std::pair<int, int>> prefetch;               // in: tiles to decode in full
+        std::vector<std::unique_ptr<TileCPU>> prefetched;        // out
         double ms = 0, rasterMs = 0;
         int tilesCached = 0;
     };
@@ -87,6 +101,10 @@ private:
 
     // tile height cache (worker thread only after init)
     std::map<std::pair<int, int>, std::unique_ptr<TileCPU>> tiles_;
+    // full decodes of the last committed move (main thread) and the tiles already handed out
+    std::map<std::pair<int, int>, std::unique_ptr<TileCPU>> ready_;
+    std::function<void(TileCPU&)> prefetchHook_;   // read by the worker only while a job runs
+    std::set<std::pair<int, int>> delivered_;
 
     enum class State { Idle, Computing, Uploading };
     State state_ = State::Idle;

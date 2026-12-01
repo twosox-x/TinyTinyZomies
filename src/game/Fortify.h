@@ -66,6 +66,7 @@ public:
     const std::vector<float>& navHeights(const AppState& app);   // sim heights with gate cells lowered
     void patchNav(AppState& app, NavGrid& nav);                   // rows uploaded this frame -> pending NavGrid rows
     void flushNav(AppState& app, NavGrid& nav);                   // pending rows -> one NavGrid::updateRows (before a tick)
+    const std::vector<float>& navHeightsCached() const { return navH_; }   // the last navHeights(), rows patched since
     const std::vector<uint8_t>& navMask() const { return navMask_; }   // NavGrid::setMask before a full build (navHeights)
     void windowMoved(AppState& app);
     void postSim(SDL_GPUCommandBuffer* cmd) { if (gpuOk_) gpu_.postSim(cmd); }

@@ -1,0 +1,11 @@
+# R21 owner: camera fly-around lag, rendered variant of perf_flycam.txt: every frame is rendered (lavapipe offscreen in
+# headless runs), so tile streaming / uploads, instance gathering and the scene recording are measured too. Short path
+# (~0.8 km in 5 s, downtown -> south-west while zooming out, so the window moves and tiles stream) because a lavapipe
+# frame is slow (seconds on a loaded box).
+#   ./build/ttz --map city --game --headless --count 1 --game-script tests/game/perf_flycam_render.txt
+# Compare "frame (main-thread CPU)" and the CPU sections; "gpu wait" is lavapipe rendering (wall clock).
+at 0.2  camera 0 100 0.9 0.95 110
+at 1.0  perf begin tour_render render
+at 1.0  fly -500 -350 5 1.4 0.8 200
+at 6.0  perf end
+at 6.1  end
